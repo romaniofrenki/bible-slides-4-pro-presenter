@@ -42,7 +42,8 @@ Sources/
   ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), ProPresenterVersion
   TranslationTools/     USFMReader; the build-translation command writes the bundled data files (not part of the app)
   slides-cli/           wiring: list in → .pro out; prints the Deck for regression diffs
-  BibleSlidesApp/       wiring + screens; the preview draws the Deck
+  BibleSlidesUI/        the model and the screens (the shell is built: docs/system/app.md); the preview draws the Deck
+  BibleSlides/          the app's @main
 ```
 
 Seams that already have two adapters:
@@ -153,10 +154,7 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 - **Confirming the list (IN-6):** an entry that was read as meant needs nothing; leaving it is confirming it. An entry that needs attention is fixed or removed in the list, or left out on purpose: the Export sheet names every entry it would leave out, and saving asks for a tick next to them. So no file is written from a list nobody looked at.
 - **Plain keys belong to the pane that has the focus.** Space, ⌫, the arrows and the digits act on the list or the preview only while that pane has the focus, never as menu shortcuts, so typing `Ин 3` in a field types.
-
-- **The app's state is one model,** tested without the UI: the job, the loaded translations and theme, the last output, the selection. Views read it and send it actions; no view computes anything. Every change replans in the background and the screens follow.
 - **Words:** every error explains itself in one plain sentence, written where the error is defined (the core's in the core, the format's in the format module). The command-line tool and the app both print those sentences, so the two never disagree.
-- **Screenshots without the screen:** the app can be started so that it walks through its states (paste, workspace with issues, builder open, large slide, inspector, export sheet) and writes a picture of each window and sheet to a folder, drawn by the window itself, which needs no screen-recording permission. That is the smoke test of every screen, and what a design review looks at.
 
 ### Command-line tool
 
@@ -164,17 +162,10 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 ### Safety (PL-2)
 
-The command-line tool's part is built ([cli](../system/cli.md#safety-pl-2)): `OutputLocation.check(_:home:)` refuses any path inside ProPresenter's folders, by path and by the folder's identity, and the tool reads its theme from a temporary copy. The app's part is still to build:
+The command-line tool's part is built ([cli](../system/cli.md#safety-pl-2)): `OutputLocation.check(_:home:)` refuses any path inside ProPresenter's folders, by path and by the folder's identity, and the tool reads its theme from a temporary copy. The app reads its theme from a copy in its cache folder ([app](../system/app.md#the-theme-copy-pl-2)). The rest of the app's part is still to build:
 
 - **Read-only toward ProPresenter.** The app never writes under `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision`.
-- **Themes are copies.** A theme is read from a copy in the app's cache.
 - **Output folder.** Output goes to a folder you choose; the app asks `OutputLocation.check` before writing there.
-
-### Build and packaging
-
-- **Toolchain:** Xcode 27.2 is installed but not selected. Run with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
-- **Tests:** Swift Testing.
-- **The `.app`:** a small script wraps the SwiftUI target into a `.app` and signs it ad hoc. It is copied to the Mac mini, where Gatekeeper may ask once whether to open it.
 
 ## Decisions
 
@@ -186,7 +177,6 @@ The command-line tool's part is built ([cli](../system/cli.md#safety-pl-2)): `Ou
 | One working window: the list and the slides side by side, export as a sheet | A wizard makes every fix a trip back; with both in view each fix shows its slides at once, and replanning is fast enough to do on every change |
 | The builder is a panel that stays open, not a menu | The pain it answers is ProPresenter's hover menu that closes when the mouse slips |
 | Native controls and the system look | The operator is in a task under time pressure; familiar controls need no learning, and macOS gives keyboard access, dark mode and accessibility with them |
-| The app writes pictures of its own screens | A screen capture needs a permission and a visible window; pictures written by the app work in any run, so every screen is checked every time |
 
 ## Open questions
 

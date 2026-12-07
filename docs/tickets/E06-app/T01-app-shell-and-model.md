@@ -11,22 +11,30 @@ Covers: PL-1
 
 ## Acceptance
 
-- [ ] An app target builds, and a script wraps it into `Bible Slides.app` with its resources, signs it ad hoc, and the app launches from Finder and from the command line on macOS 14 or later.
-- [ ] The app's state model holds the job, the loaded translations and theme, the last output and the selection. Its actions (read a list, change a setting, fix, add, remove, set a color) are tested without any view, and every change gives a new output. Every change can be undone and redone, and the tests show it.
-- [ ] When nothing can be planned (a font that isn't installed, a theme without the Bible layouts), the model holds the reason in words and keeps the list editable.
-- [ ] Planning runs off the main thread; a newer change replaces an older plan still running, and the output shown is always the newest one's.
-- [ ] The theme is read from a copy in the app's cache folder; when it can't be found or read, the model says which file it looked for, and a chosen file is used instead.
-- [ ] The last translations, mode, options and export folder are remembered between launches; the list is not.
+- [x] An app target builds, and a script wraps it into `Bible Slides.app` with its resources, signs it ad hoc, and the app launches from Finder and from the command line on macOS 14 or later.
+- [x] The app's state model holds the job, the loaded translations and theme, the last output and the selection. Its actions (read a list, change a setting, fix, add, remove, set a color) are tested without any view, and every change gives a new output. Every change can be undone and redone, and the tests show it.
+- [x] When nothing can be planned (a font that isn't installed, a theme without the Bible layouts), the model holds the reason in words and keeps the list editable.
+- [x] Planning runs off the main thread; a newer change replaces an older plan still running, and the output shown is always the newest one's.
+- [x] The theme is read from a copy in the app's cache folder; when it can't be found or read, the model says which file it looked for, and a chosen file is used instead.
+- [x] The last translations, mode, options and export folder are remembered between launches; the list is not.
 - [ ] Every error and outcome explains itself in one plain sentence where it is defined: the core's in the core, the format module's in the format module. The command-line tool prints those and keeps no wording of its own; its tests still pass with the same text.
-- [ ] Started with a screenshots option and a folder, the app walks through the states it has and writes a picture of each window and sheet into the folder, drawn by the window itself with its toolbar, and each sheet by its own window (no screen recording), then quits. A test runs this and checks, for each picture, its size and that each named region of it (toolbar, left pane, right pane) holds drawn content and not one flat color.
-- [ ] The app has one window (⌘N starts a new list in it, never a second window), with its skeleton: the toolbar, the two panes, the inspector and the empty states, following the [design](../../designs/app.md#screens).
-- [ ] `docs/system/` describes the app's structure, the model and how to build and launch the `.app`.
+- [x] Started with a screenshots option and a folder, the app walks through the states it has and writes a picture of each window and sheet into the folder, drawn by the window itself with its toolbar, and each sheet by its own window (no screen recording), then quits. A test runs this and checks, for each picture, its size and that each named region of it (toolbar, left pane, right pane) holds drawn content and not one flat color.
+- [x] The app has one window (⌘N starts a new list in it, never a second window), with its skeleton: the toolbar, the two panes, the inspector and the empty states, following the [design](../../designs/app.md#screens).
+- [x] `docs/system/` describes the app's structure, the model and how to build and launch the `.app`.
 
 ## Sub-tickets
 
-- [ ] The app target, the packaging script, the launch.
+- [x] The app target, the packaging script, the launch.
 - [ ] The state model and its tests; the shared sentences.
-- [ ] The window's skeleton and the screenshots option.
-- [ ] The `system/` doc and the scope's `where` column.
+- [x] The window's skeleton and the screenshots option.
+- [x] The `system/` doc and the scope's `where` column.
 
 ## Notes
+
+- **How the pictures are drawn:** the window's frame view draws itself with `cacheDisplay(in:to:)`, toolbar included, onto the window's background color in its appearance. It needs no screen recording and no window on screen. It can't draw the window server's materials (the toolbar's and the window's translucent backdrop come out flat), and the window is never key, so every picture shows an inactive window (gray traffic lights, a dimmed toolbar). No sheet exists yet; the Export sheet (E06-T06) is drawn from its own window.
+- **The list pane opens at 300 pt wide,** its smallest: `HSplitView` ignores an ideal width. The divider moves it up to 560.
+- **Closing the inspector can widen the window by about 21 pt.** The walk sets the window back to 1280 × 800 before each picture.
+- **Checked by `Scripts/check-app.sh`, not by `swift test`:** that the `.app` builds, is signed and launches through LaunchServices (`open -n -W`, as Finder opens it) as well as from its binary, and finds its resources inside the bundle. A build inside a test run would wait on the build folder's lock. An app opened by LaunchServices answers for itself to the Documents folder's privacy prompt, so the script gives that run only temporary paths (a copy of the theme); the real app asks once, the first time it reads the theme under `~/Documents`. The launch on macOS 14 and on the Mac mini is untested here (this Mac runs a later macOS).
+- **Screenshot mode keeps its settings in memory** and its cache in a temporary folder removed at the end, so a run never touches the user's preferences or cache.
+- **Not built yet:** every error's own sentence (until then the screens show the error's description).
+- **The ProPresenter-folder check of the scripts** is in `Scripts/lib/propresenter-folders.sh`, which `make-app.sh` and `check-app.sh` source; it is a copy of the one in `make-user-folders.sh`, left alone here because another ticket changes that script. That script can source it too.

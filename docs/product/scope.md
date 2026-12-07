@@ -90,8 +90,8 @@ All splitting modes are optional settings.
 
 | ID | Requirement | From | Scope | Where |
 |---|---|---|---|---|
-| PL-1 | A native macOS app that runs on the church's Mac mini | user | now | [0001](../decisions/0001-native-macos-app-in-swift.md) |
-| PL-2 | Never write into ProPresenter's folders; read only copies | assumption | now | [cli](../system/cli.md#safety-pl-2); the app's part comes with the app ([app](../designs/app.md#safety-pl-2)) |
+| PL-1 | A native macOS app that runs on the church's Mac mini | user | now | [0001](../decisions/0001-native-macos-app-in-swift.md), [app](../system/app.md) |
+| PL-2 | Never write into ProPresenter's folders; read only copies | assumption | now | [cli](../system/cli.md#safety-pl-2); the app's theme copy is built ([app](../system/app.md)); its output-folder check comes with the Export sheet ([app](../designs/app.md#safety-pl-2)) |
 | PL-3 | Write for one ProPresenter version, pinned to the one installed on the development Mac (21.2 now); the app shows that version and warns when the installed ProPresenter differs | user | now | [format](../system/format.md#the-propresenter-version-propresenterversion); showing it and the warning come with the app epic ([output](../designs/presentation-output.md#writing-the-file)) |
 | PL-5 | Write for several ProPresenter versions at once | user | never | [0005](../decisions/0005-domain-model-and-one-format-module.md) |
 | PL-4 | Team members on Windows can use it | user | later | [backlog](../backlog.md) |
