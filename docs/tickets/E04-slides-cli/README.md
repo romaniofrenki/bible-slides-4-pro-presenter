@@ -11,7 +11,7 @@ Style and measure the text, plan the slides, compose the deck, and wire it all i
 | E04-T01 | The `Measurer` with its TextKit implementation, measuring the styler's drawn string, checked against the oracle | SPL-6 | todo |
 | E04-T02 | The slide planner: one verse per slide, join if it fits, with break overrides, overflow flags, and verse numbers that can be turned off | SPL-1, SPL-2, OUT-10 | todo |
 | E04-T03 | The deck composer: plans into a deck, with one group per reference in list order, palette colors, labels, the reference text modes `slide` and `passage`, and the single-language layout | IN-7, OUT-3, OUT-5, OUT-6, OUT-7, OUT-8 | todo |
-| E04-T04 | `slides-cli`: a list file in, a `.pro` file out, with `--break` and colors; refuses output paths inside ProPresenter's folders; prints the deck for regression diffs | PL-2 | todo |
+| E04-T04 | `slides-cli`: a list file in, a `.pro` file out, with `--break` and colors; refuses output paths inside ProPresenter's folders; prints the deck for regression diffs; a fit-check command and the folder for the Mac mini check (E01-T05) | PL-2 | todo |
 | E04-T05 | The phase 1 import check: the generated files and the steps for the user | — | todo |
 
 ## Exit gate

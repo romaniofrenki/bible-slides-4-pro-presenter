@@ -63,5 +63,6 @@ SRC-4 (reading ProPresenter's installed Bibles, the route to the New Russian Tra
 The whole scope is `now`, and the goal is to build it in one autonomous run. The run breaks these phases into epics and tickets on the [board](../tickets/README.md). The phases above are that run's order: each phase ends at a gate (tests, the fit check against ProPresenter's own splits, the `.pro` validator), and a later phase starts only after the earlier gate passes.
 
 What stays manual:
-- **Before the run:** the remaining S2 reference passages, which need 75 pt, English and Psalm 118 points.
-- **After the run:** importing the results into ProPresenter, a visual check, and the Mac mini check.
+- **After the run:** importing the results into ProPresenter, a visual check, the Mac mini check, and the choice of Synodal edition. Each is a `needs-user` ticket on the [board](../tickets/README.md).
+
+Phase 0 is closed ([results](../tickets/E01-spikes/README.md#gate-result)). S2 closed on its fallback, and S5 on a decision: the bundled Synodal is eBible's edition, which differs from the one ProPresenter shows.
