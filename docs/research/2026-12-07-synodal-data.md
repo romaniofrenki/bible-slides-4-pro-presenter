@@ -5,6 +5,9 @@ kind: evidence
 
 # The public-domain Synodal data (spike S5)
 
+> [!NOTE] Correction 2026-12-07
+> The artifact list below missed 25 Latin letters typed for Cyrillic look-alikes (`лицoм` with a Latin `o`, a lone Latin `c` and `B`, `Eто` for `Это`, and others). They are listed in [translations](../system/translations.md#the-cleaner-src-8), and the cleaner fixes them as single-place slips.
+
 eBible.org's `russyn` converted to verse data and compared verse by verse with a copy of ProPresenter's installed `rst-ru.rvbible` (RST). The KJV (`eng-kjv2006`) went through the same converter. Background: [bible sources](2026-12-07-bible-sources.md); the rule being tested is SRC-8 in the [scope](../product/scope.md), as applied in [references and verses](../designs/references-and-verses.md#verse-text-src-1-to-src-8).
 
 Spike scripts: [usfm_to_json.py](../../spikes/bible-data/usfm_to_json.py) (USFM folder → one JSON file), [check_words.py](../../spikes/bible-data/check_words.py) (every source word survives the conversion) and [compare_rst.py](../../spikes/bible-data/compare_rst.py) (counts, numbering, difference classes, the gate). RST text is never quoted here; its differences are described by character. Quoted verse text comes from `russyn` (public domain).

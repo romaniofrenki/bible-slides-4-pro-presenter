@@ -41,6 +41,10 @@ let package = Package(
         ),
         // Helpers for tests: finding gitignored local data without writing paths into the repo.
         .target(name: "TestSupport"),
+        // Builds a translation's data file from its source files. A tool: not part of the app.
+        .target(name: "TranslationTools", dependencies: ["SlidesCore"]),
+        // `swift run build-translation <recipe.json> <usfm-folder> <output.json>`
+        .executableTarget(name: "build-translation", dependencies: ["TranslationTools"]),
         .testTarget(
             name: "ProPresenterSchemaTests",
             dependencies: [
@@ -61,5 +65,6 @@ let package = Package(
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
+        .testTarget(name: "TranslationToolsTests", dependencies: ["TranslationTools", "SlidesCore", "TestSupport"]),
     ]
 )
