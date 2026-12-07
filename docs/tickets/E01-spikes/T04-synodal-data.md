@@ -1,5 +1,6 @@
 ---
-status: in-review
+status: done
+pr: 7
 ---
 
 # E01-T04: S5, the public-domain Synodal data
