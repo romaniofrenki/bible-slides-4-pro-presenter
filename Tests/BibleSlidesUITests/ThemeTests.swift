@@ -13,13 +13,19 @@ struct ThemeTests {
         harness = try Harness()
     }
 
+    /// Each read copies the file into a folder of its own under `<cache>/theme/`, reads the copy
+    /// and removes the folder: nothing is left, and the original's folder is unchanged.
     @Test func theThemeIsReadFromACopyInTheCacheFolder() async throws {
         let before = try listing(of: harness.themeFile.deletingLastPathComponent())
         let model = await harness.model()
         await model.read("Ин 3:16")
         #expect(model.theme != nil)
-        let copy = harness.cacheFolder.appendingPathComponent("theme/Theme")
-        #expect(try Data(contentsOf: copy) == Data(contentsOf: harness.themeFile))
+        let copies = harness.themeCopies
+        #expect(copies.count == 1)
+        #expect(copies.first?.folder.deletingLastPathComponent().standardizedFileURL
+            == harness.cacheFolder.appendingPathComponent("theme").standardizedFileURL)
+        #expect(try copies.first?.data == Data(contentsOf: harness.themeFile))
+        #expect(try leftCopies() == [])
         #expect(try listing(of: harness.themeFile.deletingLastPathComponent()) == before)
     }
 
@@ -100,13 +106,14 @@ struct ThemeTests {
         #expect(model.output == nil)
     }
 
-    @Test func aChosenThemeReplacesTheOlderCopyAndIsRemembered() async throws {
+    @Test func aChosenThemeIsReadThroughItsOwnCopyAndIsRemembered() async throws {
         let other = try harness.writeTheme(as: "Other/Other theme") { _ in }
         let model = await harness.model()
         model.chooseThemeFile(other)
         await model.settled()
-        let copies = try FileManager.default.contentsOfDirectory(atPath: harness.cacheFolder.appendingPathComponent("theme").path)
-        #expect(copies == ["Other theme"])
+        #expect(harness.themeCopies.map { $0.data != nil } == [true, true])
+        #expect(Set(harness.themeCopies.map(\.folder)).count == 2, "each read has its own folder")
+        #expect(try leftCopies() == [])
 
         let next = await harness.model()
         #expect(next.themeFile == other)
@@ -118,6 +125,13 @@ struct ThemeTests {
         await model.read("Ин 3:16")
         model.chooseThemeFile(harness.themeFile)
         #expect(!model.canUndo)
+    }
+
+    /// What is left under `<cache>/theme/`.
+    private func leftCopies() throws -> [String] {
+        let folder = harness.cacheFolder.appendingPathComponent("theme")
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(atPath: folder.path)
     }
 
     /// Each file's name and modification date in a folder.

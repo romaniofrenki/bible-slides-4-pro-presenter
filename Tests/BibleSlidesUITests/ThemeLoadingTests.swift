@@ -70,12 +70,30 @@ struct ThemeLoadingTests {
         #expect(model.problem == nil)
     }
 
+    /// Two reads of good files overlap: the older one, held until the newer has ended, has a
+    /// copy folder of its own, so whichever order they end in, the newest read's result stands.
+    @Test func overlappingReadsEachHaveTheirOwnCopy() async throws {
+        let reader = GateThemeReader(blockingOn: "Basic theme")
+        let model = AppModel(harness.dependencies(readTheme: reader))
+        let other = try harness.writeTheme(as: "Other/Theme") { _ in }
+        model.chooseThemeFile(other)
+        await waitUntil { !model.isReadingTheme }
+        reader.open()
+        await model.settled()
+        #expect(model.themeFile == other)
+        #expect(model.theme != nil)
+        #expect(model.themeProblem == nil)
+        let folders = harness.themeCopies.map(\.folder)
+        #expect(folders.count == 2 && Set(folders).count == 2)
+        #expect(harness.themeCopies.allSatisfy { $0.data != nil }, "neither read lost its copy to the other")
+    }
+
     @Test func aReadThatIsNotAllowedSaysChooseThemeFileAllowsIt() async {
         var dependencies = harness.dependencies()
         dependencies.readTheme = { _, _ throws(ProThemeFileError) in throw .notAllowed }
         let model = AppModel(dependencies)
         await model.settled()
         #expect(model.themeProblem?.sentence
-            == "This app isn't allowed to read the theme file \"Theme\" or its folder; choosing the file with Choose Theme File… allows it")
+            == "Not allowed to read the theme file \"Theme\". Choose it with Choose Theme File… to allow it.")
     }
 }

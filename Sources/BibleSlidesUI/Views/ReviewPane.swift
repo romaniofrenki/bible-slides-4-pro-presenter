@@ -4,6 +4,8 @@ import SwiftUI
 /// add field and the builder are E06-T03.
 struct ReviewPane: View {
     @Environment(AppModel.self) private var model
+    /// After `Read the List` the list has the focus: the arrows move through it at once.
+    @FocusState private var listHasFocus: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -15,9 +17,14 @@ struct ReviewPane: View {
                     .padding(20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(model.reviewRows, selection: $model.selection) { row in
-                    ReviewRowView(row: row)
+                List(selection: $model.selection) {
+                    ForEach(Array(model.reviewRows.enumerated()), id: \.element.id) { index, row in
+                        ReviewRowView(row: row)
+                            .screenRegion("review.row.\(index + 1)")
+                    }
                 }
+                .focused($listHasFocus)
+                .onAppear { listHasFocus = true }
                 .accessibilityLabel("The list")
             }
             Divider()
@@ -67,14 +74,13 @@ private struct StatusMark: View {
         case .read:
             Image(systemName: "checkmark.circle")
                 .foregroundStyle(.secondary)
+                .frame(width: WarningMark.width)
                 .accessibilityLabel("Read")
         case .needsAttention:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-                .accessibilityLabel("Needs attention")
+            WarningMark()
         case .notPlanned:
-            Image(systemName: "checkmark.circle")
-                .hidden()
+            Color.clear
+                .frame(width: WarningMark.width, height: 1)
         }
     }
 }

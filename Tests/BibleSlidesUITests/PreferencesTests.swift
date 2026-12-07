@@ -61,7 +61,7 @@ struct PreferencesTests {
         model.fix(model.entries[0].id, text: "Притчи 9:3")
         model.setMode(.onePerVerse)
         await model.settled()
-        let stored = try #require(harness.preferences.persistentDomain(forName: harness.suiteName))
+        let stored = harness.preferences.values
         #expect(!stored.isEmpty)
         let written = String(describing: stored)
         for text in ["Притчи", "Ин 4", "9:1", "9:3"] {

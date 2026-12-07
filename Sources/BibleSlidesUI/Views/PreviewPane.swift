@@ -8,16 +8,9 @@ struct PreviewPane: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let problem = model.problem {
-                if let themeProblem = model.themeProblem {
-                    ProblemBar(sentence: problem, file: themeProblem.shownPath) { model.chooseThemeFile($0) }
-                        .padding(12)
-                        .screenRegion("problem")
-                } else {
-                    ProblemBar(sentence: problem)
-                        .padding(12)
-                        .screenRegion("problem")
-                }
+            if let notice = model.problemNotice {
+                ProblemBar(notice: notice, edgeToEdge: true) { model.chooseThemeFile($0) }
+                    .screenRegion("problem")
             }
             if let empty = model.previewEmptyText {
                 Text(empty)
@@ -29,6 +22,7 @@ struct PreviewPane: View {
                     LazyVStack(alignment: .leading, spacing: 24) {
                         ForEach(model.previewGroups) { group in
                             GroupSection(group: group)
+                                .screenRegion("preview.group.\(group.id + 1)")
                         }
                     }
                     .padding(20)

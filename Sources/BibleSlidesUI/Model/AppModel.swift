@@ -13,7 +13,7 @@ import SlidesCore
 public final class AppModel {
     /// What the model needs from outside; `live()` for the app, made-up ones in tests. Read once,
     /// on the main actor, by `init`; only `loadTranslation` and `measurer` are used off it, and
-    /// both are `Sendable` (`UserDefaults` isn't, so the whole isn't).
+    /// both are `Sendable` (the settings store isn't, so the whole isn't).
     public struct Dependencies {
         /// The translations that can be chosen; the first is language 1 by default.
         public var translationIDs: [String]
@@ -25,7 +25,7 @@ public final class AppModel {
         /// The app's own cache folder: the theme's copy goes in it.
         public var cacheFolder: URL
         /// Where the settings are remembered.
-        public var preferences: UserDefaults
+        public var preferences: any SettingsStore
         /// The export folder when none was chosen.
         public var exportFolder: URL
         /// Reads a theme file through a copy in the given folder; called off the main actor, and
@@ -34,7 +34,7 @@ public final class AppModel {
             = ProThemeFile.readCopy
 
         public init(translationIDs: [String], loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
-                    measurer: any Measurer, themeFile: URL, cacheFolder: URL, preferences: UserDefaults,
+                    measurer: any Measurer, themeFile: URL, cacheFolder: URL, preferences: any SettingsStore,
                     exportFolder: URL) {
             self.translationIDs = translationIDs
             self.loadTranslation = loadTranslation
@@ -58,7 +58,7 @@ public final class AppModel {
                 measurer: TextKitMeasurer(),
                 themeFile: home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme"),
                 cacheFolder: caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true),
-                preferences: .standard,
+                preferences: UserDefaults.standard,
                 exportFolder: home.appendingPathComponent("Documents/BibleSlides", isDirectory: true))
         }
     }
@@ -90,6 +90,15 @@ public final class AppModel {
     public var selection: ListEntry.ID?
     /// Not undone.
     public var inspectorIsOpen = false
+    /// `New List` was asked for while the workspace has entries: the window asks before it
+    /// clears them (`confirmNewList`, `cancelNewList`).
+    public private(set) var pendingNewList = false
+    /// The window's undo manager, from the view's environment: each step of the model is
+    /// registered with it, so the standard Undo and Redo reach the model wherever no text field
+    /// has the focus. Nil in tests that don't need it.
+    @ObservationIgnored public var undoManager: UndoManager? {
+        didSet { if oldValue !== undoManager { oldValue?.removeAllActions(withTarget: self) } }
+    }
 
     /// The theme read from the copy of `themeFile`, or why it can't be; nil while it is read.
     private var themeRead: Result<ProThemeFile, ThemeProblem>?
@@ -165,6 +174,26 @@ public final class AppModel {
         var next = workspace
         next.job.entries = Job(name: next.job.name, list: pasteText).entries
         startAfresh(on: .workspace, with: next)
+    }
+
+    /// `New List` (⌘N): straight away on Paste or with no entries; otherwise the window asks first.
+    public func requestNewList() {
+        if screen == .workspace && !workspace.job.entries.isEmpty {
+            pendingNewList = true
+        } else {
+            newList()
+        }
+    }
+
+    /// The operator answered `New List`: the list is cleared.
+    public func confirmNewList() {
+        pendingNewList = false
+        newList()
+    }
+
+    /// The operator answered `Cancel`: the list stays.
+    public func cancelNewList() {
+        pendingNewList = false
     }
 
     /// Back to an empty Paste screen; undo starts afresh.
@@ -247,12 +276,15 @@ public final class AppModel {
         guard let previous = undoStack.popLast() else { return }
         redoStack.append(workspace)
         show(previous)
+        // Called by the undo manager while it undoes: this registers the redo.
+        register { $0.redo() }
     }
 
     public func redo() {
         guard let next = redoStack.popLast() else { return }
         undoStack.append(workspace)
         show(next)
+        register { $0.undo() }
     }
 
     /// Returns once no theme read and no plan is running, whichever change it is of. For tests
@@ -273,6 +305,14 @@ public final class AppModel {
         undoStack.append(workspace)
         redoStack.removeAll()
         show(next)
+        register { $0.undo() }
+    }
+
+    /// Registers the way back from the step just taken with the window's undo manager.
+    private func register(_ back: @escaping @MainActor (AppModel) -> Void) {
+        undoManager?.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated { back(model) }
+        }
     }
 
     private func startAfresh(on screen: Screen, with next: Workspace) {
@@ -280,6 +320,8 @@ public final class AppModel {
         selection = nil
         undoStack.removeAll()
         redoStack.removeAll()
+        // A new list starts afresh, the Paste screen's typing included.
+        undoManager?.removeAllActions()
         show(next)
     }
 
@@ -295,7 +337,8 @@ public final class AppModel {
         themeGeneration += 1
         let number = themeGeneration
         let readTheme = readTheme
-        let copyFolder = cacheFolder.appendingPathComponent("theme", isDirectory: true)
+        // A folder of its own: reads may overlap, and none may touch another's copy.
+        let copyFolder = cacheFolder.appendingPathComponent("theme/\(UUID().uuidString)", isDirectory: true)
         themeFile = file
         themeRead = nil
         // What was planned over the theme in use goes with it.
@@ -303,6 +346,8 @@ public final class AppModel {
         problem = nil
         themeReads[number] = Task {
             let read = await Task.detached { () -> Result<ProThemeFile, ThemeProblem> in
+                // The theme read is kept in memory; the copy is not needed afterwards.
+                defer { try? FileManager.default.removeItem(at: copyFolder) }
                 do throws(ProThemeFileError) {
                     return .success(try readTheme(file, copyFolder))
                 } catch {

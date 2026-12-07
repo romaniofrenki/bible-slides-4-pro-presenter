@@ -16,7 +16,7 @@ public struct ThemeProblem: Error, Equatable, Sendable {
     /// and the sentence says so.
     init(file: URL, error: ProThemeFileError) {
         var sentence = error.sentence(themeFile: file.lastPathComponent).capitalizedSentence
-        if error == .notAllowed { sentence += "; choosing the file with Choose Theme File… allows it" }
+        if error == .notAllowed { sentence += ". Choose it with Choose Theme File… to allow it." }
         self.init(file: file, sentence: sentence)
     }
 }

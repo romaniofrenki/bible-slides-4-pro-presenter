@@ -22,6 +22,21 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
     public var needsAttention: Bool { status == .needsAttention }
 }
 
+/// Why nothing can be planned, across the top of a pane.
+public struct ProblemNotice: Equatable, Sendable {
+    public var sentence: String
+    /// `Looked for ~/…`: the theme file looked for, when the theme file is the problem.
+    public var detail: String?
+    /// `Choose Theme File…` is offered: another theme file would help.
+    public var offersThemeChoice: Bool
+
+    public init(sentence: String, detail: String?, offersThemeChoice: Bool) {
+        self.sentence = sentence
+        self.detail = detail
+        self.offersThemeChoice = offersThemeChoice
+    }
+}
+
 /// One group of the Preview pane.
 public struct PreviewGroup: Identifiable, Equatable, Sendable {
     /// Its place in the deck: two groups may come from the same text, never from the same place.
@@ -50,13 +65,17 @@ extension AppModel {
         isReadingTheme ? "Reading the theme file \"\(themeFile.lastPathComponent)\"…" : nil
     }
 
-    /// Where ⌘Z goes: on Paste, to the text being typed (the model has no steps there yet); in
-    /// the workspace, to the model's own steps.
-    public var undoesTextEditing: Bool { screen == .paste }
+    /// Why nothing can be planned, as the bar across a pane shows it; nil when nothing stops it.
+    public var problemNotice: ProblemNotice? {
+        guard let problem else { return nil }
+        return ProblemNotice(sentence: problem, detail: themeProblem.map { "Looked for \($0.shownPath)" },
+                             offersThemeChoice: themeProblem != nil)
+    }
 
-    /// The Undo menu item is on: always on Paste (the text decides), else when the model has a step.
-    public var undoIsOn: Bool { undoesTextEditing || canUndo }
-    public var redoIsOn: Bool { undoesTextEditing || canRedo }
+    /// The View menu's item for the inspector.
+    public var inspectorMenuTitle: String {
+        inspectorIsOpen ? "Hide Inspector" : "Show Inspector"
+    }
 
     public var reviewRows: [ReviewRow] {
         var slides: [ListEntry.ID: Int] = [:]
@@ -105,9 +124,12 @@ extension AppModel {
     /// The Preview pane's one sentence when it has no slides to show.
     public var previewEmptyText: String? {
         if let reading = themeReadingText { return reading }
+        if themeProblem != nil { return "No slides until the theme file can be read." }
+        if problem != nil { return "No slides until the problem above is solved." }
         guard let output else { return "Nothing planned yet." }
         if !output.deck.groups.isEmpty { return nil }
-        return workspace.job.entries.isEmpty ? "No slides yet: the list is empty." : "No entry of the list gives slides."
+        return workspace.job.entries.isEmpty ? "No slides yet: the list is empty."
+            : "None of the entries gives slides. Fix or remove the marked ones."
     }
 
     // MARK: - Words

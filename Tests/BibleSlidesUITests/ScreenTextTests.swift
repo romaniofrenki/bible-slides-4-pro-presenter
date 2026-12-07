@@ -32,19 +32,32 @@ struct ScreenTextTests {
         #expect(!model.canReadList)
     }
 
-    @Test func undoGoesToTheTextOnPasteAndToTheModelInTheWorkspace() async {
+    /// The bar for a theme that can't be read: its sentence, the file it looked for, and the
+    /// offer of another file.
+    @Test func aThemeProblemsNoticeNamesTheFileAndOffersAnother() async {
+        let missing = harness.folder.appendingPathComponent("Nowhere/Theme")
+        let model = await harness.model(themeFile: missing)
+        #expect(model.problemNotice == ProblemNotice(sentence: "Can't read the theme file \"Theme\"",
+                                                     detail: "Looked for " + (missing.path as NSString).abbreviatingWithTildeInPath,
+                                                     offersThemeChoice: true))
+    }
+
+    /// A problem that isn't the theme file's (a translation that can't be loaded): the sentence alone.
+    @Test func anotherProblemsNoticeIsItsSentenceAlone() async {
         let model = await harness.model()
-        #expect(model.undoesTextEditing)
-        #expect(model.undoIsOn && model.redoIsOn, "the text decides on Paste")
-        await model.read("Ин 3:16")
-        #expect(!model.undoesTextEditing)
-        #expect(!model.undoIsOn && !model.redoIsOn)
-        model.remove(model.entries[0].id)
-        #expect(model.undoIsOn && !model.redoIsOn)
-        model.undo()
-        #expect(!model.undoIsOn && model.redoIsOn)
-        model.newList()
-        #expect(model.undoesTextEditing)
+        #expect(model.problemNotice == nil)
+        model.setTranslations(["broken"], typedIn: nil)
+        await model.settled()
+        #expect(model.problemNotice?.sentence == model.problem)
+        #expect(model.problemNotice?.detail == nil)
+        #expect(model.problemNotice?.offersThemeChoice == false)
+    }
+
+    @Test func theInspectorsMenuItemSaysWhatItWillDo() async {
+        let model = await harness.model()
+        #expect(model.inspectorMenuTitle == "Show Inspector")
+        model.inspectorIsOpen = true
+        #expect(model.inspectorMenuTitle == "Hide Inspector")
     }
 
     @Test func aThemeProblemShowsItsFileWithTheHomeFolderShort() throws {
@@ -116,12 +129,17 @@ struct ScreenTextTests {
         let model = await harness.model()
         #expect(model.previewEmptyText == "No slides yet: the list is empty.")
         await model.read("Нечто 1:1")
-        #expect(model.previewEmptyText == "No entry of the list gives slides.")
+        #expect(model.previewEmptyText == "None of the entries gives slides. Fix or remove the marked ones.")
         await model.read("Ин 3:16")
         #expect(model.previewEmptyText == nil)
 
         model.chooseThemeFile(harness.folder.appendingPathComponent("missing/Theme"))
         await model.settled()
-        #expect(model.previewEmptyText == "Nothing planned yet.")
+        #expect(model.previewEmptyText == "No slides until the theme file can be read.")
+
+        model.chooseThemeFile(harness.themeFile)
+        model.setTranslations(["broken"], typedIn: nil)
+        await model.settled()
+        #expect(model.previewEmptyText == "No slides until the problem above is solved.")
     }
 }

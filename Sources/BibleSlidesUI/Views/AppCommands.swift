@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// The menus: every action of the window with its shortcut. Those whose ticket isn't built yet
@@ -9,7 +8,8 @@ struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             // The one window starts over; never a second window.
-            Button("New List") { model.newList() }
+            // Asks first when the workspace has entries.
+            Button("New List") { model.requestNewList() }
                 .keyboardShortcut("n")
         }
         CommandGroup(replacing: .saveItem) {
@@ -18,14 +18,8 @@ struct AppCommands: Commands {
                 .keyboardShortcut("e")
                 .disabled(true)
         }
-        CommandGroup(replacing: .undoRedo) {
-            Button("Undo") { undo(redo: false) }
-                .keyboardShortcut("z")
-                .disabled(!model.undoIsOn)
-            Button("Redo") { undo(redo: true) }
-                .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!model.redoIsOn)
-        }
+        // Edit ▸ Undo and Redo are the system's: a focused text field undoes its typing, and
+        // otherwise the window's undo manager undoes the model's steps (`AppModel.undoManager`).
         CommandMenu("List") {
             Button("Read the List") { model.readList() }
                 .keyboardShortcut(.return)
@@ -40,20 +34,9 @@ struct AppCommands: Commands {
                 .disabled(true)
         }
         CommandGroup(before: .toolbar) {
-            Button("Show or Hide Inspector") { model.inspectorIsOpen.toggle() }
+            Button(model.inspectorMenuTitle) { model.inspectorIsOpen.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
             Divider()
-        }
-    }
-
-    /// On Paste, the text being typed has its own steps; in the workspace, the model's.
-    private func undo(redo: Bool) {
-        if model.undoesTextEditing {
-            NSApp.sendAction(redo ? Selector(("redo:")) : Selector(("undo:")), to: nil, from: nil)
-        } else if redo {
-            model.redo()
-        } else {
-            model.undo()
         }
     }
 }

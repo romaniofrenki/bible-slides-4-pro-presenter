@@ -39,6 +39,9 @@ public struct BibleSlidesApp: App {
                 .environment(\.screenRegions, walk?.regions)
                 .task { await walk?.run() }
         }
+        // The window keeps its name (the Window menu, Mission Control), but the toolbar doesn't
+        // show it: the toolbar holds the actions only.
+        .windowToolbarStyle(.unified(showsTitle: false))
         .defaultSize(ScreenshotWalk.windowSize)
         .windowResizability(.contentMinSize)
         .commands { AppCommands(model: model) }

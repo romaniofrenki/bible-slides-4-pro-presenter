@@ -26,7 +26,7 @@ public final class ScreenshotWalk {
         var dependencies = AppModel.Dependencies.live()
         dependencies.cacheFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlides-screenshots-" + UUID().uuidString, isDirectory: true)
-        dependencies.preferences = MemoryDefaults()
+        dependencies.preferences = MemorySettings()
         if let theme { dependencies.themeFile = theme }
         return dependencies
     }
@@ -48,17 +48,14 @@ public final class ScreenshotWalk {
             try await shoot("02-paste-text", window)
             model.readList()
             model.selection = model.workspace.job.entries.first?.id
-            try await shoot("03-workspace", window)
-            NSApp.appearance = NSAppearance(named: .darkAqua)
-            try await shoot("03-workspace-dark", window)
-            NSApp.appearance = NSAppearance(named: .aqua)
+            try await shootLightAndDark("03-workspace", window)
             model.inspectorIsOpen = true
             try await shoot("04-workspace-inspector", window)
             model.inspectorIsOpen = false
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
-            try await shoot("05-nothing-planned", window)
+            try await shootLightAndDark("05-nothing-planned", window)
             model.newList()
-            try await shoot("06-paste-no-theme", window)
+            try await shootLightAndDark("06-paste-no-theme", window)
             finish(status: 0)
         } catch {
             FileHandle.standardError.write(Data("error: the screenshots stopped: \(error)\n".utf8))
@@ -87,6 +84,14 @@ public final class ScreenshotWalk {
         window.setFrameAutosaveName("")
         NSApp.appearance = NSAppearance(named: .aqua)
         window.setFrame(CGRect(origin: window.frame.origin, size: Self.windowSize), display: true)
+    }
+
+    /// `<name>` in light mode, then `<name>-dark`.
+    private func shootLightAndDark(_ name: String, _ window: NSWindow) async throws {
+        try await shoot(name, window)
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        try await shoot(name + "-dark", window)
+        NSApp.appearance = NSAppearance(named: .aqua)
     }
 
     /// Waits for the newest plan and for SwiftUI to lay the change out, then writes the picture and
@@ -158,18 +163,4 @@ public final class ScreenshotWalk {
         var scale: Double
         var regions: [String: [Double]]
     }
-}
-
-/// A preferences store that keeps what it is given in memory only, for the screenshot walk: the
-/// app's code that remembers settings runs as usual, and nothing reaches the user's preferences.
-private final class MemoryDefaults: UserDefaults {
-    private var values: [String: Any] = [:]
-
-    override func object(forKey defaultName: String) -> Any? { values[defaultName] }
-    override func set(_ value: Any?, forKey defaultName: String) { values[defaultName] = value }
-    override func set(_ value: Bool, forKey defaultName: String) { values[defaultName] = value }
-    override func set(_ value: Int, forKey defaultName: String) { values[defaultName] = value }
-    override func set(_ value: Double, forKey defaultName: String) { values[defaultName] = value }
-    override func set(_ value: URL?, forKey defaultName: String) { values[defaultName] = value }
-    override func removeObject(forKey defaultName: String) { values[defaultName] = nil }
 }

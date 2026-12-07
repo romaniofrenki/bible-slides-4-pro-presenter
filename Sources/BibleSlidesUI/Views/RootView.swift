@@ -3,6 +3,7 @@ import SwiftUI
 /// The window's content: Paste or the workspace, the toolbar over both, and the inspector.
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         @Bindable var model = model
@@ -19,38 +20,51 @@ struct RootView: View {
                 .inspectorColumnWidth(min: 280, ideal: 300, max: 400)
         }
         // Over the inspector too, so the trailing items sit at the window's trailing edge.
-        // Every toolbar button shows its name, not only an icon with a tooltip.
         .toolbar { WindowToolbar() }
-        .labelStyle(.titleAndIcon)
+        .confirmationDialog("Start a new list?",
+                            isPresented: Binding(get: { model.pendingNewList }, set: { if !$0 { model.cancelNewList() } })) {
+            Button("New List", role: .destructive) { model.confirmNewList() }
+            Button("Cancel", role: .cancel) { model.cancelNewList() }
+        } message: {
+            Text("The current list will be cleared.")
+        }
+        // The model's steps go to the window's undo manager, so the system's Undo reaches them.
+        .onAppear { model.undoManager = undoManager }
+        .onChange(of: undoManager) { model.undoManager = undoManager }
         // The window's smallest size, the inspector open or not, is 1000 × 700; the content's
         // height is that less the toolbar's 52.
         .frame(minWidth: 1000, minHeight: 648)
     }
 }
 
-/// `New List`, `Add`; the attention count and `Next Issue` when an entry needs attention;
-/// `Inspector` and `Export…` on the right. The menus hold the same actions with their shortcuts.
+/// `New List`, `Add` at the leading edge; the attention count and `Next Issue` in the middle when
+/// an entry needs attention; `Inspector` and `Export…` at the trailing edge. The menus hold the
+/// same actions with their shortcuts. Every button shows its name, not only an icon.
 private struct WindowToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
-            Button("New List", systemImage: "square.and.pencil") { model.newList() }
+            Button("New List", systemImage: "square.and.pencil") { model.requestNewList() }
+                .labelStyle(.titleAndIcon)
                 .help("Start a new list (⌘N)")
             // E06-T03: the add field and the builder.
             Button("Add", systemImage: "plus") {}
+                .labelStyle(.titleAndIcon)
                 .help("Add a reference (⌘L)")
                 .disabled(true)
         }
         ToolbarItem(placement: .principal) {
             if let attention = model.attentionText {
-                HStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    WarningMark()
                     Text(attention)
-                        .foregroundStyle(.secondary)
                     // E06-T03: walking through the entries that need attention.
                     Button("Next Issue", systemImage: "arrow.down.circle") {}
+                        .labelStyle(.titleAndIcon)
                         .help("Go to the next entry that needs attention (⌘')")
                         .disabled(true)
+                        .padding(.leading, 4)
                 }
                 .fixedSize()
             }
@@ -62,9 +76,11 @@ private struct WindowToolbar: ToolbarContent {
         }
         ToolbarItemGroup(placement: .automatic) {
             Button("Inspector", systemImage: "sidebar.trailing") { model.inspectorIsOpen.toggle() }
+                .labelStyle(.titleAndIcon)
                 .help("Show or hide the list's settings (⌥⌘I)")
             // E06-T06: the Export sheet.
             Button("Export…", systemImage: "square.and.arrow.up") {}
+                .labelStyle(.titleAndIcon)
                 .help("Export the presentation (⌘E)")
                 .disabled(true)
         }

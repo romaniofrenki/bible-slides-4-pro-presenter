@@ -104,24 +104,33 @@ final class GateThemeReader: @unchecked Sendable {
     }
 }
 
-/// A temporary folder and a preferences store of their own, both removed when the harness goes.
-/// Holds the fixture theme as `Basic theme/Theme`, and makes models over them.
+/// A temporary folder and a settings store in memory (the user's preferences are never
+/// touched), and models over them. Holds the fixture theme as `Basic theme/Theme`. Every theme
+/// read goes through it: it records each read's copy, and when the harness goes it waits for
+/// reads still running before it removes the folder, so none is left behind.
 final class Harness: @unchecked Sendable {
     let folder: URL
-    let suiteName = "BibleSlidesUITests." + UUID().uuidString
-    let preferences: UserDefaults
+    let preferences = MemorySettings()
+    /// The theme reads still running.
+    private let reads = DispatchGroup()
+    private let lock = NSLock()
+    private var copies: [(folder: URL, data: Data?)] = []
 
     init() throws {
         folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlidesUITests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        preferences = UserDefaults(suiteName: suiteName)!
         try write(BasicThemeFixture.data(), as: "Basic theme/Theme")
     }
 
     deinit {
-        preferences.removePersistentDomain(forName: suiteName)
+        reads.wait()
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Each theme read's copy folder, and the copy's bytes as the read left them, in order.
+    var themeCopies: [(folder: URL, data: Data?)] {
+        lock.withLock { copies }
     }
 
     var themeFile: URL { folder.appendingPathComponent("Basic theme/Theme") }
@@ -157,8 +166,15 @@ final class Harness: @unchecked Sendable {
             cacheFolder: cacheFolder,
             preferences: preferences,
             exportFolder: exportFolder)
-        if let readTheme {
-            dependencies.readTheme = { file, folder throws(ProThemeFileError) in try readTheme.read(file, into: folder) }
+        dependencies.readTheme = { [self] (file: URL, folder: URL) throws(ProThemeFileError) -> ProThemeFile in
+            reads.enter()
+            defer { reads.leave() }
+            defer {
+                let data = try? Data(contentsOf: folder.appendingPathComponent(file.lastPathComponent))
+                lock.withLock { copies.append((folder, data)) }
+            }
+            if let readTheme { return try readTheme.read(file, into: folder) }
+            return try ProThemeFile.readCopy(of: file, into: folder)
         }
         return dependencies
     }

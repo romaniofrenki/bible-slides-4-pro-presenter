@@ -1,26 +1,40 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Why nothing can be planned, across the top of a pane: the sentence, the file it looked for,
+/// Why nothing can be planned (`AppModel.problemNotice`): the sentence, the file it looked for,
 /// and `Choose Theme File…` when another theme file would help. Not a dialog: the rest of the
-/// window stays usable.
+/// window stays usable. Inset with rounded corners on Paste; edge to edge across the top of the
+/// preview, with a divider under it.
 struct ProblemBar: View {
-    let sentence: String
-    /// The theme file looked for, when the theme is the problem.
-    var file: String?
-    /// Given when another theme file can be chosen.
-    var chooseTheme: (@MainActor (URL) -> Void)?
+    let notice: ProblemNotice
+    var edgeToEdge = false
+    let chooseTheme: @MainActor (URL) -> Void
     @State private var choosing = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .symbolRenderingMode(.multicolor)
-                .accessibilityHidden(true)
+        if edgeToEdge {
+            VStack(spacing: 0) {
+                content
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .background(Color.yellow.opacity(0.14))
+                Divider()
+            }
+        } else {
+            content
+                .padding(12)
+                .background(Color.yellow.opacity(0.14), in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.yellow.opacity(0.55)))
+        }
+    }
+
+    private var content: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            WarningMark(label: "Problem")
             VStack(alignment: .leading, spacing: 4) {
-                Text(sentence)
-                if let file {
-                    Text("Looked for \(file)")
+                Text(notice.sentence)
+                if let detail = notice.detail {
+                    Text(detail)
                         .font(.callout)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -29,17 +43,14 @@ struct ProblemBar: View {
                 }
             }
             Spacer(minLength: 12)
-            if let chooseTheme {
+            if notice.offersThemeChoice {
                 Button("Choose Theme File…") { choosing = true }
                     .fileImporter(isPresented: $choosing, allowedContentTypes: [.item]) { result in
                         if case .success(let file) = result { chooseTheme(file) }
                     }
             }
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.yellow.opacity(0.14), in: .rect(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.yellow.opacity(0.55)))
         .accessibilityElement(children: .contain)
     }
 }

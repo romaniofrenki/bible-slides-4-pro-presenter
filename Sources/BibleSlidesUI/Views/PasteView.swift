@@ -9,8 +9,8 @@ struct PasteView: View {
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 12) {
-            if let problem = model.themeProblem {
-                ProblemBar(sentence: problem.sentence, file: problem.shownPath) { model.chooseThemeFile($0) }
+            if let notice = model.problemNotice {
+                ProblemBar(notice: notice) { model.chooseThemeFile($0) }
                     .screenRegion("problem")
             }
             Text("Paste the list of references")

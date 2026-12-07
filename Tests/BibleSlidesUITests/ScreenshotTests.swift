@@ -9,15 +9,25 @@ import Testing
 @Suite("screenshots")
 struct ScreenshotTests {
     /// Each picture the walk writes, and the regions it must name, each holding drawn content.
-    static let pictures: [String: [String]] = [
-        "01-paste-empty": ["toolbar", "paste"],
-        "02-paste-text": ["toolbar", "paste"],
-        "03-workspace": ["toolbar", "review", "preview"],
-        "03-workspace-dark": ["toolbar", "review", "preview"],
-        "04-workspace-inspector": ["toolbar", "review", "preview", "inspector"],
-        "05-nothing-planned": ["toolbar", "review", "preview", "problem"],
-        "06-paste-no-theme": ["toolbar", "paste", "problem"],
-    ]
+    /// The workspace's pictures name each row of the sample list (four entries) and each group
+    /// it gives (two: the passage and the psalm), so a list or a preview that drew nothing fails.
+    static let pictures: [String: [String]] = {
+        let rows = (1...4).map { "review.row.\($0)" }
+        let groups = (1...2).map { "preview.group.\($0)" }
+        let workspace = ["toolbar", "review", "preview"] + rows + groups
+        let nothingPlanned = ["toolbar", "review", "preview", "problem"] + rows
+        return [
+            "01-paste-empty": ["toolbar", "paste"],
+            "02-paste-text": ["toolbar", "paste"],
+            "03-workspace": workspace,
+            "03-workspace-dark": workspace,
+            "04-workspace-inspector": workspace + ["inspector"],
+            "05-nothing-planned": nothingPlanned,
+            "05-nothing-planned-dark": nothingPlanned,
+            "06-paste-no-theme": ["toolbar", "paste", "problem"],
+            "06-paste-no-theme-dark": ["toolbar", "paste", "problem"],
+        ]
+    }()
 
     @Test(.timeLimit(.minutes(2)))
     func theAppWritesAPictureOfEachScreenAndQuits() throws {

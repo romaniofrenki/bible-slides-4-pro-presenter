@@ -6,7 +6,7 @@ import SlidesCore
 /// the list. A value that is missing, of the wrong type or unknown (an older or broken store)
 /// gives its default instead of failing.
 struct Preferences {
-    let store: UserDefaults
+    let store: any SettingsStore
 
     /// The keys in the store.
     enum Key {
