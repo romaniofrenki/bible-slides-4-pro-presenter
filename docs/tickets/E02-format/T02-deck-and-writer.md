@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E02-T01, E01-T03]
+pr: 12
 ---
 
 # E02-T02: The deck model and the `.pro` writer
