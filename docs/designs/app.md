@@ -36,8 +36,9 @@ Sources/
     Bible/              Book, BookNames, ReferenceParser, VerseSource (+ bundled), PassageBuilder, TextCleaner, Versification
     Theme/              Theme, Layout, Box, BoxStyle, Slot, SlotPreset, SlotMapping
     Typesetting/        BoxText, Styler, Measurer (protocol), TextKitMeasurer
-    Planning/           SlidePlanner, SplitMode, BreakOverride, PlannedSlide
-    Deck/               Deck, DeckGroup, DeckSlide, DeckComposer (plans → deck), Palette
+    Planning/           SlidePlanner, SlidePlanInput (mode, overrides, reference mode), Job
+    Deck/               Deck, DeckGroup, DeckSlide, DeckComposer (planned passages → deck), Palette
+    Safety/             OutputLocation (refuses ProPresenter's folders)
   ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), ProPresenterVersion
   TranslationTools/     USFMReader; the build-translation command writes the bundled data files (not part of the app)
   slides-cli/           wiring: list in → .pro out; prints the Deck for regression diffs
@@ -56,12 +57,11 @@ Everything else stays a concrete type until a second implementation exists. The 
 - **`VerseUnit`:** one verse row of a passage. Holds each translation's verses for the row (usually one; none or several where the numbering differs). Its ID is its first verse's location, and splitting decisions are keyed by it.
 - **`Passage`:** a reference fetched from one or two translations: its units, and the reference text of any run of them in each translation's names and numbers.
 - **`SlidePlanInput`:** the mode, `overrides: [unitID: BreakDecision]`, the reference mode and the verse-number switch.
-- **`PlannedSlide`:** the units on the slide (or part of one long verse), the text per box, the label, the fit result per box, and flags.
 - **`Deck`:** the presentation about to be written, made of `DeckGroup`s (each with a name, color, layout and slides). Each `DeckSlide` holds:
   - its label;
   - the text per box, as `BoxText` (one segment per verse on the slide). One styler turns it into the string that is written, and the string that is measured and previewed ([output](presentation-output.md#model-and-interfaces));
   - the fit result and the issues of each box, which the writer ignores (they join when the planner is built).
-- **`Job`:** the references, the translations, the mapping and the plans. It can be saved later.
+- **`Job`:** the list's entries, the translations, the slot mapping and the plan input; it gives the deck and what happened to each entry. It can be saved later.
 ### Screens (SwiftUI, Phase 2)
 
 1. **Paste:** a text area, the translation for language 1 and language 2, and the splitting mode.
@@ -69,11 +69,23 @@ Everything else stays a concrete type until a second implementation exists. The 
 3. **Preview (PRV-1, PRV-2):** the slides at their real proportions, grouped by reference, with a color picker per group. Overflowing and split verses are marked. Later: click between two verses to break or join them (PRV-3 → SPL-4).
 4. **Export:** save the `.pro` file, show it in Finder, or drag it straight into ProPresenter.
 
+### Command-line tool
+
+`slides-cli` is the first user of the whole path, and stays as the tool for regression runs and for checks on another Mac.
+
+| Command | What it does |
+|---|---|
+| `slides-cli make <list.txt> -o <file.pro>` | Reads the list, builds the deck and writes the presentation. Options: the theme file (default: the church's `Basic theme`), the translation, the splitting mode, the reference mode, verse numbers on or off, the presentation's name, and breaks for an entry (`--break 2:3,5` breaks entry 2 before verses 3 and 5). A line of the list may end with a color (`#RRGGBB`) for its group. It prints what happened to each entry and each slide's issues, and ends with an error code when an entry failed or the output path is refused |
+| `slides-cli make … --print-deck` | Prints the deck as text instead of writing it, for regression diffs |
+| `slides-cli fit-check <oracle files>` | Measures ProPresenter's own split points with the app's measurer and reports the mismatches: the check for the Mac mini ([E01-T05](../tickets/E01-spikes/T05-mac-mini-fit-check.md)) |
+
+The tool reads the theme from a copy it makes in a temporary folder, never from ProPresenter's folder itself.
+
 ### Safety (PL-2)
 
 - **Read-only toward ProPresenter.** The app never writes under `~/Documents/ProPresenter` or `~/Library/Application Support/RenewedVision`.
 - **Themes are copies.** A theme is read from a copy in the app's cache.
-- **Output folder.** Output goes to a folder you choose.
+- **Output folder.** Output goes to a folder you choose. `OutputLocation.check(_:)` refuses any path inside ProPresenter's folders, following links; the command-line tool and the app both ask it before writing.
 
 ### Build and packaging
 

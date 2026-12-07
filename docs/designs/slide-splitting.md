@@ -6,19 +6,33 @@ Covers: SPL-1, SPL-2, SPL-3, SPL-4, SPL-5, SPL-6, SPL-7.
 
 ## Design
 
+### Model and interfaces
+
+Two modules of `SlidesCore` do the work ([modules](app.md#modules)): the measurer says whether a text fits a box, and the planner decides which verses share a slide.
+
+| Interface | What it does |
+|---|---|
+| `Measurer.measure(_ text: BoxText, in box: Box)` (protocol) | The `Fit` of that text in that box: its height, its line count, whether it fits, and whether the fit is tight. Adapters: `TextKitMeasurer`, and a fake for tests that counts characters per line |
+| `SlidePlanner.plan(_ passage:, input:, boxes:, measurer:)` | The slides of one passage, as `DeckSlide`s: which units are on each slide, the text of every mapped box, the label, each box's `Fit`, and the slide's issues. A pure function |
+
+- **`boxes`** is the layout's box for each slot, from the resolved `SlotMapping`. The planner fills the verse slot and the reference slot of every language the passage has, so one language and two are the same code.
+- **`SlidePlanInput`:** the splitting mode, the break overrides keyed by verse unit ID, the reference mode, and whether verse numbers are shown.
+- **The planner's result is the deck's own slide type.** A `DeckSlide` carries what the writer needs (label, text per box) and what the preview and manual splitting need (unit IDs, the part of a split verse, a `Fit` per box, issues). There is no separate planned-slide type to translate from.
+- **Issues** are per slide and name the box: `overflow` (the text doesn't fit; ProPresenter would cut it off), `tight` (it fits only just), `noCounterpart` (a verse without a counterpart in the other language, SRC-9).
+
 ### Planner
 
-`plan(passage, input, mapping, measurer) -> [PlannedSlide]` is a pure function. Every time, it:
+`SlidePlanner.plan` works in four steps, every time:
 
-1. **Takes the default** break decision for each verse from the mode:
+1. **Takes the default** break decision for each verse unit from the mode:
    - `onePerVerse` (SPL-1);
    - `joinIfFits` (SPL-2);
    - `joinOneLiners` (SPL-3).
-2. **Applies `overrides`** on top. These are keyed by `VerseUnit.id`: `newSlide`, `joinPrevious` or `alone` (SPL-4).
-3. **Builds the slides** and measures every box on each one.
-4. **Flags problems.** A forced join that overflows is kept and flagged `overflow`; it never fails silently.
+2. **Applies `overrides`** on top. These are keyed by verse unit ID: `newSlide`, `joinPrevious` or `alone` (SPL-4).
+3. **Builds the slides** and measures every box on each one. A verse box gets one segment per verse, with its number when numbers are shown; a Psalm's title never gets a number. A reference box gets the passage's reference text for the slide's units or for the whole passage, by the reference mode. The label is the slide's reference text in language 1 (OUT-7).
+4. **Flags problems.** A forced join that overflows is kept and flagged `overflow`; it never fails silently. A single verse too long for an empty box is flagged the same way until SPL-5 splits it.
 
-So the manual mode is only another source of overrides. The command-line tool accepts `--break 3,5` from Phase 1, so the path is tested long before the screen for it exists (PRV-3).
+So the manual mode is only another source of overrides. The command-line tool accepts breaks from Phase 1, so the path is tested long before the screen for it exists (PRV-3).
 
 ### Join if it fits (SPL-2)
 
@@ -44,16 +58,17 @@ Only the first part shows the verse number; the parts are marked 1/2 and 2/2 and
 
 "Fits" means ProPresenter would show all of the text. The theme's boxes never shrink text (`Scaling: None`). So when the text is taller than the box, ProPresenter cuts off the overflow, hides it, and marks the box with a yellow warning rectangle. A slide fits when no box on it would overflow.
 
-`Measurer.fits(string, box) -> {height, lines, fits, tight}` is implemented with TextKit:
+`TextKitMeasurer` lays out the styler's drawn string ([output](presentation-output.md#model-and-interfaces)) with TextKit:
 
 - the container width is the box width minus its margins, minus a 2 pt safety margin, with `lineFragmentPadding = 0`;
-- the text is the styled attributed string, set in the layout's font, size and paragraph style;
+- the text is the box's `BoxText` as the styler draws it, in the box's font, size and paragraph style;
+- a box that shrinks its text to fit always fits;
 - verse numbers are measured at 0.58 × the font size with no baseline raise. Over ProPresenter's 19 split points (RU and EN, 90 pt), 0.55–0.60 matches all of them at the box width, and 0.53–0.58 with the 2 pt margin. 0.58 is the top edge of the second window: the most conservative value that still matches, since a higher value splits early (the safe side) and the unsafe edge is 0.05 below. Don't raise it as if it were mid-window; full-size numbers wrap one line early on 4, and the AppKit superscript as-is gets every one wrong ([round 1](../research/2026-12-07-import-and-fit-tests.md), [round 2](../research/2026-12-07-fit-oracle-round-2.md));
 - a box is `tight` when it fits at the margin but not with 4 pt less width. The slide is then flagged for the preview (PRV-2), so you check it in ProPresenter.
 
 The width margin moves errors toward splitting early: at exact box width, one point had less than 0.5 pt of headroom before the model would keep a word ProPresenter moved on.
 
-Results are cached by text and box. There is no height margin: the decisions are whole line counts (at 90 pt there are 31 pt of slack below and 76 pt above), so a margin in points couldn't fix a wrap error.
+The width margin and the tight margin are values of the measurer's model, so data from the Mac mini can change them without touching the planner. There is no height margin: the decisions are whole line counts (at 90 pt there are 31 pt of slack below and 76 pt above), so a margin in points couldn't fix a wrap error.
 
 ### Per-reference mode (SPL-7)
 
@@ -66,6 +81,9 @@ Each `Reference` can carry its own `SlidePlanInput`; if it has none, it uses the
 | Overrides keyed by verse, not by slide | They survive changes of mode, theme and translation |
 | Verse numbers measured at 0.58 × size, no raise; width margin 2 pt; no height margin; `tight` flag | 0 mismatches over 19 ProPresenter splits. 0.58 is the top, safe edge of the 0.53–0.58 window at −2 pt (0.55–0.60 at the box width). S2's fallback, since the gate is not met ([round 2](../research/2026-12-07-fit-oracle-round-2.md#recommendation-the-fallback)) |
 | A forced overflow is kept and flagged | You decide what to do; the app doesn't silently override your choice |
+| The planner returns deck slides, not a type of its own | A planned slide and a deck slide would hold the same things; one type means the preview shows exactly what is written |
+| The measurer takes a box's content and the box, not an attributed string | Only the styler knows how ProPresenter draws text; a caller can't hand the measurer a string styled another way |
+| No cache of fit results yet | A passage needs tens of measurements of short strings; a cache is added when a profile asks for it |
 
 ## Open questions
 

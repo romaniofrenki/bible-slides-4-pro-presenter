@@ -54,6 +54,12 @@ The measurer already knows the height of the verse text on every slide.
 - **Where the change lives:** in the `Deck`, as an optional frame per box; the writer already writes it into the copied element's bounds. The preview draws it the same way.
 - **Two languages:** only each language's reference box moves; the verse blocks stay where the layout puts them.
 
+### Composing the deck
+
+`DeckComposer.deck(name:groups:layoutID:palette:)` turns the planned passages into the `Deck`: one group per passage, in the order of the list, so a repeated reference gets its own group (IN-7). A group is named with the passage's reference text in language 1 (OUT-5) and takes the color given for it, or else the next color of the palette (OUT-6).
+
+`Job` wires the whole path for both executables: the list's entries, the translations, the theme's slot mapping and the plan input go in, and the deck comes out together with what happened to each entry (read, failed to read, no such verse). The command-line tool and the app call it; neither repeats the wiring.
+
 ### Colors (OUT-6)
 
 - **Default:** colors cycle through a palette, ProPresenter's own group colors in order.
