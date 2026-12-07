@@ -1,6 +1,6 @@
 # Translations
 
-Where verse text comes from (SRC-2, SRC-6, SRC-8): the `VerseSource` interface, the bundled data files, the cleaner, and the tool that builds the files. The books and verse locations are in [bible](bible.md); the parts not built yet (ProPresenter's installed Bibles, your own files, numbering maps) are in the [references design](../designs/references-and-verses.md).
+Where verse text comes from (SRC-2, SRC-6, SRC-8): the `VerseSource` interface, the bundled data files, the cleaner, and the tool that builds the files. The books and verse locations are in [bible](bible.md); how numberings are mapped is in [numbering](numbering.md); the parts not built yet (ProPresenter's installed Bibles, your own files) are in the [references design](../designs/references-and-verses.md).
 
 ## Verse sources
 
@@ -13,7 +13,7 @@ Everything the app asks of a translation goes through `VerseSource` (`Sources/Sl
 | `verseCounts(in:)` | the last verse number of each chapter, chapter 1 first; empty when it lacks the book |
 | `text(at:)` | the verse's text; verse 0 is a chapter's title. nil for a missing book, chapter or verse, a gap, a chapter without a title, or a number out of range (0, negative, 999) |
 
-`Numbering` is a `scheme` (`rsc`) plus the edition's `corrections`, pairs in the numbering tables' notation: `from` the edition's verses, `to` the scheme's, or `null` for no counterpart. Each side is one string: a reference `BOOK C:V`, a range `BOOK C:V-V` within one chapter, or for targets in several places a comma list of such references (`REV 12:18,REV 13:1`); a range never crosses a chapter's end. Nothing maps through them yet (SRC-10).
+`Numbering` is a `scheme` (`rsc`) plus the edition's `corrections`, pairs in the numbering tables' notation: `from` the edition's verses, `to` the scheme's, or `null` for no counterpart. Each side is one string: a reference `BOOK C:V`, a range `BOOK C:V-V` within one chapter, or for targets in several places a comma list of such references (`REV 12:18,REV 13:1`); a range never crosses a chapter's end. `VerseMapper` applies them on both ends of a mapping: [numbering](numbering.md).
 
 There is one adapter: `TranslationData`, a whole translation in memory. It is both the shape of a bundled file and the in-memory source tests build directly. `BundledTranslations.ids` lists the bundled IDs (`["russyn", "kjv"]`); `BundledTranslations.load(_ id:)` reads one from the core's resource bundle and throws `LoadError.unknownID`, `.missingFile`, or `.noResourceBundle(name:lookedIn:)` when no place holds the bundle. The bundle is found by `ResourceBundle` (internal), in the places SwiftPM's generated `Bundle.module` looks (an override in `PACKAGE_RESOURCE_BUNDLE_PATH`, the main bundle's resources, the framework's, next to a command-line tool) but without its crash, so a tool copied without its bundle can say so. `BookNames.standard` reads the book names from the same bundle; it can't throw, so it still stops the program when the bundle is missing, naming the places it looked: callers load a translation first, which reports the missing bundle. It loads the whole file (25–45 ms for either in a debug test run); the caller keeps it. Nothing here opens a network connection: the app works offline (SRC-6).
 

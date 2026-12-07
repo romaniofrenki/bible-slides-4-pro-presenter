@@ -1,6 +1,6 @@
-/// One row of a passage: for each of the passage's translations, the verses that belong to the row.
-/// Usually one verse each; none where a translation lacks the verse (and, once numberings are
-/// mapped, several where they differ).
+/// One row of a passage: one verse of the translation the list is typed in, and for each of the
+/// passage's translations the verses it maps to there. Usually one verse each; none where a
+/// translation lacks the verse, and several where the numberings differ.
 public struct VerseUnit: Equatable, Sendable, Identifiable {
     public struct Verse: Equatable, Sendable {
         /// In this verse's own translation's numbering.
@@ -13,8 +13,8 @@ public struct VerseUnit: Equatable, Sendable, Identifiable {
         }
     }
 
-    /// The location of its first verse in the first translation that has one, so it stays the
-    /// same when the other translation changes.
+    /// Its typed-in verse: the typed-in translation's ID and the verse's location there. It stays
+    /// the same whichever translations are shown.
     public var id: VerseUnitID
     /// One array per translation, in the passage's translation order.
     public var verses: [[Verse]]
@@ -29,6 +29,9 @@ public struct VerseUnit: Equatable, Sendable, Identifiable {
 /// `PassageBuilder`, and the source of its own reference text (`referenceText`).
 public struct Passage: Equatable, Sendable {
     public var reference: Reference
+    /// The translation the reference is typed in; its verses are the units' IDs. It need not be
+    /// one of `translations`.
+    public var typedIn: TranslationInfo
     public var translations: [TranslationInfo]
     /// Each translation's own name for the book, in the same order.
     public var bookNames: [String]
@@ -38,9 +41,10 @@ public struct Passage: Equatable, Sendable {
     /// Each has a verse in at least one translation.
     public var units: [VerseUnit]
 
-    public init(reference: Reference, translations: [TranslationInfo], bookNames: [String],
-                verseCounts: [[Int]], units: [VerseUnit]) {
+    public init(reference: Reference, typedIn: TranslationInfo, translations: [TranslationInfo],
+                bookNames: [String], verseCounts: [[Int]], units: [VerseUnit]) {
         self.reference = reference
+        self.typedIn = typedIn
         self.translations = translations
         self.bookNames = bookNames
         self.verseCounts = verseCounts
@@ -49,13 +53,20 @@ public struct Passage: Equatable, Sendable {
 }
 
 extension Passage {
-    /// The unit whose verse in the first translation is at this chapter and verse: how a verse
-    /// typed by hand (`--break 5`) becomes the ID a break is stored under. The chapter may be left
-    /// out only when the passage's first-translation verses are all in one chapter.
+    /// The unit whose typed-in verse is at this chapter and verse: how a verse typed by hand
+    /// (`--break 5`) becomes the ID a break is stored under. The chapter may be left out only when
+    /// the units' typed-in verses are all in one chapter.
     public func unitID(chapter: Int?, verse: Int) -> VerseUnitID? {
-        let located = units.flatMap { unit in unit.verses.first?.map { (location: $0.location, id: unit.id) } ?? [] }
-        let chapter = chapter ?? Set(located.map(\.location.chapter)).onlyElement
-        return located.first { $0.location.chapter == chapter && $0.location.verse == verse }?.id
+        let chapter = chapter ?? Set(units.map(\.id.chapter)).onlyElement
+        return units.first { $0.id.chapter == chapter && $0.id.verse == verse }?.id
+    }
+
+    /// Whether its translations number its verses differently (SRC-9): some shown verse has
+    /// another chapter or verse number than the typed-in verse it stands with.
+    public var numbersDiffer: Bool {
+        units.contains { unit in
+            unit.verses.joined().contains { $0.location.chapter != unit.id.chapter || $0.location.verse != unit.id.verse }
+        }
     }
 }
 
@@ -73,9 +84,12 @@ public enum PassageError: Error, Equatable {
     case noSuchVerse(book: String, chapter: Int, verse: Int)
     /// A span that ends before it starts (`9:6-1`).
     case backwardsSpan
-    /// The typed-in translation and a source (by ID) number verses differently; refused until
-    /// the numbering is mapped (E05-T02).
-    case numberingDiffers(String, String)
+    /// The translation (by ID) and the typed-in one number verses differently, and `scheme`, one
+    /// of the two, has no numbering table.
+    case noNumberingTable(translation: String, scheme: String)
+    /// The numbering entry (a table's pair or an edition's correction) met when mapping to the
+    /// translation (by ID) can't be read.
+    case badNumbering(translation: String, entry: String)
     /// No translation to fetch the verses from.
     case noTranslation
 }

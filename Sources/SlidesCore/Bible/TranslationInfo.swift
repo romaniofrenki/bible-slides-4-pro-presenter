@@ -1,10 +1,10 @@
 /// How a translation numbers its verses: a scheme of the versification tables (`rsc`, `eng`)
 /// plus this edition's own corrections, where it differs from the scheme's table.
-public struct Numbering: Equatable, Sendable, Codable {
+public struct Numbering: Hashable, Sendable, Codable {
     /// One correction, in the tables' notation: the edition's verses (`PRO 13:15-26`) and the
     /// scheme's verses they are (`PRO 13:14-25`), or nil when they have no counterpart. Targets in
     /// several places are a comma list (`REV 12:18,REV 13:1`); a range stays within one chapter.
-    public struct Correction: Equatable, Sendable, Codable {
+    public struct Correction: Hashable, Sendable, Codable {
         public var from: String
         public var to: String?
 
