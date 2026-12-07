@@ -1,0 +1,106 @@
+import Foundation
+
+/// Finds the book for a name or short form in Russian, Ukrainian or English.
+///
+/// Matching is exact after normalizing, which happens inside: case, `ё`/`е`, stress marks, apostrophes,
+/// dots, the ordinal of a numbered book (`1-е`, `1я`, `1st`, `I` all become `1`) and every space.
+/// A name listed for several books is decided by the fixed table of usual meanings, or else gives
+/// its candidates. The table can take in a loaded translation's own book names.
+public struct BookNames: Sendable {
+    public enum Match: Equatable, Sendable {
+        case book(Book)
+        /// The candidates, in canon order.
+        case ambiguous([Book])
+        case notFound
+    }
+
+    private var index: [String: Set<Book>] = [:]
+    private let preferred: [String: Book]
+
+    /// `books`: every name and short form of each book. `preferred`: the usual meaning of a name
+    /// that is listed for several books; each entry is also a name of its book.
+    public init(books: [Book: [String]], preferred: [String: Book]) {
+        var normalizedPreferred: [String: Book] = [:]
+        for (name, book) in preferred {
+            normalizedPreferred[Self.normalize(name)] = book
+        }
+        self.preferred = normalizedPreferred
+        for (book, names) in books {
+            for name in names { insert(name, for: book) }
+        }
+        for (name, book) in preferred { insert(name, for: book) }
+    }
+
+    /// The table in the core's resources (`book-names.json`).
+    public static let standard: BookNames = {
+        struct File: Decodable {
+            var books: [String: [String]]
+            var preferred: [String: String]
+        }
+        guard let url = Bundle.module.url(forResource: "book-names", withExtension: "json", subdirectory: "Resources"),
+              let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(File.self, from: data)
+        else { fatalError("The bundled book-names.json is missing or unreadable.") }
+        func book(_ code: String) -> Book {
+            guard let book = Book(code: code) else { fatalError("book-names.json names an unknown book \(code).") }
+            return book
+        }
+        return BookNames(
+            books: Dictionary(uniqueKeysWithValues: file.books.map { (book($0.key), $0.value) }),
+            preferred: file.preferred.mapValues(book)
+        )
+    }()
+
+    public func match(_ text: String) -> Match {
+        let key = Self.normalize(text)
+        guard let books = index[key], !books.isEmpty else { return .notFound }
+        if books.count == 1 { return .book(books.first!) }
+        if let book = preferred[key] { return .book(book) }
+        return .ambiguous(books.sorted())
+    }
+
+    /// A loaded translation's own book names. They match like the others and win no ties:
+    /// a name another book already has becomes ambiguous unless the fixed table decides it.
+    public func adding(_ names: [Book: String]) -> BookNames {
+        var result = self
+        for (book, name) in names { result.insert(name, for: book) }
+        return result
+    }
+
+    private mutating func insert(_ name: String, for book: Book) {
+        let key = Self.normalize(name)
+        guard !key.isEmpty else { return }
+        index[key, default: []].insert(book)
+    }
+
+    // MARK: - Normalizing
+
+    /// Combining stress marks (grave, acute and their tone-mark twins); `й` and `ї` keep theirs.
+    private static let stressMarks: Set<Unicode.Scalar> = ["\u{300}", "\u{301}", "\u{340}", "\u{341}"]
+    private static let apostrophes: Set<Character> = ["\u{2019}", "\u{2BC}", "\u{2018}", "`", "\u{2B9}"]
+    private static let romanOrdinals = ["i": "1", "ii": "2", "iii": "3", "iv": "4"]
+
+    /// The same for table entries and for input, so they meet in one dictionary key.
+    static func normalize(_ text: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars
+        where !stressMarks.contains(scalar) {
+            scalars.append(scalar)
+        }
+        var result = String(String(scalars).precomposedStringWithCanonicalMapping.compactMap { character -> Character? in
+            switch character {
+            case "ё": "е"
+            case ".": nil
+            case _ where apostrophes.contains(character): "'"
+            default: character
+            }
+        })
+        result = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A leading ordinal before a space becomes its number: `1-е `, `1я `, `1st `, `II `.
+        if let ordinal = result.prefixMatch(of: #/(\d+|iv|i{1,3})(?:-?(?:ое|ая|ой|ше|ге|тє|е|я|й|а|st|nd|rd|th))?\s+/#) {
+            let number = String(ordinal.output.1)
+            result = (romanOrdinals[number] ?? number) + result[ordinal.range.upperBound...]
+        }
+        return String(result.filter { !$0.isWhitespace })
+    }
+}
