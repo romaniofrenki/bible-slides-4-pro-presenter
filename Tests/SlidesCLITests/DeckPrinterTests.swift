@@ -47,6 +47,19 @@ struct DeckPrinterTests {
     }
 }
 
+/// A slide's issues in the report and the printed deck, in plain words.
+@Suite("Issue words")
+struct IssueWordsTests {
+    @Test func everyIssueKindInPlainWords() {
+        let cases: [(SlideIssue.Kind, String)] = [
+            (.overflow, "overflow"), (.tight, "tight"), (.noCounterpart, "no counterpart"), (.split, "split"),
+        ]
+        for (kind, words) in cases {
+            #expect(DeckPrinter.words(kind) == words)
+        }
+    }
+}
+
 /// Every typed error the core and the format module can throw at the tool, in plain words; also
 /// the ones one bundled translation can't reach today.
 @Suite("Problems")

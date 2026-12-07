@@ -26,4 +26,13 @@ struct BoxTextTests {
         #expect(text.segments[0].verseNumber == nil)
         #expect(text.segments[0].unitID == nil)
     }
+
+    @Test func partDefaultsToNil() {
+        let whole = Segment(text: "Lorem", verseNumber: 1)
+        #expect(whole.part == nil)
+
+        let second = Segment(text: "ipsum", unitID: nil, part: .init(index: 2, count: 3))
+        #expect(second.part == BoxText.Segment.Part(index: 2, count: 3))
+        #expect(second != Segment(text: "ipsum"))
+    }
 }

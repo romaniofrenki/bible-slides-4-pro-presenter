@@ -3,17 +3,33 @@
 /// `Styler` joins the segments into one paragraph.
 public struct BoxText: Equatable, Sendable {
     public struct Segment: Equatable, Sendable {
+        /// Which part of a verse unit cut into parts (SPL-5) a segment is: `index` of `count`,
+        /// from 1.
+        public struct Part: Equatable, Sendable {
+            public var index: Int
+            public var count: Int
+
+            public init(index: Int, count: Int) {
+                self.index = index
+                self.count = count
+            }
+        }
+
         public var text: String
-        /// The verse number shown before the text (OUT-10); nil for a reference or for the
-        /// second part of a split verse.
+        /// The verse number shown before the text (OUT-10); nil for a reference or for a later
+        /// part of a split verse.
         public var verseNumber: Int?
         /// The verse unit this text belongs to. The writer ignores it.
         public var unitID: VerseUnitID?
+        /// Which part of its unit the text is, when the unit was cut into parts; nil for a whole
+        /// verse. Information for the preview and the report: the styler and the writer ignore it.
+        public var part: Part?
 
-        public init(text: String, verseNumber: Int? = nil, unitID: VerseUnitID? = nil) {
+        public init(text: String, verseNumber: Int? = nil, unitID: VerseUnitID? = nil, part: Part? = nil) {
             self.text = text
             self.verseNumber = verseNumber
             self.unitID = unitID
+            self.part = part
         }
     }
 
