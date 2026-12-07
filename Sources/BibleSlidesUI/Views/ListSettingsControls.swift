@@ -50,6 +50,8 @@ struct ListSettingsControls: View {
             Picker("Reference", selection: Binding(get: { job.referenceMode }, set: model.setReferenceMode)) {
                 Text("This Slide's Verses").tag(ReferenceMode.slide)
                 Text("Whole Passage").tag(ReferenceMode.passage)
+                Text("Last Slide Only").tag(ReferenceMode.last)
+                Text("None").tag(ReferenceMode.none)
             }
             Toggle("Verse numbers", isOn: Binding(get: { job.showVerseNumbers }, set: model.setShowVerseNumbers))
             Toggle("Reference follows the text",
