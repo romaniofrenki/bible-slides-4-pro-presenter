@@ -40,6 +40,16 @@ struct FakeMeasurerTests {
         #expect(try measurer.measure(BoxText([Segment(text: "abcd"), Segment(text: "efgh")]), in: box()).lines == 1)
     }
 
+    @Test func limitsBelowOneCountAsOne() throws {
+        let measurer = FakeMeasurer(
+            charactersPerLine: 0, linesPerBox: -1, perBoxName: ["reference": (charactersPerLine: -5, linesPerBox: 0)]
+        )
+
+        #expect(try measurer.measure(BoxText(plain: "a"), in: box()) == Fit(height: 1, lines: 1, fits: true, tight: false))
+        #expect(try measurer.measure(BoxText(plain: "abc"), in: box()) == Fit(height: 3, lines: 3, fits: false, tight: false))
+        #expect(try measurer.measure(BoxText(plain: "ab"), in: box(named: "reference")).lines == 2)
+    }
+
     @Test func perBoxLimitsWin() throws {
         let measurer = FakeMeasurer(
             charactersPerLine: 10, linesPerBox: 1, perBoxName: ["reference": (charactersPerLine: 5, linesPerBox: 3)]

@@ -43,7 +43,8 @@ public struct TextKitMeasurer: Measurer {
     }
 
     /// TextKit 1, built per call: the used height and the number of line fragments. A word
-    /// wider than the container is broken between letters, as TextKit does.
+    /// wider than the container is broken between letters, as TextKit does. A text ending in a
+    /// line break has an empty last line (TextKit's extra line fragment), counted in both.
     private static func layout(_ string: NSAttributedString, width: Double) -> (height: Double, lines: Int) {
         let storage = NSTextStorage(attributedString: string)
         let layoutManager = NSLayoutManager()
@@ -56,6 +57,7 @@ public struct TextKitMeasurer: Measurer {
         layoutManager.enumerateLineFragments(forGlyphRange: layoutManager.glyphRange(for: container)) { _, _, _, _, _ in
             lines += 1
         }
+        if layoutManager.extraLineFragmentTextContainer != nil { lines += 1 }
         return (layoutManager.usedRect(for: container).height, lines)
     }
 }

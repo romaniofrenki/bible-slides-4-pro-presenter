@@ -29,7 +29,8 @@ Covers: SPL-6
 
 - **Built:** [planning](../../system/planning.md). `Measurer.measure` throws `StylerError` (typed throws). `FakeMeasurer` lives in `TestSupport`, which now depends on `SlidesCore`.
 - **Oracle, on the MacBook:** 19 split points (90 pt: RU 11, EN 8), 157 verse boxes, 0 mismatches, 0 false overflows; `Esther 8:9` overflows as in ProPresenter; 1 tight box (`Psalms 119:100-120` slide 3), as round 2 found. The writer's `Oracle RTF` test still checks 254 boxes, now through the shared `OracleBoxes`.
-- **Round 1's point** (`Числа 7:12-14`) is only in the committed [boxes.json](../../../spikes/fit/boxes.json), so the fit test reads that file too; without it the oracle folder gives 18 points.
+- **Round 1's point** (`Числа 7:12-14`) is only in the committed [boxes.json](../../../spikes/fit/boxes.json), so the fit test reads that file too. If that file is ever removed, the test asks for 18 points instead of 19: the 19th lives only there.
 - **Checked by mutation:** with the container 1 pt wider than the model's, the test fails on exactly the point round 2 names (#10, unsafe side).
 - **A container with no room** is laid out 1 pt wide: TextKit reads a zero width as one unwrapped line.
+- **A trailing line break** is an empty last line, counted in `lines` and `height`; TextKit makes it 0.48 pt taller than a set line at 90 pt.
 - **Untested here:** the Mac mini (the design's open question). No 75 pt split point exists (ProPresenter never splits a verse in `Double Lang`); 75 pt is checked on the fit side only.

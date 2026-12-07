@@ -32,15 +32,19 @@ struct OracleFitTests {
     @Test(.enabled(if: OracleBoxes.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E04-T01)"))
     func matchesEveryProPresenterSplitPoint() throws {
         let folder = try #require(OracleBoxes.folder)
-        let sequences = Self.sequences(
-            try OracleBoxes.load(folder: folder) + OracleBoxes.load(file: OracleBoxes.roundOneFile)
-        )
+        // Round 1's split point (`Числа 7:12-14`, the 19th) lives only in the committed
+        // spikes/fit/boxes.json: without that file the oracle folder gives 18.
+        let roundOne = try OracleBoxes.roundOneFile.map(OracleBoxes.load(file:)) ?? []
+        let expectedPoints = roundOne.isEmpty ? 18 : 19
+        let sequences = Self.sequences(try OracleBoxes.load(folder: folder) + roundOne)
         let measurer = TextKitMeasurer()
 
         var points: [String: Int] = [:]
         var mismatches: [String] = []
         var falseOverflows: [String] = []
+        var noFirstWord: [String] = []
         var tight: [String] = []
+        var overflowingBoxes = 0
         var checked = 0
         for sequence in sequences {
             let fits = try sequence.boxes.map { try measurer.measure($0.text, in: Self.box($0)) }
@@ -49,14 +53,21 @@ struct OracleFitTests {
                 checked += 1
                 if fit.tight { tight.append(location) }
                 if box.group == Self.overflowingGroup {
+                    overflowingBoxes += 1
                     if fit.fits { mismatches.append("\(location): fits, ProPresenter lets it overflow") }
                 } else if !fit.fits {
                     falseOverflows.append("\(location): \(fit.lines) lines, \(Int(fit.height)) pt")
                 }
 
                 guard index + 1 < sequence.boxes.count,
-                      let word = Self.firstWordMidVerse(sequence.boxes[index + 1].text) else { continue }
+                      let first = sequence.boxes[index + 1].text.segments.first, first.verseNumber == nil
+                else { continue }
+                // Slide n+1 starts mid-verse: a split point.
                 points[sequence.tally, default: 0] += 1
+                guard let word = Self.firstWord(first.text) else {
+                    noFirstWord.append(location)
+                    continue
+                }
                 let withWord = try measurer.measure(Self.appending(word, to: box.text), in: Self.box(box))
                 if !fit.fits {
                     mismatches.append("\(location): overflows, ProPresenter kept it (safe side)")
@@ -72,11 +83,14 @@ struct OracleFitTests {
             + "tight \(tight.count) (\(tight.joined(separator: "; ")))"
         print("Oracle fit: \(summary)")
         // Round 2 counts 19 split points: fewer means a shrunken oracle or a wrong reading of it.
-        #expect(total >= 19, "\(summary)")
+        #expect(total >= expectedPoints, "\(summary)")
+        #expect(noFirstWord.isEmpty, "split points without a first word: \(noFirstWord.joined(separator: "; "))")
         #expect(mismatches.isEmpty, "\(summary)\n\(mismatches.joined(separator: "\n"))")
         #expect(falseOverflows.isEmpty, "\(summary)\n\(falseOverflows.joined(separator: "\n"))")
-        // Round 2: the tight flag fires once over these boxes.
-        #expect(tight.count == 1, "\(summary)")
+        // Both boxes of the overflowing verse must have been checked (and each found not to fit, above).
+        #expect(overflowingBoxes >= 1, "no boxes of the group \(Self.overflowingGroup)")
+        // Round 2: the tight flag fires once over these boxes, on this slide (12 digits of verse numbers).
+        #expect(tight == ["test-copy | Psalms 119:100-120 | bibleVerse | slide 3"], "\(summary)")
     }
 
     /// The verse boxes grouped into sequences, without our own generator's groups and without
@@ -109,10 +123,9 @@ struct OracleFitTests {
         )
     }
 
-    /// The first word of a slide that starts mid-verse (its first segment has no number), or nil.
-    private static func firstWordMidVerse(_ text: BoxText) -> String? {
-        guard let first = text.segments.first, first.verseNumber == nil else { return nil }
-        let word = String(first.text.prefix { !$0.isWhitespace })
+    /// The first word of a text, leading whitespace skipped; nil when it has none.
+    private static func firstWord(_ text: String) -> String? {
+        let word = String(text.drop { $0.isWhitespace }.prefix { !$0.isWhitespace })
         return word.isEmpty ? nil : word
     }
 

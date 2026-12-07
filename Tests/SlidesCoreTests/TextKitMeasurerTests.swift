@@ -104,17 +104,32 @@ struct TextKitMeasurerTests {
         #expect(measured.lines < written, "measured \(measured.lines) lines, written string \(written)")
     }
 
-    @Test func marginsNarrowTheContainerAndTheHeight() throws {
-        let width = try boundaryWidth()
-        #expect(try measurer.measure(Self.sentence, in: Self.oneLineBox(width: width)).fits)
-        let sides = BoxStyle.Margins(top: 0, left: 1, bottom: 0, right: 0)
-        #expect(try !measurer.measure(Self.sentence, in: Self.oneLineBox(width: width, margins: sides)).fits)
+    /// Margins with `value` on one side only.
+    private static func margins(_ side: String, _ value: Double) -> BoxStyle.Margins {
+        BoxStyle.Margins(
+            top: side == "top" ? value : 0, left: side == "left" ? value : 0,
+            bottom: side == "bottom" ? value : 0, right: side == "right" ? value : 0
+        )
+    }
 
-        let topAndBottom = BoxStyle.Margins(top: 20, left: 0, bottom: 20, right: 0)
+    @Test(arguments: ["left", "right"])
+    func eachSideMarginNarrowsTheContainerOnce(_ side: String) throws {
+        let width = try boundaryWidth()
+        let one = Self.margins(side, 1), two = Self.margins(side, 2)
+
+        // One point wider than the narrowest fit, less a 1 pt margin: just fits. A 2 pt margin: doesn't.
+        #expect(try measurer.measure(Self.sentence, in: Self.oneLineBox(width: width + 1, margins: one)).fits)
+        #expect(try !measurer.measure(Self.sentence, in: Self.oneLineBox(width: width + 1, margins: two)).fits)
+    }
+
+    @Test(arguments: ["top", "bottom"])
+    func eachEndMarginLowersTheHeightOnce(_ end: String) throws {
+        // Six lines at 90 pt are 645.1 pt in 676.33: 31 pt to spare, not 32.
         var box = Self.bibleVerse
-        box.style.margins = topAndBottom
-        #expect(try measurer.measure(Self.lines(6), in: Self.bibleVerse).fits)
-        #expect(try !measurer.measure(Self.lines(6), in: box).fits, "636.3 pt left for 645.1 pt of text")
+        box.style.margins = Self.margins(end, 31)
+        #expect(try measurer.measure(Self.lines(6), in: box).fits)
+        box.style.margins = Self.margins(end, 32)
+        #expect(try !measurer.measure(Self.lines(6), in: box).fits)
     }
 
     @Test func shrinkingBoxAlwaysFits() throws {
@@ -161,6 +176,25 @@ struct TextKitMeasurerTests {
         let roomy = try measurer.measure(Self.sentence, in: Self.oneLineBox(width: width + 10))
         #expect(roomy.fits)
         #expect(!roomy.tight)
+        // In the same box, a shorter text has room to spare: only the sentence is tight.
+        let shorter = try measurer.measure(BoxText(plain: "Lorem ipsum dolor sit amet"), in: Self.oneLineBox(width: width))
+        #expect(shorter.fits)
+        #expect(!shorter.tight)
+    }
+
+    @Test func aTrailingLineBreakIsAnEmptyLine() throws {
+        let one = try measurer.measure(Self.lines(1), in: Self.bibleVerse)
+        let withBreak = try measurer.measure(BoxText(plain: "Lorem\n"), in: Self.bibleVerse)
+        let two = try measurer.measure(Self.lines(2), in: Self.bibleVerse)
+
+        #expect(one.lines == 1)
+        #expect(withBreak.lines == 2)
+        // TextKit's empty last line is 0.48 pt taller than a set one at 90 pt (108.0 against 107.52).
+        #expect(abs(withBreak.height - two.height) < 1, "\(withBreak.height) pt against \(two.height) pt")
+
+        let seven = try measurer.measure(BoxText(plain: Self.lines(6).segments[0].text + "\n"), in: Self.bibleVerse)
+        #expect(seven.lines == 7)
+        #expect(!seven.fits)
     }
 
     @Test func modelMarginsAreUsed() throws {
