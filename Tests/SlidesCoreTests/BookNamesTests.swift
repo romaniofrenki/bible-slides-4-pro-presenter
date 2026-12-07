@@ -131,6 +131,7 @@ struct BookNamesTests {
         ("Бытия", "GEN"), ("Чисел", "NUM"), ("Второзакония", "DEU"), ("Есфири", "EST"),
         ("Марк", "MRK"), ("Марка", "MRK"), ("Лука", "LUK"), ("Луки", "LUK"), ("Тит", "TIT"), ("Титу", "TIT"),
         ("Иуда", "JUD"), ("Иуды", "JUD"), ("К Евреям", "HEB"), ("Послание к Римлянам", "ROM"),
+        ("Числ", "NUM"), ("Иоан", "JHN"), ("Апок", "REV"), ("1 Иоан", "1JN"), ("2 Иоан", "2JN"), ("3 Иоан", "3JN"), ("Числ.", "NUM"), ("Иоан.", "JHN"), ("Апок.", "REV"),
     ])
     func commonRussianForms(text: String, code: String) {
         #expect(names.match(text) == .book(book(code)))
@@ -197,7 +198,7 @@ struct BookNamesTests {
         #expect(names.match(text) == .book(book(code)))
     }
 
-    @Test(arguments: ["Иоан", "Притчиx", "Быти", "Бытиее", "Genesiss", "Кор", "5 Кор"])
+    @Test(arguments: ["Иоа", "Притчиx", "Быти", "Бытиее", "Genesiss", "Кор", "5 Кор"])
     func exactMatchingOnly(text: String) {
         #expect(names.match(text) == .notFound)
     }

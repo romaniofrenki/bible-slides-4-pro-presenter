@@ -14,4 +14,9 @@ public struct VerseUnitID: Hashable, Sendable, Codable {
         self.chapter = chapter
         self.verse = verse
     }
+
+    public init(translationID: String, location: VerseLocation) {
+        self.init(translationID: translationID, book: location.book.number,
+                  chapter: location.chapter, verse: location.verse)
+    }
 }

@@ -2,7 +2,7 @@
 
 This design turns the pasted list into passages of verse text in one or two translations. The facts behind it are in [bible sources](../research/2026-12-07-bible-sources.md) and [Synodal data](../research/2026-12-07-synodal-data.md).
 
-Covers: IN-3, IN-4, IN-5, IN-9, SRC-1, SRC-3, SRC-4, SRC-5, SRC-6, SRC-7, SRC-8, SRC-9, SRC-10.
+Covers: IN-3, IN-4, IN-5, IN-9, SRC-1, SRC-3, SRC-4, SRC-5, SRC-6, SRC-8, SRC-9, SRC-10.
 
 ## Design
 
@@ -15,8 +15,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 - **`Book`** and **`VerseLocation`** are built: [bible](../system/bible.md#books). A one-chapter book reads `Иуд 3` as verse 3.
 - **`Reference`** and **`ParsedEntry`** are built: [bible](../system/bible.md#references). A start or end of a span without a verse means the start or the end of the chapter, which only a translation can fill in (whole chapters, IN-3). The start of a chapter is its title where it has one, so `Пс 22` shows the title and `Пс 22:1-6` doesn't.
 - **`TranslationInfo`** and its `Numbering` are built: [translations](../system/translations.md#verse-sources).
-- **`Passage`:** a reference fetched from one or two translations: the translations in order, and the `VerseUnit`s.
-- **`VerseUnit`:** one row of a passage. It holds, for each translation, the verses that belong to the row, each with its location and text: usually one, but none or several where the numbering differs. Its ID is the location of its first verse in the first translation that has one, so it stays the same when the mode, the theme or the other translation changes.
+- **`Passage`** and **`VerseUnit`** are built: [bible](../system/bible.md#passages). A unit already holds none or several verses per translation, which the numbering mapping needs ([below](#numbering-src-9-src-10-in-9)).
 
 **The interfaces:**
 
@@ -25,22 +24,9 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 | `BookNames.match(_ text:)` | Built: [bible](../system/bible.md#booknames). A loaded translation's book names are added to it, so they can always be typed (IN-9). Later it also suggests near matches (IN-5) |
 | `ReferenceParser.parse(_ list:)` | Built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). IN-3 adds the other number forms |
 | `VerseSource` (protocol) | Built, with the bundled translations and an in-memory source for tests: [translations](../system/translations.md#verse-sources). Later adapters: ProPresenter's installed Bibles (SRC-4) and a file you supply (SRC-5) |
-| `PassageBuilder.passage(for: Reference, typedIn: VerseSource, from: [VerseSource])` | Reads the reference in the numbering of the translation it was typed in, checks that its chapters and verses exist there, fetches the text from each translation, and lines the verses up into units. Errors are typed and say what doesn't exist (`no chapter 32 in Притчи`); a range that ends past the chapter's last verse is an error too, never cut short. In the first version `typedIn` is the one translation; with two it also maps the numbering ([below](#numbering-src-9-src-10-in-9)) |
+| `PassageBuilder.passage(for: Reference, typedIn: VerseSource, from: [VerseSource])` | Built for translations with equal numbering: [bible](../system/bible.md#passagebuilder). Sources whose numbering differs are refused today (`numberingDiffers`); SRC-10 replaces that branch with the mapping ([below](#numbering-src-9-src-10-in-9)) |
 | `TextCleaner` | Built, with the rule set for eBible's Synodal: [translations](../system/translations.md#the-cleaner-src-8). The later readers of ProPresenter's Bibles and of your own files bring their own sets |
-| `passage.referenceText(for: units, in: translation)` | The reference of any run of the passage's units, in that translation's book name and its own numbers. The group name, the slide labels and the reference boxes all come from it (SRC-7) |
-
-**The reference text**, for a run of units in one translation:
-
-| Run | Text |
-|---|---|
-| one verse | `Притчи 9:1` |
-| verses in a row | `Притчи 9:1-6` |
-| with a verse skipped | `Иоанна 3:16,18` |
-| across a chapter end | `Матфея 5:48-6:4` |
-| a whole chapter | its verses: `Псалом 22:1-6` |
-| a run that starts with a Psalm title | the same; verse 0 is never shown as a number |
-| a Psalm title alone | `Псалом 22` |
-| the translation has no verse in the run | empty; the reference box stays empty |
+| `passage.referenceText(forUnits:translation:)` | Built: [bible](../system/bible.md#the-reference-text) |
 
 **Rules that hold everywhere:**
 
@@ -61,7 +47,7 @@ Whether the chapters and verses exist is not the parser's question. The passage 
 The bundled Synodal is built: its data file, the cleaner and the tool that builds it ([translations](../system/translations.md)). Still to come:
 
 - **KJV** as the English translation (SRC-3), from eBible.org's `eng-kjv2006`, in the same file format and through the same tool and recipe. The reader takes in the KJV's word, note and heading markers on purpose, marker by marker, and the KJV gets a cleaner set of its own ([what the KJV needs](../research/2026-12-07-synodal-data.md#what-the-kjv-needs)).
-- **Book names (SRC-7):** each translation's file carries its own short names from its recipe; the KJV's are `Proverbs` and so on. eBible's own book titles are long and are not used.
+- **The KJV's book names:** its file carries its own short names from its recipe (`Proverbs` and so on), which every reference text then uses ([SRC-7](../system/bible.md#the-reference-text)). eBible's own book titles are long and are not used.
 - **Text as written (SRC-8)** holds for every later source: words, brackets, Psalm titles and quotes stay as the translation has them, and each source brings a cleaner set that converts only its own file-format artifacts.
 - **Later sources:**
   - ProPresenter's installed Bibles (SRC-4): copies of the older ZIP + SQLite format; the newer USX format comes after that. They are cleaned when the app reads them, with a rule set for their artifacts ([counts](../research/2026-12-07-synodal-data.md#file-format-artifacts-and-the-cleaner-rule-for-each)).
@@ -89,12 +75,9 @@ Translations number verses differently (Synodal Psalm 22 is KJV Psalm 23), and t
 | Bundle eBible's Synodal as it is, although ProPresenter's edition differs | Its licence and origin are clear, and making it match ProPresenter's would mean editing the text (SRC-8). Changing the edition later replaces one data file: its text, names and numbering corrections |
 | Verse counts come from each translation's data | No numbering table matches either Synodal edition everywhere |
 | A Psalm title outside the numbered verses is verse 0 | The numbering tables count it that way; folded into verse 1 it would pair three Synodal verses with one KJV verse |
-| A unit's ID is its first verse's location | Manual breaks are stored by unit; an index would point at another verse as soon as the other translation changes the rows |
 | The USFM reader is tested code in a tool target, not a script; the cleaner is in the core | The bundled text is what the app shows: the spike's script lost six words that only a word count against the source found |
 | A cleaner rule set belongs to one source | A rule that is right for eBible's Synodal (a spaced hyphen is a dash) would edit another text. The cleaner itself is in the core because ProPresenter's Bibles (SRC-4) are cleaned when the app reads them |
-| A whole-chapter reference shows the Psalm's title; a reference that names verses doesn't | The title belongs to the Psalm, not to verse 1; pairing it with verse 1 breaks the pairing with the KJV |
 | The numbers start at the first digit after a letter | It reads `1 Кор 13:4` and `Ин3:16` alike, and leaves trailing text to be reported instead of swallowed into the name |
-| A passage formats its own reference text | The group name, the labels and the reference boxes must agree, in each translation's names and numbers |
 | An entry that can't be read stays in the list with its outcome | The review step shows every entry; dropping one silently would lose a passage from the service |
 
 ## Open questions

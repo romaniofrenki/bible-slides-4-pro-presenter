@@ -1,6 +1,6 @@
 # Bible
 
-The books of the Bible, the table that finds a book by its name (IN-4), and the parser that reads the pasted list into references (IN-1, IN-2). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The rest of the plan (the other reference forms, verse sources, passages) is in the [references design](../designs/references-and-verses.md).
+The books of the Bible, the table that finds a book by its name (IN-4), the parser that reads the pasted list into references (IN-1, IN-2), and the passages a reference gives in one or more translations, with their reference text (SRC-7). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The verse sources are in [translations](translations.md); what is still to come (the other reference forms, two translations with different numbering, near matches) is in the [references design](../designs/references-and-verses.md).
 
 ## Books
 
@@ -26,7 +26,7 @@ The books of the Bible, the table that finds a book by its name (IN-4), and the 
    Word ordinals (`Первая`, `Перша`, `First`) are not rewritten: the table lists them;
 5. lower case, and every space removed.
 
-So `1-е Коринфянам`, `1 Кор.`, `1Кор`, `1-Кор` and `І Кор` are one key, and so are `ПЕСНЬ ПЕСНЕЙ` and `Песнь песней`. A name that is only a prefix (`Иоан`) or has an extra letter matches nothing: near matches are IN-5, which comes later. Empty and digits-only text match nothing.
+So `1-е Коринфянам`, `1 Кор.`, `1Кор`, `1-Кор` and `І Кор` are one key, and so are `ПЕСНЬ ПЕСНЕЙ` and `Песнь песней`. A name that is only a prefix (`Иоа`) or has an extra letter matches nothing: near matches are IN-5, which comes later. Empty and digits-only text match nothing.
 
 **A name listed for several books** is decided by the fixed table (`preferred` in the data file); without an entry there it is ambiguous. Each `preferred` key is also a name of its book.
 
@@ -59,10 +59,10 @@ Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` 
   - writes out the source's ordinal variables for numbered books (`1-я Царств`, `Перша Самуїлова`, `First Samuel`);
   - removes stress marks, and turns Latin look-alike vowels inside Cyrillic words (`Апокáліпсис`) into Cyrillic;
   - drops two Ukrainian names filed under the wrong book (`Послання до Филипійців` under Philemon, `Послання до Тита` under 2 John);
-  - adds Russian forms the source lacks (the `ADDED` list in the script; each is a name of one book only): `Иис Нав`, `Притч`, `Притчей`, `Еккл`, `Екклесиаста`, `Песнь песней`, `Песня песней` (ProPresenter's Synodal name), `Псалтырь`, `Исайя`, `Исайи`, `Плач Иер`, `Бытия`, `Чисел`, `Второзакония`, `Есфири`, `Матфей`, `Матф`, `Лук`, `Иоанн`, `1 Иоанн`–`3 Иоанн`, `Деяния апостолов`, `Деяния святых апостолов`, `1 Послание к Коринфянам`, `2 Послание к Коринфянам`, `1`/`2 Послание к Фессалоникийцам`, `1 Фесс`, `2 Фесс`, `1`/`2 Послание к Тимофею`, `1 Тимофей`, `2 Тимофей`, `Иаков`, `1 Петр`, `2 Петр`, `Откровение Иоанна`, `Откровение Иоанна Богослова`, `Апокалипсис`, `Ион`;
+  - adds Russian forms the source lacks (the `ADDED` list in the script; each is a name of one book only): `Иис Нав`, `Притч`, `Притчей`, `Еккл`, `Екклесиаста`, `Песнь песней`, `Песня песней` (ProPresenter's Synodal name), `Псалтырь`, `Исайя`, `Исайи`, `Плач Иер`, `Бытия`, `Чисел`, `Числ`, `Второзакония`, `Есфири`, `Матфей`, `Матф`, `Лук`, `Иоанн`, `Иоан`, `1 Иоанн`–`3 Иоанн`, `1 Иоан`–`3 Иоан`, `Деяния апостолов`, `Деяния святых апостолов`, `1 Послание к Коринфянам`, `2 Послание к Коринфянам`, `1`/`2 Послание к Фессалоникийцам`, `1 Фесс`, `2 Фесс`, `1`/`2 Послание к Тимофею`, `1 Тимофей`, `2 Тимофей`, `Иаков`, `1 Петр`, `2 Петр`, `Откровение Иоанна`, `Откровение Иоанна Богослова`, `Апокалипсис`, `Апок`, `Ион`;
   - checks that each of the 66 books has at least one Russian, one Ukrainian and one English name.
 
-  The file has 601 Russian, 1,371 Ukrainian and 3,637 English names (5,415 different names in all). The English names include the misspellings openbibleinfo lists on purpose (`Geneeses`).
+  The file has 607 Russian, 1,371 Ukrainian and 3,637 English names (5,421 different names in all). The English names include the misspellings openbibleinfo lists on purpose (`Geneeses`).
 - **Editing:** the file is ours now. Edit it by hand: add a name to its book's list, or an entry to `preferred` for a short form that should not be ambiguous. Tests in `BookNamesTests` cover each book by a Russian and an English name, the numbered books, the fixed table and the ambiguous forms.
 
 ## References
@@ -87,7 +87,7 @@ The parser reads only one-span references within a chapter today. The model alre
 5. **The numbers** read today are `CH:V` and `CH:V-V`, with spaces allowed around `:` and `-` (`3 : 16 - 18`). Numbers are ASCII digits.
 6. **The book** is looked up with `BookNames.match`, with the name as typed (dashes and spaces evened out). A name that starts with a list marker pasted from a numbered list (`1.`, `12)`, `(3)`: digits only) is looked up twice, with and without the marker, and every book either reading gives is a candidate:
    - one book in all: that book. `1) Ин`, `(1) Ин`, `12. Ин`, `2) Пс` and `1. Иак` read without the marker; `1. Царств`, `1. Кор`, `1. Петра`, `1. Тим` read with it;
-   - several: ambiguous, with all of them in canon order. `1. Ин` is John or 1 John, `1. John` the same, `2. Corinthians` 1 or 2 Corinthians (the table lists `Corinthians` alone for 1 Corinthians), `3. Jo` the five `Jo` books or 3 John;
+   - several: ambiguous, with all of them in canon order. `1. Ин` and `1. Иоан` are John or 1 John, `1. John` the same, `2. Corinthians` 1 or 2 Corinthians (the table lists `Corinthians` alone for 1 Corinthians), `3. Jo` the five `Jo` books or 3 John;
    - none: not found, with the name as typed.
 
    A number without a marker (`1 Ин`, 1 John) and a Roman numeral with a dot (`I. John`, `II. Кор`) stay part of the name.
@@ -99,7 +99,7 @@ The parser reads only one-span references within a chapter today. The model alre
 |---|---|---|
 | `.notAReference(.noNumbers, at:)` | A name with no digit after it; `at` is the end of the entry. The name is not looked up | `Ин` → at 2 |
 | `.notAReference(.noBook, at: 0)` | Numbers only, and no entry before it on the line | `4:1` as the first entry of a line |
-| `.bookNotFound(name:)` | `BookNames` knows no such name; `name` is as typed | `Иоан 3:16` → `Иоан` |
+| `.bookNotFound(name:)` | `BookNames` knows no such name; `name` is as typed | `Иоа 3:16` → `Иоа` |
 | `.bookAmbiguous(name:candidates:)` | The name is several books' and the fixed table doesn't decide it; candidates in canon order | `Jo 3:16` → Joshua, Job, Joel, Jonah, John |
 | `.notAReference(.malformedNumbers, at:)` | The numbers are no reference form (`3:`, `3:16-`, `3:16:2`, `3-4:2`), or hold a zero, a number too long for an `Int`, or a backwards range; `at` is the offending number or separator, or the end of the entry when a number is missing there | `Ин 3:18-16` → at 8 (the `16`); `Ин 3:` → at 5 |
 | `.notAReference(.trailingText, at:)` | A form, read today or by IN-3, followed by other text; `at` is the first character of that text, after the spaces. Junk after a chapter is trailing text, never a later form | `Ин 3:16 (чтение)` → at 8 (the bracket); `Ин 3.16` → at 4 (the dot); `Ин 3 16` → at 5 |
@@ -107,3 +107,72 @@ The parser reads only one-span references within a chapter today. The model alre
 | `.reference(_)` | Everything read | `Притчи 9:1-6` → `PRO`, 9:1 to 9:6 |
 
 `at` is an offset in `raw`, in characters, from 0 up to and including the length of `raw`: it equals the length when the problem is at the end (`Ин` has no numbers, `Ин 3:` lacks a verse). A backwards range (`3:18-16`) is never swapped. Bullets and quotes around a name, and a comma-separated list of references on one line, are not read yet: they come out as visible outcomes, and are left to IN-5.
+
+## Passages
+
+A reference fetched from one or more translations (one or two in the app).
+
+| Type | What it is |
+|---|---|
+| `Passage` | The `reference`, the `translations` in order (`TranslationInfo`), `bookNames` (each translation's own name for the book, same order), `verseCounts` (each translation's last verse number of each chapter of the book, same order; the reference text needs them) and the `units`. Every unit has a verse in at least one translation |
+| `VerseUnit` | One row of a passage: `verses`, one array per translation in the passage's order, each `Verse` with its `location` (in that translation's numbering) and `text`. Usually one verse each; an empty array where that translation lacks the verse (and, once numberings are mapped, several where they differ) |
+| `VerseUnit.id` | A `VerseUnitID` (translation ID, book number, chapter, verse): the location of the unit's first verse in the first translation that has one. It stays the same when the other translation changes, so manual breaks can be stored by unit. `VerseUnitID(translationID:location:)` builds one from a `VerseLocation` |
+
+### PassageBuilder
+
+`PassageBuilder.passage(for: reference, typedIn: source, from: sources)` reads the reference in the numbering of `typedIn`, the translation it was typed in. Every check and every verse count reads `typedIn`'s data, never a numbering table. `typedIn` need not be one of `sources`.
+
+1. **Each span is resolved against `typedIn`:**
+   - a start without a verse is the chapter's title (verse 0) where the chapter has one, else verse 1. A span that names its first verse never includes the title: `Пс 22` starts at the title, `Пс 22:1-6` doesn't;
+   - an end without a verse is the chapter's last verse (`verseCounts(in:)`);
+   - the span's chapters and its named verses must exist; a named verse that is a gap in the data doesn't. A range that ends past the chapter's last verse is an error, never cut short;
+   - every verse from start to end that exists is taken, in order; gaps strictly inside are skipped. A span across a chapter end reads through the next chapter's title, where it has one.
+2. **Spans keep their order** (a verse list stays as written); a location that an earlier span already gave is not repeated, so unit IDs stay unique.
+3. **Each source gives its verse at the same location**, or an empty side when it lacks that verse. The unit's ID comes from the first source that has a verse. A location no source has a verse for (possible when `typedIn` is not among `sources`) gives no unit.
+
+**Errors** (`PassageError`). The first three are checked before any span; then each span in turn (its chapters, its named verses, its direction); last, whether any source has a verse:
+
+| Error | When |
+|---|---|
+| `.noTranslation` | `sources` is empty |
+| `.numberingDiffers(typedIn, source)` | A source's `Numbering` (scheme or corrections) differs from `typedIn`'s, by translation ID. Refused until the numbering is mapped (SRC-10); the check is in one place in the builder |
+| `.bookMissing(book, translation:)` | `typedIn` or a source lacks the book, by translation ID |
+| `.noSuchChapter(book:chapter:)` | A span's start or end chapter isn't in `typedIn`. `book` is `typedIn`'s own name: `noSuchChapter("Притчи", 32)` |
+| `.backwardsSpan` | A span ends before it starts (`9:6-1`, `9:1-8:5`, `9-8`) |
+| `.noSuchVerse(book:chapter:verse:)` | A named verse isn't in `typedIn`: past the chapter's end (`Притчи 9:1-40` → `("Притчи", 9, 40)`) or a gap in the data. Also when no source has any verse of the reference: it names the reference's first verse |
+
+### The reference text
+
+`passage.referenceText(forUnits: range, translation: index)` is the reference of any run of units in one translation: its book name (`bookNames[index]`) and its own numbers, taken from that translation's verses in the units. `referenceText(translation:)` is the whole passage. A range reaching outside the units is clamped to them. The group name, the slide labels and the reference boxes all come from it (SRC-7).
+
+| Run | Text |
+|---|---|
+| one verse | `Притчи 9:1` |
+| verses in a row | `Притчи 9:1-6` |
+| with a verse skipped | `Иоанна 3:16,18` |
+| a list | runs collapse: `Иоанна 3:16-18,20` |
+| across a chapter end | `Матфея 5:48-6:4`; through a title: `Псалом 22:6-23:1` |
+| verses skipped at a chapter end | `Иоанна 3:16,4:1`; `Матфея 5:1-47,6:1` |
+| a list across chapters | `Матфея 5:3,5:5-6:2,6:4`; `Матфея 5:3,7:1-2,5` |
+| a whole chapter | its verses: `Псалом 22:1-6` |
+| a run that starts with a Psalm title | the same; verse 0 is never shown as a number |
+| a Psalm title alone | `Псалом 22` |
+| the translation has no verse in the run | empty; the reference box stays empty |
+
+- Items (single verses or runs) are joined by a comma, with no space; the dash is the ASCII hyphen.
+- An item names its chapter unless it and the item before it are both within that one chapter; a run across chapters names both ends. So `3:16,18,20-22`, but `5:3,5:5-6:2,6:4`.
+- A run continues into the next chapter only from that translation's last verse of the chapter (`verseCounts`) to the next chapter's verse 1; the next chapter's title between them doesn't break it. Each translation uses its own counts: when the other translation's chapter 5 ends at 47, its `5:47` and `6:1` are a run.
+- Titles alone in several chapters show the first one's chapter.
+
+## Decisions
+
+| What | Why |
+|---|---|
+| A unit's ID is its first verse's location | Manual breaks are stored by unit; an index would point at another verse as soon as the other translation changes the rows |
+| A whole-chapter reference shows the Psalm's title; a reference that names verses doesn't | The title belongs to the Psalm, not to verse 1; pairing it with verse 1 breaks the pairing with the KJV |
+| A passage formats its own reference text | The group name, the labels and the reference boxes must agree, in each translation's names and numbers |
+| Sources with another numbering are refused, in one place | Pairing by equal location would put the wrong verses side by side (Synodal Psalm 22 is KJV Psalm 23); the mapping (SRC-10) replaces that one branch |
+| A verse a reference names twice gives one unit | Unit IDs must be unique: manual breaks and the app's lists find a unit by its ID |
+| A list across chapters names the chapter on every item outside the previous item's one chapter (`5:3,5:5-6:2,6:4`) | A bare number after a run that crosses chapters is easy to misread; `;` would split the entry when the text is pasted back |
+| A run crosses a chapter end only from the chapter's last verse | Otherwise `3:16` and `4:1` would show as `3:16-4:1`, claiming verses that aren't on the slide |
+| A backwards span is an error, and a location no source has gives no unit | An empty passage or an empty row would reach the slides with no text and an empty reference |

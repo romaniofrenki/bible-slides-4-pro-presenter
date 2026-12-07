@@ -109,7 +109,7 @@ struct ReferenceParserTests {
     }
 
     @Test func previousBookOutcomeIsTakenWhenItWasNotFoundOrAmbiguous() {
-        #expect(outcomes("Иоан 3:16; 4:1") == [.bookNotFound(name: "Иоан"), .bookNotFound(name: "Иоан")])
+        #expect(outcomes("Иоа 3:16; 4:1") == [.bookNotFound(name: "Иоа"), .bookNotFound(name: "Иоа")])
         let candidates = ["JOS", "JOB", "JOL", "JON", "JHN"].map(book)
         #expect(outcomes("Jo 3:16; 4:1") == [
             .bookAmbiguous(name: "Jo", candidates: candidates), .bookAmbiguous(name: "Jo", candidates: candidates),
@@ -128,7 +128,7 @@ struct ReferenceParserTests {
     }
 
     @Test func unknownBook() {
-        #expect(parser.parse("Иоан 3:16") == [ParsedEntry(raw: "Иоан 3:16", line: 1, outcome: .bookNotFound(name: "Иоан"))])
+        #expect(parser.parse("Иоа 3:16") == [ParsedEntry(raw: "Иоа 3:16", line: 1, outcome: .bookNotFound(name: "Иоа"))])
     }
 
     @Test func unknownBookIsNamedAsTyped() {
@@ -190,8 +190,13 @@ struct ReferenceParserTests {
         #expect(outcome("1. Jo 1:1") == .bookAmbiguous(name: "1. Jo", candidates: jo + [book("1JN")]))
     }
 
+    @Test func iohanWithAListMarkerIsJohnOrFirstJohn() {
+        #expect(outcome("Иоан 3:16") == .reference(.verses(john, 3, 16)))
+        #expect(outcome("1. Иоан 4:8") == .bookAmbiguous(name: "1. Иоан", candidates: [book("JHN"), book("1JN")]))
+    }
+
     @Test func listMarkerWithNoBookEitherWayIsNotFound() {
-        #expect(outcome("1. Иоан 3:16") == .bookNotFound(name: "1. Иоан"))
+        #expect(outcome("1. Иоа 3:16") == .bookNotFound(name: "1. Иоа"))
     }
 
     @Test func numberWithoutMarkerAndRomanNumeralsStayPartOfTheName() {
@@ -221,7 +226,7 @@ struct ReferenceParserTests {
     /// Parsing an entry's standalone text on its own gives the entry's outcome, with any offset
     /// moved by the name that was added in front.
     @Test func standaloneTextReadsAloneLikeTheEntry() {
-        let list = "Ин 3:16; 4:1; 5:2-3 (x); 6\nJo 1:1; 2:3\nИоан 1:1; 2:2\n1. Ин 1:1; 2:2\n7:1; Пс 22:1; 23:1-6"
+        let list = "Ин 3:16; 4:1; 5:2-3 (x); 6\nJo 1:1; 2:3\nИоа 1:1; 2:2\n1. Ин 1:1; 2:2\n7:1; Пс 22:1; 23:1-6"
         let entries = parser.parse(list)
         #expect(entries.count == 13)
         for entry in entries {
