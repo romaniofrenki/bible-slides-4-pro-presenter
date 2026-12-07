@@ -21,7 +21,7 @@ Every requirement of the app, one per row. The columns and their values are expl
 
 | ID | Requirement | From | Scope | Where |
 |---|---|---|---|---|
-| SRC-1 | Choose a translation for language 1, and optionally one for language 2; any translation can be swapped for another | user | now | [refs](../designs/references-and-verses.md) |
+| SRC-1 | Choose a translation for language 1, and optionally one for language 2; any translation can be swapped for another | user | now | [cli](../system/cli.md#slides-cli-make), [planning](../system/planning.md#the-job), [refs](../designs/references-and-verses.md) |
 | SRC-2 | Verse text comes from public-domain translations bundled with the app. The Russian Synodal is the first, and the one used for testing | user | now | [translations](../system/translations.md#the-bundled-synodal) |
 | SRC-3 | KJV (public domain) bundled as the English translation, for two-language output and tests | user | now | [translations](../system/translations.md#the-bundled-kjv) |
 | SRC-4 | Read the Bibles installed in ProPresenter, under the church's license; the way to use the New Russian Translation (НРП, © Biblica, can't be bundled) | user | now | [refs](../designs/references-and-verses.md) |
@@ -53,7 +53,7 @@ All splitting modes are optional settings.
 | OUT-1 | One finished `.pro` presentation from the whole list, ready to import into ProPresenter | user | now | [format](../system/format.md#writing-a-presentation-propresentationfile) |
 | OUT-2 | Slides use the church's Bible theme layouts | user | now | [format](../system/format.md#writing-a-presentation-propresentationfile) |
 | OUT-3 | Single language: one verse box and one reference box | user | now | [planning](../system/planning.md#the-job) |
-| OUT-4 | Two languages: a verse box and a reference box per language | user | now | [output](../designs/presentation-output.md) |
+| OUT-4 | Two languages: a verse box and a reference box per language | user | now | [planning](../system/planning.md#the-job) |
 | OUT-5 | One group per reference, named after the reference in language 1 | user | now | [planning](../system/planning.md#the-deck-it-builds) |
 | OUT-6 | Each group gets its own color, set in the app. Groups with the same name stay independent | user | now | [planning](../system/planning.md#the-deck-it-builds); the app's picker: [output](../designs/presentation-output.md#colors-out-6) |
 | OUT-7 | Each slide's label is the verses on that slide (`Притчи 9:1-2`) | observed | now | [planning](../system/planning.md) |

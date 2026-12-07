@@ -45,7 +45,7 @@ In the data only `1 Цар` and `2 Цар` are names of two books. The other ent
 
 Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` are 1–2 Samuel, `3 Царств` and `4 Царств` are 1–2 Kings. English short forms that openbibleinfo lists for several books stay ambiguous: `Jud`, `Jd`, `Ju` (Judges, Jude), `Ph` (Philippians, Philemon), `Jo` (five books), `Ma`, `Ez`, `Ha`, `Hb`, `Ze`.
 
-**A loaded translation's book names** are added with `adding([Book: String])`, which returns a new table. They match like the others and win no ties: an added name that another book already has comes out ambiguous, unless the fixed table decides it.
+**A loaded translation's book names** are added with `adding([Book: String])`, or all of a source's at once with `adding(_ source: any VerseSource)`, each returning a new table; the command-line tool adds every translation it loads ([cli](cli.md#slides-cli-make)). They match like the others and win no ties: an added name that another book already has comes out ambiguous, unless the fixed table decides it.
 
 ## The data file
 
