@@ -50,8 +50,8 @@ All splitting modes are optional settings.
 
 | ID | Requirement | From | Scope | Where |
 |---|---|---|---|---|
-| OUT-1 | One finished `.pro` presentation from the whole list, ready to import into ProPresenter | user | now | [0002](../decisions/0002-output-is-a-pro-file.md) |
-| OUT-2 | Slides use the church's Bible theme layouts | user | now | [output](../designs/presentation-output.md) |
+| OUT-1 | One finished `.pro` presentation from the whole list, ready to import into ProPresenter | user | now | [format](../system/format.md#writing-a-presentation-propresentationfile) |
+| OUT-2 | Slides use the church's Bible theme layouts | user | now | [format](../system/format.md#writing-a-presentation-propresentationfile) |
 | OUT-3 | Single language: one verse box and one reference box | user | now | [output](../designs/presentation-output.md) |
 | OUT-4 | Two languages: a verse box and a reference box per language | user | now | [output](../designs/presentation-output.md) |
 | OUT-5 | One group per reference, named after the reference in language 1 | user | now | [output](../designs/presentation-output.md) |
@@ -60,7 +60,7 @@ All splitting modes are optional settings.
 | OUT-8 | Reference text on each slide: only that slide's verses (default), or the whole passage | user | now | [output](../designs/presentation-output.md) |
 | OUT-9 | Reference text only on the last slide, or no reference | observed | now | [output](../designs/presentation-output.md) |
 | OUT-10 | The verse number is a raised superscript at the start of each verse, and can be turned off | user | now | [output](../designs/presentation-output.md) |
-| OUT-11 | Joined verses form one paragraph, separated by a space | observed | now | [output](../designs/presentation-output.md) |
+| OUT-11 | Joined verses form one paragraph, separated by a space | observed | now | [model](../system/model.md#box-text-and-the-styler-sourcesslidescoretypesetting) |
 | OUT-12 | Optional blank slide at the start | user | never | [output](../designs/presentation-output.md) |
 | OUT-13 | Optional translation name on the slide | observed | now | [output](../designs/presentation-output.md) |
 | OUT-14 | Put the presentation straight into a ProPresenter library, without the import step | user | never | [output](../designs/presentation-output.md#delivery-to-propresenter) |

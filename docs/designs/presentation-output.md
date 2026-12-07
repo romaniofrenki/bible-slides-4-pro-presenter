@@ -1,8 +1,8 @@
 # Presentation output
 
-This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
+This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler and the writer are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
-Covers: IN-7, OUT-2 to OUT-13, OUT-18, TH-3, TH-4, PL-3.
+Covers: IN-7, OUT-3 to OUT-10, OUT-12, OUT-13, OUT-18, TH-3, TH-4, PL-3.
 
 ## Design
 
@@ -16,58 +16,27 @@ Reading a theme, the slots and the two `Basic theme` presets (TH-1, TH-2) are bu
 
 ### Model and interfaces
 
-The format module has three entry points, and the core gives it two models to work with: the `Theme` it reads into, and the `Deck` it writes from. Module layout: [app](app.md#modules).
-
-**The theme model** (`SlidesCore/Theme`: `Theme`, `Layout`, `Box`, `BoxStyle`, `Slot`, `SlotPreset`, `SlotMapping`) is built: [model](../system/model.md).
-
-**The deck model** (`SlidesCore/Deck`, plain values that can be compared and printed):
-
-- **`BoxText`:** the content of one box as segments. A segment is one verse, or one part of a verse, on the slide: its text, an optional verse number to show (OUT-10), and an optional ID of the verse unit it belongs to, which the writer ignores and manual splitting uses to find verse boundaries (PRV-3). A reference text is one segment without number or ID. `BoxText` says what is in the box; the box's `BoxStyle` says how it looks. An empty `BoxText` means an empty box, which is different from a box the slide doesn't mention.
-- **`Deck`:** a name and its `DeckGroup`s. **`DeckGroup`:** a name, an optional color, a layout ID and its `DeckSlide`s. **`DeckSlide`:** a label, and per box ID a `BoxText` with an optional frame (OUT-18). The fit result and the issues of each box join the slide when the planner is built.
-
-**The styler** (`SlidesCore/Typesetting`) is the one place that turns a `BoxText` and a `BoxStyle` into attributed strings. It joins the segments into one paragraph with a space between them (OUT-11), and has two results:
-
-- **`Styler.writtenString(for:style:)`:** the string as ProPresenter stores it: verse numbers as full-size superscripts, the text in its own case. The writer turns it into RTF.
-- **`Styler.drawnString(for:style:)`:** the same string as ProPresenter draws it. The measurer measures this one and the preview draws it, so a slide looks the way it was measured. It applies every rule that exists only at drawing time, and each rule lives here and nowhere else:
-  - verse numbers are drawn at 0.58 × the font size, without the raised baseline ([fit check](slide-splitting.md#fit-check-spl-6));
-  - the box's capitalization (for example all caps) changes the letters drawn, never the letters stored.
-
-**The format module** (`ProPresenterFormat`):
+Built: the theme model, the deck model (`Deck`, `BoxText`) and the styler ([model](../system/model.md)), the theme reader and the writer ([format](../system/format.md)). Still to build in the format module:
 
 | Entry point | What it does |
 |---|---|
-| `ProThemeFile(contentsOf:)`, `.theme` | Built: [format](../system/format.md#reading-a-theme-prothemefile). Decodes a theme file and gives the `Theme`, and keeps the decoded file for the writer |
-| `ProPresentationFile.data(for: Deck, themeFile:)` | Writes the deck as `.pro` bytes, checks them with the validator, and throws the issues instead of returning a bad file. `issues(in: Data, themeFile:)` runs the same check on any bytes |
-| `ProPresenterVersion.target`, `.installed()` | The one version the files are stamped with, and the version of the ProPresenter found on this Mac (or none). Comparing the two is the warning of PL-3 |
+| `ProPresentationFile.data(for: Deck, themeFile:)` | Built without the check. Still to add: check the bytes with the validator, and throw the issues instead of returning a bad file. `issues(in: Data, themeFile:)` runs the same check on any bytes |
+| `ProPresenterVersion.target`, `.installed()` | The one version the files are stamped with (today an internal constant of the writer), and the version of the ProPresenter found on this Mac (or none). Comparing the two is the warning of PL-3 |
 
 `ProPresenterVersion.installed(in:)` finds ProPresenter by its bundle identifier, because the app's folder name says nothing (it is still `ProPresenter 14.20.03.app`); it takes the folders to search, so tests point it at made-up bundles.
 
-A deck refers to layouts and boxes only by ID, so the writer needs no slot mapping: the composer has already put each text in its box. A box the slide doesn't mention is copied as the theme has it, placeholder text included. A box with an empty `BoxText` is written the way ProPresenter writes an empty slot: the RTF of an empty string. The box keeps its font and paragraph style, because those also sit in the element's own attributes, which are copied from the theme ([RTF](../research/2026-12-07-rtf-through-nsattributedstring.md)). This is how `last` and `none` (OUT-9) and a verse without a counterpart in language 2 leave a box empty.
-
-The written string follows the recipe that reproduced ProPresenter's own RTF byte for byte on every box it wrote in the reference files (same note): the box's font and color, a paragraph style with the box's alignment, and verse numbers as superscripts at full size.
+The composer (not built) fills the deck: it puts each text in its box, and leaves a box empty with `BoxText.empty` for `last` and `none` (OUT-9) and for a verse without a counterpart in language 2.
 
 ### Writing the file
 
-The app writes the file the same way ProPresenter's Bible panel does: it copies the layout and changes only what it must. For each planned slide:
+The writer is built ([format](../system/format.md#writing-a-presentation-propresentationfile)). Still open:
 
-1. **Copy the layout.** Deep-copy the layout's `base_slide` and give the slide and every element a fresh UUID.
-2. **Set the text.** For each box the slide has text for, fill `rtf_data` with the RTF of the styler's written string, and drop `custom_attributes`.
-3. **Build the cue.** Wrap the slide in a cue with one slide action, and set its label (OUT-7).
-
-For each reference, it builds one cue group with:
-- a new UUID;
-- the name of the reference in language 1 (OUT-5);
-- its color (OUT-6);
-- no `application_group_identifier`, so groups with the same name stay independent (to be confirmed by spike S1).
-
-The groups follow the order of the list, and repeated references get their own groups (IN-7).
-
-Finally, `application_info` is stamped with the one target version: the ProPresenter installed on the development Mac (21.2 now). The app shows that version, and warns when the installed ProPresenter differs (PL-3).
+- **Groups from references:** one group per reference, named after the reference in language 1 (OUT-5), with its color (OUT-6). The groups follow the order of the list, and repeated references get their own groups (IN-7); the writer already keeps same-named groups apart.
+- **Version:** the app shows the target version and warns when the installed ProPresenter differs (PL-3).
 
 ### Text on a slide
 
 - **Verse numbers (OUT-10):** each verse starts with its number as a raised superscript, just as ProPresenter shows them. A setting turns them off. A slide that holds a second part of a split verse does not repeat the number.
-- **Joined verses (OUT-11):** one paragraph, with the verses separated by a space.
 - **Reference box (OUT-8, OUT-9):** offers four modes:
   - `slide` (default): only the verses on this slide (`Притчи 9:1-2`);
   - `passage`: the whole reference on every slide; ProPresenter's `Passage Each`;
@@ -82,7 +51,7 @@ Finally, `application_info` is stamped with the one target version: the ProPrese
 
 The measurer already knows the height of the verse text on every slide.
 - **Moving the box:** the writer moves the reference box's frame up to the verse box's top + text height + the gap the layout has between the two boxes. It never moves it below its position in the layout.
-- **Where the change lives:** in the `Deck`, as an optional frame per box. The `.pro` adapter writes the frame into the cloned element's bounds, and the preview draws it the same way.
+- **Where the change lives:** in the `Deck`, as an optional frame per box; the writer already writes it into the copied element's bounds. The preview draws it the same way.
 - **Two languages:** only each language's reference box moves; the verse blocks stay where the layout puts them.
 
 ### Colors (OUT-6)
@@ -114,23 +83,13 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 - **Chosen:** B, dragging the file from the app into ProPresenter; A always works as a fallback. C and D are not built (OUT-14, OUT-15).
 - **ProPresenter 22 likely rules out C.** It reportedly keeps the library in a SQLite workspace store and ignores files changed in `Libraries/`, while importing the same file still works ([libraries](../research/2026-12-07-pro-libraries.md)). We run 21.2, but C would break when the church updates.
 
-### Library
-
-swift-protobuf, with Swift types generated from the community `.proto` files (MIT). Unknown fields are kept, so files survive new ProPresenter versions. This choice depends on the [library research](../research/2026-12-07-pro-libraries.md) and on your approval of the package.
-
 ## Decisions
 
 | What | Why |
 |---|---|
-| Copy the layout rather than build slides from scratch | It matches ProPresenter's own Bible slides field for field, and keeps any styling the theme has |
-| No `application_group_identifier` on groups | ProPresenter's global groups link by that field; leaving it out keeps same-named groups independent |
 | Default reference mode `slide` | A joined slide shows exactly the verses on it |
-| The deck holds `BoxText` (runs), not attributed strings or RTF | The deck stays a plain value that tests compare and the command-line tool prints; one styler turns it into the string that is written, measured and drawn |
-| `ProThemeFile` keeps the decoded theme; `Theme` carries no format data | The writer must copy layout slides field for field, and the core must not hold bytes it can't read ([0005](../decisions/0005-domain-model-and-one-format-module.md)) |
 | The writer validates and throws; there is no way to get unchecked bytes | A file that ProPresenter rejects or half-reads is the costliest failure, and no caller has a reason to skip the check |
 | Presets store name and UUID, and resolve by UUID first | It is what ProPresenter's own mapping stores; names alone can't tell apart unnamed or same-named boxes, and changing a saved preset's shape later would break the saved ones |
-| Two styler results, written and drawn | ProPresenter stores one thing and draws another (number size, capitalization); with both in one place the measurer and the preview can't drift apart |
-| A box's text is a list of verse segments, each with its unit ID | Manual splitting needs verse boundaries inside a joined slide even when numbers are off; adding the ID later would reshape every user of the type |
 
 ## Open questions
 
