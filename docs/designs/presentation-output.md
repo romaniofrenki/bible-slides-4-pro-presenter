@@ -49,21 +49,25 @@ The writer is built ([format](../system/format.md#writing-a-presentation-propres
 
 ### Reference box follows the text (OUT-18)
 
-The measurer already knows the height of the verse text on every slide.
-- **Moving the box:** the writer moves the reference box's frame up to the verse box's top + text height + the gap the layout has between the two boxes. It never moves it below its position in the layout.
+The planner has both boxes and the measured height of the verse text on every slide, so it is the planner that sets the frame.
+- **Moving the box:** the reference box's frame moves up to the verse box's top + text height + the gap the layout has between the two boxes. It never moves below its position in the layout. A verse box whose text is not top-aligned keeps its reference box where it is.
 - **Where the change lives:** in the `Deck`, as an optional frame per box; the writer already writes it into the copied element's bounds. The preview draws it the same way.
 - **Two languages:** only each language's reference box moves; the verse blocks stay where the layout puts them.
 
-### Composing the deck
+### The job
 
-`DeckComposer.deck(name:groups:layoutID:palette:)` turns the planned passages into the `Deck`: one group per passage, in the order of the list, so a repeated reference gets its own group (IN-7). A group is named with the passage's reference text in language 1 (OUT-5) and takes the color given for it, or else the next color of the palette (OUT-6).
+`Job` is the list as the user works on it, and the one call that turns it into a deck. The command-line tool and the app both use it; neither repeats the wiring.
 
-`Job` wires the whole path for both executables: the list's entries, the translations, the theme's slot mapping and the plan input go in, and the deck comes out together with what happened to each entry (read, failed to read, no such verse). The command-line tool and the app call it; neither repeats the wiring.
+- **`ListEntry`:** one entry of the list: an ID that never changes, its text, and what belongs to this entry alone: its splitting mode if it has one (SPL-7), its break overrides (SPL-4) and its color (OUT-6). Reordering, deleting or correcting an entry (IN-6, IN-8) keeps the ID and whatever hangs on it. A job made from pasted text gives every entry of the list its own `ListEntry`; an entry that took its book from the one before it on the same line gets that book written into its text, so each entry stands alone.
+- **`Job`:** the presentation's name, the entries in order, and the list's settings (default splitting mode, reference mode, verse numbers).
+- **`job.build(with:)`** takes what the job needs from outside (the verse sources and the one the list is typed in, the theme, the slot preset, the measurer, the palette) and gives the deck and a result per entry ID: planned (with its passage), not read (with the parser's outcome), or failed (with the passage's error). An entry that isn't planned is left out of the deck and never stops the others. Replanning after one change is the same call; it is fast enough that nothing is cached.
+- **The deck it builds** has one group per planned entry, in the list's order, so a repeated reference gets its own group (IN-7). A group carries its entry's ID, so the preview knows which entry a click belongs to. It is named with the passage's reference text in language 1 (OUT-5), and takes the entry's color or else the next color of the palette (OUT-6).
+- **The preset** follows the number of translations: one translation uses the single-language preset, two use the two-language one.
 
 ### Colors (OUT-6)
 
 - **Default:** colors cycle through a palette, ProPresenter's own group colors in order.
-- **Command-line tool:** an optional color per line.
+- **Command-line tool:** an optional color per entry.
 - **App:** a color picker per group.
 
 ### Checking and exporting

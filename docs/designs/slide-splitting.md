@@ -12,12 +12,13 @@ Two modules of `SlidesCore` do the work ([modules](app.md#modules)): the measure
 
 | Interface | What it does |
 |---|---|
-| `Measurer.measure(_ text: BoxText, in box: Box)` (protocol) | The `Fit` of that text in that box: its height, its line count, whether it fits, and whether the fit is tight. Adapters: `TextKitMeasurer`, and a fake for tests that counts characters per line |
-| `SlidePlanner.plan(_ passage:, input:, boxes:, measurer:)` | The slides of one passage, as `DeckSlide`s: which units are on each slide, the text of every mapped box, the label, each box's `Fit`, and the slide's issues. A pure function |
+| `Measurer.measure(_ text: BoxText, in box: Box) throws` (protocol) | The `Fit` of that text in that box: its height, its line count, whether it fits, and whether the fit is tight. It throws when the box's font isn't installed. Adapters: `TextKitMeasurer`, and a fake for tests that counts characters per line |
+| `SlidePlanner.plan(_ passage:, input:, boxes:, measurer:) throws` | The slides of one passage, as `DeckSlide`s: the text of every mapped box, the label, each box's `Fit`, and the slide's issues. It has no state and no side effects; it throws only what the measurer throws, or when the passage has a language that `boxes` has no slots for |
 
 - **`boxes`** is the layout's box for each slot, from the resolved `SlotMapping`. The planner fills the verse slot and the reference slot of every language the passage has, so one language and two are the same code.
-- **`SlidePlanInput`:** the splitting mode, the break overrides keyed by verse unit ID, the reference mode, and whether verse numbers are shown.
-- **The planner's result is the deck's own slide type.** A `DeckSlide` carries what the writer needs (label, text per box) and what the preview and manual splitting need (unit IDs, the part of a split verse, a `Fit` per box, issues). There is no separate planned-slide type to translate from.
+- **`SlidePlanInput`:** the splitting mode, the break overrides keyed by verse unit ID, the reference mode, and whether verse numbers are shown. It belongs to one entry of the list ([the job](presentation-output.md#the-job)), so two entries with the same reference never share overrides.
+- **The planner's result is the deck's own slide type.** A `DeckSlide` carries what the writer needs (label, text per box) and what the preview and manual splitting need (a `Fit` per box, issues). There is no separate planned-slide type to translate from.
+- **Which verses a slide holds** is read from its segments: every segment carries the ID of its verse unit, in every language (a language-2 segment carries the unit's ID, not its own verse's location), and the part it is when a verse is split (SPL-5). The slide stores no second list of units.
 - **Issues** are per slide and name the box: `overflow` (the text doesn't fit; ProPresenter would cut it off), `tight` (it fits only just), `noCounterpart` (a verse without a counterpart in the other language, SRC-9).
 
 ### Planner
@@ -36,13 +37,11 @@ So the manual mode is only another source of overrides. The command-line tool ac
 
 ### Join if it fits (SPL-2)
 
-A verse joins the current slide only if the slide's text, with the new verse added, still fits:
+The planner goes through the units in order and is greedy: the next unit joins the current slide unless that would make a box overflow that fits without it. The boxes that count are every verse box, and every reference box whose text changes with the slide (reference mode `slide`, OUT-8); in two-language mode, those of both languages.
 
-- in the verse box;
-- in the reference box, when the reference text depends on the verses (OUT-8);
-- in two-language mode, in every box of both languages.
+Otherwise the unit starts a new slide. Verses are never cut, except by SPL-5.
 
-Otherwise the verse starts a new slide. Verses are never cut, except by SPL-5.
+A box that overflows already with a single unit doesn't stop later joins: it can't get worse by the rule above, and it is flagged `overflow` on its own. So a reference too long for its box never turns the mode into one verse per slide without saying so.
 
 ### One-line verses (SPL-3)
 
@@ -52,7 +51,7 @@ A verse counts as one line if it measures as one line in every verse box. Runs o
 
 The verse is split at the last word that still fits, and the rest continues on the next slide (and the next, if needed).
 
-Only the first part shows the verse number; the parts are marked 1/2 and 2/2 and are flagged for the preview (PRV-2). In two-language mode, each language is split on its own, and both get the same number of parts. ProPresenter sets no precedent here: in two-language mode it never splits a verse, it leaves both boxes overflowing ([round 2](../research/2026-12-07-fit-oracle-round-2.md#one-verse-too-long-for-the-two-language-layout)).
+Only the first part shows the verse number. Each part is a segment that says which part it is (2 of 3) and is flagged for the preview (PRV-2); the last part can share its slide with the next verse when that fits. Every part's slide is labeled with the verse (`Числа 7:13`), as ProPresenter labels a verse it cuts, and its reference text is the verse's. The breaks between the parts are the planner's: an override applies to a unit as a whole, so `joinPrevious` on the next unit joins the last part's slide, and `newSlide` or `alone` on a split verse apply to its first and last part. In two-language mode, each language is split on its own, and both get the same number of parts. ProPresenter sets no precedent here: in two-language mode it never splits a verse, it leaves both boxes overflowing ([round 2](../research/2026-12-07-fit-oracle-round-2.md#one-verse-too-long-for-the-two-language-layout)).
 
 ### Fit check (SPL-6)
 
@@ -72,7 +71,7 @@ The width margin and the tight margin are values of the measurer's model, so dat
 
 ### Per-reference mode (SPL-7)
 
-Each `Reference` can carry its own `SlidePlanInput`; if it has none, it uses the list's default.
+Each entry of the list can carry its own splitting mode; if it has none, it uses the list's default ([the job](presentation-output.md#the-job)).
 
 ## Decisions
 

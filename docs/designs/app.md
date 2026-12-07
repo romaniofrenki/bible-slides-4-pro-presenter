@@ -36,8 +36,8 @@ Sources/
     Bible/              Book, BookNames, ReferenceParser, VerseSource (+ bundled), PassageBuilder, TextCleaner, Versification
     Theme/              Theme, Layout, Box, BoxStyle, Slot, SlotPreset, SlotMapping
     Typesetting/        BoxText, Styler, Measurer (protocol), TextKitMeasurer
-    Planning/           SlidePlanner, SlidePlanInput (mode, overrides, reference mode), Job
-    Deck/               Deck, DeckGroup, DeckSlide, DeckComposer (planned passages → deck), Palette
+    Planning/           SlidePlanner, SlidePlanInput (mode, overrides, reference mode), Job, ListEntry
+    Deck/               Deck, DeckGroup, DeckSlide, Palette
     Safety/             OutputLocation (refuses ProPresenter's folders)
   ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), ProPresenterVersion
   TranslationTools/     USFMReader; the build-translation command writes the bundled data files (not part of the app)
@@ -61,7 +61,7 @@ Everything else stays a concrete type until a second implementation exists. The 
   - its label;
   - the text per box, as `BoxText` (one segment per verse on the slide). One styler turns it into the string that is written, and the string that is measured and previewed ([output](presentation-output.md#model-and-interfaces));
   - the fit result and the issues of each box, which the writer ignores (they join when the planner is built).
-- **`Job`:** the list's entries, the translations, the slot mapping and the plan input; it gives the deck and what happened to each entry. It can be saved later.
+- **`Job`, `ListEntry`:** the list as the user works on it: its entries, each with a lasting ID that owns its mode, breaks and color, and the list's settings. `job.build(with:)` gives the deck and what happened to each entry ([output](presentation-output.md#the-job)). It can be saved later.
 ### Screens (SwiftUI, Phase 2)
 
 1. **Paste:** a text area, the translation for language 1 and language 2, and the splitting mode.
@@ -75,8 +75,8 @@ Everything else stays a concrete type until a second implementation exists. The 
 
 | Command | What it does |
 |---|---|
-| `slides-cli make <list.txt> -o <file.pro>` | Reads the list, builds the deck and writes the presentation. Options: the theme file (default: the church's `Basic theme`), the translation, the splitting mode, the reference mode, verse numbers on or off, the presentation's name, and breaks for an entry (`--break 2:3,5` breaks entry 2 before verses 3 and 5). A line of the list may end with a color (`#RRGGBB`) for its group. It prints what happened to each entry and each slide's issues, and ends with an error code when an entry failed or the output path is refused |
-| `slides-cli make … --print-deck` | Prints the deck as text instead of writing it, for regression diffs |
+| `slides-cli make <list.txt> -o <file.pro>` | Reads the list, builds the deck and writes the presentation. Options: the theme file (default: the church's `Basic theme`), the translation, the splitting mode, the reference mode, verse numbers on or off, the presentation's name, and breaks for an entry: `--break 2=3,5` starts a new slide before verses 3 and 5 of entry 2. Entries are counted across the whole list, each `;` part being one, as the tool prints them; a verse is written with its chapter (`6:1`) when the entry spans chapters. An entry may be followed by a color for its group (`Ин 3:16 #3A7BD5; Пс 22:1-6 #D53A7B`). It prints what happened to each entry and each slide's issues, and ends with an error code when an entry failed or the output path is refused |
+| `slides-cli make … --print-deck` | Prints the deck as text instead of writing it, for regression diffs: groups, labels, texts, line counts and issues, but no measured heights, so the output is the same on every Mac |
 | `slides-cli fit-check <oracle files>` | Measures ProPresenter's own split points with the app's measurer and reports the mismatches: the check for the Mac mini ([E01-T05](../tickets/E01-spikes/T05-mac-mini-fit-check.md)) |
 
 The tool reads the theme from a copy it makes in a temporary folder, never from ProPresenter's folder itself.
