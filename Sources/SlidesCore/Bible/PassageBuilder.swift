@@ -90,10 +90,14 @@ private struct Chapters {
         self.lastVerses = source.verseCounts(in: book)
     }
 
-    /// The span's verses that exist, in order. A start without a verse is the chapter's title
-    /// (verse 0) where it has one; an end without a verse is the chapter's last verse. Named
-    /// verses must exist; gaps between them are skipped. A span that ends before it starts is an error.
+    /// The span's verses that exist, in order. Its chapters must exist, then its named verses: a
+    /// start without a verse is the chapter's title (verse 0) where it has one; an end without a
+    /// verse is the chapter's last verse. Gaps between them are skipped. A span that ends before
+    /// it starts is an error.
     func locations(in span: Reference.Span) throws(PassageError) -> [VerseLocation] {
+        for chapter in [span.start.chapter, span.end.chapter] where !lastVerses.indices.contains(chapter - 1) {
+            throw .noSuchChapter(book: name, chapter: chapter)
+        }
         let first = try verse(span.start, default: 0)
         let last = try verse(span.end, default: lastVerse(of: span.end.chapter))
         guard (span.start.chapter, first) <= (span.end.chapter, last) else { throw .backwardsSpan }
@@ -109,11 +113,9 @@ private struct Chapters {
         return result
     }
 
-    /// The point's verse, checked against the data, or `default` when it names none.
+    /// The point's verse, checked against the data, or `default` when it names none. Only for a
+    /// chapter that exists: `locations(in:)` checks them first.
     private func verse(_ point: Reference.Point, default: @autoclosure () -> Int) throws(PassageError) -> Int {
-        guard lastVerses.indices.contains(point.chapter - 1) else {
-            throw .noSuchChapter(book: name, chapter: point.chapter)
-        }
         guard let verse = point.verse else { return `default`() }
         guard verse >= 1, source.text(at: at(point.chapter, verse)) != nil else {
             throw .noSuchVerse(book: name, chapter: point.chapter, verse: verse)
@@ -121,7 +123,7 @@ private struct Chapters {
         return verse
     }
 
-    /// Only for chapters that exist: `verse(_:default:)` checks a span's chapters first.
+    /// Only for chapters that exist: `locations(in:)` checks a span's chapters first.
     private func lastVerse(of chapter: Int) -> Int { lastVerses[chapter - 1] }
 
     private func at(_ chapter: Int, _ verse: Int) -> VerseLocation {

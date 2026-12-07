@@ -148,9 +148,9 @@ A reference fetched from one or more translations (one or two in the app).
 1. **Each span is resolved against `typedIn`:**
    - a start without a verse is the chapter's title (verse 0) where the chapter has one, else verse 1. A span that names its first verse never includes the title: `Пс 22` starts at the title, `Пс 22:1-6` doesn't;
    - an end without a verse is the chapter's last verse (`verseCounts(in:)`);
-   - the span's chapters and its named verses must exist; a named verse that is a gap in the data doesn't. A range that ends past the chapter's last verse is an error, never cut short;
+   - the span's chapters must exist, then its named verses (`Ин 3:99-22:1` is no chapter 22); a named verse that is a gap in the data doesn't exist. A range that ends past the chapter's last verse is an error, never cut short (`Ин 3:16-4:99`), and so is a run of chapters past the book's end (`Ин 20-22`);
    - every verse from start to end that exists is taken, in order; gaps strictly inside are skipped. A span across a chapter end reads through the next chapter's title, where it has one.
-2. **Spans keep their order** (a verse list stays as written); a location that an earlier span already gave is not repeated, so unit IDs stay unique.
+2. **Spans keep their order** (a verse list stays as written: `Мф 6:1-2,5:48`); a location that an earlier span already gave is not repeated, so unit IDs stay unique: `Ин 3:18-20,16-19` gives 18, 19, 20, 16, 17, and `Пс 22,22:3` the Psalm once.
 3. **Each source is lined up with the typed-in verses** through `VerseMapper(from: typedIn's numbering, to: the source's)`, one mapper per source, built once per passage ([numbering](numbering.md)). Each typed-in verse, in order, takes from each source the verses it maps to that exist there (`text(at:)`) and that no earlier unit of the passage took; what is left, in order, is that side's verses, possibly none. So a verse two typed-in verses map to is shown once, with the first, and the second unit's side is empty (the planner flags it `noCounterpart`). The unit's ID is the typed-in verse. A typed-in verse with no verse on any side gives no unit. With equal numberings every verse maps to itself, so a source gives its verse at the same location.
 
 **Errors** (`PassageError`; `sentence` says each in one sentence, `no chapter 32 in Притчи`; `sentence(chapterEndsFrom: typedIn)` adds, for a verse past its chapter's end, where the chapter ends by `typedIn`'s data, `no verse 40 in Иоанна 3: the chapter ends at verse 36`: the app's Review rows and the command-line tool's report both say it). `noTranslation`, then the numbering of each source, then `bookMissing` are checked before any span; then each span in turn (its chapters, its named verses, its direction); last, whether any source has a verse:
@@ -162,7 +162,7 @@ A reference fetched from one or more translations (one or two in the app).
 | `.badNumbering(translation:entry:)` | A table pair or an edition correction met on the way to the source (by ID) can't be read; `entry` is its text |
 | `.bookMissing(book, translation:)` | `typedIn` or a source lacks the book, by translation ID |
 | `.noSuchChapter(book:chapter:)` | A span's start or end chapter isn't in `typedIn`. `book` is `typedIn`'s own name: `noSuchChapter("Притчи", 32)` |
-| `.backwardsSpan` | A span ends before it starts (`9:6-1`, `9:1-8:5`, `9-8`) |
+| `.backwardsSpan` | A span ends before it starts once its points are filled in. The parser already refuses what it can see (`3:18-16`, `9-8`, `9:1-8:5` are `malformedNumbers`), so a parsed reference never gives it; a span built otherwise can (4:1 to the end of chapter 3) |
 | `.noSuchVerse(book:chapter:verse:)` | A named verse isn't in `typedIn`: past the chapter's end (`Притчи 9:1-40` → `("Притчи", 9, 40)`) or a gap in the data. Also when no source has any verse of the reference: it names the reference's first typed-in verse |
 
 ### The reference text
