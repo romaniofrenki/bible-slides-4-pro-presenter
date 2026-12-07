@@ -25,6 +25,11 @@ public enum USFMError: Error, Equatable {
     case duplicateVerse(file: String, chapter: Int, verse: Int)
     /// A second file with the same book.
     case duplicateBook(String, file: String)
+    /// A `\c` whose number isn't the one after the chapter before (a skipped or repeated chapter,
+    /// or a book that doesn't start at 1).
+    case chapterOutOfOrder(file: String, chapter: Int, line: Int)
+    /// A chapter with no `\v` in it.
+    case chapterWithoutVerses(file: String, chapter: Int)
 }
 
 /// Reads the USFM files of eBible.org's Synodal: exactly the markers those files use, and an
@@ -41,7 +46,8 @@ public enum USFMReader {
         var book = BookBuilder(file: file)
         var body = text[...]
         if body.first == "\u{FEFF}" { body = body.dropFirst() }
-        for (index, line) in body.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+        // Any line end: `\r\n` is one Character, so splitting on "\n" alone would miss it.
+        for (index, line) in body.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
             for piece in pieces(of: line) {
                 try book.take(piece, line: index + 1)
             }
@@ -121,7 +127,9 @@ private struct BookBuilder {
         }
         switch marker {
         case #"\c"#:
-            chapter = try number(marker, piece.text, line: line)
+            let next = try number(marker, piece.text, line: line)
+            guard next == chapter + 1 else { throw .chapterOutOfOrder(file: file, chapter: next, line: line) }
+            chapter = next
             verse = 0
             inHeader = false
             if text[chapter] == nil { text[chapter] = [:] }
@@ -146,11 +154,13 @@ private struct BookBuilder {
 
     func finish() throws(USFMError) -> USFMBook {
         guard let code else { throw .missingBookID(file: file) }
-        let chapters = (0..<(text.keys.max() ?? 0)).map { index -> [String?] in
+        // Chapters run 1, 2, 3… without a gap: `\c` checks each number against the one before.
+        let chapters = try (0..<chapter).map { index throws(USFMError) -> [String?] in
             let verses = text[index + 1] ?? [:]
-            let title = joined(verses[0] ?? [])
-            return [title.isEmpty ? nil : title]
-                + (0..<(verses.keys.max() ?? 0)).map { verses[$0 + 1].map(joined) }
+            let last = verses.keys.max() ?? 0
+            guard last > 0 else { throw .chapterWithoutVerses(file: file, chapter: index + 1) }
+            // A verse marker with no text is a gap, like a missing marker.
+            return (0...last).map { verses[$0].map(joined).flatMap { $0.isEmpty ? nil : $0 } }
         }
         return USFMBook(code: code, chapters: chapters)
     }

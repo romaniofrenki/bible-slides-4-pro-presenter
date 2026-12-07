@@ -60,7 +60,8 @@ public struct TextCleaner: Sendable {
         return result
     }
 
-    /// eBible.org's `russyn` USFM files: the rules and slips of docs/research/2026-12-07-synodal-data.md.
+    /// eBible.org's `russyn` USFM files: the rules and slips of docs/research/2026-12-07-synodal-data.md,
+    /// and the 25 Latin look-alike letters found after it (docs/system/translations.md).
     public static let ebibleSynodal = TextCleaner(
         rules: [.spacedHyphenIsDash, .hyphenAfterPunctuationIsDash, .verseFinalHyphenIsDash, .collapseWhitespace],
         fixes: [
@@ -68,12 +69,51 @@ public struct TextCleaner: Sendable {
             Fix(at: location("NUM", 7, 2), from: "- ", to: ""),
             // `перемëр`: a Latin ë (U+00EB) typed for the Cyrillic ё.
             Fix(at: location("JOS", 5, 6), from: "\u{EB}", to: "\u{451}"),
+            // A Latin letter typed for the Cyrillic one that looks the same, here and below.
+            // `лицoм` with a Latin o (U+006F → о U+043E).
+            Fix(at: location("JDG", 6, 22), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("JDG", 11, 11), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("JDG", 13, 20), from: "\u{6F}", to: "\u{43E}"),
             // `своими- Афарсахеями`: a dash typed as `word-`.
             Fix(at: location("EZR", 5, 6), from: "- ", to: " — "),
             // `отсечëтся`: a Latin ë typed for ё.
             Fix(at: location("PRO", 10, 31), from: "\u{EB}", to: "\u{451}"),
+            // `лицoм` again.
+            Fix(at: location("PRO", 17, 24), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("LAM", 2, 19), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("LAM", 3, 35), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("EZK", 1, 12), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("EZK", 2, 4), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("EZK", 3, 9), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("ZEP", 1, 7), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("MAL", 3, 14), from: "\u{6F}", to: "\u{43E}"),
+            Fix(at: location("MAL", 3, 16), from: "\u{6F}", to: "\u{43E}"),
+            // `cтоишь`: a Latin c (U+0063 → с U+0441).
+            Fix(at: location("ACT", 7, 33), from: "\u{63}", to: "\u{441}"),
+            // `Cтефана`: a Latin C (U+0043 → С U+0421).
+            Fix(at: location("ACT", 8, 2), from: "\u{43}", to: "\u{421}"),
+            // `c жезлом`: the preposition с as a Latin c.
+            Fix(at: location("1CO", 4, 21), from: "\u{63}", to: "\u{441}"),
+            // `kоторого`: a Latin k (U+006B → к U+043A).
+            Fix(at: location("1CO", 6, 19), from: "\u{6B}", to: "\u{43A}"),
+            // `B осуждение`: the preposition В as a Latin B (U+0042 → В U+0412).
+            Fix(at: location("1CO", 11, 29), from: "\u{42}", to: "\u{412}"),
+            // `преимуществeнной`: a Latin e (U+0065 → е U+0435).
+            Fix(at: location("2CO", 3, 10), from: "\u{65}", to: "\u{435}"),
+            // `вo век`: a Latin o.
+            Fix(at: location("2CO", 9, 9), from: "\u{6F}", to: "\u{43E}"),
+            // `cубботу`: a Latin c.
+            Fix(at: location("COL", 2, 16), from: "\u{63}", to: "\u{441}"),
+            // `Eто`: a Latin E where the printed word is `Это` (U+0045 → Э U+042D).
+            Fix(at: location("COL", 2, 17), from: "\u{45}", to: "\u{42D}"),
+            // `кo другу`: a Latin o.
+            Fix(at: location("COL", 3, 13), from: "\u{6F}", to: "\u{43E}"),
             // `Господь- мститель`: a dash typed as `word-`.
             Fix(at: location("1TH", 4, 6), from: "- ", to: " — "),
+            // `всe`, `познаeм`, `узнаeм`: a Latin e.
+            Fix(at: location("1JN", 2, 16), from: "\u{65}", to: "\u{435}"),
+            Fix(at: location("1JN", 2, 18), from: "\u{65}", to: "\u{435}"),
+            Fix(at: location("1JN", 3, 19), from: "\u{65}", to: "\u{435}"),
         ]
     )
 

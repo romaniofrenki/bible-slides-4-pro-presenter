@@ -110,6 +110,25 @@ struct BundledSynodalTests {
         #expect(source.text(at: at("PSA", 72, 1)) == "Как благ Бог к Израилю, к чистым сердцем!")
     }
 
+    /// A Latin letter typed for a Cyrillic look-alike (`лицoм`) can't be seen on a slide but breaks
+    /// search and spelling. The text is all Russian, so no verse or title holds a letter of another script.
+    @Test func everyLetterIsCyrillic() throws {
+        let source = try synodal.get()
+        var foreign: [String] = []
+        for book in source.books {
+            for (chapter, verses) in book.chapters.enumerated() {
+                for (verse, text) in verses.enumerated() {
+                    guard let text else { continue }
+                    let letters = text.unicodeScalars.filter {
+                        $0.properties.isAlphabetic && !(0x400...0x4FF).contains($0.value)
+                    }
+                    if !letters.isEmpty { foreign.append("\(book.code) \(chapter + 1):\(verse) \(String(letters))") }
+                }
+            }
+        }
+        #expect(foreign == [])
+    }
+
     @Test func missingPlacesGiveNilNotACrash() throws {
         let source = try synodal.get()
         #expect(source.text(at: at("JHN", 0, 1)) == nil)

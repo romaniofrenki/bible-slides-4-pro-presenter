@@ -49,8 +49,26 @@ struct SynodalSourceTests {
             }
         }
 
-        // The five fixes, each where it belongs. Two of them change a word; the dashes don't.
-        #expect(changedWords == [at("NUM", 7, 2), at("JOS", 5, 6), at("PRO", 10, 31)])
+        // The fixes, each where it belongs. The dashes change no word; the others change one each.
+        let lookAlikes: [(VerseLocation, String)] = [
+            (at("JDG", 6, 22), "лицом к лицу"), (at("JDG", 11, 11), "пред лицом Господа"),
+            (at("JDG", 13, 20), "пали лицом на землю"), (at("PRO", 17, 24), "пред лицом у разумного"),
+            (at("LAM", 2, 19), "пред лицом Господа"), (at("LAM", 3, 35), "пред лицом Всевышнего"),
+            (at("EZK", 1, 12), "пред лицом его"), (at("EZK", 2, 4), "с огрубелым лицом"),
+            (at("EZK", 3, 9), "перед лицом их"), (at("ZEP", 1, 7), "пред лицом Господа"),
+            (at("MAL", 3, 14), "пред лицом Господа"), (at("MAL", 3, 16), "пред лицом Его"),
+            (at("ACT", 7, 33), "ты стоишь,"), (at("ACT", 8, 2), "Стефана же"),
+            (at("1CO", 4, 21), "с жезлом"), (at("1CO", 6, 19), "Духа, которого"),
+            (at("1CO", 11, 29), "пьет В осуждение"), (at("2CO", 3, 10), "преимущественной славы"),
+            (at("2CO", 9, 9), "пребывает во век"), (at("COL", 2, 16), "или субботу"),
+            (at("COL", 2, 17), "Это есть тень"), (at("COL", 3, 13), "друг ко другу"),
+            (at("1JN", 2, 16), "Ибо все, что"), (at("1JN", 2, 18), "мы и познаем из"),
+            (at("1JN", 3, 19), "по чему узнаем, что"),
+        ]
+        #expect(changedWords == Set([at("NUM", 7, 2), at("JOS", 5, 6), at("PRO", 10, 31)] + lookAlikes.map(\.0)))
+        for (location, words) in lookAlikes {
+            #expect(try #require(cleaned[location]).contains(words), "\(location)")
+        }
         #expect(try #require(cleaned[at("NUM", 7, 2)]).contains("главы семейств их"))
         #expect(try #require(cleaned[at("JOS", 5, 6)]).contains("не перемёр весь"))
         #expect(try #require(cleaned[at("EZR", 5, 6)]).contains("своими — Афарсахеями"))

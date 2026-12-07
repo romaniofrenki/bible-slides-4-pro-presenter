@@ -57,7 +57,9 @@ import TranslationTools
     @Test func fixThatDoesNotApplyIsAnError() throws {
         // The Synodal cleaner fixes `се- мейств` in Numbers 7:2; here the verse has no `- `.
         let folder = try TemporaryFolder()
-        try folder.write("05-NUM.usfm", #"\id NUM\n\c 7\n\v 1 Альфа.\n\v 2 Бета гамма.\n"#.lines)
+        // Chapters 1 to 6 are there too: the reader wants every chapter, in order.
+        let before = (1...6).map { "\\c \($0)\n\\v 1 Альфа.\n" }.joined()
+        try folder.write("05-NUM.usfm", "\\id NUM\n" + before + #"\c 7\n\v 1 Альфа.\n\v 2 Бета гамма.\n"#.lines)
         let fix = try #require(TextCleaner.ebibleSynodal.fixes.first { $0.at.book.code == "NUM" })
 
         let error = #expect(throws: TextCleaner.FixError.self) {

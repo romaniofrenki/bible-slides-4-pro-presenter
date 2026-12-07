@@ -62,7 +62,7 @@ import TranslationTools
         // Cleaning is the builder's job: the reader keeps the spaced hyphen and the inner spaces.
         let book = try USFMReader.book(from: #"""
             \id PSA
-            \c 22
+            \c 1
             \v 1 Господь - Пастырь  мой;
             """#, file: "psa.usfm")
 
@@ -164,6 +164,52 @@ import TranslationTools
                 \v 2 Бета.
                 \v 2 Гамма.
                 """#, file: "gen.usfm")
+        }
+    }
+
+    @Test func aVerseWithNoTextIsAGap() throws {
+        let book = try USFMReader.book(from: "\\id JHN\n\\c 1\n\\v 1 Альфа.\n\\v 2  \n\\q1\n\\v 3 Гамма.", file: "jhn.usfm")
+
+        #expect(book.chapters == [[nil, "Альфа.", nil, "Гамма."]])
+    }
+
+    @Test func crlfLineEndsReadLikeLF() throws {
+        let lf = "\\id PSA\n\\c 1\n\\d Псалом.\n\\q1\n\\v 1 Альфа,\n\\q1\nбета.\n\\v 2 Гамма."
+        let crlf = lf.replacingOccurrences(of: "\n", with: "\r\n")
+        #expect(crlf.unicodeScalars.filter { $0 == "\r" }.count == 7)
+
+        let book = try USFMReader.book(from: crlf, file: "psa.usfm")
+
+        #expect(book == (try USFMReader.book(from: lf, file: "psa.usfm")))
+        #expect(book.chapters == [["Псалом.", "Альфа, бета.", "Гамма."]])
+    }
+
+    @Test func crlfErrorsGiveTheRightLine() {
+        #expect(throws: USFMError.unknownMarker(#"\f"#, file: "gen.usfm", line: 4)) {
+            try USFMReader.book(from: "\\id GEN\r\n\\c 1\r\n\\v 1 Альфа.\r\n\\f сноска\r\n", file: "gen.usfm")
+        }
+    }
+
+    @Test func chapterWithoutVersesIsAnError() {
+        #expect(throws: USFMError.chapterWithoutVerses(file: "gen.usfm", chapter: 2)) {
+            try USFMReader.book(from: "\\id GEN\n\\c 1\n\\v 1 Альфа.\n\\c 2\n\\d Заголовок.\n\\c 3\n\\v 1 Бета.", file: "gen.usfm")
+        }
+        #expect(throws: USFMError.chapterWithoutVerses(file: "gen.usfm", chapter: 1)) {
+            try USFMReader.book(from: "\\id GEN\n\\c 1", file: "gen.usfm")
+        }
+    }
+
+    @Test(arguments: [
+        // Chapter 2 skipped.
+        ("\\id GEN\n\\c 1\n\\v 1 Альфа.\n\\c 3\n\\v 1 Бета.", 3, 4),
+        // Chapter 2 twice.
+        ("\\id GEN\n\\c 1\n\\v 1 Альфа.\n\\c 2\n\\v 1 Бета.\n\\c 2\n\\v 2 Гамма.", 2, 6),
+        // A book that doesn't start at chapter 1.
+        ("\\id GEN\n\\c 2\n\\v 1 Альфа.", 2, 2),
+    ])
+    func chapterOutOfOrderIsAnError(sample: String, chapter: Int, line: Int) {
+        #expect(throws: USFMError.chapterOutOfOrder(file: "gen.usfm", chapter: chapter, line: line)) {
+            try USFMReader.book(from: sample, file: "gen.usfm")
         }
     }
 

@@ -99,12 +99,16 @@ struct TextCleanerTests {
             == "свет — день своими — Афарсахеями")
     }
 
-    @Test func ebibleSynodalHasTheFiveFixes() throws {
+    @Test func ebibleSynodalHasItsFixes() throws {
         let synodal = TextCleaner.ebibleSynodal
         #expect(synodal.rules == [
             .spacedHyphenIsDash, .hyphenAfterPunctuationIsDash, .verseFinalHyphenIsDash, .collapseWhitespace,
         ])
-        #expect(synodal.fixes == [
+        // Every fix is at its own verse, in canon order.
+        #expect(synodal.fixes.map(\.at) == synodal.fixes.map(\.at).sorted())
+        #expect(Set(synodal.fixes.map(\.at)).count == synodal.fixes.count)
+        // The five slips other than Latin look-alikes.
+        #expect(synodal.fixes.filter { !$0.from.allSatisfy(\.isASCII) || !$0.from.allSatisfy(\.isLetter) } == [
             .init(at: at("NUM", 7, 2), from: "- ", to: ""),
             .init(at: at("JOS", 5, 6), from: "ë", to: "ё"),
             .init(at: at("EZR", 5, 6), from: "- ", to: " — "),
@@ -120,5 +124,33 @@ struct TextCleanerTests {
             == "а язык зловредный отсечётся.")
         #expect(try synodal.clean("что Господь- мститель за все это,", at: at("1TH", 4, 6))
             == "что Господь — мститель за все это,")
+    }
+
+    /// A Latin letter typed for the Cyrillic one that looks the same (`лицoм` with a Latin o), and
+    /// once a Latin `E` for `Э`. Latin letters are written as escapes so nobody "corrects" them by eye.
+    @Test func ebibleSynodalFixesTheLatinLookAlikes() throws {
+        let synodal = TextCleaner.ebibleSynodal
+        let lookAlikes = synodal.fixes.filter { $0.from.allSatisfy { $0.isASCII && $0.isLetter } }
+        #expect(lookAlikes.map(\.at) == [
+            at("JDG", 6, 22), at("JDG", 11, 11), at("JDG", 13, 20), at("PRO", 17, 24),
+            at("LAM", 2, 19), at("LAM", 3, 35), at("EZK", 1, 12), at("EZK", 2, 4), at("EZK", 3, 9),
+            at("ZEP", 1, 7), at("MAL", 3, 14), at("MAL", 3, 16),
+            at("ACT", 7, 33), at("ACT", 8, 2),
+            at("1CO", 4, 21), at("1CO", 6, 19), at("1CO", 11, 29), at("2CO", 3, 10), at("2CO", 9, 9),
+            at("COL", 2, 16), at("COL", 2, 17), at("COL", 3, 13),
+            at("1JN", 2, 16), at("1JN", 2, 18), at("1JN", 3, 19),
+        ])
+        for fix in lookAlikes {
+            #expect(fix.from.count == 1, "\(fix.at)")
+            #expect(fix.to.count == 1 && fix.to.unicodeScalars.allSatisfy { (0x410...0x44F).contains($0.value) }, "\(fix.at)")
+        }
+        // A few on words of their verses in eBible's file.
+        #expect(try synodal.clean("пред лиц\u{6F}м Господа", at: at("LAM", 2, 19)) == "пред лицом Господа")
+        #expect(try synodal.clean("Чего вы хотите? \u{63} жезлом", at: at("1CO", 4, 21)) == "Чего вы хотите? с жезлом")
+        #expect(try synodal.clean("пьет \u{42} осуждение", at: at("1CO", 11, 29)) == "пьет В осуждение")
+        #expect(try synodal.clean("\u{45}то есть тень будущего,", at: at("COL", 2, 17)) == "Это есть тень будущего,")
+        #expect(try synodal.clean("\u{43}тефана же погребли", at: at("ACT", 8, 2)) == "Стефана же погребли")
+        #expect(try synodal.clean("Святаго Духа, \u{6B}оторого", at: at("1CO", 6, 19)) == "Святаго Духа, которого")
+        #expect(try synodal.clean("преимуществ\u{65}нной славы", at: at("2CO", 3, 10)) == "преимущественной славы")
     }
 }

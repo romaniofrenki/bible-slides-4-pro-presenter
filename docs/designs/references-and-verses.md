@@ -99,6 +99,6 @@ Translations number verses differently (Synodal Psalm 22 is KJV Psalm 23), and t
 
 ## Open questions
 
-- **Which Synodal edition the church wants:** eBible's is bundled for the reasons above, with the effects listed in [translations](../system/translations.md#the-bundled-synodal). The choice is yours: [E01-T06](../tickets/E01-spikes/T06-synodal-edition.md).
+- **Which Synodal edition the church wants:** eBible's is bundled; why, and what that means next to ProPresenter's text, is in [translations](../system/translations.md#the-bundled-synodal). The choice is yours: [E01-T06](../tickets/E01-spikes/T06-synodal-edition.md).
 - **The KJV's added words and paragraph marks:** the printed KJV sets added words in italics and starts paragraphs with `¶`. Slides can't show italics yet, so the choice is between brackets, as eBible's plain-text edition has them (20,887 places), and no mark. Decided when the KJV is bundled (SRC-3).
 - **Swapping language 1 for a translation with another numbering** changes the unit IDs, so manual breaks made before the swap don't carry over. Accepted for now; decided with SPL-4 if it matters.

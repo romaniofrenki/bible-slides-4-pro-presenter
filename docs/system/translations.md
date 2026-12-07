@@ -15,7 +15,7 @@ Everything the app asks of a translation goes through `VerseSource` (`Sources/Sl
 
 `Numbering` is a `scheme` (`rsc`) plus the edition's `corrections`, pairs in the numbering tables' notation: `from` the edition's verses, `to` the scheme's, or `null` for no counterpart. Nothing maps through them yet (SRC-10).
 
-There is one adapter: `TranslationData`, a whole translation in memory. It is both the shape of a bundled file and the in-memory source tests build directly. `BundledTranslations.ids` lists the bundled IDs (`["russyn"]`); `BundledTranslations.load(_ id:)` reads one from the core's resources through `Bundle.module` and throws `LoadError.unknownID` or `.missingFile`. It loads the whole file (about 35 ms for the Synodal in a debug test run); the caller keeps it. Nothing here opens a network connection: the app works offline (SRC-6).
+There is one adapter: `TranslationData`, a whole translation in memory. It is both the shape of a bundled file and the in-memory source tests build directly. `BundledTranslations.ids` lists the bundled IDs (`["russyn"]`); `BundledTranslations.load(_ id:)` reads one from the core's resources through `Bundle.module` and throws `LoadError.unknownID` or `.missingFile`. It loads the whole file (30–45 ms for the Synodal in a debug test run); the caller keeps it. Nothing here opens a network connection: the app works offline (SRC-6).
 
 ## The data file
 
@@ -60,13 +60,14 @@ One JSON file per translation: `Sources/SlidesCore/Resources/translations/<id>.j
 | `hyphenAfterPunctuationIsDash` | `сказал,- и` → `сказал, — и`; the mark (`, ; : . ! ? ”`) stays | 247 dashes in 222 verses |
 | `verseFinalHyphenIsDash` | `сказал, -` at the verse's end → `сказал, —` | 85 |
 | `collapseWhitespace` | runs of whitespace → one space, none at the ends | 0 (the reader already joins lines with one space) |
-| fixes | Num 7:2 `се- мейств` → `семейств`; Josh 5:6 and Prov 10:31 a Latin `ë` → `ё`; Ezra 5:6 `своими- Афарсахеями` and 1 Thess 4:6 `Господь- мститель` → a dash | 5 |
+| slip fixes | Num 7:2 `се- мейств` → `семейств`; Josh 5:6 and Prov 10:31 a Latin `ë` → `ё`; Ezra 5:6 `своими- Афарсахеями` and 1 Thess 4:6 `Господь- мститель` → a dash | 5 |
+| look-alike fixes | a Latin letter typed for the Cyrillic one that looks the same, each replaced by the letter the printed word has: `лицoм` with a Latin `o` in Judg 6:22, 11:11, 13:20; Prov 17:24; Lam 2:19, 3:35; Ezek 1:12, 2:4, 3:9; Zeph 1:7; Mal 3:14, 3:16. Acts 7:33 `cтоишь`, 8:2 `Cтефана`; 1 Cor 4:21 the preposition `с` as a Latin `c`, 6:19 `kоторого`, 11:29 the preposition `В` as a Latin `B`; 2 Cor 3:10 `преимуществeнной`, 9:9 `вo`; Col 2:16 `cубботу`, 2:17 `Eто` (Latin `E` → `Э`), 3:13 `кo`; 1 John 2:16 `всe`, 2:18 `познаeм`, 3:19 `узнаeм` | 25 |
 
-A hyphen with a letter on both sides (`что-нибудь`, `Ецион-Гавер`) and the curly quotes `“…”` are never touched. The counts match the [Synodal data](../research/2026-12-07-synodal-data.md#file-format-artifacts-and-the-cleaner-rule-for-each) note. After cleaning, no verse holds a spaced or dangling hyphen.
+A hyphen with a letter on both sides (`что-нибудь`, `Ецион-Гавер`) and the curly quotes `“…”` are never touched. The rule counts match the [Synodal data](../research/2026-12-07-synodal-data.md#file-format-artifacts-and-the-cleaner-rule-for-each) note; the look-alike letters were found after it, by a scan for any Latin letter. In the source code each fix's Latin letter is written as a `\u{…}` escape with the word in a comment, so it can't be "corrected" by eye. After cleaning, no verse holds a spaced or dangling hyphen, and every letter of every verse and title is Cyrillic (a test over the committed file checks it).
 
 ## The bundled Synodal
 
-`russyn.json`: eBible.org's edition of the Russian Synodal, 6,532,115 bytes (1,469,405 gzipped). 66 books, 1,189 chapters, 31,169 numbered verses, 80 chapter titles (verse 0; all in Psalms), no gaps.
+`russyn.json`: eBible.org's edition of the Russian Synodal, 6,532,140 bytes (1,469,352 gzipped). 66 books, 1,189 chapters, 31,169 numbered verses, 80 chapter titles (verse 0; all in Psalms), no gaps.
 
 | | |
 |---|---|
@@ -79,7 +80,7 @@ A hyphen with a letter on both sides (`что-нибудь`, `Ецион-Гав�
 | Book names | the church's short forms (`Иоанна`, `Псалом`, `1 Царств`), from the recipe, not eBible's long titles |
 | Numbering | `rsc`, with this edition's corrections: `JOS 24:34-36`, `PRO 4:28-29` and `PRO 13:14` have no counterpart; `PRO 13:15-26` are the scheme's `PRO 13:14-25` |
 
-**It is eBible's edition, not ProPresenter's.** The two differ in about a fifth of the verses ([Synodal data](../research/2026-12-07-synodal-data.md)); the app shows eBible's text as it is. Next to the church's ProPresenter text:
+**It is eBible's edition, not ProPresenter's.** The two differ in about a fifth of the verses ([Synodal data](../research/2026-12-07-synodal-data.md)); the app shows eBible's text as it is. It is bundled because its licence and origin are clear, and making it match ProPresenter's would mean editing the text (SRC-8); changing the edition later replaces this one file. Next to the church's ProPresenter text:
 
 - about 1,600 verses have a few more words (the Septuagint additions, such as `И стало так.` in Genesis 1:6), and no verse shows brackets for added words;
 - six chapters number their verses differently: `2 Кор 11:33`, `Песн 1:17` and `Ис 3:26` don't exist here (their text is in the verse before), and Proverbs 13:15–26 sit one number later than in ProPresenter;
@@ -91,7 +92,7 @@ Which edition the church wants is still open: [E01-T06](../tickets/E01-spikes/T0
 
 The tool is not part of the app: the library target `TranslationTools` and the command `build-translation`.
 
-- `USFMReader.book(from:file:)` reads one USFM file; `USFMReader.books(inFolder:)` reads every `*.usfm` file in a folder and returns the 66 books in canon order (other books, such as front matter, are skipped by their `\id`). Every word between two verse markers belongs to the earlier verse, whatever paragraph markers lie between, joined with one space; every word between `\c` and the chapter's first `\v` is its title (verse 0). It knows exactly the markers the Synodal files use: `\id \h \toc1 \toc2 \toc3 \mt1` before the first `\c`, then `\c \v \p \m \q1 \d`. Any other marker, a bridge such as `\v 1-2`, a missing `\id`, a verse before any chapter, or a book or verse given twice is a `USFMError` naming the file and line. A byte-order mark at the start is dropped.
+- `USFMReader.book(from:file:)` reads one USFM file; `USFMReader.books(inFolder:)` reads every `*.usfm` file in a folder and returns the 66 books in canon order (other books, such as front matter, are skipped by their `\id`). Every word between two verse markers belongs to the earlier verse, whatever paragraph markers lie between, joined with one space; every word between `\c` and the chapter's first `\v` is its title (verse 0). It knows exactly the markers the Synodal files use: `\id \h \toc1 \toc2 \toc3 \mt1` before the first `\c`, then `\c \v \p \m \q1 \d`. Any other marker, a bridge such as `\v 1-2`, a missing `\id`, a verse before any chapter, a chapter number that isn't the one after the chapter before (a book starts at 1; none skipped or repeated), a chapter with no verse, or a book or verse given twice is a `USFMError` naming the file and the line or chapter. A verse marker with no text is a gap (`null`), as a missing one is. Lines may end in LF or CRLF; a byte-order mark at the start is dropped.
 - `TranslationRecipe` is one file per translation in the repo (`Translations/<id>.recipe.json`): the `info` that goes into the file, the cleaner's name, the 66 short book names by USFM code, and the `source` (URL, date, licence, archive checksums).
 - `TranslationBuilder.build(recipe:usfmFolder:)` reads, cleans every verse and title, and names each book. It fails on a book without a name, an unknown cleaner, or a fix that doesn't apply.
 
@@ -110,7 +111,7 @@ It prints the counts (`russyn: 66 books, 1189 chapters, 31169 verses, 80 titles`
 Three tests read the USFM folder. They find it through the environment variable `EBIBLE_RUSSYN_USFM`, or else at `local/quarantine/ebible-russyn/usfm` in the main checkout, and are skipped with a reason naming E03-T03 where it is missing:
 
 - the reader keeps every word of every file, in order (571,602 words; a word is a run of letters and digits, found by a tokenizer in the test that doesn't use the reader);
-- cleaning changes only punctuation, apart from the fixes that change a word (Num 7:2, Josh 5:6, Prov 10:31), and leaves no spaced or dangling hyphen;
+- cleaning changes only punctuation, apart from the 28 fixes that change a word (Num 7:2, Josh 5:6, Prov 10:31 and the 25 look-alikes, each checked), and leaves no spaced or dangling hyphen;
 - a rebuild gives the committed file's bytes.
 
 Without the folder, `BundledSynodalTests` still checks the committed file: its info, names, verse counts, titles, and the test verses, whose expected text was copied from the USFM files and cleaned by hand.
