@@ -59,10 +59,10 @@ Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` 
   - writes out the source's ordinal variables for numbered books (`1-я Царств`, `Перша Самуїлова`, `First Samuel`);
   - removes stress marks, and turns Latin look-alike vowels inside Cyrillic words (`Апокáліпсис`) into Cyrillic;
   - drops two Ukrainian names filed under the wrong book (`Послання до Филипійців` under Philemon, `Послання до Тита` under 2 John);
-  - adds Russian forms the source lacks (the `ADDED` list in the script; each is a name of one book only): `Иис Нав`, `Притч`, `Притчей`, `Еккл`, `Екклесиаста`, `Песнь песней`, `Песня песней` (ProPresenter's Synodal name), `Псалтырь`, `Исайя`, `Исайи`, `Плач Иер`, `Бытия`, `Чисел`, `Числ`, `Второзакония`, `Есфири`, `Матфей`, `Матф`, `Лук`, `Иоанн`, `Иоан`, `1 Иоанн`–`3 Иоанн`, `Деяния апостолов`, `Деяния святых апостолов`, `1 Послание к Коринфянам`, `2 Послание к Коринфянам`, `1`/`2 Послание к Фессалоникийцам`, `1 Фесс`, `2 Фесс`, `1`/`2 Послание к Тимофею`, `1 Тимофей`, `2 Тимофей`, `Иаков`, `1 Петр`, `2 Петр`, `Откровение Иоанна`, `Откровение Иоанна Богослова`, `Апокалипсис`, `Апок`, `Ион`;
+  - adds Russian forms the source lacks (the `ADDED` list in the script; each is a name of one book only): `Иис Нав`, `Притч`, `Притчей`, `Еккл`, `Екклесиаста`, `Песнь песней`, `Песня песней` (ProPresenter's Synodal name), `Псалтырь`, `Исайя`, `Исайи`, `Плач Иер`, `Бытия`, `Чисел`, `Числ`, `Второзакония`, `Есфири`, `Матфей`, `Матф`, `Лук`, `Иоанн`, `Иоан`, `1 Иоанн`–`3 Иоанн`, `1 Иоан`–`3 Иоан`, `Деяния апостолов`, `Деяния святых апостолов`, `1 Послание к Коринфянам`, `2 Послание к Коринфянам`, `1`/`2 Послание к Фессалоникийцам`, `1 Фесс`, `2 Фесс`, `1`/`2 Послание к Тимофею`, `1 Тимофей`, `2 Тимофей`, `Иаков`, `1 Петр`, `2 Петр`, `Откровение Иоанна`, `Откровение Иоанна Богослова`, `Апокалипсис`, `Апок`, `Ион`;
   - checks that each of the 66 books has at least one Russian, one Ukrainian and one English name.
 
-  The file has 604 Russian, 1,371 Ukrainian and 3,637 English names (5,418 different names in all). The English names include the misspellings openbibleinfo lists on purpose (`Geneeses`).
+  The file has 607 Russian, 1,371 Ukrainian and 3,637 English names (5,421 different names in all). The English names include the misspellings openbibleinfo lists on purpose (`Geneeses`).
 - **Editing:** the file is ours now. Edit it by hand: add a name to its book's list, or an entry to `preferred` for a short form that should not be ambiguous. Tests in `BookNamesTests` cover each book by a Russian and an English name, the numbered books, the fixed table and the ambiguous forms.
 
 ## References
@@ -87,7 +87,7 @@ The parser reads only one-span references within a chapter today. The model alre
 5. **The numbers** read today are `CH:V` and `CH:V-V`, with spaces allowed around `:` and `-` (`3 : 16 - 18`). Numbers are ASCII digits.
 6. **The book** is looked up with `BookNames.match`, with the name as typed (dashes and spaces evened out). A name that starts with a list marker pasted from a numbered list (`1.`, `12)`, `(3)`: digits only) is looked up twice, with and without the marker, and every book either reading gives is a candidate:
    - one book in all: that book. `1) Ин`, `(1) Ин`, `12. Ин`, `2) Пс` and `1. Иак` read without the marker; `1. Царств`, `1. Кор`, `1. Петра`, `1. Тим` read with it;
-   - several: ambiguous, with all of them in canon order. `1. Ин` is John or 1 John, `1. John` the same, `2. Corinthians` 1 or 2 Corinthians (the table lists `Corinthians` alone for 1 Corinthians), `3. Jo` the five `Jo` books or 3 John;
+   - several: ambiguous, with all of them in canon order. `1. Ин` and `1. Иоан` are John or 1 John, `1. John` the same, `2. Corinthians` 1 or 2 Corinthians (the table lists `Corinthians` alone for 1 Corinthians), `3. Jo` the five `Jo` books or 3 John;
    - none: not found, with the name as typed.
 
    A number without a marker (`1 Ин`, 1 John) and a Roman numeral with a dot (`I. John`, `II. Кор`) stay part of the name.

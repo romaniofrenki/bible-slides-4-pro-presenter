@@ -190,6 +190,11 @@ struct ReferenceParserTests {
         #expect(outcome("1. Jo 1:1") == .bookAmbiguous(name: "1. Jo", candidates: jo + [book("1JN")]))
     }
 
+    @Test func iohanWithAListMarkerIsJohnOrFirstJohn() {
+        #expect(outcome("Иоан 3:16") == .reference(.verses(john, 3, 16)))
+        #expect(outcome("1. Иоан 4:8") == .bookAmbiguous(name: "1. Иоан", candidates: [book("JHN"), book("1JN")]))
+    }
+
     @Test func listMarkerWithNoBookEitherWayIsNotFound() {
         #expect(outcome("1. Иоа 3:16") == .bookNotFound(name: "1. Иоа"))
     }

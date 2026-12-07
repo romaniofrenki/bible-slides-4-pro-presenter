@@ -30,5 +30,5 @@ Covers: SRC-7
 - `typedIn` and every source must have equal numbering in this ticket; a source with another numbering is refused with `numberingDiffers` in one place in the builder, which SRC-10 (E05-T02) replaces.
 - A list across chapters reads `Матфея 5:3,5:5-6:2,6:4`: an item names its chapter unless it and the item before it are both within one chapter. A run crosses a chapter end only from that translation's last verse of the chapter, so the passage carries each translation's `verseCounts`.
 - Decided in review: a verse a reference names twice gives one unit (unique IDs); a span across a chapter end reads through the next chapter's title; a backwards span is `backwardsSpan`; a location no source has gives no unit, and a reference left with none is `noSuchVerse` for its first verse; a unit range outside the passage is clamped.
-- `Числ`, `Иоан` and `Апок` were added to the book names (build script and data). Tests that used `Иоан` as an unknown name now use `Иоа`, and `1. Иоан` now reads John. `1 Иоан` (1 John) is still not a name.
+- `Числ`, `Иоан` and `Апок` were added to the book names (build script and data). So are `1 Иоан`–`3 Иоан`, so that `1. Иоан` stays ambiguous (John or 1 John) instead of silently reading John. Tests that used `Иоан` as an unknown name now use `Иоа`.
 - Nothing here needs ProPresenter; everything is covered by tests.
