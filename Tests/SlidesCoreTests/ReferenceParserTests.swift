@@ -97,7 +97,7 @@ struct ReferenceParserTests {
     @Test func entryWithoutBookTakesThePreviousOne() {
         #expect(parser.parse("Ин 3:16; 4:1") == [
             ParsedEntry(raw: "Ин 3:16", line: 1, outcome: .reference(.verses(john, 3, 16))),
-            ParsedEntry(raw: "4:1", line: 1, outcome: .reference(.verses(john, 4, 1))),
+            ParsedEntry(raw: "4:1", line: 1, outcome: .reference(.verses(john, 4, 1)), standaloneText: "Ин 4:1"),
         ])
         #expect(outcomes("Ин 3:16; 4:1; 5:2-3") == [
             .reference(.verses(john, 3, 16)), .reference(.verses(john, 4, 1)), .reference(.verses(john, 5, 2, 3)),
@@ -142,17 +142,96 @@ struct ReferenceParserTests {
     @Test func nameWithoutNumbers() {
         #expect(outcome("Ин") == .notAReference(.noNumbers, at: 2))
         #expect(outcome("Песня Песней") == .notAReference(.noNumbers, at: 12))
-        // Numbers first, then text: no digit comes after a letter, so this too has no numbers.
-        #expect(outcomes("Ин 3:16; 4:1 (чтение)")[1] == .notAReference(.noNumbers, at: 12))
     }
 
-    /// Pasted from a numbered list: the number stays part of the name. `2) Пс` matches nothing,
-    /// but `1. Ин` is a real name once `BookNames` drops the dot: 1 John. Stripping list numbers
-    /// is not in this version (IN-5 territory); the review step shows the book that was read.
-    @Test func leadingListNumberingIsNotStripped() {
-        #expect(outcome("2) Пс 22:1") == .bookNotFound(name: "2) Пс"))
-        #expect(outcome("12. Ин 3:16") == .bookNotFound(name: "12. Ин"))
-        #expect(outcome("1. Ин 3:16") == .reference(.verses(book("1JN"), 3, 16)))
+    /// An entry that starts with a digit and has no digit after a letter is numbers, then text.
+    @Test func numbersFirstThenTextIsTrailingTextOnTheInheritedBook() {
+        #expect(outcomes("Ин 3:16; 4:1 (чтение)")[1] == .notAReference(.trailingText, at: 4))
+        #expect(outcome("4:1 (чтение)") == .notAReference(.noBook, at: 0))
+        #expect(outcomes("Ин 3:16; 4 : 1 x")[1] == .notAReference(.trailingText, at: 6))
+    }
+
+    /// Only `CH:` at the start makes an entry numbers first: a numbered book's name alone is a name.
+    @Test func numberedBookNameAloneHasNoNumbers() {
+        #expect(outcome("1 Кор") == .notAReference(.noNumbers, at: 5))
+        #expect(outcome("1-е Коринфянам") == .notAReference(.noNumbers, at: 14))
+        #expect(outcomes("Ин 3:16; 2 Пет")[1] == .notAReference(.noNumbers, at: 5))
+    }
+
+    @Test func nameWithoutNumbersHandsNoBookOn() {
+        #expect(outcomes("Ин; 3:16") == [.notAReference(.noNumbers, at: 2), .notAReference(.noBook, at: 0)])
+    }
+
+    /// Pasted from a numbered list (`N.`, `N)`, `(N)`): the name is looked up with and without
+    /// the marker, and every book either gives is a candidate.
+    @Test func listMarkerThatOnlyOneReadingMakesABookGivesThatBook() {
+        #expect(outcome("1) Ин 3:16") == .reference(.verses(john, 3, 16)))
+        #expect(outcome("(1) Ин 3:16") == .reference(.verses(john, 3, 16)))
+        #expect(outcome("12. Ин 3:16") == .reference(.verses(john, 3, 16)))
+        #expect(outcome("2) Пс 22:1") == .reference(.verses(book("PSA"), 22, 1)))
+        #expect(outcome("1. Иак 1:5") == .reference(.verses(book("JAS"), 1, 5)))
+        #expect(outcome("1. Царств 3:1") == .reference(.verses(book("1SA"), 3, 1)))
+        #expect(outcome("1. Кор 13:4") == .reference(.verses(book("1CO"), 13, 4)))
+        #expect(outcome("1. Петра 1:3") == .reference(.verses(book("1PE"), 1, 3)))
+        #expect(outcome("1. Тим 2:1") == .reference(.verses(book("1TI"), 2, 1)))
+    }
+
+    @Test func listMarkerThatBothReadingsMakeABookIsAmbiguous() {
+        #expect(outcome("1. Ин 3:16") == .bookAmbiguous(name: "1. Ин", candidates: [john, book("1JN")]))
+        #expect(outcome("1. John 3:16") == .bookAmbiguous(name: "1. John", candidates: [john, book("1JN")]))
+        // The table lists `Corinthians` alone for 1 Corinthians.
+        #expect(outcome("2. Corinthians 1:3") == .bookAmbiguous(name: "2. Corinthians", candidates: [book("1CO"), book("2CO")]))
+    }
+
+    @Test func listMarkerWithAnAmbiguousReadingGivesEveryCandidate() {
+        let jo = ["JOS", "JOB", "JOL", "JON", "JHN"].map(book)
+        #expect(outcome("5. Jo 1:1") == .bookAmbiguous(name: "5. Jo", candidates: jo))
+        #expect(outcome("3. Jo 1:1") == .bookAmbiguous(name: "3. Jo", candidates: jo + [book("3JN")]))
+        #expect(outcome("1. Jo 1:1") == .bookAmbiguous(name: "1. Jo", candidates: jo + [book("1JN")]))
+    }
+
+    @Test func listMarkerWithNoBookEitherWayIsNotFound() {
+        #expect(outcome("1. Иоан 3:16") == .bookNotFound(name: "1. Иоан"))
+    }
+
+    @Test func numberWithoutMarkerAndRomanNumeralsStayPartOfTheName() {
+        #expect(outcome("1 Ин 3:16") == .reference(.verses(book("1JN"), 3, 16)))
+        #expect(outcome("I. John 3:16") == .reference(.verses(book("1JN"), 3, 16)))
+        #expect(outcome("II. Кор 1:3") == .reference(.verses(book("2CO"), 1, 3)))
+    }
+
+    // MARK: - Invisible characters
+
+    @Test func formatCharactersAreDropped() {
+        #expect(parser.parse("\u{FEFF}Ин 3:16") == [ParsedEntry(raw: "Ин 3:16", line: 1, outcome: .reference(.verses(john, 3, 16)))])
+        #expect(outcome("\u{200F}Ин 3:16") == .reference(.verses(john, 3, 16)))
+        #expect(outcome("Ин 3:16 \u{200F}") == .reference(.verses(john, 3, 16)))
+        #expect(parser.parse("Ин\u{200B} 3:1\u{00AD}6\u{2060}") == [ParsedEntry(raw: "Ин 3:16", line: 1, outcome: .reference(.verses(john, 3, 16)))])
+        #expect(outcome("\u{200E}Ин 3:16\u{200C}\u{200D}") == .reference(.verses(john, 3, 16)))
+    }
+
+    // MARK: - Standalone text
+
+    @Test func standaloneTextAddsTheInheritedName() {
+        #expect(parser.parse("Ин 3:16; 4:1").map(\.standaloneText) == ["Ин 3:16", "Ин 4:1"])
+        #expect(parser.parse("1 Кор 13:4; 14:1; 15:3-4").map(\.standaloneText) == ["1 Кор 13:4", "1 Кор 14:1", "1 Кор 15:3-4"])
+        #expect(parser.parse("4:1; Ин").map(\.standaloneText) == ["4:1", "Ин"])
+    }
+
+    /// Parsing an entry's standalone text on its own gives the entry's outcome, with any offset
+    /// moved by the name that was added in front.
+    @Test func standaloneTextReadsAloneLikeTheEntry() {
+        let list = "Ин 3:16; 4:1; 5:2-3 (x); 6\nJo 1:1; 2:3\nИоан 1:1; 2:2\n1. Ин 1:1; 2:2\n7:1; Пс 22:1; 23:1-6"
+        let entries = parser.parse(list)
+        #expect(entries.count == 13)
+        for entry in entries {
+            let alone = parser.parse(entry.standaloneText)
+            #expect(alone.count == 1, "\(entry.standaloneText)")
+            let added = entry.standaloneText.count - entry.raw.count
+            var expected = entry.outcome
+            if case .notAReference(let problem, let at) = expected { expected = .notAReference(problem, at: at + added) }
+            #expect(alone.first?.outcome == expected, "\(entry.standaloneText)")
+        }
     }
 
     // MARK: - Numbers that are not read
@@ -163,6 +242,14 @@ struct ReferenceParserTests {
         #expect(outcome("Ин 3:16, 18-20") == .notAReference(.unsupportedForm, at: 3))
         #expect(outcome("Ин 3:16-4:2") == .notAReference(.unsupportedForm, at: 3))
         #expect(outcome("Ин 3-4") == .notAReference(.unsupportedForm, at: 3))
+    }
+
+    @Test func junkAfterAChapterIsTrailingTextNotALaterForm() {
+        #expect(outcome("Ин 3.16") == .notAReference(.trailingText, at: 4))
+        #expect(outcome("Ин 3 16") == .notAReference(.trailingText, at: 5))
+        #expect(outcome("Ин 3-4 x") == .notAReference(.trailingText, at: 7))
+        #expect(outcome("Ин 3 : 16 , 18") == .notAReference(.unsupportedForm, at: 3))
+        #expect(outcome("Ин 3 - 4") == .notAReference(.unsupportedForm, at: 3))
     }
 
     @Test func trailingTextIsReportedWithItsPosition() {

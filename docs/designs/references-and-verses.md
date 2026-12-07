@@ -52,7 +52,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 The parser is built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). It splits the list, evens out the dashes, splits the name from the numbers, looks up the book and takes a missing book from the entry before it. What is left:
 
 1. **The other number forms (IN-3):** read the numbers as `CH[:V[-[CH:]V]][,V…]` or `CH-CH` in full: whole chapters (`3`), chapter ranges (`3-4`), cross-chapter ranges (`3:16-4:2`) and verse lists (`3:16,18`). The parser already recognizes these forms and reports them as not read yet (`unsupportedForm`); IN-3 turns them into spans, with no model change. A one-chapter book reads `Иуд 3` as verse 3.
-2. **Fuzzy matching (IN-5)** is a later step. It only suggests books in the review step and never picks one on its own. Leading list numbering pasted from a document belongs here too: today it stays part of the name, so `2) Пс 22:1` is an unknown book and `1. Ин 3:16` reads as 1 John.
+2. **Fuzzy matching (IN-5)** is a later step. It only suggests books in the review step and never picks one on its own. Bullets and quotes around a name, and a comma-separated list of references on one line, belong here too: today they come out as an unknown book or as trailing text. List markers (`1.`, `2)`) are already read: [bible](../system/bible.md#referenceparser).
 
 Whether the chapters and verses exist is not the parser's question. The passage builder checks that against the translation, so an entry can be read correctly and still fail there.
 

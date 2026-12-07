@@ -30,10 +30,16 @@ public struct ParsedEntry: Equatable, Sendable {
     /// The 1-based line of the pasted text it came from.
     public var line: Int
     public var outcome: Outcome
+    /// The entry as it would be typed on a line of its own: `raw`, with the book name it took from
+    /// the entry before it in front (`Ин 3:16; 4:1` → `Ин 4:1`). Parsed alone, it gives the same
+    /// outcome, with any offset moved by the added name.
+    public var standaloneText: String
 
-    public init(raw: String, line: Int, outcome: Outcome) {
+    /// `standaloneText` defaults to `raw`: an entry with its own book name, or none to take.
+    public init(raw: String, line: Int, outcome: Outcome, standaloneText: String? = nil) {
         self.raw = raw
         self.line = line
         self.outcome = outcome
+        self.standaloneText = standaloneText ?? raw
     }
 }

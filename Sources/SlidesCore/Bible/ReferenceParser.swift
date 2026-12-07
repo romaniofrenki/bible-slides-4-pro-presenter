@@ -1,9 +1,11 @@
 /// Reads the pasted list of references (IN-1, IN-2) into entries, one per reference, in order.
 ///
 /// The list is split into lines (any line break) and each line into entries on `;`; empty ones are
-/// skipped and every other one gives a `ParsedEntry`. An entry's numbers start at the first digit
-/// that comes after a letter; the text before them is the book name, which `BookNames` looks up as
-/// typed (only dashes and spaces are evened out first). This version reads `CH:V` and `CH:V-V`.
+/// skipped and every other one gives a `ParsedEntry`. Invisible format characters (a BOM, zero-width
+/// spaces, direction marks, soft hyphens) are dropped first. An entry's numbers start at the first
+/// digit that comes after a letter; the text before them is the book name, which `BookNames` looks
+/// up as typed (only dashes and spaces are evened out first), with and without a leading list
+/// marker (`1.`, `2)`, `(3)`). This version reads `CH:V` and `CH:V-V`.
 /// It never asks whether a chapter or verse exists: that is the passage builder's question.
 public struct ReferenceParser: Sendable {
     private let names: BookNames
@@ -14,14 +16,15 @@ public struct ReferenceParser: Sendable {
 
     public func parse(_ list: String) -> [ParsedEntry] {
         var entries: [ParsedEntry] = []
-        let lines = list.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let visible = String(String.UnicodeScalarView(list.unicodeScalars.filter { !Self.invisible.contains($0) }))
+        let lines = visible.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         for (index, line) in lines.enumerated() {
             // The book of the entry before, on this line only.
             var lineBook: BookLookup?
             for piece in line.split(separator: ";", omittingEmptySubsequences: false) {
                 let raw = Self.trimmed(piece)
                 guard !raw.isEmpty else { continue }
-                entries.append(ParsedEntry(raw: raw, line: index + 1, outcome: read(raw, lineBook: &lineBook)))
+                entries.append(read(raw, line: index + 1, lineBook: &lineBook))
             }
         }
         return entries
@@ -29,51 +32,82 @@ public struct ReferenceParser: Sendable {
 
     // MARK: - One entry
 
+    /// The book name as typed and what it matched.
     private typealias BookLookup = (name: String, match: BookNames.Match)
 
-    private func read(_ raw: String, lineBook: inout BookLookup?) -> ParsedEntry.Outcome {
+    private func read(_ raw: String, line: Int, lineBook: inout BookLookup?) -> ParsedEntry {
+        func entry(_ outcome: ParsedEntry.Outcome, inheritedName: String? = nil) -> ParsedEntry {
+            ParsedEntry(raw: raw, line: line, outcome: outcome, standaloneText: inheritedName.map { "\($0) \(raw)" })
+        }
         let typed = Array(raw)
         let text = typed.map(Self.evenedOut)
         guard let numbersStart = Self.numbersStart(in: text) else {
-            return .notAReference(.noNumbers, at: text.count)
+            return entry(.notAReference(.noNumbers, at: text.count))
         }
 
         let book: BookLookup
+        var inheritedName: String?
         let name = Self.trimmed(text[..<numbersStart])
         if name.isEmpty {
-            guard let previous = lineBook else { return .notAReference(.noBook, at: 0) }
+            guard let previous = lineBook else { return entry(.notAReference(.noBook, at: 0)) }
             book = previous
+            inheritedName = previous.name
         } else {
-            book = (Self.trimmed(typed[..<numbersStart]), names.match(name))
+            book = (Self.trimmed(typed[..<numbersStart]), lookUp(name))
             lineBook = book
         }
 
         switch book.match {
         case .notFound:
-            return .bookNotFound(name: book.name)
+            return entry(.bookNotFound(name: book.name), inheritedName: inheritedName)
         case .ambiguous(let candidates):
-            return .bookAmbiguous(name: book.name, candidates: candidates)
+            return entry(.bookAmbiguous(name: book.name, candidates: candidates), inheritedName: inheritedName)
         case .book(let found):
             var numbers = NumberReader(text: text, position: numbersStart)
             do {
                 let (chapter, from, to) = try numbers.read()
-                return .reference(.verses(found, chapter, from, to))
+                return entry(.reference(.verses(found, chapter, from, to)), inheritedName: inheritedName)
             } catch {
-                return .notAReference(error.problem, at: error.at)
+                return entry(.notAReference(error.problem, at: error.at), inheritedName: inheritedName)
             }
         }
     }
 
-    /// The first digit after a letter; 0 for an entry with no letter at all (numbers only);
-    /// nil for a name with no digit after it.
+    /// A name that starts with a list marker pasted from a numbered list (`1. Ин`) is looked up
+    /// with and without it; every book either reading gives is a candidate. `1 Ин` has no marker.
+    private func lookUp(_ name: String) -> BookNames.Match {
+        let whole = names.match(name)
+        guard let marker = name.prefixMatch(of: Self.listMarker) else { return whole }
+        let books = Set(whole.books + names.match(String(name[marker.range.upperBound...])).books)
+        switch books.count {
+        case 0: return .notFound
+        case 1: return .book(books.first!)
+        default: return .ambiguous(books.sorted())
+        }
+    }
+
+    /// `1.`, `12)`, `(3)` and the spaces after it.
+    nonisolated(unsafe) private static let listMarker = #/^(?:[0-9]+[.)]|\([0-9]+\))\s*/#
+
+    /// The first digit after a letter. An entry with no letter at all, or one that starts with
+    /// `CH:` and has no digit after a letter (`4:1 (чтение)`), is numbers first: 0. A name with no
+    /// digit after it (`Ин`, `1 Кор`): nil.
     private static func numbersStart(in text: [Character]) -> Int? {
         var seenLetter = false
         for (index, character) in text.enumerated() {
             if character.isLetter { seenLetter = true }
             else if seenLetter, character.isASCIIDigit { return index }
         }
-        return seenLetter ? nil : 0
+        return !seenLetter || String(text).prefixMatch(of: chapterFirst) != nil ? 0 : nil
     }
+
+    /// `4:` or `4 :` at the start of an entry.
+    nonisolated(unsafe) private static let chapterFirst = #/^[0-9]+ *:/#
+
+    /// A BOM, zero-width space and (non-)joiner, direction marks, word joiner, soft hyphen.
+    private static let invisible: Set<Unicode.Scalar> = [
+        "\u{FEFF}", "\u{200B}", "\u{200C}", "\u{200D}", "\u{200E}", "\u{200F}", "\u{2060}", "\u{00AD}",
+    ]
 
     /// Every dash becomes `-` and every space (tab, no-break space) a plain space, one character
     /// for one, so offsets in the evened-out text are offsets in the raw entry.
@@ -108,8 +142,9 @@ private struct NumberReader {
     let text: [Character]
     var position: Int
 
-    /// Problems in reading order of importance: numbers that are no form, then a form IN-3 will
-    /// read, then a backwards range, then text after the numbers.
+    /// Problems in order of importance: numbers that are no form (a stray separator, a zero, a
+    /// number too long), then a backwards range, then text after the numbers, then a form IN-3 will
+    /// read. So junk after a chapter (`3.16`, `3 16`) is trailing text, never a later form.
     mutating func read() throws(Stop) -> (chapter: Int, from: Int, to: Int) {
         let formStart = position
         var supported = true
@@ -139,9 +174,9 @@ private struct NumberReader {
         }
 
         let trailing = try rest()
-        if !supported { throw Stop(problem: .unsupportedForm, at: formStart) }
-        if to.value < from.value { throw Stop(problem: .malformedNumbers, at: to.at) }
+        if supported, to.value < from.value { throw Stop(problem: .malformedNumbers, at: to.at) }
         if let trailing { throw Stop(problem: .trailingText, at: trailing) }
+        if !supported { throw Stop(problem: .unsupportedForm, at: formStart) }
         return (chapter.value, from.value, to.value)
     }
 
@@ -176,6 +211,16 @@ private struct NumberReader {
         var index = index
         while index < text.count, text[index] == " " { index += 1 }
         return index
+    }
+}
+
+private extension BookNames.Match {
+    var books: [Book] {
+        switch self {
+        case .book(let book): [book]
+        case .ambiguous(let candidates): candidates
+        case .notFound: []
+        }
     }
 }
 
