@@ -1,6 +1,6 @@
 # Translations
 
-Where verse text comes from (SRC-2, SRC-6, SRC-8): the `VerseSource` interface, the bundled data files, the cleaner, and the tool that builds the files. The books and verse locations are in [bible](bible.md); the parts not built yet (KJV, ProPresenter's installed Bibles, your own files, numbering maps) are in the [references design](../designs/references-and-verses.md).
+Where verse text comes from (SRC-2, SRC-6, SRC-8): the `VerseSource` interface, the bundled data files, the cleaner, and the tool that builds the files. The books and verse locations are in [bible](bible.md); the parts not built yet (ProPresenter's installed Bibles, your own files, numbering maps) are in the [references design](../designs/references-and-verses.md).
 
 ## Verse sources
 
@@ -15,7 +15,7 @@ Everything the app asks of a translation goes through `VerseSource` (`Sources/Sl
 
 `Numbering` is a `scheme` (`rsc`) plus the edition's `corrections`, pairs in the numbering tables' notation: `from` the edition's verses, `to` the scheme's, or `null` for no counterpart. Nothing maps through them yet (SRC-10).
 
-There is one adapter: `TranslationData`, a whole translation in memory. It is both the shape of a bundled file and the in-memory source tests build directly. `BundledTranslations.ids` lists the bundled IDs (`["russyn"]`); `BundledTranslations.load(_ id:)` reads one from the core's resource bundle and throws `LoadError.unknownID`, `.missingFile`, or `.noResourceBundle(name:lookedIn:)` when no place holds the bundle. The bundle is found by `ResourceBundle` (internal), in the places SwiftPM's generated `Bundle.module` looks (an override in `PACKAGE_RESOURCE_BUNDLE_PATH`, the main bundle's resources, the framework's, next to a command-line tool) but without its crash, so a tool copied without its bundle can say so. `BookNames.standard` reads the book names from the same bundle; it can't throw, so it still stops the program when the bundle is missing, naming the places it looked: callers load a translation first, which reports the missing bundle. It loads the whole file (30–45 ms for the Synodal in a debug test run); the caller keeps it. Nothing here opens a network connection: the app works offline (SRC-6).
+There is one adapter: `TranslationData`, a whole translation in memory. It is both the shape of a bundled file and the in-memory source tests build directly. `BundledTranslations.ids` lists the bundled IDs (`["russyn", "kjv"]`); `BundledTranslations.load(_ id:)` reads one from the core's resource bundle and throws `LoadError.unknownID`, `.missingFile`, or `.noResourceBundle(name:lookedIn:)` when no place holds the bundle. The bundle is found by `ResourceBundle` (internal), in the places SwiftPM's generated `Bundle.module` looks (an override in `PACKAGE_RESOURCE_BUNDLE_PATH`, the main bundle's resources, the framework's, next to a command-line tool) but without its crash, so a tool copied without its bundle can say so. `BookNames.standard` reads the book names from the same bundle; it can't throw, so it still stops the program when the bundle is missing, naming the places it looked: callers load a translation first, which reports the missing bundle. It loads the whole file (25–45 ms for either in a debug test run); the caller keeps it. Nothing here opens a network connection: the app works offline (SRC-6).
 
 ## The data file
 
@@ -65,6 +65,15 @@ One JSON file per translation: `Sources/SlidesCore/Resources/translations/<id>.j
 
 A hyphen with a letter on both sides (`что-нибудь`, `Ецион-Гавер`) and the curly quotes `“…”` are never touched. The rule counts match the [Synodal data](../research/2026-12-07-synodal-data.md#file-format-artifacts-and-the-cleaner-rule-for-each) note; the look-alike letters were found after it, by a scan for any Latin letter. In the source code each fix's Latin letter is written as a `\u{…}` escape with the word in a comment, so it can't be "corrected" by eye. After cleaning, no verse holds a spaced or dangling hyphen, and every letter of every verse and title is Cyrillic (a test over the committed file checks it).
 
+`TextCleaner.ebibleKJV`, for eBible's KJV, has no fixes:
+
+| Part | Changes | Count |
+|---|---|---|
+| `removeParagraphMark` | `¶ And God said` → `And God said`: the mark and the spaces after it | 2,970 marks, each at the start of a verse (68 of them inside the words of Jesus) |
+| `collapseWhitespace` | the spaces the markup leaves: the source's second space after an opening marker (`\add  \+w which`), the spaces around a footnote, the lines' ends | |
+
+The paragraph mark is printed in the 1769 text, so removing it stretches SRC-8 by decision: it is treated as the printed page's layout, like its line breaks ([references design](../designs/references-and-verses.md#decisions)). Nothing else is touched: the 1769 spellings, `æ` (`Cæsar`, `Judæa`: 96), the `’` of possessives (1,997), the one bracket pair the text prints (`[but]`, 1 John 2:23) and the one dash (`sin—;`, Exodus 32:32) stay as they are. After cleaning, no verse or title holds `¶`, a backslash, a `|`, `strong=`, an asterisk after a letter, a double space, or a space at either end (a test over the committed file checks it).
+
 ## The bundled Synodal
 
 `russyn.json`: eBible.org's edition of the Russian Synodal, 6,532,140 bytes (1,469,352 gzipped). 66 books, 1,189 chapters, 31,169 numbered verses, 80 chapter titles (verse 0; all in Psalms), no gaps.
@@ -88,11 +97,38 @@ A hyphen with a letter on both sides (`что-нибудь`, `Ецион-Гав�
 
 Which edition the church wants is still open: [E01-T06](../tickets/E01-spikes/T06-synodal-edition.md).
 
+## The bundled KJV
+
+`kjv.json`: eBible.org's `eng-kjv2006`, the standardized King James text of 1769 with the 66 books only, 4,601,072 bytes (1,245,441 gzipped). 66 books, 1,189 chapters, 31,102 numbered verses, 116 chapter titles (verse 0; all in Psalms), no gaps.
+
+| | |
+|---|---|
+| Source | `https://eBible.org/Scriptures/eng-kjv2006_usfm.zip` (the USFM files), fetched 2026-12-07 |
+| sha256 | `eng-kjv2006_usfm.zip` b6faa67117ccaba49df9e7df224a553f11758ae7c5d58f0f7979e2b73ac4480b |
+| Also fetched, not used for the build | `eng-kjv2006_vpl.zip` 079e779dde42448b5da4b05bf771b2943499ce8ccf60193eef215d739b1567e0; `copyright.htm` f7d610e51146cc5a1908ae0767f9b1d33a4e6d470b8c6be87f1840a155946e2b; `details.html` 8aa92a240c8e12e471cf303b7c6b9d78ad4ceb33273bdb1b393a5e3ef72789f3 |
+| Source stamp | "HTML generated with Haiola by eBible.org 15 Nov 2026 from source files dated 15 Nov 2026" |
+| Licence | "Public Domain" (eBible.org's `copyright.htm`, which adds that the Crown's letters patent restrict printing in the UK only) |
+| Credit | The text comes from [eBible.org](https://ebible.org/eng-kjv2006/), which publishes free Bible texts |
+| Book names | as English Bibles print them in references (`Genesis`, `1 Samuel`, `Psalm`, `Song of Solomon`, `Revelation`), from the recipe, not eBible's long titles |
+| Numbering | `eng`, with this edition's corrections: `3JN 1:14` is the scheme's `3JN 1:14-15`, and `REV 12:17` is the scheme's `REV 12:17-18`; there the edition ends one verse earlier than the table |
+
+What the reader keeps and drops: the words with dictionary numbers, added words (italic in print), the divine name (small capitals in print) and the words of Jesus (red in print) give their words unmarked, so slides show `The LORD is my shepherd`, not brackets or styles. Footnotes, the Hebrew letters over Psalm 119's stanzas and the notes after Paul's letters (`Written to the Romans from Corinthus…`) give nothing. A Psalm's title is verse 0, as in the Synodal.
+
 ## Building a data file
 
 The tool is not part of the app: the library target `TranslationTools` and the command `build-translation`.
 
-- `USFMReader.book(from:file:)` reads one USFM file; `USFMReader.books(inFolder:)` reads every `*.usfm` file in a folder and returns the 66 books in canon order (other books, such as front matter, are skipped by their `\id`). Every word between two verse markers belongs to the earlier verse, whatever paragraph markers lie between, joined with one space; every word between `\c` and the chapter's first `\v` is its title (verse 0). It knows exactly the markers the Synodal files use: `\id \h \toc1 \toc2 \toc3 \mt1` before the first `\c`, then `\c \v \p \m \q1 \d`. Any other marker, a bridge such as `\v 1-2`, a missing `\id`, a verse before any chapter, a chapter number that isn't the one after the chapter before (a book starts at 1; none skipped or repeated), a chapter with no verse, or a book or verse given twice is a `USFMError` naming the file and the line or chapter. A verse marker with no text is a gap (`null`), as a missing one is. Lines may end in LF or CRLF; a byte-order mark at the start is dropped.
+- `USFMReader.book(from:file:)` reads one USFM file; `USFMReader.books(inFolder:)` reads every `*.usfm` file in a folder and returns the 66 books in canon order (other books, such as front matter, are skipped by their `\id`). Every word between two verse markers belongs to the earlier verse, whatever paragraph markers lie between, joined with one space; every word between `\c` and the chapter's first `\v` is its title (verse 0). It knows exactly the markers the Synodal and KJV files use, one table for both (`USFMReader.markers`):
+
+  | Kind | Markers | What it gives |
+  |---|---|---|
+  | header, before the first `\c` | `\id` (the book's code) `\h \toc1 \toc2 \toc3 \mt1 \mt2` | nothing |
+  | paragraph | `\p \m \q1 \d \b` | its text, and the lines after it, join the current verse with one space (before `\v 1`: the title); `\b` has no text |
+  | heading | `\s1` | nothing, nor the lines after it up to the next paragraph, verse or chapter; the verse before it goes on after it |
+  | character style | `\w \+w \add \+add \nd \+nd \wj \tl`, each also closed with `*` | its text as the source spaces it, nothing added at the marker; the one space after an opening marker is the marker's, and the attributes after `\|` (`strong="H3068"`) are dropped |
+  | footnote | `\f` … `\f*`, with `\fr \ft` inside | nothing; it must end on the line it starts on (`USFMError.unclosedNote`) |
+
+  Spaces inside a line stay as the source has them (the cleaner collapses them). Any other marker, a known one where it can't stand (a header marker after `\c`, a note part outside a note, a paragraph or verse inside a note), a bridge such as `\v 1-2`, a missing `\id`, a verse before any chapter, a chapter number that isn't the one after the chapter before (a book starts at 1; none skipped or repeated), a chapter with no verse, or a book or verse given twice is a `USFMError` naming the file and the line or chapter. A verse marker with no text is a gap (`null`), as a missing one is. Lines may end in LF or CRLF; a byte-order mark at the start is dropped.
 - `TranslationRecipe` is one file per translation in the repo (`Translations/<id>.recipe.json`): the `info` that goes into the file, the cleaner's name, the 66 short book names by USFM code, and the `source` (URL, date, licence, archive checksums).
 - `TranslationBuilder.build(recipe:usfmFolder:)` reads, cleans every verse and title, and names each book. It fails on a book without a name, an unknown cleaner, or a fix that doesn't apply.
 
@@ -106,6 +142,14 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift run build-transla
 
 It prints the counts (`russyn: 66 books, 1189 chapters, 31169 verses, 80 titles`) and exits non-zero with the error on failure, writing nothing.
 
+The KJV the same way, with its recipe and its folder (here `local/quarantine/ebible-kjv/usfm`): it prints `kjv: 66 books, 1189 chapters, 31102 verses, 116 titles`.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift run build-translation \
+  Translations/kjv.recipe.json local/quarantine/ebible-kjv/usfm \
+  Sources/SlidesCore/Resources/translations/kjv.json
+```
+
 ## The checks
 
 Three tests read the USFM folder. They find it through the environment variable `EBIBLE_RUSSYN_USFM`, or else at `local/quarantine/ebible-russyn/usfm` in the main checkout, and are skipped with a reason naming E03-T03 where it is missing:
@@ -115,3 +159,12 @@ Three tests read the USFM folder. They find it through the environment variable 
 - a rebuild gives the committed file's bytes.
 
 Without the folder, `BundledSynodalTests` still checks the committed file: its info, names, verse counts, titles, and the test verses, whose expected text was copied from the USFM files and cleaned by hand.
+
+The KJV's checks are the same kind, through `EBIBLE_KJV_USFM` or `local/quarantine/ebible-kjv/usfm`, skipped with a reason naming E05-T01:
+
+- the reader keeps every word of every file, in order (793,249 words in 31,102 verses). The test's own tokenizer drops the header, the headings, the footnotes and the attributes, and removes the character styles without a space: the source writes some printed words as two tagged ones (`therein` is `\w there|…\w*\w in|…\w*`) and three as a tagged part and a letter (`\w tha|…\w*t` in Galatians 6:8; also `tears` in Luke 7:44, `against` in Ephesians 6:12), and the reader gives the printed word;
+- cleaning changes nothing but `¶` and whitespace, and leaves no `¶` and no double space;
+- the whole build gives 1,189 chapters, 31,102 verses and 116 titles, with no gaps; a rebuild gives the committed file's bytes;
+- with the vetted versification tables too (`NIDA_VERSIFICATION` or `local/quarantine/nida-versification`), every chapter's verses, after the recipe's corrections, are exactly the `eng` table's (`maxVerses`), for all 66 books.
+
+Without the folder, `BundledKJVTests` checks the committed file: its info, all 66 names, verse counts, Psalm 23's title as verse 0, the test verses (typed from the USFM files with the markup removed by hand), and that no verse or title holds a paragraph mark or any markup left over.

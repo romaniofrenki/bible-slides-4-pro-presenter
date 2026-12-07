@@ -25,7 +25,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 | `ReferenceParser.parse(_ list:)` | Built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). IN-3 adds the other number forms |
 | `VerseSource` (protocol) | Built, with the bundled translations and an in-memory source for tests: [translations](../system/translations.md#verse-sources). Later adapters: ProPresenter's installed Bibles (SRC-4) and a file you supply (SRC-5) |
 | `PassageBuilder.passage(for: Reference, typedIn: VerseSource, from: [VerseSource])` | Built for translations with equal numbering: [bible](../system/bible.md#passagebuilder). Sources whose numbering differs are refused today (`numberingDiffers`); SRC-10 replaces that branch with the mapping ([below](#numbering-src-9-src-10-in-9)) |
-| `TextCleaner` | Built, with the rule set for eBible's Synodal: [translations](../system/translations.md#the-cleaner-src-8). The later readers of ProPresenter's Bibles and of your own files bring their own sets |
+| `TextCleaner` | Built, with the rule sets for eBible's Synodal and KJV: [translations](../system/translations.md#the-cleaner-src-8). The later readers of ProPresenter's Bibles and of your own files bring their own sets |
 | `passage.referenceText(forUnits:translation:)` | Built: [bible](../system/bible.md#the-reference-text) |
 
 **Rules that hold everywhere:**
@@ -44,17 +44,8 @@ Whether the chapters and verses exist is not the parser's question. The passage 
 
 ### Verse text (SRC-1 to SRC-8)
 
-The bundled Synodal is built: its data file, the cleaner and the tool that builds it ([translations](../system/translations.md)). Still to come:
+The bundled Synodal and KJV are built: their data files, the cleaner and the tool that builds them, the KJV's book names and its numbering corrections ([translations](../system/translations.md)). The KJV's corrections are declared, but nothing maps through them until SRC-10 ([numbering](#numbering-src-9-src-10-in-9)). Still to come:
 
-- **KJV** as the English translation (SRC-3), from eBible.org's `eng-kjv2006`, in the same file format and through the same tool and a recipe of its own. The reader takes in the KJV's markers on purpose, marker by marker, from a scan of its 66 files; a marker that isn't on the list is still an error:
-  - a word with its dictionary number (`\w …|strong="…"\w*`) gives the word, also when it stands inside another marker (`\+w`);
-  - added words (`\add`), the divine name (`\nd`) and words of Jesus (`\wj`), nested or not, give their words, unmarked;
-  - a footnote (`\f … \f*`, with its own inner markers) gives nothing;
-  - a Psalm's title (`\d`) is the chapter's title, verse 0, as in the Synodal;
-  - headings inside the text (the Hebrew letters of Psalm 119, the notes after Paul's letters) and blank lines give nothing: they are not verse text.
-
-  Its cleaner set removes the paragraph mark `¶` and tidies the spaces left behind; nothing else. Its numbering is the scheme `eng` with two corrections ([numbering](#numbering-src-9-src-10-in-9)); a test holds its verse counts against the scheme's table with those corrections applied.
-- **The KJV's book names:** its file carries its own short names from its recipe (`Proverbs` and so on), which every reference text then uses ([SRC-7](../system/bible.md#the-reference-text)). eBible's own book titles are long and are not used.
 - **Text as written (SRC-8)** holds for every later source: words, brackets, Psalm titles and quotes stay as the translation has them, and each source brings a cleaner set that converts only its own file-format artifacts.
 - **Later sources:**
   - ProPresenter's installed Bibles (SRC-4): copies of the older ZIP + SQLite format; the newer USX format comes after that. They are cleaned when the app reads them, with a rule set for their artifacts ([counts](../research/2026-12-07-synodal-data.md#file-format-artifacts-and-the-cleaner-rule-for-each)).
