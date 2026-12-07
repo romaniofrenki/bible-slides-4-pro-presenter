@@ -16,16 +16,19 @@ struct ScreenshotTests {
         let groups = (1...2).map { "preview.group.\($0)" }
         let workspace = ["toolbar", "review", "preview"] + rows + groups
         let nothingPlanned = ["toolbar", "review", "preview", "problem"] + rows
+        let paste = ["toolbar", "paste", "paste.text", "paste.settings", "paste.read"]
         return [
-            "01-paste-empty": ["toolbar", "paste"],
-            "02-paste-text": ["toolbar", "paste"],
+            "01-paste-empty": paste,
+            "02-paste-text": paste,
+            // KJV as language 2: it numbers verses differently, so the typed-in choice shows.
+            "02b-paste-two-languages": paste,
             "03-workspace": workspace,
             "03-workspace-dark": workspace,
             "04-workspace-inspector": workspace + ["inspector"],
             "05-nothing-planned": nothingPlanned,
             "05-nothing-planned-dark": nothingPlanned,
-            "06-paste-no-theme": ["toolbar", "paste", "problem"],
-            "06-paste-no-theme-dark": ["toolbar", "paste", "problem"],
+            "06-paste-no-theme": paste + ["problem"],
+            "06-paste-no-theme-dark": paste + ["problem"],
         ]
     }()
 

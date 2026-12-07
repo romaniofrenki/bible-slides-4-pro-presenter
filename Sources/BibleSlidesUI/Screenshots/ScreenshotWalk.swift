@@ -46,6 +46,11 @@ public final class ScreenshotWalk {
             try await shoot("01-paste-empty", window)
             model.pasteText = Self.sampleList
             try await shoot("02-paste-text", window)
+            // The KJV numbers verses differently from the Synodal: the typed-in choice shows. On
+            // Paste a setting is no undo step, so taking it back leaves nothing behind.
+            model.language2ID = "kjv"
+            try await shoot("02b-paste-two-languages", window)
+            model.language2ID = nil
             model.readList()
             model.selection = model.workspace.job.entries.first?.id
             try await shootLightAndDark("03-workspace", window)

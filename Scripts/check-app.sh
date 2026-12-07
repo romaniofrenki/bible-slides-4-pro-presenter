@@ -38,7 +38,7 @@ trap 'rm -rf "$LAUNCHED"; [ "$KEEP" -eq 1 ] || rm -rf "$WORK"' EXIT
 
 OUT="$WORK" "$CHECKOUT/Scripts/make-app.sh" "$@"
 APP="$WORK/Bible Slides.app"
-PICTURES=(01-paste-empty 02-paste-text 03-workspace 03-workspace-dark 04-workspace-inspector
+PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 03-workspace 03-workspace-dark 04-workspace-inspector
           05-nothing-planned 05-nothing-planned-dark 06-paste-no-theme 06-paste-no-theme-dark)
 LIMIT=120   # seconds a run may take
 

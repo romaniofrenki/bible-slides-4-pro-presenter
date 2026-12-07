@@ -17,7 +17,7 @@ struct RootView: View {
         .navigationTitle("Bible Slides")
         .inspector(isPresented: $model.inspectorIsOpen) {
             InspectorView()
-                .inspectorColumnWidth(min: 280, ideal: 300, max: 400)
+                .inspectorColumnWidth(min: 280, ideal: 340, max: 400)
         }
         // Over the inspector too, so the trailing items sit at the window's trailing edge.
         .toolbar { WindowToolbar() }
