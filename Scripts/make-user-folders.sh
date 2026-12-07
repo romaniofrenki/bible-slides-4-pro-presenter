@@ -143,6 +143,8 @@ This folder holds the \`slides-cli\` tool (with its resource bundles: keep them 
 oracle files (\`oracle/\`: ProPresenter's own slides from the reference presentations) and
 \`expected.txt\`, the result on the MacBook (macOS $MACOS): **$RESULT**.
 
+The tool needs macOS 14 or later.
+
 The oracle files hold copyrighted Bible text (KJ21). Delete this folder from the Mac mini when
 you are done, and never share or commit it.
 
@@ -153,27 +155,28 @@ you are done, and never share or commit it.
 
        cd ~/Downloads/fit-check
 
-3. Run the fit check, and keep its output:
-
-       ./slides-cli fit-check oracle/*.slides.json | tee mac-mini.txt
-
-   If macOS blocks the tool ("cannot be opened because the developer cannot be verified"):
-   right-click \`slides-cli\` in Finder ▸ Open ▸ Open, then run step 3 again. Or remove the
-   download flag from the whole folder and run step 3 again:
+3. Let macOS open the tool. It isn't signed, so macOS may block it ("cannot be opened" or
+   "Apple could not verify"). Either remove the download flag from the whole folder:
 
        xattr -dr com.apple.quarantine .
 
-4. Compare with the MacBook's result:
+   or run step 4 once, let it be blocked, then open System Settings ▸ Privacy & Security, click
+   "Open Anyway" next to \`slides-cli\`, and run step 4 again. (On macOS 14, right-click
+   \`slides-cli\` in Finder ▸ Open also works; from macOS 15 on it doesn't.)
+4. Run the fit check, keep its output, and see the tool's own exit code:
 
-       diff expected.txt mac-mini.txt && echo "the same as on the MacBook"
+       ./slides-cli fit-check oracle/*.slides.json > mac-mini.txt; echo "exit code \$?"
+       cat mac-mini.txt
 
-   The last line should read \`$RESULT\` and the exit code be 0 (\`echo \$?\` right after step 3
-   prints it). A line with \`MISMATCH\` means the Mac mini wraps a slide differently: send
-   \`mac-mini.txt\`. The output holds names and numbers only, never the slides' text.
-5. Note the versions: macOS (Apple menu ▸ About This Mac) and ProPresenter
+5. Compare with the MacBook (\`expected.txt\`). What must match: the exit code is 0 and the
+   last line of \`mac-mini.txt\` reads \`$RESULT\`. A line with \`MISMATCH\` means the Mac
+   mini wraps a slide differently. Small differences in the heights or line counts of the
+   other lines don't fail the check, but they are worth sending back: send \`mac-mini.txt\`
+   in any case. It holds names and numbers only, never the slides' text.
+6. Note the versions: macOS (Apple menu ▸ About This Mac) and ProPresenter
    (ProPresenter ▸ About ProPresenter). Check that \`Basic theme\` is in ProPresenter's themes
    and that Helvetica Neue is installed (Font Book).
-6. Delete this folder (it holds copyrighted text).
+7. Delete this folder (it holds copyrighted text).
 EOF
 
 # --- phase-1/ -----------------------------------------------------------------------------
