@@ -101,6 +101,11 @@ struct OneLineModeTests {
         #expect(String(decoding: encoded, as: UTF8.self) == #""joinOneLiners""#)
     }
 
+    @Test func eachModeSaysItselfInAFewWords() {
+        #expect(SplitMode.allCases.map(\.sentence)
+                == ["one verse per slide", "as many verses as fit", "one-line verses together"])
+    }
+
     // MARK: - The rule
 
     @Test func oneLineUnitsJoinWhileTheSlideFits() throws {
