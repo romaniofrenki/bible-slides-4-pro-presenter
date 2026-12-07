@@ -31,7 +31,14 @@ struct PasteView: View {
                 .padding(6)
                 .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
-            HStack {
+            HStack(spacing: 8) {
+                // macOS may be asking whether the app may read the Documents folder meanwhile.
+                if let reading = model.themeReadingText {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(reading)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button("Read the List") { model.readList() }
                     .buttonStyle(.borderedProminent)

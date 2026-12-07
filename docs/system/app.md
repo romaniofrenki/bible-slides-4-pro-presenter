@@ -22,12 +22,13 @@
 | `cacheFolder` | `~/Library/Caches/app.bibleslides.BibleSlides/` | a temporary folder |
 | `preferences` | `UserDefaults.standard` | a `UserDefaults(suiteName:)` removed after the test |
 | `exportFolder` | `~/Documents/BibleSlides/` | |
+| `readTheme` | `ProThemeFile.readCopy` | a reader that blocks on a chosen file until released, or one that is refused |
 
 ### The workspace
 
 `Workspace` is a plain value: what the operator made, and what undo restores. It holds the `Job` (the entries and the list's settings: mode, reference mode, verse numbers, whether the reference follows the text; [planning](planning.md#the-job)), `translationIDs` (language 1, and language 2 when chosen) and `typedInID` (the translation the list is typed in, IN-9; nil means language 1's). The selection, the inspector and the Paste screen's text are not part of it: undo never moves them.
 
-The model starts on `screen == .paste` with an empty list and the remembered settings, reads the theme and plans the empty list (which loads the translations).
+The model starts on `screen == .paste` with an empty list and the remembered settings, starts reading the theme and plans the empty list (which loads the translations). `init` returns at once: the window never waits on the theme.
 
 ### Actions
 
@@ -49,7 +50,7 @@ A step is the workspace as it was before the change. A change to the same value 
 
 ### Planning, and the newest wins
 
-Every change replans. The model numbers the change, captures the workspace and the theme, and runs the plan in a detached task, off the main actor. Plans may overlap: an older plan isn't interrupted (a build can't be), but when it ends its result is dropped unless its number is still the newest. So `output` always belongs to the newest change. `isPlanning` is true until the newest plan ends; `settled()` returns once no plan is running (for tests and the screenshot walk).
+Every change replans. The model numbers the change, captures the workspace and the theme, and runs the plan in a detached task, off the main actor. Plans may overlap: an older plan isn't interrupted (a build can't be), but when it ends its result is dropped unless its number is still the newest. So `output` always belongs to the newest change. `isPlanning` is true until the newest plan ends; `settled()` returns once no theme read and no plan is running (for tests and the screenshot walk).
 
 The planner loads each translation once, under a lock, and keeps it for later plans. A plan sets three things:
 
@@ -59,11 +60,13 @@ The planner loads each translation once, under a lock, and keeps it for later pl
 
 ### The theme copy (PL-2)
 
-The theme file is never read in place: `ThemeStore` copies it into `<cacheFolder>/theme/`, replacing the older copy, and reads the copy with `ProThemeFile(contentsOf:)`. The file in use is `themeFile`: the chosen one, else the default. `theme` is the theme read; `themeProblem` says why it can't be: a `ThemeProblem` with the file it looked for and one sentence: the format module's (`ProThemeFile.readCopy`, [format](format.md)), capitalized: `Can't read the theme file "Theme"` (missing or unreadable) or `The theme file "Theme" can't be used: <why>` (not a theme). `shownPath` gives the file with the home folder as `~`.
+The theme file is never read in place: `readTheme` (`ProThemeFile.readCopy`) copies it into `<cacheFolder>/theme/`, replacing the older copy, and reads the copy.
 
-`chooseThemeFile(_:)` copies and reads the chosen file at once and replans; the list stays as it is, and a file that can be read is remembered. So a theme problem is recovered from without a restart.
+**The read never blocks the window.** It runs off the main actor, like a plan: started from Finder, the first read of a theme under `~/Documents` waits on macOS's prompt for the Documents folder (the `.app` says why it asks: `NSDocumentsFolderUsageDescription`). While it runs, `isReadingTheme` is true, `theme` and `themeProblem` are nil, nothing is planned over a theme (a plan still loads the translations), `output` and `problem` are cleared, `Read the List` is off, and `themeReadingText` says `Reading the theme file "Theme"…`, on Paste beside the button and in the preview's empty text. When it ends the model sets `theme` or `themeProblem` and replans. Reads may overlap, numbered like plans: only the newest read is kept, so a file chosen while another is read wins whichever ends first. The file in use is `themeFile`: the chosen one, else the default. `theme` is the theme read; `themeProblem` says why it can't be: a `ThemeProblem` with the file it looked for and one sentence: the format module's (`ProThemeFile.readCopy`, [format](format.md)), capitalized: `Can't read the theme file "Theme"` (missing or unreadable) or `The theme file "Theme" can't be used: <why>` (not a theme). `shownPath` gives the file with the home folder as `~`.
 
-Opened from Finder, the app asks for itself whether it may read `~/Documents`: macOS shows its prompt for the Documents folder the first time the app copies the theme from there, and the app waits for the answer. `Don't Allow` gives the theme problem, and `Choose Theme File…` still works.
+`chooseThemeFile(_:)` reads the chosen file the same way and replans once it is read; the list stays as it is, and a file that can be read is remembered. So a theme problem is recovered from without a restart.
+
+Opened from Finder, the app asks for itself whether it may read `~/Documents`: macOS shows its prompt for the Documents folder the first time the app copies the theme from there, and the read waits for the answer while the window stays usable. `Don't Allow` gives the theme problem `This app isn't allowed to read the theme file "Theme" or its folder; choosing the file with Choose Theme File… allows it`: a file chosen in the open panel may be read.
 
 ### Preferences
 
@@ -92,8 +95,9 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 | `reviewEmptyText` | `The list is empty. Add a reference below.` when there are no entries |
 | `attentionCount`, `attentionText` | the entries the newest plan couldn't read or find; `1 needs attention`, `2 need attention`, nil at 0 |
 | `previewGroups` | per group of the deck: its place, name, color, count (`4 slides`), slide labels and entry |
-| `previewEmptyText` | `Nothing planned yet.`, `No slides yet: the list is empty.` or `No entry of the list gives slides.`; nil when there are slides |
-| `canReadList` | on Paste, with text that isn't blank |
+| `previewEmptyText` | `themeReadingText` while the theme is read, `Nothing planned yet.`, `No slides yet: the list is empty.` or `No entry of the list gives slides.`; nil when there are slides |
+| `canReadList` | on Paste, with text that isn't blank, once the theme has been read |
+| `isReadingTheme`, `themeReadingText` | the theme is being read; `Reading the theme file "Theme"…`, nil once read |
 | `undoesTextEditing`, `undoIsOn`, `redoIsOn` | on Paste ⌘Z goes to the text being typed and the items stay on; in the workspace they go to the model and follow `canUndo`/`canRedo` |
 
 ## The window
@@ -116,7 +120,7 @@ One `Window` scene titled `Bible Slides`: ⌘N never opens a second one, and clo
 
 The toolbar's `Add`, `Next Issue` and `Export…` are off the same way.
 
-**Paste.** `Paste the list of references`, a text area with the caret in it and the placeholder `Ин 3:16; Притчи 9:1-6`, and `Read the List`, off while `canReadList` is false. A theme problem shows above it as a bar: the sentence, `Looked for <file>` and `Choose Theme File…` (an open panel; the file goes to `chooseThemeFile`). The translation and mode controls come with E06-T02 (Paste).
+**Paste.** `Paste the list of references`, a text area with the caret in it and the placeholder `Ин 3:16; Притчи 9:1-6`, and `Read the List`, off while `canReadList` is false; while the theme is read a small spinner and `themeReadingText` sit beside it. A theme problem shows above it as a bar: the sentence, `Looked for <file>` and `Choose Theme File…` (an open panel; the file goes to `chooseThemeFile`). The translation and mode controls come with E06-T02 (Paste).
 
 **Workspace.** A split view: Review on the left (300 to 560 pt wide; it opens at 300, since `HSplitView` ignores an ideal width), Preview on the right (at least 400).
 
@@ -168,7 +172,8 @@ Scripts/check-app.sh [debug|release]    # builds into a temporary folder; OUT=<d
 ```
 Bible Slides.app/Contents/
   Info.plist        Bible Slides, app.bibleslides.BibleSlides, 0.1.0, LSMinimumSystemVersion 14.0,
-                    NSHighResolutionCapable, NSPrincipalClass NSApplication
+                    NSHighResolutionCapable, NSPrincipalClass NSApplication,
+                    NSDocumentsFolderUsageDescription (why it reads the theme under Documents)
   MacOS/BibleSlides
   Resources/        every resource bundle the build made: BibleVersesForProPresenter_SlidesCore.bundle
                     (the bundled translations and the book names), SwiftProtobuf_SwiftProtobuf.bundle
@@ -188,7 +193,7 @@ Copied to another Mac, the app is unsigned for Gatekeeper: macOS may block it on
 
 ## Tests
 
-- `AppModelTests`, `PlanningTests`, `ThemeTests`, `PreferencesTests`, `ScreenTextTests`: the model without any view: every action and its undo and redo, the newest plan winning over a slower older one (a measurer that blocks until released), each theme problem and its recovery, the preferences round trip and broken stores, the list never stored, the theme read from the copy with its folder unchanged.
+- `AppModelTests`, `PlanningTests`, `ThemeTests`, `ThemeLoadingTests`, `PreferencesTests`, `ScreenTextTests`, `SentenceTests`: the model without any view: the theme read off the main actor (a reader that blocks until released: the model usable meanwhile, the result arriving, a later choice winning, a refused read's sentence), the sentences the screens show, every action and its undo and redo, the newest plan winning over a slower older one (a measurer that blocks until released), each theme problem and its recovery, the preferences round trip and broken stores, the list never stored, the theme read from the copy with its folder unchanged.
 - `LaunchOptionsTests`, `ScreenshotWalkTests`: the command line, and the walk's dependencies (settings in memory, a temporary cache).
 - `ScreenshotTests`: runs the built `BibleSlides` with `--screenshots` over the fixture theme (60 s at most) and checks the exit code, that the folder holds exactly the pictures and their region files, each picture's size (1280 × 800 times the scale), and that each named region holds drawn content, not one flat color. The check itself is tested on made-up pictures.
 - `ResourceBundleTests` (in `SlidesCoreTests`): the core's bundle is found in an app's `Contents/Resources`.

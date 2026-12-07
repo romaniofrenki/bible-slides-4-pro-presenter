@@ -82,6 +82,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 	<string>0.1.0</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Bible Slides reads your ProPresenter theme to measure and lay out the slides. It never changes ProPresenter's files.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

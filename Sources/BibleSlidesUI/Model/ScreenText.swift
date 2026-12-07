@@ -38,10 +38,16 @@ public struct PreviewGroup: Identifiable, Equatable, Sendable {
 
 /// What the screens show that needs a rule. The views read these and nothing else computes.
 extension AppModel {
-    /// `Read the List` is on on Paste once there is text to read. In the workspace the pasted
-    /// text is still there, but reading it again would drop the edits.
+    /// `Read the List` is on on Paste once there is text to read and the theme has been read. In
+    /// the workspace the pasted text is still there, but reading it again would drop the edits.
     public var canReadList: Bool {
-        screen == .paste && !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        screen == .paste && !isReadingTheme && !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The one line Paste shows while the theme is read (macOS may be asking whether the app may
+    /// read the Documents folder); nil once it is read.
+    public var themeReadingText: String? {
+        isReadingTheme ? "Reading the theme file \"\(themeFile.lastPathComponent)\"…" : nil
     }
 
     /// Where ⌘Z goes: on Paste, to the text being typed (the model has no steps there yet); in
@@ -98,6 +104,7 @@ extension AppModel {
 
     /// The Preview pane's one sentence when it has no slides to show.
     public var previewEmptyText: String? {
+        if let reading = themeReadingText { return reading }
         guard let output else { return "Nothing planned yet." }
         if !output.deck.groups.isEmpty { return nil }
         return workspace.job.entries.isEmpty ? "No slides yet: the list is empty." : "No entry of the list gives slides."

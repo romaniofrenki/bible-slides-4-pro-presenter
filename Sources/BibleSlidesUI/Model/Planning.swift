@@ -28,8 +28,9 @@ final class Planner: @unchecked Sendable {
         self.measurer = measurer
     }
 
+    /// `theme`: nil while it is read, which plans nothing but loads the translations.
     /// `themeFile`: the theme file's name, for the sentences about the theme.
-    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>, themeFile: String) -> Plan {
+    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String) -> Plan {
         let sources: [any VerseSource]
         do {
             sources = try workspace.translationIDs.map(source)
@@ -40,6 +41,8 @@ final class Planner: @unchecked Sendable {
         let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }
         var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first)
         switch theme {
+        case nil:
+            break
         case .failure(let problem):
             plan.problem = problem.sentence
         case .success(let theme):

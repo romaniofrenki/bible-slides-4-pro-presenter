@@ -28,6 +28,10 @@ public final class AppModel {
         public var preferences: UserDefaults
         /// The export folder when none was chosen.
         public var exportFolder: URL
+        /// Reads a theme file through a copy in the given folder; called off the main actor, and
+        /// may wait (macOS's prompt for the Documents folder). `ProThemeFile.readCopy` by default.
+        public var readTheme: @Sendable (_ file: URL, _ copyFolder: URL) throws(ProThemeFileError) -> ProThemeFile
+            = ProThemeFile.readCopy
 
         public init(translationIDs: [String], loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
                     measurer: any Measurer, themeFile: URL, cacheFolder: URL, preferences: UserDefaults,
@@ -87,20 +91,26 @@ public final class AppModel {
     /// Not undone.
     public var inspectorIsOpen = false
 
-    /// The theme read from the copy of `themeFile`, or why it can't be.
-    private var themeRead: Result<ProThemeFile, ThemeProblem>
+    /// The theme read from the copy of `themeFile`, or why it can't be; nil while it is read.
+    private var themeRead: Result<ProThemeFile, ThemeProblem>?
     private var undoStack: [Workspace] = []
     private var redoStack: [Workspace] = []
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let cacheFolder: URL
+    @ObservationIgnored private let readTheme: @Sendable (URL, URL) throws(ProThemeFileError) -> ProThemeFile
     @ObservationIgnored private let planner: Planner
     /// The newest change's number; a plan of an older one is dropped when it ends.
     @ObservationIgnored private var generation = 0
     /// The plans still running, by their change's number.
     @ObservationIgnored private var plans: [Int: Task<Void, Never>] = [:]
+    /// The newest theme read's number; an older read is dropped when it ends.
+    @ObservationIgnored private var themeGeneration = 0
+    /// The theme reads still running, by their number.
+    @ObservationIgnored private var themeReads: [Int: Task<Void, Never>] = [:]
 
-    /// Starts on Paste with an empty list and the remembered settings, reads the theme and plans
-    /// the empty list, which loads the translations.
+    /// Starts on Paste with an empty list and the remembered settings, starts reading the theme
+    /// and plans the empty list, which loads the translations. Returns at once: the theme is read
+    /// off the main actor, and the list is planned again once it is.
     public init(_ dependencies: Dependencies) {
         preferences = Preferences(store: dependencies.preferences)
         workspace = preferences.workspace(named: "Bible Slides", known: dependencies.translationIDs)
@@ -109,20 +119,23 @@ public final class AppModel {
         self.themeFile = themeFile
         cacheFolder = dependencies.cacheFolder
         planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
-        themeRead = ThemeStore.load(themeFile, cacheFolder: dependencies.cacheFolder)
-        replan()
+        readTheme = dependencies.readTheme
+        startReadingTheme(themeFile, remember: false)
     }
 
     // MARK: - What the screens show
 
-    /// The theme read from the copy of `themeFile`; nil when it can't be read.
-    public var theme: ProThemeFile? { try? themeRead.get() }
+    /// The theme read from the copy of `themeFile`; nil while it is read and when it can't be.
+    public var theme: ProThemeFile? { try? themeRead?.get() }
 
-    /// Which file was looked for and why it can't be used; nil when the theme was read.
+    /// Which file was looked for and why it can't be used; nil while it is read and once it was.
     public var themeProblem: ThemeProblem? {
         guard case .failure(let problem) = themeRead else { return nil }
         return problem
     }
+
+    /// `themeFile` is being read: nothing is planned over it yet, and the list can't be read.
+    public var isReadingTheme: Bool { themeRead == nil }
 
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
@@ -218,12 +231,10 @@ public final class AppModel {
         }
     }
 
-    /// Reads `file` instead of the theme in use, and remembers it when it can be read. Not undone.
+    /// Reads `file` instead of the theme in use, off the main actor, and remembers it when it can
+    /// be read. A file chosen while another is read wins over it. Not undone.
     public func chooseThemeFile(_ file: URL) {
-        themeFile = file
-        themeRead = ThemeStore.load(file, cacheFolder: cacheFolder)
-        if theme != nil { preferences.themeFile = file }
-        replan()
+        startReadingTheme(file, remember: true)
     }
 
     /// Remembers the folder files are exported to. Not undone.
@@ -244,10 +255,11 @@ public final class AppModel {
         show(next)
     }
 
-    /// Returns once no plan is running, whichever change it is of. For tests and the screenshot walk.
+    /// Returns once no theme read and no plan is running, whichever change it is of. For tests
+    /// and the screenshot walk.
     public func settled() async {
-        while let plan = plans.values.first {
-            await plan.value
+        while let task = themeReads.values.first ?? plans.values.first {
+            await task.value
         }
     }
 
@@ -277,13 +289,42 @@ public final class AppModel {
         replan()
     }
 
+    /// Reads `file` as the theme off the main actor, then replans; until then nothing is planned
+    /// over a theme. Reads may overlap (one may wait on macOS's prompt); only the newest is kept.
+    private func startReadingTheme(_ file: URL, remember: Bool) {
+        themeGeneration += 1
+        let number = themeGeneration
+        let readTheme = readTheme
+        let copyFolder = cacheFolder.appendingPathComponent("theme", isDirectory: true)
+        themeFile = file
+        themeRead = nil
+        // What was planned over the theme in use goes with it.
+        output = nil
+        problem = nil
+        themeReads[number] = Task {
+            let read = await Task.detached { () -> Result<ProThemeFile, ThemeProblem> in
+                do throws(ProThemeFileError) {
+                    return .success(try readTheme(file, copyFolder))
+                } catch {
+                    return .failure(ThemeProblem(file: file, error: error))
+                }
+            }.value
+            themeReads[number] = nil
+            guard number == themeGeneration else { return }
+            themeRead = read
+            if remember, case .success = read { preferences.themeFile = file }
+            replan()
+        }
+        replan()
+    }
+
     /// Plans the workspace as it is now, off the main actor. Plans of older changes keep running
     /// (a build can't be interrupted), but their results are dropped: only the newest is shown.
     private func replan() {
         generation += 1
         let number = generation
         let workspace = workspace
-        let theme = themeRead.map(\.theme)
+        let theme = themeRead.map { $0.map(\.theme) }
         let planner = planner
         let themeName = themeFile.lastPathComponent
         isPlanning = true

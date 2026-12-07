@@ -2,6 +2,7 @@ import BibleSlidesUI
 import Foundation
 import Observation
 import ProPresenterFixtures
+import ProPresenterFormat
 import ProPresenterSchema
 import SlidesCore
 import SwiftProtobuf
@@ -45,15 +46,10 @@ let fakeMeasurer = FakeMeasurer(charactersPerLine: 10, linesPerBox: 2, perBoxNam
     "Reference": (100, 1), "reference_main": (100, 1), "reference_de": (100, 1),
 ])
 
-/// A measurer that blocks every measurement of a text containing `marker` until `open()`.
-final class GateMeasurer: Measurer, @unchecked Sendable {
-    private let marker: String
+/// Holds whoever passes it until `open()`: no timing in the tests.
+final class Gate: @unchecked Sendable {
     private let condition = NSCondition()
     private var isOpen = false
-
-    init(blockingOn marker: String) {
-        self.marker = marker
-    }
 
     func open() {
         condition.lock()
@@ -62,13 +58,49 @@ final class GateMeasurer: Measurer, @unchecked Sendable {
         condition.unlock()
     }
 
+    func pass() {
+        condition.lock()
+        while !isOpen { condition.wait() }
+        condition.unlock()
+    }
+}
+
+/// A measurer that blocks every measurement of a text containing `marker` until `open()`.
+final class GateMeasurer: Measurer, @unchecked Sendable {
+    private let marker: String
+    private let gate = Gate()
+
+    init(blockingOn marker: String) {
+        self.marker = marker
+    }
+
+    func open() {
+        gate.open()
+    }
+
     func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
-        if text.segments.contains(where: { $0.text.contains(marker) }) {
-            condition.lock()
-            while !isOpen { condition.wait() }
-            condition.unlock()
-        }
+        if text.segments.contains(where: { $0.text.contains(marker) }) { gate.pass() }
         return try fakeMeasurer.measure(text, in: box)
+    }
+}
+
+/// Reads a theme as the app does, but blocks on a file whose path contains `marker` until
+/// `open()`: as when macOS's prompt for the Documents folder waits for an answer.
+final class GateThemeReader: @unchecked Sendable {
+    private let marker: String
+    private let gate = Gate()
+
+    init(blockingOn marker: String) {
+        self.marker = marker
+    }
+
+    func open() {
+        gate.open()
+    }
+
+    func read(_ file: URL, into folder: URL) throws(ProThemeFileError) -> ProThemeFile {
+        if file.path.contains(marker) { gate.pass() }
+        return try ProThemeFile.readCopy(of: file, into: folder)
     }
 }
 
@@ -112,8 +144,9 @@ final class Harness: @unchecked Sendable {
         return try write(document.serializedData(), as: path)
     }
 
-    func dependencies(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil) -> AppModel.Dependencies {
-        AppModel.Dependencies(
+    func dependencies(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil,
+                      readTheme: GateThemeReader? = nil) -> AppModel.Dependencies {
+        var dependencies = AppModel.Dependencies(
             translationIDs: testTranslationIDs,
             loadTranslation: { id in
                 guard let translation = testTranslations[id] else { throw NoSuchTranslation() }
@@ -124,12 +157,16 @@ final class Harness: @unchecked Sendable {
             cacheFolder: cacheFolder,
             preferences: preferences,
             exportFolder: exportFolder)
+        if let readTheme {
+            dependencies.readTheme = { file, folder throws(ProThemeFileError) in try readTheme.read(file, into: folder) }
+        }
+        return dependencies
     }
 
     /// A new model over this harness, once its first plan is applied.
     @MainActor
-    func model(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil) async -> AppModel {
-        let model = AppModel(dependencies(measurer: measurer, themeFile: themeFile))
+    func model(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil, readTheme: GateThemeReader? = nil) async -> AppModel {
+        let model = AppModel(dependencies(measurer: measurer, themeFile: themeFile, readTheme: readTheme))
         await model.settled()
         return model
     }
