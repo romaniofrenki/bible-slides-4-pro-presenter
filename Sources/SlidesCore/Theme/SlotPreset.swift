@@ -9,6 +9,13 @@ public struct SlotPreset: Equatable, Sendable, Codable {
             self.name = name
             self.id = id
         }
+
+        // A missing UUID is written as null, so every saved item has the same keys.
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(name, forKey: .name)
+            try container.encode(id, forKey: .id)
+        }
     }
 
     public var name: String
@@ -54,9 +61,8 @@ public struct SlotPreset: Equatable, Sendable, Codable {
         }
 
         var boxIDs: [Slot: Box.ID] = [:]
-        // In a fixed order, so the same preset always reports the same error first.
-        let slots = boxes.keys.sorted { ($0.language.rawValue, $0.role.rawValue) < ($1.language.rawValue, $1.role.rawValue) }
-        for slot in slots {
+        // In slot order, so the same preset always reports the same error first.
+        for slot in boxes.keys.sorted() {
             let item = boxes[slot]!
             switch Self.match(item, among: layout.boxes, name: \.name) {
             case .one(let box): boxIDs[slot] = box.id
@@ -66,6 +72,58 @@ public struct SlotPreset: Equatable, Sendable, Codable {
         }
         return SlotMapping(layoutID: layout.id, boxIDs: boxIDs)
     }
+
+    // MARK: - JSON (the format of saved presets, TH-4)
+
+    /// `{"name", "layout": {"name", "id"}, "boxes": [{"role", "language", "name", "id"}]}`,
+    /// the boxes in slot order.
+    private enum CodingKeys: String, CodingKey {
+        case name, layout, boxes
+    }
+
+    private struct BoxEntry: Codable {
+        var role: Slot.Role
+        var language: Slot.Language
+        var name: String
+        var id: String?
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(role, forKey: .role)
+            try container.encode(language, forKey: .language)
+            try container.encode(name, forKey: .name)
+            try container.encode(id, forKey: .id)
+        }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        layout = try container.decode(Item.self, forKey: .layout)
+        boxes = [:]
+        for entry in try container.decode([BoxEntry].self, forKey: .boxes) {
+            let slot = Slot(role: entry.role, language: entry.language)
+            guard boxes[slot] == nil else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .boxes, in: container,
+                    debugDescription: "The slot \(entry.role.rawValue) \(entry.language.rawValue) appears twice."
+                )
+            }
+            boxes[slot] = Item(name: entry.name, id: entry.id)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(layout, forKey: .layout)
+        let entries = boxes.keys.sorted().map { slot in
+            BoxEntry(role: slot.role, language: slot.language, name: boxes[slot]!.name, id: boxes[slot]!.id)
+        }
+        try container.encode(entries, forKey: .boxes)
+    }
+
+    // MARK: - Matching
 
     private enum Match<Element> {
         case one(Element), none, many

@@ -126,14 +126,38 @@ struct ProThemeFileTests {
         #expect(try preset.resolve(in: theme).boxIDs == [Slot(role: .verse, language: .first): Fixture.regularVerseID])
     }
 
-    @Test func scaleBehaviorOtherThanNoneShrinks() throws {
+    /// Only behaviors that scale the font down keep text inside the box. Adjusting the container
+    /// grows the box instead, and scaling up only never shrinks.
+    @Test(arguments: RVData_Graphics.Text.ScaleBehavior.allCases)
+    func onlyFontShrinkingScaleBehaviorsShrink(behavior: RVData_Graphics.Text.ScaleBehavior) throws {
+        let expected: Bool
+        switch behavior {
+        case .scaleFontDown, .scaleFontUpDown: expected = true
+        case .none, .adjustContainerHeight, .scaleFontUp, .UNRECOGNIZED: expected = false
+        }
         var document = Fixture.document()
-        document.slides[0].baseSlide.elements[1].element.text.scaleBehavior = .scaleFontDown
+        document.slides[0].baseSlide.elements[1].element.text.scaleBehavior = behavior
 
         let regular = try read(document).layouts[0]
 
-        #expect(regular.box(id: Fixture.regularVerseID)?.style.shrinksTextToFit == true)
+        #expect(regular.box(id: Fixture.regularVerseID)?.style.shrinksTextToFit == expected)
         #expect(regular.box(id: Fixture.regularReferenceID)?.style.shrinksTextToFit == false)
+    }
+
+    @Test func acceptsAThemeWithAnUnknownTopLevelField() throws {
+        // Field 99, varint 1: a field a newer ProPresenter might add to the theme document.
+        let unknown = Data([0x98, 0x06, 0x01])
+
+        let theme = try ProThemeFile(data: Fixture.data() + unknown).theme
+
+        #expect(theme.layouts.map(\.name) == ["BibleVerses Regular", "BibleVerses Double Lang"])
+    }
+
+    @Test func rejectsASlideWithoutABaseSlideUUID() throws {
+        var document = Fixture.document()
+        document.slides[1].baseSlide.uuid.string = ""
+
+        expectNotATheme(try document.serializedData())
     }
 
     @Test func rejectsEmptyData() {

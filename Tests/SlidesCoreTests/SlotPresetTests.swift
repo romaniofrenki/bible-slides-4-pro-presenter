@@ -100,6 +100,55 @@ struct SlotPresetTests {
         }
     }
 
+    @Test func missingBoxesReportVerseBeforeReference() {
+        let theme = Theme(layouts: [layout("L1", "BibleVerses Regular", boxes: [box("A", "other")])])
+
+        #expect(throws: SlotPresetError.boxNotFound(
+            slot: verse1, name: "bibleVerse", layout: "BibleVerses Regular"
+        )) {
+            try SlotPreset.basicThemeSingle.resolve(in: theme)
+        }
+    }
+
+    @Test func missingBoxesReportLanguageOneBeforeLanguageTwo() {
+        let theme = Theme(layouts: [layout("L1", "BibleVerses Double Lang", boxes: [])])
+
+        #expect(throws: SlotPresetError.boxNotFound(
+            slot: verse1, name: "bibleVerse_main", layout: "BibleVerses Double Lang"
+        )) {
+            try SlotPreset.basicThemeDouble.resolve(in: theme)
+        }
+    }
+
+    @Test func slotsSortLanguageFirstThenVerseBeforeReference() {
+        #expect([reference2, verse2, reference1, verse1].sorted() == [verse1, reference1, verse2, reference2])
+    }
+
+    private static let singleJSON = #"{"boxes":[{"id":null,"language":1,"name":"bibleVerse","role":"verse"},{"id":null,"language":1,"name":"Reference","role":"reference"}],"layout":{"id":null,"name":"BibleVerses Regular"},"name":"BibleVerses Regular"}"#
+
+    @Test func presetEncodesAsReadableJSON() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+
+        let json = String(decoding: try encoder.encode(SlotPreset.basicThemeSingle), as: UTF8.self)
+
+        #expect(json == Self.singleJSON)
+    }
+
+    @Test func presetDecodesFromReadableJSON() throws {
+        let preset = try JSONDecoder().decode(SlotPreset.self, from: Data(Self.singleJSON.utf8))
+
+        #expect(preset == .basicThemeSingle)
+    }
+
+    @Test func duplicateSlotIsADecodingError() {
+        let json = #"{"name":"p","layout":{"name":"L","id":"X"},"boxes":[{"role":"verse","language":1,"name":"a","id":null},{"role":"verse","language":1,"name":"b","id":"B"}]}"#
+
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(SlotPreset.self, from: Data(json.utf8))
+        }
+    }
+
     @Test(arguments: [SlotPreset.basicThemeSingle, SlotPreset.basicThemeDouble])
     func presetSurvivesJSONRoundTrip(preset: SlotPreset) throws {
         let data = try JSONEncoder().encode(preset)

@@ -27,7 +27,9 @@ Covers: TH-1, TH-2
 ## Notes
 
 - `BoxStyle` also carries `defaultTabInterval` (84 in `Basic theme`): the RTF writer needs it for `\deftab` ([recipe](../../research/2026-12-07-rtf-through-nsattributedstring.md#the-recipe)). Every other value the recipe takes from the theme box (font name and size, solid fill, alignment) is in `BoxStyle` too.
-- A file counts as not a theme when it doesn't decode, has unknown top-level fields, or has no slides. The unknown-field rule catches a presentation that happens to decode; it would also reject a theme from a newer ProPresenter that adds a top-level field. The schema is pinned to one version ([0005](../../decisions/0005-domain-model-and-one-format-module.md)), so that is accepted for now.
+- A file counts as not a theme when it doesn't decode, has no slides, or has a slide without a base-slide UUID. Unknown top-level fields are allowed, since a newer ProPresenter may add some.
+- `shrinksTextToFit` is true only for the font-shrinking scale behaviors; adjusting the container height grows the box instead.
+- Saved presets are JSON with the boxes as a list in slot order (verse before reference, language 1 first).
 - `ALIGNMENT_NATURAL` reads as left; a text fill that isn't solid reads as white. No real theme box has either, so both are untested against ProPresenter.
 - The real-file test ran on the development Mac and passed. It skips where the file is missing.
 - The fixture (`ProPresenterFixtures`) reproduces the theme's numbers with made-up ids and our own placeholder words. It is the one other source target that imports `ProPresenterSchema`; only tests depend on it.

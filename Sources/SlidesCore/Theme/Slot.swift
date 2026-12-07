@@ -16,3 +16,19 @@ public struct Slot: Hashable, Sendable, Codable {
         self.language = language
     }
 }
+
+extension Slot: Comparable {
+    /// Language 1 before language 2; within a language, the verse before the reference.
+    public static func < (lhs: Slot, rhs: Slot) -> Bool {
+        (lhs.language.rawValue, lhs.role.rank) < (rhs.language.rawValue, rhs.role.rank)
+    }
+}
+
+private extension Slot.Role {
+    var rank: Int {
+        switch self {
+        case .verse: 0
+        case .reference: 1
+        }
+    }
+}

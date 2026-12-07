@@ -18,13 +18,14 @@ public struct ProThemeFile: Sendable {
         } catch {
             throw .notATheme("The file can't be read as a ProPresenter theme.")
         }
-        // Another ProPresenter file (a presentation, a playlist) can decode without an error,
-        // but its fields land in the theme's unknown fields.
-        guard document.unknownFields.data.isEmpty else {
-            throw .notATheme("The file is a ProPresenter file, but not a theme.")
-        }
         guard !document.slides.isEmpty else {
             throw .notATheme("The file has no theme slides.")
+        }
+        // Another ProPresenter file (a presentation) can decode without an error, but its
+        // slides, if any, are bytes of other fields: they have no base slide with an id.
+        // Unknown fields alone don't decide: a newer ProPresenter may add some to a theme.
+        guard document.slides.allSatisfy({ !$0.baseSlide.uuid.string.isEmpty }) else {
+            throw .notATheme("The file is not a ProPresenter theme: a slide has no id.")
         }
         self.document = document
         self.theme = Theme(layouts: document.slides.map(Layout.init(themeSlide:)))
@@ -92,8 +93,19 @@ private extension BoxStyle {
             kerning: attributes.kerning,
             defaultTabInterval: paragraph.defaultTabInterval,
             capitalization: Capitalization(attributes.capitalization),
-            shrinksTextToFit: text.scaleBehavior != .none
+            shrinksTextToFit: Self.shrinks(text.scaleBehavior)
         )
+    }
+}
+
+private extension BoxStyle {
+    /// Only behaviors that scale the font down keep text inside the box. Adjusting the
+    /// container grows the box instead, and scaling up only never shrinks.
+    static func shrinks(_ behavior: RVData_Graphics.Text.ScaleBehavior) -> Bool {
+        switch behavior {
+        case .scaleFontDown, .scaleFontUpDown: true
+        case .none, .adjustContainerHeight, .scaleFontUp, .UNRECOGNIZED: false
+        }
     }
 }
 
