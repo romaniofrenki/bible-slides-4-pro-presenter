@@ -16,11 +16,11 @@ Two modules of `SlidesCore` do the work ([modules](app.md#modules)): the measure
 | `SlidePlanner.plan(_ passage:, input:, boxes:, measurer:) throws` | The slides of one passage, as `DeckSlide`s: the text of every mapped box, the label, each box's `Fit`, and the slide's issues. It has no state and no side effects; it throws only what the measurer throws, or when the passage has a language that `boxes` has no slots for |
 
 - **`boxes`** is the layout's box for each slot, from the resolved `SlotMapping`. The planner fills the verse slot and the reference slot of every language the passage has, so one language and two are the same code.
-- **`SlidePlanInput`:** the splitting mode, the break overrides keyed by verse unit ID, the reference mode, and whether verse numbers are shown. It belongs to one entry of the list ([the job](presentation-output.md#the-job)), so two entries with the same reference never share overrides.
+- **`SlidePlanInput`:** the splitting mode, the break overrides keyed by verse unit ID, the reference mode, whether verse numbers are shown, and whether the reference box follows the text (OUT-18). It belongs to one entry of the list ([the job](presentation-output.md#the-job)), so two entries with the same reference never share overrides.
 - **The planner's result is the deck's own slide type.** A `DeckSlide` carries what the writer needs (label, text per box) and what the preview and manual splitting need (a `Fit` per box, issues). There is no separate planned-slide type to translate from.
 - **Which verses a slide holds** is read from its segments: every segment carries the ID of its verse unit, in every language (a language-2 segment carries the unit's ID, not its own verse's location), and the part it is when a verse is split (SPL-5). The slide stores no second list of units.
 - **Where they sit:** the `Fit` on each `DeckBox`, the issues on the `DeckSlide`. Both have empty defaults, so the writer and the validator, which ignore them, are untouched.
-- **Issues** are per slide and name the box: `overflow` (the text doesn't fit; ProPresenter would cut it off), `tight` (it fits only just), `noCounterpart` (a verse without a counterpart in the other language, SRC-9).
+- **Issues** are per slide and name the box: `overflow` (the text doesn't fit; ProPresenter would cut it off), `tight` (it fits only just), `noCounterpart` (a verse without a counterpart in the other language, SRC-9), `split` (the slide holds a part of a verse that was cut, SPL-5).
 
 ### Planner
 
@@ -53,9 +53,16 @@ A verse counts as one line if it measures as one line in every verse box. Runs o
 
 ### A verse too long for an empty box (SPL-5)
 
-The verse is split at the last word that still fits, and the rest continues on the next slide (and the next, if needed).
+A verse unit whose text doesn't fit an empty verse box, in any language, is split into parts, and each part gets a slide.
 
-Only the first part shows the verse number. Each part is a segment that says which part it is (2 of 3) and is flagged for the preview (PRV-2); the last part can share its slide with the next verse when that fits. Every part's slide is labeled with the verse (`Числа 7:13`), as ProPresenter labels a verse it cuts, and its reference text is the verse's. The breaks between the parts are the planner's: an override applies to a unit as a whole, so `joinPrevious` on the next unit joins the last part's slide, and `newSlide` or `alone` on a split verse apply to its first and last part. In two-language mode, each language is split on its own, and both get the same number of parts. ProPresenter sets no precedent here: in two-language mode it never splits a verse, it leaves both boxes overflowing ([round 2](../research/2026-12-07-fit-oracle-round-2.md#one-verse-too-long-for-the-two-language-layout)).
+- **Where it is cut:** at the last word that still fits. Words are what spaces separate; a single word too wide for the box stays whole on its own part and is flagged `overflow`.
+- **How many parts:** each language is cut on its own, and the unit gets as many parts as the language that needs most. A language that needs fewer is cut into that many parts with the same number of words in each, give or take one, so every slide of the verse has text in both languages. If one of those parts doesn't fit, that language keeps its own cuts and its last parts stay empty.
+- **What a part is:** a segment that carries the unit's ID and which part it is (2 of 3). A verse's number is shown where the verse begins, so a later part of the same verse has none. A unit that holds several verses of a translation is cut as one run of words; a part can end one verse and begin the next, which then shows its number there.
+- **Its slides:** every part's slide is labeled with the verse (`Числа 7:13`), as ProPresenter labels a verse it cuts. Its reference box follows the reference mode like any slide's: the verse in mode `slide`, the whole passage in mode `passage`. Each such slide gets the issue `split`, which the preview marks (PRV-2).
+- **Next to other verses:** nothing joins a slide that holds a first or middle part. The last part's slide is an ordinary slide: the next unit joins it when the join rule allows.
+- **Overrides:** the breaks between the parts are the planner's. An override applies to the unit as a whole: `joinPrevious` on the next unit joins the last part's slide; `newSlide` and `alone` on a split verse act on its first and last part. `joinPrevious` on the split verse itself has no effect: a verse that doesn't fit an empty box starts on a slide of its own.
+
+ProPresenter sets no precedent here: in two-language mode it never splits a verse, it leaves both boxes overflowing ([round 2](../research/2026-12-07-fit-oracle-round-2.md#one-verse-too-long-for-the-two-language-layout)).
 
 ### Fit check (SPL-6)
 
