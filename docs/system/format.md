@@ -38,7 +38,7 @@ Unknown fields don't make a file "not a theme": a theme saved by a newer ProPres
 let bytes = try ProPresentationFile.data(for: deck, themeFile: file)   // .pro bytes (rv.data.Presentation)
 ```
 
-It writes the file the way ProPresenter's Bible panel builds its own slides: it copies the theme's layout and changes only what it must (OUT-1, OUT-2). It returns bytes and writes nothing to disk. `makeUUID:` (default `UUID()`) gives every new UUID; tests pass a counter.
+It writes the file the way ProPresenter's Bible panel builds its own slides: it copies the theme's layout and changes only what it must (OUT-1, OUT-2). It returns bytes and writes nothing to disk, and only bytes the [validator](#checking-a-presentation-issuesinthemefile) finds nothing wrong with. `makeUUID:` (default `UUID()`) gives every new UUID; tests pass a counter.
 
 - **Top level:** exactly `application_info`, `uuid`, `name` (the deck's), `background` (color with alpha 1), `chord_chart` (platform macOS), `cue_groups`, `cues`, `ccli` (empty) and `timeline` (duration 300): the field set of the file ProPresenter imported in spike S1.
 - **Groups:** one cue group per `DeckGroup`, in deck order: a new UUID, the name, the color only when the deck gives one, an empty hot key, and **no `application_group_identifier`**, so two groups with the same name stay independent. Its `cue_identifiers` list its slides' cues in order.
@@ -49,7 +49,7 @@ It writes the file the way ProPresenter's Bible panel builds its own slides: it 
   - the bounds become the `DeckBox`'s frame when it sets one (OUT-18).
 
   Everything else, in mentioned and unmentioned elements alike, is the theme's: fonts, attributes, fill, stroke, shadows, margins, the placeholder text of boxes the slide doesn't mention.
-- **Version stamp:** `application_info` says ProPresenter 21.2, build `352452646`, on macOS at the version the app runs on. The numbers live in one internal place, `TargetVersion`.
+- **Version stamp:** `application_info` says ProPresenter at the [target version](#the-propresenter-version-propresenterversion) (21.2, build `352452646`), on macOS at the version the app runs on.
 
 ### Errors
 
@@ -57,7 +57,43 @@ It writes the file the way ProPresenter's Bible panel builds its own slides: it 
 
 - `unknownLayout(id)`: a group names a layout the theme doesn't have;
 - `unknownBox(id, layout:)`: a slide names a box its layout doesn't have (box IDs are checked in sorted order, so the same deck always names the same box);
-- `fontNotFound(name)`: a mentioned box's font is not installed (from the styler). A box the slide doesn't mention is copied, not styled, so its font isn't needed.
+- `fontNotFound(name)`: a mentioned box's font is not installed (from the styler). A box the slide doesn't mention is copied, not styled, so its font isn't needed;
+- `invalid(issues)`: the validator found something wrong with the written bytes. There is no way to get unchecked bytes from the writer.
+
+## Checking a presentation (`issues(in:themeFile:)`)
+
+```swift
+let issues = ProPresentationFile.issues(in: bytes, themeFile: file)   // [ProPresentationIssue]; empty means valid
+```
+
+The writer runs it on its own output; it runs the same way on any bytes. Each `ProPresentationIssue` has a `kind`, the `group` name and the `slide` number within the group (from 1) when it is in one, and a `description` in words. Issues come in file order: the presentation's own, then each group's slides, then the cues no group lists (checked too, without a group).
+
+| Kind | What it checks | Why |
+|---|---|---|
+| `undecodable` | The bytes decode as an `rv.data.Presentation`. If not, it is the only issue | ProPresenter can't read it either |
+| `unknownFields(path:)` | No field the schema doesn't know outside the slides: in the presentation, groups, cues, actions and the holder around the slide. The path runs from the presentation (`cues.actions.label.999`); only the first unknown step is reported. Inside a slide, unknown fields are judged by the layout comparison alone: they must be exactly the theme's | A field we don't know is a field we didn't mean to write. A theme saved by a newer ProPresenter may carry fields we don't know; the copies carry them, and refusing them would refuse every export |
+| `cueShape(missing:extra:)` | Each cue's wrapper (cue, action, label, the slide's holder; the slide's contents aside) sets exactly the field paths of the cues ProPresenter's Bible panel makes (`BibleCueShape`) | S1: a cue with that shape imports; any other shape is untested |
+| `slideMatchesNoLayout` | Each slide equals one of the theme file's layouts once both are normalized: slide and element UUIDs and the references between elements blanked, RTF and `custom_attributes` removed, bounds removed. Unknown fields count: one the layout doesn't have fails here | The writer changes nothing else; comparing with the theme file passed in lets any theme (TH-3) pass, and frames moved by OUT-18 stay valid |
+| `duplicateUUID(id)` | The UUIDs of the presentation, groups, cues, actions, slides and elements are all different. Reported where the UUID is used the second time | ProPresenter links by UUID |
+| `unreadableRTF(box:)` | Every non-empty `rtf_data` parses as RTF (`NSAttributedString(rtf:)`). Cocoa's RTF of an empty text parses | ProPresenter shows the RTF |
+| `cueReference(id)` | Every cue UUID a group lists names a cue, no cue is listed twice (in one group or across groups), and every cue is listed by a group. A bad listing is reported at its group and position; an unlisted cue without a group | Groups show their slides only through `cue_identifiers`; a dangling, doubled or lost cue is a slide shown wrong or not at all |
+
+**The reference shape** (`BibleCueShape`, internal) is a list of 16 required field paths, names only, no values: `uuid`, `completion_action_type`, `hot_key`, `isEnabled`, and the action's `uuid`, `label`, `isEnabled`, `type` and `slide.presentation` with `base_slide` and `chord_chart.platform` (each with its parent paths). Six are allowed but not needed: the label's `text` (every Bible-panel cue has one, but proto3 writes no empty string, so an empty label has none) and a label color (`actions.label.color` and its channels; ProPresenter lets the user color a label). Field paths come from the message's text form (`FieldPaths`): a repeated field gives one path, an unknown field shows as its number.
+
+**Normalizing** lives in `SlideCopier.normalized`, next to the copy, and uses the same list of places where elements refer to each other as the relinking, so the two can't drift apart.
+
+## The ProPresenter version (`ProPresenterVersion`)
+
+```swift
+ProPresenterVersion.target        // 21.2, build 352452646: what files are stamped with
+ProPresenterVersion.installed()   // the newest ProPresenter on this Mac, or nil
+ProPresenterVersion.check()       // .matches, .differs(installed:) or .notInstalled
+```
+
+- **Target (PL-3):** the version installed on the development Mac. `target` is the one place the number lives; the writer's `application_info` reads it, and the executables read it to show it. `description` is `21.2` (with a patch, `21.2.1`); the build is left out.
+- **Installed:** `installed(in:)` looks at the `*.app` bundles directly in the folders given (default `applicationFolders`: `/Applications` and `~/Applications`), and keeps those whose `CFBundleIdentifier` is `com.renewedvision.propresenter`. The folder name says nothing: 21.2 installs as `ProPresenter 14.20.03.app`. The version is `CFBundleShortVersionString` (`21.2` reads as 21.2.0), the build `CFBundleVersion`. A bundle whose `Info.plist` or version can't be read is skipped. Of several, the highest version wins (major, minor, patch, then the build compared as a number). It only reads.
+- **Check:** compares major, minor and patch with the target; another build of 21.2 matches. A different version and no ProPresenter at all are values, never errors: the app shows them as a warning (the app epic).
+
 ## Fixtures (`ProPresenterFixtures`)
 
 `BasicThemeFixture` builds a look-alike of the church's `Basic theme` in code: the layouts `BibleVerses Regular` and `BibleVerses Double Lang` with the frames, font sizes and alignments of the real theme (the box table in the [format note](../research/2026-12-07-pro-file-format.md#text-boxes-in-basic-themetheme-212-16-theme-slides)), `HelveticaNeue`, white, margins 0, scale behavior none, line height multiple 1, default tab interval 84. Each box carries placeholder RTF and an original-font custom attribute, as the real boxes do. The ids are made up and the placeholder words are our own: nothing is copied from the user's file, so tests run anywhere. Only tests depend on this target.
@@ -71,6 +107,10 @@ It writes the file the way ProPresenter's Bible panel builds its own slides: it 
 | Copy the layout rather than build slides from scratch | It matches ProPresenter's own Bible slides field for field, and keeps any styling the theme has |
 | No `application_group_identifier` on groups | ProPresenter's global groups link by that field; leaving it out keeps same-named groups independent |
 | `ProThemeFile` keeps the decoded theme; `Theme` carries no format data | The writer must copy layout slides field for field, and the core must not hold bytes it can't read ([0005](../decisions/0005-domain-model-and-one-format-module.md)) |
+| The writer validates and throws; there is no way to get unchecked bytes | A file that ProPresenter rejects or half-reads is the costliest failure, and no caller has a reason to skip the check |
+| Slides are checked against the theme file passed in, not a fixed theme | Any theme (TH-3) checks against itself; only what the writer changes (UUIDs, text, frames) is ignored |
+| The cue's reference shape is committed as field paths only | It is ProPresenter's own Bible-panel cue (S1), and paths carry no copyrighted text |
+| ProPresenter is found by bundle identifier, not by app name | The app folder of 21.2 is named `ProPresenter 14.20.03.app` |
 
 ## Tests
 
@@ -82,9 +122,18 @@ It writes the file the way ProPresenter's Bible panel builds its own slides: it 
 
 `Tests/ProPresenterFormatTests/ProPresentationFileTests.swift`, decks over the fixture, the output decoded with the generated types:
 
-- groups in order with names and colors, no color field without a color, same-named groups kept apart, slide order through `cue_identifiers`, the label on the cue's action, the cue's and the top level's exact field sets, the version stamp;
+- groups in order with names and colors, no color field without a color, same-named groups kept apart, slide order through `cue_identifiers`, the label on the cue's action, the cue's and the top level's exact field sets, the stamp of `ProPresenterVersion.target`;
 - the slide copy: equal to the layout except UUIDs, RTF and custom attributes; every UUID fresh, unique and uppercase; references between elements following the new UUIDs, a foreign reference unchanged; a mentioned box's RTF reads back to the written string; an unmentioned box keeps the theme's text; an empty box gets Cocoa's empty RTF and keeps the theme's attributes; a frame replaces the bounds;
 - errors: unknown layout, unknown box, missing font;
 - no unknown fields when decoded again, and `protoc --decode rv.data.Presentation` with the community schema in `spikes/` finds no field it doesn't know. That test needs `protoc` (Homebrew) and skips with a reason without it.
+
+`Tests/ProPresenterFormatTests/ValidatorTests.swift`, decks written over the fixture and then damaged through the generated types:
+
+- a written deck, a deck with a moved frame, an empty label, no groups, a group without slides, a deck over a theme with an unknown field in a layout element, and a deck over a different theme (another font, an extra filled and shadowed shape) checked against that theme have no issues; the last one checked against the fixture is a slide that matches no layout;
+- garbage bytes (one `undecodable`), unknown fields in a cue, its label and at the top level, an unknown field in one written slide only (`slideMatchesNoLayout`), a missing label and completion action, an extra cue name, a changed font size, a duplicate element UUID, broken RTF, and cue references: a listed cue that doesn't exist, a cue listed twice in a group and by two groups, a cue no group lists; each with its group and slide; the exact description of an issue;
+- the writer throws `invalid` for a theme whose layout holds RTF that doesn't parse;
+- a written cue has the reference shape; and the shape is ProPresenter's own: all 55 cues of the Bible-panel groups (`Екклесиаст …`) in the user's presentation (`ORACLE_SOURCE` or `resources/Generated Bible Test.pro`, gitignored) have it. That test prints field paths only, and skips with a reason when the file is missing. And the user's presentation, saved by ProPresenter, over the real `Basic theme` (`THEME_FILE` or its place in ProPresenter's folder, read-only) has no issues at all; it prints issue descriptions only and skips without both files.
+
+`Tests/ProPresenterFormatTests/VersionTests.swift`, made-up app bundles in a temporary folder: the target is 21.2; found by bundle identifier under a misleading folder name; other apps, a non-`.app` folder, an unreadable plist and an unreadable version skipped; the newest of several installs across folders wins; versions order as numbers (21.10 after 21.2); no app and a missing folder give `nil` and `.notInstalled`; 22.1 differs; another build of 21.2 matches; the default folders. One test reads the real install, read-only, and skips with a reason when no ProPresenter app is in the Mac's application folders.
 
 `Tests/ProPresenterFormatTests/OracleRTFTests.swift` rebuilds every box ProPresenter's Bible panel wrote in the user's reference presentations (the oracle files, `ORACLE_DIR` or `local/oracle/*.slides.json`, gitignored) through `BoxText`, the styler and the writer, and expects ProPresenter's RTF byte for byte: 254 boxes, all identical; fewer than 254 boxes found fails the test. It cuts each box into segments at the superscript runs and takes the size and alignment from the box. It prints only counts, group names and box names, and skips with a reason when the folder is missing.

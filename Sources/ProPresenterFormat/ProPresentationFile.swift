@@ -9,13 +9,16 @@ import SwiftProtobuf
 public enum ProPresentationFile {
     /// The `.pro` bytes of `deck` over the layouts of `themeFile`.
     ///
+    /// The bytes are checked with `issues(in:themeFile:)` before they are returned; any issue
+    /// throws `ProPresentationFileError.invalid` instead.
+    ///
     /// `makeUUID` gives every new UUID (presentation, groups, cues, actions, slides, elements);
     /// tests pass a counter to tell them apart from the theme's.
     public static func data(
         for deck: Deck, themeFile: ProThemeFile, makeUUID: () -> UUID = { UUID() }
     ) throws -> Data {
         var presentation = RVData_Presentation()
-        presentation.applicationInfo = TargetVersion.applicationInfo
+        presentation.applicationInfo = .stamp
         presentation.uuid = RVData_UUID(makeUUID())
         presentation.name = deck.name
         presentation.background.color.alpha = 1
@@ -40,7 +43,11 @@ public enum ProPresentationFile {
         }
         presentation.ccli = RVData_Presentation.CCLI()
         presentation.timeline.duration = 300
-        return try presentation.serializedData()
+        let data = try presentation.serializedData()
+        // No caller has a reason to get unchecked bytes: a bad file costs the most in ProPresenter.
+        let issues = issues(in: data, themeFile: themeFile)
+        guard issues.isEmpty else { throw ProPresentationFileError.invalid(issues) }
+        return data
     }
 
     /// The cue around one slide, with the fields of a cue ProPresenter's Bible panel makes:
@@ -73,6 +80,8 @@ public enum ProPresentationFileError: Error, Equatable {
     case unknownBox(String, layout: String)
     /// A box's font is not installed, so its text can't be written (`StylerError.fontNotFound`).
     case fontNotFound(String)
+    /// The written bytes failed the validator (`issues(in:themeFile:)`); no data is returned.
+    case invalid([ProPresentationIssue])
 }
 
 // MARK: - Mapping values
