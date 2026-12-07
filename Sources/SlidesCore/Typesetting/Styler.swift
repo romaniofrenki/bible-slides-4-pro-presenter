@@ -22,10 +22,12 @@ public enum Styler {
 
     /// The string as ProPresenter draws it, for measuring and previewing: verse numbers at
     /// `verseNumberScale` × the font size without superscript, and the box's capitalization
-    /// applied to the letters.
+    /// applied to the letters. Each number's run carries `.verseNumber`, which TextKit ignores,
+    /// so that `TextLayout` can draw it raised.
     public static func drawnString(for text: BoxText, style: BoxStyle) throws(StylerError) -> NSAttributedString {
         let base = try baseAttributes(for: style)
-        let number = try baseAttributes(for: style, fontSize: style.fontSize * verseNumberScale)
+        var number = try baseAttributes(for: style, fontSize: style.fontSize * verseNumberScale)
+        number[.verseNumber] = true
         return join(text, base: base, number: number, letters: capitalize(style.capitalization))
     }
 
@@ -112,6 +114,11 @@ public enum Styler {
         }
         return result
     }
+}
+
+extension NSAttributedString.Key {
+    /// Marks a verse number's run in the drawn string. Not a layout attribute: it changes no line.
+    static let verseNumber = NSAttributedString.Key("SlidesCore.verseNumber")
 }
 
 public enum StylerError: ExplainedError, Equatable {
