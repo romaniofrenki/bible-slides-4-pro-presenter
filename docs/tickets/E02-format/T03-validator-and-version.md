@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E02-T02]
+pr: 15
 ---
 
 # E02-T03: The validator and the version stamp
