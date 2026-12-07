@@ -142,7 +142,7 @@ struct FitCheckCommandTests {
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasSuffix(".slides.json") }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        let roundOne = OracleBoxes.roundOneFile
+        let roundOne = OracleFiles.roundOneFile
         let expectedPoints = roundOne == nil ? 18 : 19
 
         let result = SlidesTool.run(["fit-check"] + (files + [roundOne].compactMap { $0 }).map(\.path), environment: .live)

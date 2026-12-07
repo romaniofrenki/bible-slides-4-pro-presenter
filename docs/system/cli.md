@@ -6,7 +6,7 @@
 
 | Target | What it holds |
 |---|---|
-| `SlidesCLI` (`Sources/SlidesCLI/`) | Everything testable: reading the arguments by hand (no parser package), the commands as functions that take the arguments and a `CommandEnvironment` and return a `CommandResult` (exit code, standard output, standard error), `DeckPrinter` (the report and the printed deck), the oracle file reader of `fit-check` |
+| `SlidesCLI` (`Sources/SlidesCLI/`) | Everything testable: reading the arguments by hand (no parser package), the commands as functions that take the arguments and a `CommandEnvironment` and return a `CommandResult` (exit code, standard output, standard error), `DeckPrinter` (the report and the printed deck) |
 | `slides-cli` (`Sources/slides-cli/main.swift`) | Only calls `SlidesTool.run(_:environment: .live)`, prints the result and exits with its code |
 | `OutputLocation` (`Sources/SlidesCore/Safety/`) | The PL-2 check, in the core so that the app asks the same one |
 
@@ -107,9 +107,9 @@ slides-cli fit-check <oracle.slides.json>…
 
 The app's measurer (SPL-6, [the TextKit model](planning.md#the-textkit-model)) against ProPresenter's own slides, on the Mac it runs on: the check for the Mac mini ([E01-T05](../tickets/E01-spikes/T05-mac-mini-fit-check.md)).
 
-**The oracle files** are made by `spikes/fit/oracle_extract.py` from the user's reference presentations: one JSON object per text box, with its group, group index (`gi`), name, size (`w`, `h`), font size (`pt`), margins and RTF. They hold copyrighted text, so they live in the gitignored `local/oracle/`. Round 1's committed `spikes/fit/boxes.json` (Synodal only) has the same form without `gi`, `pt` and margins; the reader then takes the RTF's largest font and no margins.
+**The oracle files** and how they are read, grouped and checked are the core's [`FitOracle`](planning.md#the-fit-oracle-fitoracle); the command only prints. They hold copyrighted text, so they live in the gitignored `local/oracle/`.
 
-**What it checks.** The verse boxes are the boxes named `bibleVerse…`. Per group and box name, the slides are taken in the file's order, and a group repeated from an earlier file (same group, box name and RTF; a later save repeats groups) is counted once. A **split point** is a slide whose next slide starts mid-verse (no verse number first): ProPresenter moved that word on, so the slide must fit and the slide with that word added must not. A mismatch is a slide that overflows (`ProPresenter kept it`: the safe side) or that fits with the next word (`ProPresenter moved it on`: the unsafe side), or a next slide that starts with no word. Each box is measured as HelveticaNeue with tab interval 84, right-aligned when the RTF says `\qr`, its RTF cut into segments at the superscript verse numbers.
+**What it checks.** The verse boxes (`bibleVerse`, `bibleVerse_main`, `bibleVerse_de`), per group and box name, in the file's order; our own generator's two groups are left out, and a group repeated from an earlier file on the command line (same group, box name and RTF; a later save repeats groups) is counted once. A **split point** is a slide whose next slide starts mid-verse (no verse number first): ProPresenter moved that word on, so the slide must fit and the slide with that word added must not. A mismatch is a slide that overflows (`ProPresenter kept it`: the safe side) or that fits with the next word (`ProPresenter moved it on`: the unsafe side), or a next slide that starts with no word.
 
 **Output** (names and numbers only, never the slides' text):
 
