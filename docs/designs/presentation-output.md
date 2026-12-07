@@ -2,33 +2,23 @@
 
 This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
-Covers: IN-7, OUT-2 to OUT-13, OUT-18, TH-1 to TH-4, PL-3.
+Covers: IN-7, OUT-2 to OUT-13, OUT-18, TH-3, TH-4, PL-3.
 
 ## Design
 
-### Theme and slots (TH-1 to TH-4)
+### Theme and slots (TH-3, TH-4)
 
-- **Reading the theme:** the app reads a copy of the theme file (`rv.data.Template.Document`) and lists its layouts and their text boxes.
-- **Slot mapping:** a mapping links each slot (verse or reference, in language 1 or 2) to a box of one layout.
-- **First version (TH-1):** a fixed preset for `Basic theme`:
-  - `BibleVerses Regular`: `bibleVerse`, `Reference`;
-  - `BibleVerses Double Lang`: `bibleVerse_main`, `reference_main`, `bibleVerse_de`, `reference_de`.
-- **Box metrics (TH-2):** size, margins, font, paragraph style and capitalization are read from the theme, not configured by hand.
-- **Later:**
-  - choose any theme and map its boxes in a screen (TH-3);
-  - save mappings as presets (TH-4);
-  - pre-fill from the mapping ProPresenter itself remembers.
+Reading a theme, the slots and the two `Basic theme` presets (TH-1, TH-2) are built: [model](../system/model.md) and [format](../system/format.md). Still to build:
+
+- choose any theme and map its boxes in a screen (TH-3);
+- save mappings as presets (TH-4): a saved preset is a `SlotPreset` with UUIDs filled in;
+- pre-fill from the mapping ProPresenter itself remembers.
 
 ### Model and interfaces
 
 The format module has three entry points, and the core gives it two models to work with: the `Theme` it reads into, and the `Deck` it writes from. Module layout: [app](app.md#modules).
 
-**The theme model** (`SlidesCore/Theme`, plain values):
-
-- **`Theme`:** the layouts of one theme file. **`Layout`:** an ID (the theme slide's UUID), a name, the canvas size and its text boxes. **`Box`:** an ID (the element's UUID), a name (may be empty: older themes have unnamed boxes), a frame and a `BoxStyle`.
-- **`BoxStyle`:** everything that decides how text sits in the box (TH-2): font name and size, text color, alignment, vertical alignment, margins, line height multiple, line and paragraph spacing, kerning, capitalization, and whether the box shrinks text to fit.
-- **`Slot`:** a role (`verse` or `reference`) for language 1 or language 2.
-- **`SlotPreset`:** a name, a layout, and a box per slot. The layout and each box are stored the way ProPresenter stores its own mapping: by name and, when known, by UUID. It is `Codable`, so a saved preset (TH-4) is the same type as the two built in for `Basic theme` (TH-1), which carry names only. `preset.resolve(in: theme)` gives a **`SlotMapping`** (a layout ID and a box ID per slot). It matches by UUID first and then by name, and gives a typed error that names the layout or box when one is missing, or when a name matches more than one and no UUID decides.
+**The theme model** (`SlidesCore/Theme`: `Theme`, `Layout`, `Box`, `BoxStyle`, `Slot`, `SlotPreset`, `SlotMapping`) is built: [model](../system/model.md).
 
 **The deck model** (`SlidesCore/Deck`, plain values that can be compared and printed):
 
@@ -46,11 +36,11 @@ The format module has three entry points, and the core gives it two models to wo
 
 | Entry point | What it does |
 |---|---|
-| `ProThemeFile(contentsOf:)`, `.theme` | Decodes a theme file and gives the `Theme`. It keeps the decoded file, because the writer copies layout slides from it |
+| `ProThemeFile(contentsOf:)`, `.theme` | Built: [format](../system/format.md#reading-a-theme-prothemefile). Decodes a theme file and gives the `Theme`, and keeps the decoded file for the writer |
 | `ProPresentationFile.data(for: Deck, themeFile:)` | Writes the deck as `.pro` bytes, checks them with the validator, and throws the issues instead of returning a bad file. `issues(in: Data, themeFile:)` runs the same check on any bytes |
 | `ProPresenterVersion.target`, `.installed()` | The one version the files are stamped with, and the version of the ProPresenter found on this Mac (or none). Comparing the two is the warning of PL-3 |
 
-`ProThemeFile(data:)` does the same from bytes. `ProPresenterVersion.installed(in:)` finds ProPresenter by its bundle identifier, because the app's folder name says nothing (it is still `ProPresenter 14.20.03.app`); it takes the folders to search, so tests point it at made-up bundles.
+`ProPresenterVersion.installed(in:)` finds ProPresenter by its bundle identifier, because the app's folder name says nothing (it is still `ProPresenter 14.20.03.app`); it takes the folders to search, so tests point it at made-up bundles.
 
 A deck refers to layouts and boxes only by ID, so the writer needs no slot mapping: the composer has already put each text in its box. A box the slide doesn't mention is copied as the theme has it, placeholder text included. A box with an empty `BoxText` is written the way ProPresenter writes an empty slot: the RTF of an empty string. The box keeps its font and paragraph style, because those also sit in the element's own attributes, which are copied from the theme ([RTF](../research/2026-12-07-rtf-through-nsattributedstring.md)). This is how `last` and `none` (OUT-9) and a verse without a counterpart in language 2 leave a box empty.
 

@@ -6,6 +6,8 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "ProPresenterSchema", targets: ["ProPresenterSchema"]),
+        .library(name: "SlidesCore", targets: ["SlidesCore"]),
+        .library(name: "ProPresenterFormat", targets: ["ProPresenterFormat"]),
     ],
     dependencies: [
         // Safety-checked at 1.42.1 (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b). No build plugin:
@@ -18,10 +20,44 @@ let package = Package(
             name: "ProPresenterSchema",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
+        // The app's own model. Never depends on SwiftProtobuf or ProPresenterSchema (decision 0005).
+        .target(name: "SlidesCore"),
+        // The one module that knows ProPresenter's format.
+        .target(
+            name: "ProPresenterFormat",
+            dependencies: [
+                "SlidesCore",
+                "ProPresenterSchema",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
+        // Test data built in code (a look-alike of the church theme); used by tests only.
+        .target(
+            name: "ProPresenterFixtures",
+            dependencies: [
+                "ProPresenterSchema",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
+        // Helpers for tests: finding gitignored local data without writing paths into the repo.
+        .target(name: "TestSupport"),
         .testTarget(
             name: "ProPresenterSchemaTests",
             dependencies: [
                 "ProPresenterSchema",
+                "TestSupport",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
+        .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore", "TestSupport"]),
+        .testTarget(
+            name: "ProPresenterFormatTests",
+            dependencies: [
+                "ProPresenterFormat",
+                "ProPresenterFixtures",
+                "ProPresenterSchema",
+                "SlidesCore",
+                "TestSupport",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),

@@ -11,7 +11,7 @@
 
 ## Who may import it
 
-Only `ProPresenterFormat` ([0005](../decisions/0005-domain-model-and-one-format-module.md)). It uses the generated types directly, without a wrapper. `SlidesCore` and the executables never depend on this target or on `SwiftProtobuf`.
+Only `ProPresenterFormat` ([0005](../decisions/0005-domain-model-and-one-format-module.md)), plus the test-only `ProPresenterFixtures` and the tests. `ProPresenterFormat` uses the generated types directly, without a wrapper ([format](format.md)). `SlidesCore` and the executables never depend on this target or on `SwiftProtobuf`.
 
 ## Regenerating
 
