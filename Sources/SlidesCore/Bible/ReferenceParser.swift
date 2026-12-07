@@ -7,6 +7,7 @@
 /// up as typed (only dashes and spaces are evened out first), with and without a leading list
 /// marker (`1.`, `2)`, `(3)`). This version reads `CH:V` and `CH:V-V`.
 /// It never asks whether a chapter or verse exists: that is the passage builder's question.
+/// `partialReading(of:)` reads one entry's text as far as it has got, by the same steps.
 public struct ReferenceParser: Sendable {
     private let names: BookNames
 
@@ -15,17 +16,55 @@ public struct ReferenceParser: Sendable {
     }
 
     public func parse(_ list: String) -> [ParsedEntry] {
-        var entries: [ParsedEntry] = []
-        let visible = String(String.UnicodeScalarView(list.unicodeScalars.filter { !Self.invisible.contains($0) }))
-        let lines = visible.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        for (index, line) in lines.enumerated() {
-            // The book of the entry before, on this line only.
-            var lineBook: BookLookup?
-            for piece in line.split(separator: ";", omittingEmptySubsequences: false) {
-                let raw = Self.trimmed(piece)
-                guard !raw.isEmpty else { continue }
-                entries.append(read(raw, line: index + 1, lineBook: &lineBook))
+        var lineBook: BookLookup?  // the book of the entry before, on this line only
+        var line = 0
+        return Self.entries(in: Self.visible(list).characters).map { piece in
+            if piece.line != line { (lineBook, line) = (nil, piece.line) }
+            let reading = read(piece.raw, lineBook: &lineBook)
+            return ParsedEntry(raw: piece.raw, line: piece.line, outcome: reading.outcome,
+                               standaloneText: reading.inheritedName.map { "\($0) \(piece.raw)" })
+        }
+    }
+
+    // MARK: - The list
+
+    /// The list without invisible format characters, and for each of its characters (and its
+    /// end) the offset in `list` it comes from.
+    private static func visible(_ list: String) -> (characters: [Character], origin: [Int]) {
+        var kept = String.UnicodeScalarView()
+        var owners: [Int] = []  // for each kept scalar, the offset of its character in `list`
+        var count = 0
+        for character in list {
+            for scalar in character.unicodeScalars where !invisible.contains(scalar) {
+                kept.append(scalar)
+                owners.append(count)
             }
+            count += 1
+        }
+        let characters = Array(String(kept))
+        var origin: [Int] = []
+        var scalar = 0
+        for character in characters {
+            origin.append(owners[scalar])
+            scalar += character.unicodeScalars.count
+        }
+        origin.append(count)
+        return (characters, origin)
+    }
+
+    /// The entries of the list: split into lines on any line break and each line on `;`, trimmed,
+    /// empty ones skipped. `start` is where the entry starts in `characters`; `line` is 1-based.
+    private static func entries(in characters: [Character]) -> [(raw: String, line: Int, start: Int)] {
+        var entries: [(raw: String, line: Int, start: Int)] = []
+        var line = 1
+        var pieceStart = 0
+        for index in 0...characters.count {
+            let isEnd = index == characters.count
+            guard isEnd || characters[index] == ";" || characters[index].isNewline else { continue }
+            let piece = trimmedRange(of: characters, in: pieceStart..<index)
+            if !piece.isEmpty { entries.append((String(characters[piece]), line, piece.lowerBound)) }
+            if !isEnd, characters[index].isNewline { line += 1 }
+            pieceStart = index + 1
         }
         return entries
     }
@@ -35,42 +74,58 @@ public struct ReferenceParser: Sendable {
     /// The book name as typed and what it matched.
     private typealias BookLookup = (name: String, match: BookNames.Match)
 
-    private func read(_ raw: String, line: Int, lineBook: inout BookLookup?) -> ParsedEntry {
-        func entry(_ outcome: ParsedEntry.Outcome, inheritedName: String? = nil) -> ParsedEntry {
-            ParsedEntry(raw: raw, line: line, outcome: outcome, standaloneText: inheritedName.map { "\($0) \(raw)" })
-        }
+    /// One entry read as far as it goes: the outcome `parse` gives, and what the reading got to on
+    /// the way. Offsets are in the entry, in characters.
+    private struct EntryReading {
+        var outcome: ParsedEntry.Outcome
+        /// The text before the numbers, trimmed, as typed: empty when there is none.
+        var name: String
+        var nameRange: Range<Int>
+        /// The name's books, or the inherited ones.
+        var match: BookNames.Match
+        /// The name taken from the entry before, when the entry has none.
+        var inheritedName: String?
+        /// The numbers as far as they were read, and where they are; nil when the entry has none.
+        var numbers: NumberReader?
+        var numbersRange: Range<Int>?
+    }
+
+    /// Reads one entry. The name is looked up, and the numbers read, whatever the other gives;
+    /// the outcome is the first that applies, in the order of the outcomes.
+    private func read(_ raw: String, lineBook: inout BookLookup?) -> EntryReading {
         let typed = Array(raw)
         let text = typed.map(Self.evenedOut)
-        guard let numbersStart = Self.numbersStart(in: text) else {
-            return entry(.notAReference(.noNumbers, at: text.count))
-        }
+        let numbersStart = Self.numbersStart(in: text)
+        let nameRange = Self.trimmedRange(of: text, in: 0..<(numbersStart ?? text.count))
+        var reading = EntryReading(outcome: .notAReference(.noNumbers, at: text.count), name: String(typed[nameRange]),
+                                   nameRange: nameRange, match: lookUp(String(text[nameRange])))
+        guard let numbersStart else { return reading }
+        var numbers = NumberReader(text: text, position: numbersStart)
+        let read = Result { () throws(NumberReader.Stop) in try numbers.read() }
+        reading.numbers = numbers
+        reading.numbersRange = Self.trimmedRange(of: text, in: numbersStart..<numbers.position)
 
-        let book: BookLookup
-        var inheritedName: String?
-        let name = Self.trimmed(text[..<numbersStart])
-        if name.isEmpty {
-            guard let previous = lineBook else { return entry(.notAReference(.noBook, at: 0)) }
-            book = previous
-            inheritedName = previous.name
-        } else {
-            book = (Self.trimmed(typed[..<numbersStart]), lookUp(name))
-            lineBook = book
-        }
-
-        switch book.match {
-        case .notFound:
-            return entry(.bookNotFound(name: book.name), inheritedName: inheritedName)
-        case .ambiguous(let candidates):
-            return entry(.bookAmbiguous(name: book.name, candidates: candidates), inheritedName: inheritedName)
-        case .book(let found):
-            var numbers = NumberReader(text: text, position: numbersStart)
-            do {
-                let (chapter, from, to) = try numbers.read()
-                return entry(.reference(.verses(found, chapter, from, to)), inheritedName: inheritedName)
-            } catch {
-                return entry(.notAReference(error.problem, at: error.at), inheritedName: inheritedName)
+        if nameRange.isEmpty {
+            guard let previous = lineBook else {
+                reading.outcome = .notAReference(.noBook, at: 0)
+                return reading
             }
+            (reading.inheritedName, reading.match) = previous
+        } else {
+            lineBook = (reading.name, reading.match)
         }
+        let name = reading.inheritedName ?? reading.name
+        switch (reading.match, read) {
+        case (.notFound, _):
+            reading.outcome = .bookNotFound(name: name)
+        case (.ambiguous(let candidates), _):
+            reading.outcome = .bookAmbiguous(name: name, candidates: candidates)
+        case (.book(let book), .success(let (chapter, from, to))):
+            reading.outcome = .reference(.verses(book, chapter, from, to))
+        case (.book, .failure(let stop)):
+            reading.outcome = .notAReference(stop.problem, at: stop.at)
+        }
+        return reading
     }
 
     /// A name that starts with a list marker pasted from a numbered list (`1. Ин`) is looked up
@@ -124,8 +179,59 @@ public struct ReferenceParser: Sendable {
         "\u{2212}", "\u{FE58}", "\u{FE63}", "\u{FF0D}",
     ]
 
-    private static func trimmed<C: BidirectionalCollection<Character>>(_ characters: C) -> String {
-        String(characters.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
+    /// `range` of `characters` without the spaces at either end.
+    private static func trimmedRange(of characters: [Character], in range: Range<Int>) -> Range<Int> {
+        var (lower, upper) = (range.lowerBound, range.upperBound)
+        while lower < upper, characters[lower].isWhitespace { lower += 1 }
+        while upper > lower, characters[upper - 1].isWhitespace { upper -= 1 }
+        return lower..<upper
+    }
+}
+
+// MARK: - Partial reading
+
+extension ReferenceParser {
+    /// The reading of one entry's text as far as it has got, by the steps `parse` takes. `parse`
+    /// of the same text gives one entry, a `.reference`, exactly when the stage is `.complete`, and
+    /// then with the same book, chapter and verses.
+    public func partialReading(of text: String) -> PartialReading {
+        let (characters, origin) = Self.visible(text)
+        let entries = Self.entries(in: characters)
+        guard let entry = entries.first else {
+            return PartialReading(name: "", nameRange: 0..<0, books: .notFound, chapter: nil, verses: nil,
+                                  numbersRange: nil, stage: .name, problem: nil)
+        }
+        // Offsets in the entry, moved into `text`.
+        func place(_ offset: Int) -> Int { origin[entry.start + offset] }
+        func place(_ range: Range<Int>) -> Range<Int> {
+            range.isEmpty ? place(range.lowerBound)..<place(range.lowerBound)
+                          : place(range.lowerBound)..<(place(range.upperBound - 1) + 1)
+        }
+        var noLineBook: BookLookup?
+        let reading = read(entry.raw, lineBook: &noLineBook)
+        let laterForm = reading.numbers?.laterForm ?? false
+
+        let stage: PartialReading.Stage = switch (reading.match, reading.outcome) {
+        case (_, .reference) where entries.count == 1: .complete
+        case (.book, _): reading.numbers?.chapter == nil ? .chapter : .verse
+        default: .name
+        }
+        // What only stops before the next number to type (`Ин 3`, `Ин 3:`, `Ин 3:16-`), and a name
+        // that is no single book, the stage says.
+        var problem: ParsedEntry.Outcome? = switch reading.outcome {
+        case .notAReference(.malformedNumbers, let at) where at == entry.raw.count && !laterForm: nil
+        case .notAReference(.unsupportedForm, _) where !laterForm: nil
+        case .notAReference(let why, let at) where [.malformedNumbers, .unsupportedForm, .trailingText].contains(why):
+            .notAReference(why, at: place(at))
+        default: nil
+        }
+        if problem == nil, entries.count > 1 {
+            problem = .notAReference(.trailingText, at: place(entry.raw.count))
+        }
+        return PartialReading(
+            name: reading.name, nameRange: place(reading.nameRange), books: reading.match,
+            chapter: reading.numbers?.chapter, verses: reading.numbers?.verses,
+            numbersRange: reading.numbersRange.map(place), stage: stage, problem: problem)
     }
 }
 
@@ -142,38 +248,48 @@ private struct NumberReader {
     let text: [Character]
     var position: Int
 
+    /// What `read` got to, also when it threw: the chapter, and the verse or the range within it
+    /// (never a backwards one).
+    private(set) var chapter: Int?
+    private(set) var verses: ClosedRange<Int>?
+    /// The numbers went on into a form IN-3 will read: a chapter range, a range across chapters or
+    /// a verse list. A whole chapter is not counted: it is a reference waiting for its verse.
+    private(set) var laterForm = false
+
     /// Problems in order of importance: numbers that are no form (a stray separator, a zero, a
     /// number too long), then a backwards range, then text after the numbers, then a form IN-3 will
     /// read. So junk after a chapter (`3.16`, `3 16`) is trailing text, never a later form.
     mutating func read() throws(Stop) -> (chapter: Int, from: Int, to: Int) {
         let formStart = position
-        var supported = true
         let chapter = try number()
+        self.chapter = chapter.value
         var from = (value: 0, at: 0)
         var to = from
         if separator("-") {
-            _ = try number()  // a chapter range: `3-4`
-            supported = false
+            laterForm = true  // a chapter range: `3-4`
+            _ = try number()
         } else if separator(":") {
             from = try number()
             to = from
+            verses = from.value...from.value
             if separator("-") {
                 to = try number()
+                if to.value >= from.value { verses = from.value...to.value }
                 if separator(":") {
-                    _ = try number()  // across chapters: `3:16-4:2`
-                    supported = false
+                    laterForm = true  // across chapters: `3:16-4:2`; `to` was a chapter
+                    verses = from.value...from.value
+                    _ = try number()
                 }
             }
             while separator(",") {  // a verse list: `3:16,18`
+                laterForm = true
                 _ = try number()
                 if separator("-") { _ = try number() }
-                supported = false
             }
-        } else {
-            supported = false  // a whole chapter: `3`
         }
 
         let trailing = try rest()
+        let supported = !laterForm && verses != nil  // not a later form, and not a whole chapter
         if supported, to.value < from.value { throw Stop(problem: .malformedNumbers, at: to.at) }
         if let trailing { throw Stop(problem: .trailingText, at: trailing) }
         if !supported { throw Stop(problem: .unsupportedForm, at: formStart) }

@@ -47,6 +47,8 @@ Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` 
 
 **A loaded translation's book names** are added with `adding([Book: String])`, or all of a source's at once with `adding(_ source: any VerseSource)`, each returning a new table; the command-line tool adds every translation it loads ([cli](cli.md#slides-cli-make)). They match like the others and win no ties: an added name that another book already has comes out ambiguous, unless the fixed table decides it.
 
+**Prefix search.** `books(withNamePrefix:)` gives the books that have a name beginning with the typed text, for a list that narrows while a name is typed (the app's reference builder). The text is normalized exactly as names are, so `ин`, `JOHN`, `от иоа`, `Иоа́н` and `1-е Кор` find what `ин`, `john`, `отиоа`, `иоан` and `1кор` find; an ordinal is read only once the name after it has begun (`1-е` alone is `1е`, which begins Ezra's `1 Езд`; `1-е К` is `1к`). Each book comes once, best first: the book `match` gives for the text itself (so `1 Цар` puts 1 Samuel before 1 Kings), then by the length of the book's shortest matching name, then in canon order (`Jo`: Joshua, Job, Joel, Jonah, John, then the books whose names only begin with `jo`). Empty and digits-only text gives none. The keys are kept sorted by their UTF-8 bytes (re-sorted by `adding`), so the keys with a prefix are one run found by a binary search: a call over the standard table (5,421 names) takes about 20 µs in a debug build.
+
 ## The data file
 
 `Sources/SlidesCore/Resources/book-names.json` (about 140 KB, names only, no Bible text), with its MIT notice `book-names.NOTICE.md` next to it. `SlidesCore` copies its `Resources` folder as it is.
@@ -109,6 +111,22 @@ The parser reads only one-span references within a chapter today. The model alre
 `Outcome.sentence(bookNamesFrom:)` says an outcome that gives no passage in one sentence (`no book called "Нечто"`, `"Ин" could be Иоанна or 1 Иоанна`), naming an ambiguous book's candidates by the given translation's own names, by code where it lacks one.
 
 `at` is an offset in `raw`, in characters, from 0 up to and including the length of `raw`: it equals the length when the problem is at the end (`Ин` has no numbers, `Ин 3:` lacks a verse). A backwards range (`3:18-16`) is never swapped. Bullets and quotes around a name, and a comma-separated list of references on one line, are not read yet: they come out as visible outcomes, and are left to IN-5.
+
+### Partial reading
+
+`partialReading(of text:)` reads one entry's text as far as it has got, for the app's reference builder, by the parser's own steps: the same invisible characters dropped, the same splitting, the same name and numbers, the same lookup with a list marker's two readings, the same number forms. It gives a `PartialReading`:
+
+| Field | What it holds |
+|---|---|
+| `name`, `nameRange` | The text before the numbers, trimmed, as typed, and where it is |
+| `books` | `BookNames.Match` for the name as the parser looks it up: `.book`, `.ambiguous` (also a list marker's two readings, `1. Ин`) or `.notFound` (also for an empty name) |
+| `chapter` | Once read |
+| `verses` | The verse or range within the chapter once read: never a backwards range (`3:18-16` keeps `18`), and only the first verse or range of a form not read yet (`3:16,18` and `3:16-4:2` keep `16`) |
+| `numbersRange` | Where the numbers that were read are, up to where their reading stopped (`Ин 3:16 (x)`: the `3:16`); nil without numbers |
+| `stage` | What the text waits for: `.name` (the name is no single book, or nothing is typed), `.chapter` (one book, no chapter), `.verse` (a chapter, not yet a reference), `.complete` |
+| `problem` | Why it isn't a reference when the stage alone doesn't say: `parse`'s own outcome for a form not read yet, numbers that are no form, or text after the numbers; a second entry after `;` or a line break is text after the first. nil when the text only stops before the next number to type (`Ин`, `Ин 3`, `Ин 3:`, `Ин 3:16-`) and when the name is no single book |
+
+`stage` is `.complete` exactly when `parse` of the same text gives one entry, a `.reference`, and then `books`, `chapter` and `verses` are that reference's. Offsets are in the text as given, in characters, counting the spaces around the entry and any invisible characters `parse` drops; `problem`'s `at` is moved the same way. The numbers are read even when the name is no book, so `Нечто 3:16` keeps its chapter and verse.
 
 ## Passages
 
