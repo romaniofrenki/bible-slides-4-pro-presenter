@@ -38,7 +38,10 @@ struct DeckPrinterTests {
             (.noSuchVerse(book: "Иоанна", chapter: 3, verse: 99), "failed: no verse 99 in Иоанна 3"),
             (.bookMissing(book("JHN"), translation: "x"), "failed: the translation x has no book JHN"),
             (.backwardsSpan, "failed: the verses run backwards"),
-            (.numberingDiffers("russyn", "x"), "failed: russyn and x number their verses differently"),
+            (.noNumberingTable(translation: "x", scheme: "xyz"),
+             "failed: no verse numbering table for the scheme xyz, needed to map to the translation x"),
+            (.badNumbering(translation: "x", entry: "PSA 1"),
+             "failed: the translation x has a numbering entry that can't be read: PSA 1"),
             (.noTranslation, "failed: no translation to read it in"),
         ]
         for (error, words) in cases {

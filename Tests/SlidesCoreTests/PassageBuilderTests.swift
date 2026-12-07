@@ -168,10 +168,10 @@ struct PassageBuilderTests {
         #expect(passage.units[1].verses[1] == [])
         #expect(passage.units[1].id == VerseUnitID(translationID: "one", location: at("JHN", 3, 18)))
 
-        // The unit's ID comes from the first translation that has a verse in it.
+        // The unit's ID is its typed-in verse, whichever translation comes first.
         let swapped = try build(.verses(book("JHN"), 3, 16, 18), from: [second, first])
         #expect(swapped.units.map(\.id) == [
-            VerseUnitID(translationID: "two", location: at("JHN", 3, 16)),
+            VerseUnitID(translationID: "one", location: at("JHN", 3, 16)),
             VerseUnitID(translationID: "one", location: at("JHN", 3, 18)),
         ])
     }
@@ -182,18 +182,13 @@ struct PassageBuilderTests {
         }
     }
 
-    @Test func differentNumberingIsRefusedForNow() {
-        let other = TranslationData(info: info("kjv", numbering: Numbering(scheme: "eng", corrections: [])), books: second.books)
-        #expect(throws: PassageError.numberingDiffers("one", "kjv")) {
-            try build(.verses(book("PRO"), 9, 1), from: [first, other])
-        }
-        // The same scheme with other corrections differs too.
+    @Test func differentNumberingsAreMappedNotRefused() throws {
+        // The same scheme with other corrections: no table needed, the corrections apply.
         let corrected = TranslationData(
-            info: info("fix", numbering: Numbering(scheme: "rsc", corrections: [.init(from: "PRO 4:28", to: nil)])),
+            info: info("fix", numbering: Numbering(scheme: "rsc", corrections: [.init(from: "PRO 9:2", to: nil)])),
             books: second.books)
-        #expect(throws: PassageError.numberingDiffers("one", "fix")) {
-            try build(.verses(book("PRO"), 9, 1), from: [first, corrected])
-        }
+        let passage = try build(.verses(book("PRO"), 9, 1, 3), from: [first, corrected])
+        #expect(passage.units.map { $0.verses[1].map(\.location) } == [[at("PRO", 9, 1)], [], [at("PRO", 9, 3)]])
     }
 
     @Test func backwardsSpanIsAnError() {
@@ -211,7 +206,7 @@ struct PassageBuilderTests {
     @Test func noUnitForAVerseNoSourceHas() throws {
         // Typed in the first translation, shown only in the second, which lacks John 3:18.
         let passage = try PassageBuilder.passage(for: .verses(book("JHN"), 3, 16, 18), typedIn: first, from: [second])
-        #expect(passage.units.map(\.id) == [VerseUnitID(translationID: "two", location: at("JHN", 3, 16))])
+        #expect(passage.units.map(\.id) == [VerseUnitID(translationID: "one", location: at("JHN", 3, 16))])
     }
 
     @Test func noSourceHasAnyVerseOfTheReference() {

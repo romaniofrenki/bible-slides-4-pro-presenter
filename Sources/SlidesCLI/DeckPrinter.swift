@@ -79,7 +79,10 @@ enum DeckPrinter {
             case .noSuchChapter(let book, let chapter): "no chapter \(chapter) in \(book)"
             case .noSuchVerse(let book, let chapter, let verse): "no verse \(verse) in \(book) \(chapter)"
             case .backwardsSpan: "the verses run backwards"
-            case .numberingDiffers(let first, let second): "\(first) and \(second) number their verses differently"
+            case .noNumberingTable(let translation, let scheme):
+                "no verse numbering table for the scheme \(scheme), needed to map to the translation \(translation)"
+            case .badNumbering(let translation, let entry):
+                "the translation \(translation) has a numbering entry that can't be read: \(entry)"
             case .noTranslation: "no translation to read it in"
             }
             return "failed: " + why

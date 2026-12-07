@@ -29,7 +29,7 @@ private func unit(_ sides: [VerseLocation]...) -> VerseUnit {
 
 /// A one-translation passage, one unit per location.
 private func passage(_ name: String, _ locations: [VerseLocation], counts chapters: [Int: Int] = [:]) -> Passage {
-    Passage(reference: .verses(locations[0].book, 1, 1), translations: [info("t0")],
+    Passage(reference: .verses(locations[0].book, 1, 1), typedIn: info("t0"), translations: [info("t0")],
             bookNames: [name], verseCounts: [counts(chapters)], units: locations.map { unit([$0]) })
 }
 
@@ -85,7 +85,7 @@ struct ReferenceTextTests {
     }
 
     @Test func emptyWhenTheTranslationHasNoVerseInTheRun() {
-        let both = Passage(reference: .verses(book("JHN"), 3, 16, 18), translations: [info("t0"), info("t1")],
+        let both = Passage(reference: .verses(book("JHN"), 3, 16, 18), typedIn: info("t0"), translations: [info("t0"), info("t1")],
                            bookNames: ["Иоанна", "John"], verseCounts: [counts(), counts()],
                            units: [unit([at("JHN", 3, 16)], [at("JHN", 3, 16)]), unit([at("JHN", 3, 18)], [])])
         #expect(both.referenceText(forUnits: 1..<2, translation: 1) == "")
@@ -121,7 +121,7 @@ struct ReferenceTextTests {
         let units = [unit([at("MAT", 5, 47)], [at("MAT", 5, 47)], [at("MAT", 5, 47)]),
                      unit([at("MAT", 5, 48)], [], []),
                      unit([at("MAT", 6, 1)], [at("MAT", 6, 1)], [at("MAT", 6, 1)])]
-        let three = Passage(reference: .verses(book("MAT"), 5, 47), translations: [info("t0"), info("t1"), info("t2")],
+        let three = Passage(reference: .verses(book("MAT"), 5, 47), typedIn: info("t0"), translations: [info("t0"), info("t1"), info("t2")],
                             bookNames: ["Матфея", "Matthew", "Mt"],
                             verseCounts: [counts([5: 48]), counts([5: 47]), counts([5: 48])], units: units)
         #expect(three.referenceText(translation: 0) == "Матфея 5:47-6:1")
@@ -131,7 +131,7 @@ struct ReferenceTextTests {
 
     @Test func secondTranslationUsesItsOwnNameAndNumbers() {
         // Pairs as the numbering mapping will make them: Synodal Psalm 22 is Psalm 23 in the other.
-        let both = Passage(reference: .verses(book("PSA"), 22, 1, 2), translations: [info("t0"), info("t1")],
+        let both = Passage(reference: .verses(book("PSA"), 22, 1, 2), typedIn: info("t0"), translations: [info("t0"), info("t1")],
                            bookNames: ["Псалом", "Psalms"], verseCounts: [counts(), counts()],
                            units: [unit([at("PSA", 22, 1)], [at("PSA", 23, 1)]),
                                    unit([at("PSA", 22, 2)], [at("PSA", 23, 2), at("PSA", 23, 3)])])

@@ -212,13 +212,13 @@ struct JobTests {
         #expect(output.results[job.entries[1].id] == .failed(.noSuchChapter(book: "Иоанна", chapter: 9)))
     }
 
-    @Test func differentNumberingsFailEachEntry() throws {
+    @Test func aNumberingWithoutATableFailsEachEntry() throws {
         let other = translation("other", john: "John", proverbs: "Proverbs", tag: "O",
                                 numbering: Numbering(scheme: "kjv", corrections: []))
         let job = job("Ин 3:16")
         let output = try job.build(with: resources([one, other]))
         #expect(output.deck.groups.isEmpty)
-        #expect(output.results[job.entries[0].id] == .failed(.numberingDiffers("one", "other")))
+        #expect(output.results[job.entries[0].id] == .failed(.noNumberingTable(translation: "other", scheme: "kjv")))
     }
 
     @Test func othersStillBuild() throws {

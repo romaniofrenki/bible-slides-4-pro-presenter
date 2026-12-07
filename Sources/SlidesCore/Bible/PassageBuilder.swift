@@ -1,17 +1,24 @@
 /// Turns a reference into a passage: reads it in the numbering of the translation it was typed in,
-/// checks that its chapters and verses exist there, and fetches each verse from every source.
+/// checks that its chapters and verses exist there, and lines each source's verses up with them
+/// through the numbering mapping.
 public enum PassageBuilder {
     /// - Parameters:
     ///   - typedIn: the translation whose numbering the reference is written in. Every check and
-    ///     every verse count reads its data.
+    ///     every verse count reads its data; the units follow its verses.
     ///   - sources: the translations to fetch, in the passage's order (one or two in the app).
     public static func passage(
         for reference: Reference, typedIn: any VerseSource, from sources: [any VerseSource]
     ) throws(PassageError) -> Passage {
+        try passage(for: reference, typedIn: typedIn, from: sources, tables: nil)
+    }
+
+    /// `tables`: the numbering tables to map with; nil for the bundled ones.
+    static func passage(
+        for reference: Reference, typedIn: any VerseSource, from sources: [any VerseSource], tables: [NumberingTable]?
+    ) throws(PassageError) -> Passage {
         guard !sources.isEmpty else { throw .noTranslation }
-        for source in sources where source.translation.numbering != typedIn.translation.numbering {
-            // Until E05-T02 maps numberings, only equal numberings pair verse for verse.
-            throw .numberingDiffers(typedIn.translation.id, source.translation.id)
+        let mappers = try sources.map { source throws(PassageError) in
+            try mapper(from: typedIn.translation, to: source.translation, tables: tables)
         }
         let book = reference.book
         var bookNames: [String] = []
@@ -31,20 +38,40 @@ public enum PassageBuilder {
             }
         }
 
-        // A location no source has a verse for gives no unit.
+        // Each typed-in verse takes, from each source, the verses it maps to that exist there and
+        // that no earlier unit took. A unit with no verse on any side is not made.
+        var taken = Array(repeating: Set<VerseLocation>(), count: sources.count)
         let units = locations.compactMap { location -> VerseUnit? in
-            let verses = sources.map { source in
-                source.text(at: location).map { [VerseUnit.Verse(location: location, text: $0)] } ?? []
+            let verses = sources.indices.map { index in
+                mappers[index].map(location).compactMap { target -> VerseUnit.Verse? in
+                    guard !taken[index].contains(target), let text = sources[index].text(at: target) else { return nil }
+                    taken[index].insert(target)
+                    return VerseUnit.Verse(location: target, text: text)
+                }
             }
-            guard let owner = sources.indices.first(where: { !verses[$0].isEmpty }) else { return nil }
-            return VerseUnit(id: VerseUnitID(translationID: sources[owner].translation.id, location: verses[owner][0].location),
-                             verses: verses)
+            guard verses.contains(where: { !$0.isEmpty }) else { return nil }
+            return VerseUnit(id: VerseUnitID(translationID: typedIn.translation.id, location: location), verses: verses)
         }
         if units.isEmpty, let first = locations.first {
             throw .noSuchVerse(book: chapters.name, chapter: first.chapter, verse: first.verse)
         }
-        return Passage(reference: reference, translations: sources.map(\.translation), bookNames: bookNames,
-                       verseCounts: sources.map { $0.verseCounts(in: book) }, units: units)
+        return Passage(reference: reference, typedIn: typedIn.translation, translations: sources.map(\.translation),
+                       bookNames: bookNames, verseCounts: sources.map { $0.verseCounts(in: book) }, units: units)
+    }
+
+    /// The mapping from the typed-in translation's numbering to a source's, its errors named
+    /// after the source.
+    private static func mapper(from typedIn: TranslationInfo, to source: TranslationInfo,
+                               tables: [NumberingTable]?) throws(PassageError) -> VerseMapper {
+        do {
+            if let tables { return try VerseMapper(from: typedIn.numbering, to: source.numbering, tables: tables) }
+            return try VerseMapper(from: typedIn.numbering, to: source.numbering)
+        } catch {
+            switch error {
+            case .noTable(let scheme): throw .noNumberingTable(translation: source.id, scheme: scheme)
+            case .badEntry(let entry): throw .badNumbering(translation: source.id, entry: entry)
+            }
+        }
     }
 }
 
