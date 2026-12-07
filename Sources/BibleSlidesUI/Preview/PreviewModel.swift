@@ -282,6 +282,14 @@ public final class PreviewModel {
         showsLargeSlide = true
     }
 
+    /// `Next Issue` stopped at the slide: selects it and its entry, and scrolls to it.
+    func reveal(_ slide: PreviewSlide.ID) {
+        guard self.slide(slide) != nil else { return }
+        selectedSlide = slide
+        scrollTarget = .slide(slide)
+        selectEntry(slide.entry)
+    }
+
     /// The pane took the focus: with no slide selected, the first is, so the keys have one to act on.
     public func focused() {
         if selectedSlide == nil, let first = order.first { select(first) }
@@ -353,12 +361,8 @@ public final class PreviewModel {
     }
 
     private func walk(to place: Int) {
-        guard order.indices.contains(place) else { return }
-        let slide = order[place]
-        guard slide != selectedSlide else { return }
-        selectedSlide = slide
-        scrollTarget = .slide(slide)
-        selectEntry(slide.entry)
+        guard order.indices.contains(place), order[place] != selectedSlide else { return }
+        reveal(order[place])
     }
 }
 

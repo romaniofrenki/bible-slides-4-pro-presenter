@@ -33,6 +33,8 @@ struct ScreenshotTests {
         // picture is for is checked instead: the two rows, the preview's grid, footer, both
         // groups with their headers and first slides, and every part of the sheet.
         let clean = ["review", "preview", "review.row.1", "review.row.2"] + preview + sheet
+        // The Review list: five rows, each kind of row, and the add field.
+        let review = ["toolbar", "review", "preview", "review.add"] + (1...5).map { "review.row.\($0)" }
         return [
             "01-paste-empty": paste,
             "02-paste-text": paste,
@@ -77,6 +79,18 @@ struct ScreenshotTests {
             "13-export-refused-smallest": workspace + export + ["export.refusal", "export.hold"],
             "14-export-saved": workspace + ["export", "export.file", "export.buttons"],
             "14-export-saved-dark": workspace + ["export", "export.file", "export.buttons"],
+            // A read row, one not found, an ambiguous book with its candidates (selected), a verse
+            // past its chapter's end, and a row with a slide that overflows.
+            "15-review-states": review,
+            "15-review-states-dark": review,
+            // The densest state beside the inspector at the smallest window.
+            "15-review-states-inspector-smallest": review + ["inspector"],
+            // The third row edited in place.
+            "16-review-editing": review,
+            "16-review-editing-dark": review,
+            // Every entry removed: the list's empty text, the add field.
+            "17-review-empty": ["toolbar", "review", "preview", "review.add"],
+            "17-review-empty-dark": ["toolbar", "review", "preview", "review.add"],
         ]
     }()
 

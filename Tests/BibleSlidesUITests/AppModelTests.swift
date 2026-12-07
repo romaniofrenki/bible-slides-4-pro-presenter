@@ -303,6 +303,7 @@ struct AppModelTests {
 /// Each action that registers an undo step, on the list `Ин 3:16-17; Ин 4:1` planned one verse per slide.
 enum UndoableAction: CaseIterable, CustomTestStringConvertible, Sendable {
     case setTranslations, setMode, setReferenceMode, setShowVerseNumbers, fix, add, remove, setColor
+    case commitEditing, commitAdd, removeSelection
 
     @MainActor
     func apply(to model: AppModel) {
@@ -316,6 +317,17 @@ enum UndoableAction: CaseIterable, CustomTestStringConvertible, Sendable {
         case .add: model.add("Притчи 9:1", after: first)
         case .remove: model.remove(first)
         case .setColor: model.setColor(red, for: first)
+        case .commitEditing:
+            model.beginEditing(first)
+            model.editText = "Притчи 9:1"
+            model.commitEditing()
+        case .commitAdd:
+            model.selection = first
+            model.addText = "Притчи 9:1\nПритчи 9:2"
+            model.commitAdd()
+        case .removeSelection:
+            model.selection = first
+            model.removeSelection()
         }
     }
 

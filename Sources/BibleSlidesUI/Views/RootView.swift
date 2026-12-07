@@ -54,22 +54,19 @@ private struct WindowToolbar: ToolbarContent {
                 .labelStyle(.titleAndIcon)
                 .help("Start a new list (⌘N)")
                 .disabled(!model.canStartNewList)
-            // E06-T03: the add field and the builder.
-            Button("Add", systemImage: "plus") {}
+            Button("Add", systemImage: "plus") { model.focusAddField() }
                 .labelStyle(.titleAndIcon)
                 .help("Add a reference (⌘L)")
-                .disabled(true)
+                .disabled(!model.canAddReference)
         }
         ToolbarItem(placement: .principal) {
             if let attention = model.attentionText {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     WarningMark()
                     Text(attention)
-                    // E06-T03: walking through the entries that need attention.
-                    Button("Next Issue", systemImage: "arrow.down.circle") {}
+                    Button("Next Issue", systemImage: "arrow.down.circle") { model.nextIssue() }
                         .labelStyle(.titleAndIcon)
-                        .help("Go to the next entry that needs attention (⌘')")
-                        .disabled(true)
+                        .help("Go to the next entry that needs attention or slide with a mark (⌘')")
                         .padding(.leading, 4)
                 }
                 .fixedSize()

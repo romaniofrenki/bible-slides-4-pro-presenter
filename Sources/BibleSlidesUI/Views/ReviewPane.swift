@@ -1,10 +1,15 @@
 import SwiftUI
 
-/// Review (skeleton): each entry as a plain row with its result in words. The real rows, the
-/// add field and the builder are E06-T03.
+/// Review (IN-6): each entry of the list as it was read, and at the foot of the list the field
+/// that adds a reference after the selected entry (⌘L).
+///
+/// The list's plain keys act only while it has the focus (`AppModel.handleListKey`): a digit
+/// chooses a candidate on the selected row, ⌫ removes the entry, ↩ edits it in place; every other
+/// character is taken, so the list never selects a row by typing. ↑ and ↓ are the list's own:
+/// they move the selection, and the preview follows it. The model's `reviewFocus` and the
+/// window's focus are kept in step here.
 struct ReviewPane: View {
     @Environment(AppModel.self) private var model
-    /// After `Read the List` the list has the focus: the arrows move through it at once.
     @FocusState private var listHasFocus: Bool
 
     var body: some View {
@@ -17,76 +22,52 @@ struct ReviewPane: View {
                     .padding(20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(selection: $model.selection) {
-                    ForEach(Array(model.reviewRows.enumerated()), id: \.element.id) { index, row in
-                        ReviewRowView(row: row, marks: model.preview.markCounts(for: row.id))
-                            .screenRegion("review.row.\(index + 1)")
+                ScrollViewReader { scroller in
+                    List(selection: $model.selection) {
+                        ForEach(Array(model.reviewRows.enumerated()), id: \.element.id) { index, row in
+                            ReviewRowView(row: row, marks: model.preview.markCounts(for: row.id))
+                                .screenRegion("review.row.\(index + 1)")
+                        }
                     }
+                    .focused($listHasFocus)
+                    .onKeyPress(phases: .down) { press in
+                        // Shortcuts with ⌘, ⌃ or ⌥ are the menus'.
+                        guard press.modifiers.isDisjoint(with: [.command, .control, .option]),
+                              let key = press.characters.first.flatMap(ListKey.init) else { return .ignored }
+                        return model.handleListKey(key) ? .handled : .ignored
+                    }
+                    // `Next Issue` and a removal move the selection: the list shows it.
+                    .onChange(of: model.selection) {
+                        if let selection = model.selection { scroller.scrollTo(selection) }
+                    }
+                    .accessibilityLabel("List of references")
                 }
-                .focused($listHasFocus)
-                .onAppear { listHasFocus = true }
-                .accessibilityLabel("The list")
             }
             Divider()
-            // E06-T03: adds the typed reference after the selected entry.
-            TextField("Add a reference…", text: .constant(""))
-                .textFieldStyle(.roundedBorder)
-                .disabled(true)
-                .padding(10)
+            EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
+                           isFocused: model.reviewFocus == .addField,
+                           onFocus: { model.reviewFocus = .addField },
+                           onCommit: { model.commitAdd() },
+                           onCancel: { model.cancelAdd() },
+                           onBlur: { if model.reviewFocus == .addField { model.reviewFocus = nil } })
+                .help("Type a reference, or paste several lines, and press Return to add them after the selected entry (⌘L)")
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .screenRegion("review.add")
+        }
+        .onAppear { model.reviewAppeared() }
+        .onChange(of: listHasFocus) {
+            if listHasFocus {
+                model.reviewFocus = .list
+            } else if model.reviewFocus == .list {
+                model.reviewFocus = nil
+            }
+        }
+        // The model moves the focus to the list (an edit read or given up); the fields take it
+        // themselves.
+        .onChange(of: model.reviewFocus, initial: true) {
+            if model.reviewFocus == .list { listHasFocus = true }
         }
         .screenRegion("review")
-    }
-}
-
-private struct ReviewRowView: View {
-    let row: ReviewRow
-    /// The marks on the entry's slides, counted as in its group's header.
-    let marks: MarkCounts
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            StatusMark(status: row.status)
-            VStack(alignment: .leading, spacing: 2) {
-                // The marks follow the reference; the slide count stands alone at the trailing edge.
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(row.text)
-                    MarkCountsView(counts: marks)
-                }
-                if row.needsAttention, let result = row.result {
-                    Text(result)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 8)
-            if !row.needsAttention, let result = row.result {
-                Text(result)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// The row's mark: a check when it was read as meant, a warning when it needs attention, a
-/// blank of the same width while nothing is planned, so the texts stay aligned.
-private struct StatusMark: View {
-    let status: ReviewRow.Status
-
-    var body: some View {
-        switch status {
-        case .read:
-            Image(systemName: "checkmark.circle")
-                .foregroundStyle(.secondary)
-                .frame(width: WarningMark.width)
-                .accessibilityLabel("Read")
-        case .needsAttention:
-            WarningMark()
-        case .notPlanned:
-            Color.clear
-                .frame(width: WarningMark.width, height: 1)
-        }
     }
 }

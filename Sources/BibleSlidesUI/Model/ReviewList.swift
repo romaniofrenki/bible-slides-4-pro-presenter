@@ -1,0 +1,169 @@
+import Foundation
+import SlidesCore
+
+/// The Review list's actions (IN-6): choosing a candidate, editing an entry in place, adding from
+/// the field at the foot of the list, removing the selected entry, `Next Issue`, and what each
+/// plain key does while the list has the focus. Every change of the list is one undo step; the
+/// focus, the selection and the fields' texts are not undone.
+extension AppModel {
+    // MARK: - What the pane and the menus read
+
+    /// `Add Reference` (⌘L): in the workspace.
+    public var canAddReference: Bool { screen == .workspace }
+
+    /// `Remove`: an entry is selected.
+    public var canRemoveSelection: Bool {
+        guard let selection else { return false }
+        return workspace.job.entries.contains { $0.id == selection }
+    }
+
+    /// `Next Issue` (⌘'): an entry needs attention or a slide has a mark.
+    public var canGoToNextIssue: Bool { !issueStops.isEmpty }
+
+    // MARK: - Focus and keys
+
+    /// The workspace appeared: the list takes the focus, or the add field when there is no entry.
+    public func reviewAppeared() {
+        reviewFocus = workspace.job.entries.isEmpty ? .addField : .list
+    }
+
+    /// A plain key pressed in the Review pane. It acts only while the list has the focus, and
+    /// then every plain key is the list's, so none selects a row by typing: a digit chooses the
+    /// selected row's candidate of that number (nothing when it has none), ⌫ removes the selected
+    /// entry, ↩ edits it in place, any other character does nothing. Returns whether the key was
+    /// the list's; elsewhere (a field, the preview) it isn't, and it types.
+    public func handleListKey(_ key: ListKey) -> Bool {
+        guard reviewFocus == .list else { return false }
+        switch key {
+        case .digit(let number): if let selection { chooseCandidate(number, for: selection) }
+        case .delete: removeSelection()
+        case .return: if let selection { beginEditing(selection) }
+        case .other: break
+        }
+        return true
+    }
+
+    // MARK: - Fixing
+
+    /// The entry's text rewritten with its candidate `number`'s book name, as one undo step;
+    /// nothing when the entry has no such candidate.
+    public func chooseCandidate(_ number: Int, for entry: ListEntry.ID) {
+        guard let row = reviewRows.first(where: { $0.id == entry }),
+              let candidate = row.candidates.first(where: { $0.number == number }) else { return }
+        fix(entry, text: candidate.text)
+    }
+
+    /// ↩ on a row: its text becomes editable in place, the row selected. Another entry being
+    /// edited is committed first.
+    public func beginEditing(_ entry: ListEntry.ID) {
+        guard let text = workspace.job.entries.first(where: { $0.id == entry })?.text else { return }
+        commitEditing()
+        editingEntry = entry
+        editText = text
+        selection = entry
+        reviewFocus = .editing
+    }
+
+    /// ↩ in the row's field, or the field left: the text is read. The entry keeps its ID, color
+    /// and breaks; when the text holds several references, the first is the entry's and the
+    /// others are added after it, all as one undo step. Blank text leaves the entry as it was.
+    public func commitEditing() {
+        guard let entry = editingEntry else { return }
+        editingEntry = nil
+        reviewFocus = .list
+        let texts = Job(name: workspace.job.name, list: editText).entries.map(\.text)
+        guard let first = texts.first else { return }
+        change { workspace in
+            guard let index = workspace.job.entries.firstIndex(where: { $0.id == entry }) else { return }
+            workspace.job.entries[index].text = first
+            workspace.job.entries.insert(contentsOf: texts.dropFirst().map { ListEntry(text: $0) }, at: index + 1)
+        }
+    }
+
+    /// Esc in the row's field: the entry keeps its text.
+    public func cancelEditing() {
+        guard editingEntry != nil else { return }
+        editingEntry = nil
+        reviewFocus = .list
+    }
+
+    // MARK: - Adding
+
+    /// ⌘L: the caret goes to the add field.
+    public func focusAddField() {
+        guard canAddReference else { return }
+        commitEditing()
+        reviewFocus = .addField
+    }
+
+    /// ↩ in the add field: its references (several lines, or several on a line, add several)
+    /// after the selected entry, or at the end, as one undo step. The last one added is selected,
+    /// the field is emptied and keeps the focus, for the next. Blank text adds nothing.
+    public func commitAdd() {
+        let added = add(addText, after: selection)
+        guard let last = added.last else { return }
+        addText = ""
+        selection = last
+        reviewFocus = .addField
+    }
+
+    /// Esc in the add field: its text goes.
+    public func cancelAdd() {
+        addText = ""
+    }
+
+    // MARK: - Removing
+
+    /// ⌫ on the list: the selected entry goes, as one undo step, and the next one is selected
+    /// (the previous one at the end). With the last entry gone, the add field takes the focus.
+    public func removeSelection() {
+        let entries = workspace.job.entries
+        guard let selected = selection, let index = entries.firstIndex(where: { $0.id == selected }) else { return }
+        let next = index + 1 < entries.count ? entries[index + 1].id : index > 0 ? entries[index - 1].id : nil
+        remove(selected)
+        selection = next
+        if workspace.job.entries.isEmpty { reviewFocus = .addField }
+    }
+
+    // MARK: - Next Issue
+
+    /// A place `Next Issue` stops at.
+    private enum IssueStop {
+        /// An entry that needs attention: it gives no slides.
+        case entry(ListEntry.ID)
+        /// A slide with a mark.
+        case slide(PreviewSlide.ID)
+    }
+
+    /// Every place `Next Issue` stops at, in list order, each with its place: the entry's, and the
+    /// slide's in its group (-1 for the entry itself).
+    private var issueStops: [(place: (entry: Int, slide: Int), stop: IssueStop)] {
+        guard let results = output?.results else { return [] }
+        var stops: [(place: (entry: Int, slide: Int), stop: IssueStop)] = []
+        for (index, entry) in workspace.job.entries.enumerated() {
+            switch results[entry.id] {
+            case .notRead, .failed:
+                stops.append(((index, -1), .entry(entry.id)))
+            case .planned, nil:
+                for slide in preview.group(entry.id)?.slides ?? [] where !slide.marks.marks.isEmpty {
+                    stops.append(((index, slide.id.index), .slide(slide.id)))
+                }
+            }
+        }
+        return stops
+    }
+
+    /// ⌘': the next entry that needs attention or slide with a mark after the selected entry
+    /// (and its selected slide), in list order, round to the first after the last; a slide is
+    /// selected in the preview, with its entry, and scrolled to. Nothing when there is none.
+    public func nextIssue() {
+        let stops = issueStops
+        let entryIndex = selection.flatMap { id in workspace.job.entries.firstIndex { $0.id == id } } ?? -1
+        let slideIndex = preview.selectedSlide.flatMap { $0.entry == selection ? $0.index : nil } ?? -1
+        guard let next = stops.first(where: { $0.place > (entryIndex, slideIndex) }) ?? stops.first else { return }
+        switch next.stop {
+        case .entry(let entry): selection = entry
+        case .slide(let slide): preview.reveal(slide)
+        }
+    }
+}

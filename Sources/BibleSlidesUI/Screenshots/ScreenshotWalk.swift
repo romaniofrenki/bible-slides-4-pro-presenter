@@ -15,6 +15,9 @@ public final class ScreenshotWalk {
     /// The list in two languages (the Synodal and the KJV): a psalm whose first verses (its title)
     /// the KJV has no counterpart for, and the Synodal's longest verse, cut into parts.
     static let twoLanguageList = "Пс 50:1-3\nНав 21:42"
+    /// The list of the Review pictures: a passage, a psalm, a book that doesn't exist, an
+    /// ambiguous book, and a verse past its chapter's end.
+    static let reviewList = "Ин 3:16-17\nПс 22:1-6\nНечто 1:1\n1. Ин 3:16\nИн 3:40"
     /// The window's size in every picture but one: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
@@ -86,6 +89,7 @@ public final class ScreenshotWalk {
             model.newList()
             try await shootLightAndDark("06-paste-no-theme", window)
             try await walkThePreview(window, theme: theme)
+            try await walkTheReview(window)
             finish(status: 0)
         } catch {
             FileHandle.standardError.write(Data("error: the screenshots stopped: \(error)\n".utf8))
@@ -126,6 +130,40 @@ public final class ScreenshotWalk {
         model.inspectorIsOpen = false
         model.preview.toggleLargeSlide()
         try await shootLightAndDark("11-preview-large", window)
+    }
+
+    /// The Review list: each kind of row (read, not found, an ambiguous book with its candidates,
+    /// a verse past its chapter's end, one with a slide that overflows), a row edited in place,
+    /// and the list emptied.
+    private func walkTheReview(_ window: NSWindow) async throws {
+        model.newList()
+        model.language2ID = nil
+        try await read(Self.reviewList)
+        guard model.preview.groups.count >= 2 else {
+            throw Failure(description: "the review list gave \(model.preview.groups.count) groups")
+        }
+        // The psalm's verses joined: a slide that overflows, counted on its row.
+        let psalm = model.preview.groups[1]
+        let units = model.output?.deck.groups[1].slides.flatMap(\.unitIDs) ?? []
+        model.setOverrides(Dictionary(units.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
+                           for: psalm.id)
+        // The ambiguous book's row selected: its digits choose.
+        model.selection = model.workspace.job.entries[3].id
+        model.reviewFocus = .list
+        try await shootLightAndDark("15-review-states", window)
+        model.inspectorIsOpen = true
+        try await shoot("15-review-states-inspector-smallest", window, size: Self.smallestWindowSize)
+        model.inspectorIsOpen = false
+
+        model.beginEditing(model.workspace.job.entries[2].id)
+        try await shootLightAndDark("16-review-editing", window)
+        model.cancelEditing()
+
+        while !model.workspace.job.entries.isEmpty {
+            model.selection = model.workspace.job.entries.first?.id
+            model.removeSelection()
+        }
+        try await shootLightAndDark("17-review-empty", window)
     }
 
     /// Pastes `list` and reads it, once the theme has been read.

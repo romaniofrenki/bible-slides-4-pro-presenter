@@ -138,6 +138,15 @@ public final class AppModel {
     }
     /// The Preview pane's state: the newest plan's slides, their marks and the slide selection.
     public let preview: PreviewModel
+    /// Which part of the Review pane has the keys; nil: neither (the preview, the inspector).
+    /// The pane keeps it and the window's focus in step. Not undone.
+    public var reviewFocus: ReviewFocus?
+    /// The entry whose text is edited in place; nil while none is. Not undone.
+    public internal(set) var editingEntry: ListEntry.ID?
+    /// The text of the entry being edited, as typed so far.
+    public var editText = ""
+    /// The add field's text, as typed so far; never stored, never undone.
+    public var addText = ""
     /// Not undone.
     public var inspectorIsOpen = false
     /// `New List` was asked for while the workspace has entries: the window asks before it
@@ -329,13 +338,16 @@ public final class AppModel {
     }
 
     /// The entries of `text` (several lines add several entries), after `entry`, or at the end.
-    public func add(_ text: String, after entry: ListEntry.ID?) {
+    /// Returns the added entries' IDs, in order.
+    @discardableResult
+    public func add(_ text: String, after entry: ListEntry.ID?) -> [ListEntry.ID] {
+        let added = Job(name: workspace.job.name, list: text).entries
         change { workspace in
-            let added = Job(name: workspace.job.name, list: text).entries
             let entries = workspace.job.entries
             let index = entry.flatMap { id in entries.firstIndex { $0.id == id } }.map { $0 + 1 } ?? entries.count
             workspace.job.entries.insert(contentsOf: added, at: index)
         }
+        return added.map(\.id)
     }
 
     public func remove(_ entry: ListEntry.ID) {
@@ -434,6 +446,8 @@ public final class AppModel {
     private func startAfresh(on screen: Screen, with next: Workspace) {
         self.screen = screen
         selection = nil
+        editingEntry = nil
+        addText = ""
         undoStack.removeAll()
         redoStack.removeAll()
         // A new list starts afresh, the Paste screen's typing included.

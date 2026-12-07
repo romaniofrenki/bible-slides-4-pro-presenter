@@ -30,6 +30,25 @@ struct SentenceTests {
         #expect(PassageError.bookMissing(book("JHN"), translation: "x").sentence == "the translation x has no book JHN")
     }
 
+    /// Past the chapter's end, the sentence says where the chapter ends, by the data of the
+    /// translation the reference is typed in (the one whose name the error's book is in). A gap
+    /// inside a chapter, or a book or chapter it lacks, keeps the plain sentence.
+    @Test func aVersePastTheChaptersEndNamesTheChaptersLastVerse() {
+        let typedIn = TranslationData(
+            info: TranslationInfo(id: "x", name: "x", shortName: "x", language: "ru",
+                                  numbering: Numbering(scheme: "rsc", corrections: [])),
+            books: [.init(code: "JHN", name: "Иоанна", chapters: [[nil, "a", "b"], [nil, "a", nil, "c"]])])
+        #expect(PassageError.noSuchVerse(book: "Иоанна", chapter: 2, verse: 9).sentence(chapterEndsFrom: typedIn)
+            == "no verse 9 in Иоанна 2: the chapter ends at verse 3")
+        #expect(PassageError.noSuchVerse(book: "Иоанна", chapter: 2, verse: 2).sentence(chapterEndsFrom: typedIn)
+            == "no verse 2 in Иоанна 2")
+        #expect(PassageError.noSuchVerse(book: "Нечто", chapter: 1, verse: 9).sentence(chapterEndsFrom: typedIn)
+            == "no verse 9 in Нечто 1")
+        #expect(PassageError.noSuchVerse(book: "Иоанна", chapter: 5, verse: 9).sentence(chapterEndsFrom: typedIn)
+            == "no verse 9 in Иоанна 5")
+        #expect(PassageError.backwardsSpan.sentence(chapterEndsFrom: typedIn) == PassageError.backwardsSpan.sentence)
+    }
+
     @Test func aBuildErrorSaysItself() {
         #expect(Job.BuildError.noTranslation.sentence(themeFile: "Theme") == "no translation to read the list in")
     }

@@ -107,4 +107,16 @@ public enum PassageError: Error, Equatable {
         case .noTranslation: "no translation to read it in"
         }
     }
+
+    /// `sentence`, and for a verse past its chapter's end, where the chapter ends, by `typedIn`'s
+    /// data: `no verse 40 in Иоанна 3: the chapter ends at verse 36`. `typedIn` is the translation
+    /// the reference was read in, whose name the error's book is in. A gap inside a chapter keeps
+    /// the plain sentence: the chapter's end would say nothing about it.
+    public func sentence(chapterEndsFrom typedIn: any VerseSource) -> String {
+        guard case .noSuchVerse(let name, let chapter, let verse) = self, chapter >= 1,
+              let book = Book.all.first(where: { typedIn.bookName($0) == name }),
+              let last = typedIn.verseCounts(in: book).dropFirst(chapter - 1).first, verse > last
+        else { return sentence }
+        return "\(sentence): the chapter ends at verse \(last)"
+    }
 }

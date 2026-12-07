@@ -28,14 +28,20 @@ struct AppCommands: Commands {
             Button("Read the List") { model.readList() }
                 .keyboardShortcut(.return)
                 .disabled(!model.canReadList)
-            // E06-T03: the add field and the builder.
-            Button("Add") {}
+            // The caret to the add field at the foot of the list.
+            Button("Add Reference") { model.focusAddField() }
                 .keyboardShortcut("l")
-                .disabled(true)
-            // E06-T03: walking through the entries that need attention.
-            Button("Next Issue") {}
+                .disabled(!model.canAddReference)
+            // The entries that need attention and the slides with marks, in list order.
+            Button("Next Issue") { model.nextIssue() }
                 .keyboardShortcut("'")
-                .disabled(true)
+                .disabled(!model.canGoToNextIssue)
+        }
+        CommandGroup(after: .pasteboard) {
+            // ⌫ does it while the list has the focus: a plain key is never a menu shortcut, so
+            // typing in a field never removes an entry.
+            Button("Remove") { model.removeSelection() }
+                .disabled(!model.canRemoveSelection || model.reviewFocus != .list)
         }
         CommandGroup(before: .toolbar) {
             Button(model.inspectorMenuTitle) { model.inspectorIsOpen.toggle() }

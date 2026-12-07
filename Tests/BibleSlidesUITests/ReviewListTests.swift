@@ -1,0 +1,424 @@
+@testable import BibleSlidesUI
+import Foundation
+import SlidesCore
+import Testing
+
+/// The Review list without any view: its rows, choosing a candidate, editing in place, adding
+/// from the field, removing, `Next Issue`, and which keys act while which part has the focus.
+/// Made-up translations; references and book names only.
+@MainActor
+struct ReviewListTests {
+    let harness: Harness
+
+    init() throws {
+        harness = try Harness()
+    }
+
+    private func model(_ list: String) async -> AppModel {
+        let model = await harness.model()
+        await model.read(list)
+        return model
+    }
+
+    // MARK: - Rows
+
+    @Test func aReadRowShowsTheReferenceAsReadItsSlidesAndItsColor() async {
+        let model = await model("Ин 3:16-18\nНечто 1:1")
+        let rows = model.reviewRows
+        #expect(rows[0].title == "Иоанна 3:16-18")
+        #expect(rows[0].slideCount == "2 slides")
+        #expect(rows[0].message == nil)
+        #expect(rows[0].color == model.groups[0].color)
+        #expect(rows[0].color != nil)
+        // `Ин` is how `Иоанна` was typed: the same reference, so the typed text isn't repeated.
+        #expect(rows[0].typedText == nil)
+        #expect(rows[0].candidates.isEmpty)
+    }
+
+    @Test func aRowThatNeedsAttentionShowsTheTypedTextAndWhy() async {
+        let model = await model("Нечто 1:1")
+        let row = model.reviewRows[0]
+        #expect(row.title == "Нечто 1:1")
+        #expect(row.typedText == nil)
+        #expect(row.message == "No book called \"Нечто\"")
+        #expect(row.slideCount == nil)
+        #expect(row.color == nil)
+    }
+
+    /// The typed text is shown under the title when its numbers aren't the title's.
+    @Test func theTypedTextShowsWhenItWasntReadAsTyped() async {
+        let model = await model("Ин 3:16-16")
+        #expect(model.reviewRows[0].title == "Иоанна 3:16")
+        #expect(model.reviewRows[0].typedText == "Ин 3:16-16")
+    }
+
+    @Test func aVersePastTheChaptersEndNamesTheChaptersLastVerse() async {
+        let model = await model("Ин 3:40")
+        #expect(model.reviewRows[0].message == "No verse 40 in Иоанна 3: the chapter ends at verse 20")
+    }
+
+    /// An ambiguous book: each candidate numbered, named as the typed-in translation names it (by
+    /// code where it lacks the book), with the text the entry gets when it is chosen.
+    @Test func anAmbiguousBookOffersItsCandidates() async {
+        let model = await model("1. Ин 3:16")
+        let candidates = model.reviewRows[0].candidates
+        #expect(candidates.map(\.number) == [1, 2])
+        #expect(candidates.map(\.name) == ["Иоанна", "1JN"])
+        #expect(candidates.map(\.text) == ["Иоанна 3:16", "1JN 3:16"])
+        #expect(candidates.map(\.key) == ["1", "2"])
+        #expect(candidates[0].help == "Read it as Иоанна (1)")
+    }
+
+    @Test func aRowSaysWhetherItIsEdited() async {
+        let model = await model("Ин 3:16; Ин 4:1")
+        model.beginEditing(model.entries[1].id)
+        #expect(model.reviewRows.map(\.isEditing) == [false, true])
+    }
+
+    // MARK: - Choosing a candidate
+
+    @Test func choosingACandidateRewritesTheEntryWithThatBooksName() async {
+        let model = await model("Ин 4:1\n1. Ин 3:16")
+        let entry = model.entries[1]
+        model.chooseCandidate(1, for: entry.id)
+        await model.settled()
+        #expect(model.entries[1].id == entry.id)
+        #expect(model.entries[1].text == "Иоанна 3:16")
+        #expect(model.reviewRows[1].status == .read)
+        #expect(model.attentionCount == 0)
+
+        model.undo()
+        await model.settled()
+        #expect(model.entries[1].text == "1. Ин 3:16")
+        model.redo()
+        #expect(model.entries[1].text == "Иоанна 3:16")
+    }
+
+    @Test func aNumberThatIsNoCandidateChoosesNothing() async {
+        let model = await model("1. Ин 3:16\nИн 4:1")
+        model.chooseCandidate(3, for: model.entries[0].id)
+        model.chooseCandidate(0, for: model.entries[0].id)
+        model.chooseCandidate(1, for: model.entries[1].id)
+        #expect(model.entries.map(\.text) == ["1. Ин 3:16", "Ин 4:1"])
+        #expect(!model.canUndo)
+    }
+
+    // MARK: - Editing in place (review focus 3)
+
+    @Test func returnEditsTheTextInPlaceAndReturnAgainReadsIt() async {
+        let model = await model("Ин 3:16\nНечто 1:1")
+        let entry = model.entries[1].id
+        model.beginEditing(entry)
+        #expect(model.editingEntry == entry)
+        #expect(model.editText == "Нечто 1:1")
+        #expect(model.reviewFocus == .editing)
+        #expect(model.selection == entry)
+
+        model.editText = "Притчи 9:1"
+        model.commitEditing()
+        await model.settled()
+        #expect(model.editingEntry == nil)
+        #expect(model.reviewFocus == .list)
+        #expect(model.entries.map(\.id)[1] == entry)
+        #expect(model.entries[1].text == "Притчи 9:1")
+        #expect(model.reviewRows[1].title == "Притчи 9:1")
+
+        model.undo()
+        #expect(model.entries[1].text == "Нечто 1:1")
+        #expect(!model.canUndo)
+    }
+
+    @Test func escapeGivesTheEntryItsTextBack() async {
+        let model = await model("Ин 3:16")
+        model.beginEditing(model.entries[0].id)
+        model.editText = "Притчи 9:1"
+        model.cancelEditing()
+        #expect(model.editingEntry == nil)
+        #expect(model.reviewFocus == .list)
+        #expect(model.entries[0].text == "Ин 3:16")
+        #expect(!model.canUndo)
+    }
+
+    @Test func committingBlankTextKeepsTheEntry() async {
+        let model = await model("Ин 3:16")
+        model.beginEditing(model.entries[0].id)
+        model.editText = "   "
+        model.commitEditing()
+        #expect(model.entries.map(\.text) == ["Ин 3:16"])
+        #expect(model.editingEntry == nil)
+        #expect(!model.canUndo)
+    }
+
+    /// Several references typed or pasted into the field: the first is the entry's, the others
+    /// are added after it, as one undo step.
+    @Test func editingIntoSeveralReferencesAddsTheRestAfterIt() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        let entry = model.entries[0].id
+        model.beginEditing(entry)
+        model.editText = "Притчи 9:1\nПритчи 9:2"
+        model.commitEditing()
+        #expect(model.entries.map(\.text) == ["Притчи 9:1", "Притчи 9:2", "Ин 4:1"])
+        #expect(model.entries[0].id == entry)
+        model.undo()
+        #expect(model.entries.map(\.text) == ["Ин 3:16", "Ин 4:1"])
+    }
+
+    /// Breaks the new reference lacks are ignored by the planner, not dropped: undo brings them
+    /// back into play, with the entry's ID and color.
+    @Test func aFixKeepsTheEntrysIDColorAndBreaks() async {
+        let model = await model("Ин 3:16-18")
+        let entry = model.entries[0].id
+        let units = model.groups[0].slides.flatMap(\.unitIDs)
+        let breaks = Dictionary(uniqueKeysWithValues: units.dropFirst().map { ($0, BreakDecision.joinPrevious) })
+        model.setOverrides(breaks, for: entry)
+        model.setColor(red, for: entry)
+        await model.settled()
+        #expect(model.runs == [[[16, 17, 18]]])
+
+        model.beginEditing(entry)
+        model.editText = "Ин 4:1-2"
+        model.commitEditing()
+        await model.settled()
+        #expect(model.entries[0].id == entry)
+        #expect(model.entries[0].color == red)
+        #expect(model.entries[0].overrides == breaks)
+        #expect(model.runs == [[[1, 2]]])
+        #expect(model.groups[0].color == red)
+
+        model.undo()
+        await model.settled()
+        #expect(model.runs == [[[16, 17, 18]]])
+    }
+
+    @Test func editingAnotherEntryCommitsTheFirst() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.beginEditing(model.entries[0].id)
+        model.editText = "Ин 3:17"
+        model.beginEditing(model.entries[1].id)
+        #expect(model.entries[0].text == "Ин 3:17")
+        #expect(model.editingEntry == model.entries[1].id)
+        #expect(model.editText == "Ин 4:1")
+    }
+
+    // MARK: - Adding from the field (review focus 5)
+
+    @Test func theAddFieldAddsAfterTheSelectionAndKeepsTheFocus() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.focusAddField()
+        #expect(model.reviewFocus == .addField)
+        model.selection = model.entries[0].id
+        model.addText = "Притчи 9:1"
+        model.commitAdd()
+        await model.settled()
+        #expect(model.entries.map(\.text) == ["Ин 3:16", "Притчи 9:1", "Ин 4:1"])
+        #expect(model.selection == model.entries[1].id)
+        #expect(model.addText.isEmpty)
+        #expect(model.reviewFocus == .addField)
+        #expect(model.reviewRows[1].title == "Притчи 9:1")
+    }
+
+    @Test func severalPastedLinesAreAddedInOrderAsOneStep() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.selection = model.entries[0].id
+        model.addText = "Притчи 9:1\nПритчи 9:2; Притчи 9:3"
+        model.commitAdd()
+        #expect(model.entries.map(\.text) == ["Ин 3:16", "Притчи 9:1", "Притчи 9:2", "Притчи 9:3", "Ин 4:1"])
+        #expect(model.selection == model.entries[3].id)
+        model.undo()
+        #expect(model.entries.map(\.text) == ["Ин 3:16", "Ин 4:1"])
+        #expect(!model.canUndo)
+    }
+
+    @Test func withoutASelectionTheFieldAddsAtTheEnd() async {
+        let model = await model("Ин 3:16")
+        model.addText = "Ин 4:1"
+        model.commitAdd()
+        #expect(model.entries.map(\.text) == ["Ин 3:16", "Ин 4:1"])
+    }
+
+    @Test func blankTextAddsNothing() async {
+        let model = await model("Ин 3:16")
+        model.addText = " \n "
+        model.commitAdd()
+        #expect(model.entries.count == 1)
+        #expect(model.addText == " \n ")
+        #expect(!model.canUndo)
+    }
+
+    @Test func escapeInTheAddFieldClearsIt() async {
+        let model = await model("Ин 3:16")
+        model.focusAddField()
+        model.addText = "Ин 4"
+        model.cancelAdd()
+        #expect(model.addText.isEmpty)
+        #expect(model.entries.count == 1)
+    }
+
+    // MARK: - Removing (review focus 4)
+
+    @Test func removingTheSelectedEntrySelectsTheNextOrThePrevious() async {
+        let model = await model("Ин 3:16\nИн 4:1\nПритчи 9:1")
+        let ids = model.entries.map(\.id)
+        model.selection = ids[1]
+        model.removeSelection()
+        #expect(model.entries.map(\.id) == [ids[0], ids[2]])
+        #expect(model.selection == ids[2])
+        model.removeSelection()
+        #expect(model.selection == ids[0])
+
+        model.undo()
+        model.undo()
+        #expect(model.entries.map(\.id) == ids)
+    }
+
+    @Test func removingTheLastEntryLeavesTheFocusInTheAddField() async {
+        let model = await model("Ин 3:16")
+        model.reviewFocus = .list
+        model.selection = model.entries[0].id
+        model.removeSelection()
+        #expect(model.entries.isEmpty)
+        #expect(model.selection == nil)
+        #expect(model.reviewFocus == .addField)
+        #expect(model.reviewEmptyText != nil)
+    }
+
+    @Test func withoutASelectionNothingIsRemoved() async {
+        let model = await model("Ин 3:16")
+        #expect(!model.canRemoveSelection)
+        model.removeSelection()
+        #expect(model.entries.count == 1)
+        model.selection = model.entries[0].id
+        #expect(model.canRemoveSelection)
+    }
+
+    // MARK: - Keys (review focus 1 and 2)
+
+    @Test func keysAreReadFromTheirCharacters() {
+        #expect(ListKey("1") == .digit(1))
+        #expect(ListKey("0") == .digit(0))
+        #expect(ListKey("\u{7F}") == .delete)
+        #expect(ListKey("\u{8}") == .delete)
+        #expect(ListKey("\r") == .return)
+        #expect(ListKey("a") == .other)
+        #expect(ListKey(" ") == .other)
+        #expect(ListKey("\u{F700}") == nil, "an arrow is the list's own")
+        #expect(ListKey("\t") == nil, "Tab moves the focus")
+        #expect(ListKey("\u{1B}") == nil)
+    }
+
+    @Test func aDigitChoosesACandidateOnTheSelectedRow() async {
+        let model = await model("1. Ин 3:16")
+        model.reviewFocus = .list
+        model.selection = model.entries[0].id
+        #expect(model.handleListKey(.digit(1)))
+        #expect(model.entries[0].text == "Иоанна 3:16")
+    }
+
+    /// The list never selects a row by typing: a digit that chooses nothing, or a letter, is
+    /// taken and does nothing.
+    @Test func aDigitWithoutItsCandidateDoesNothing() async {
+        let model = await model("Ин 3:16\n1. Ин 3:16")
+        model.reviewFocus = .list
+        model.selection = model.entries[0].id
+        #expect(model.handleListKey(.digit(1)))
+        #expect(model.handleListKey(.other))
+        model.selection = model.entries[1].id
+        #expect(model.handleListKey(.digit(3)))
+        #expect(model.handleListKey(.digit(0)))
+        #expect(model.entries.map(\.text) == ["Ин 3:16", "1. Ин 3:16"])
+        #expect(model.selection == model.entries[1].id)
+        #expect(!model.canUndo)
+    }
+
+    @Test func inAFieldTheKeysTypeAndNeverActOnTheList() async {
+        let model = await model("1. Ин 3:16\nИн 4:1")
+        model.selection = model.entries[0].id
+        for focus in [ReviewFocus.addField, .editing, nil] {
+            model.reviewFocus = focus
+            for key in [ListKey.digit(1), .delete, .return, .other] {
+                #expect(!model.handleListKey(key), "\(String(describing: focus)), \(key)")
+            }
+        }
+        #expect(model.entries.map(\.text) == ["1. Ин 3:16", "Ин 4:1"])
+        #expect(model.editingEntry == nil)
+    }
+
+    @Test func deleteAndReturnActOnTheSelectedRowWhileTheListHasTheFocus() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.reviewFocus = .list
+        model.selection = model.entries[0].id
+        #expect(model.handleListKey(.return))
+        #expect(model.editingEntry == model.entries[0].id)
+        model.cancelEditing()
+        #expect(model.handleListKey(.delete))
+        #expect(model.entries.map(\.text) == ["Ин 4:1"])
+    }
+
+    @Test func theListOrTheAddFieldTakesTheFocusWhenTheWorkspaceAppears() async {
+        let model = await model("Ин 3:16")
+        model.reviewAppeared()
+        #expect(model.reviewFocus == .list)
+        model.remove(model.entries[0].id)
+        model.reviewAppeared()
+        #expect(model.reviewFocus == .addField)
+    }
+
+    // MARK: - Next Issue (review focus 4)
+
+    /// `Ин 4:1`, `Нечто 1:1`, `Притчи 9:1-6` joined into two slides that overflow, `Ин 9:1`.
+    private func modelWithIssues() async -> AppModel {
+        let model = await model("Ин 4:1\nНечто 1:1\nПритчи 9:1-6\nИн 9:1")
+        let units = model.groups[1].slides.flatMap(\.unitIDs)
+        let joins = [units[1], units[2], units[4], units[5]].map { ($0, BreakDecision.joinPrevious) }
+        model.setOverrides(Dictionary(uniqueKeysWithValues: joins), for: model.entries[2].id)
+        await model.settled()
+        return model
+    }
+
+    @Test func nextIssueWalksEntriesAndSlidesInListOrderAndWrapsAround() async {
+        let model = await modelWithIssues()
+        let entries = model.entries.map(\.id)
+        #expect(model.preview.groups[1].slides.count == 2)
+        #expect(model.canGoToNextIssue)
+
+        model.nextIssue()
+        #expect(model.selection == entries[1])
+        model.nextIssue()
+        #expect(model.selection == entries[2])
+        #expect(model.preview.selectedSlide == PreviewSlide.ID(entry: entries[2], index: 0))
+        #expect(model.preview.scrollTarget == .slide(PreviewSlide.ID(entry: entries[2], index: 0)))
+        model.nextIssue()
+        #expect(model.preview.selectedSlide == PreviewSlide.ID(entry: entries[2], index: 1))
+        model.nextIssue()
+        #expect(model.selection == entries[3])
+        model.nextIssue()
+        #expect(model.selection == entries[1])
+    }
+
+    @Test func nextIssueStartsAfterTheSelection() async {
+        let model = await modelWithIssues()
+        let entries = model.entries.map(\.id)
+        model.selection = entries[2]
+        // The entry's first slide is selected with it: the next issue is its second.
+        model.nextIssue()
+        #expect(model.preview.selectedSlide == PreviewSlide.ID(entry: entries[2], index: 1))
+        model.selection = entries[3]
+        model.nextIssue()
+        #expect(model.selection == entries[1])
+    }
+
+    @Test func nextIssueDoesNothingWithoutAnIssue() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.selection = model.entries[1].id
+        #expect(!model.canGoToNextIssue)
+        model.nextIssue()
+        #expect(model.selection == model.entries[1].id)
+    }
+
+    @Test func theAddItemIsOnInTheWorkspace() async {
+        let model = await harness.model()
+        #expect(!model.canAddReference)
+        await model.read("Ин 3:16")
+        #expect(model.canAddReference)
+    }
+}
