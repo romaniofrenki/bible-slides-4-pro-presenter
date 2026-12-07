@@ -32,12 +32,18 @@ public struct Passage: Equatable, Sendable {
     public var translations: [TranslationInfo]
     /// Each translation's own name for the book, in the same order.
     public var bookNames: [String]
+    /// Each translation's last verse number of each chapter of the book (`verseCounts(in:)`), in
+    /// the same order: the reference text needs them to tell a run across a chapter end.
+    public var verseCounts: [[Int]]
+    /// Each has a verse in at least one translation.
     public var units: [VerseUnit]
 
-    public init(reference: Reference, translations: [TranslationInfo], bookNames: [String], units: [VerseUnit]) {
+    public init(reference: Reference, translations: [TranslationInfo], bookNames: [String],
+                verseCounts: [[Int]], units: [VerseUnit]) {
         self.reference = reference
         self.translations = translations
         self.bookNames = bookNames
+        self.verseCounts = verseCounts
         self.units = units
     }
 }
@@ -48,7 +54,10 @@ public enum PassageError: Error, Equatable {
     /// The translation (by ID) lacks the book.
     case bookMissing(Book, translation: String)
     case noSuchChapter(book: String, chapter: Int)
+    /// Also when no source has any verse of the reference: then it names the first verse.
     case noSuchVerse(book: String, chapter: Int, verse: Int)
+    /// A span that ends before it starts (`9:6-1`).
+    case backwardsSpan
     /// The typed-in translation and a source (by ID) number verses differently; refused until
     /// the numbering is mapped (E05-T02).
     case numberingDiffers(String, String)

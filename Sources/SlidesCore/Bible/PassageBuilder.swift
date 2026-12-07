@@ -31,17 +31,20 @@ public enum PassageBuilder {
             }
         }
 
-        let units = locations.map { location in
+        // A location no source has a verse for gives no unit.
+        let units = locations.compactMap { location -> VerseUnit? in
             let verses = sources.map { source in
                 source.text(at: location).map { [VerseUnit.Verse(location: location, text: $0)] } ?? []
             }
-            let owner = sources.indices.first { !verses[$0].isEmpty }
-            let id = owner.map { VerseUnitID(translationID: sources[$0].translation.id, location: verses[$0][0].location) }
-                ?? VerseUnitID(translationID: typedIn.translation.id, location: location)
-            return VerseUnit(id: id, verses: verses)
+            guard let owner = sources.indices.first(where: { !verses[$0].isEmpty }) else { return nil }
+            return VerseUnit(id: VerseUnitID(translationID: sources[owner].translation.id, location: verses[owner][0].location),
+                             verses: verses)
         }
-        return Passage(reference: reference, translations: sources.map(\.translation),
-                       bookNames: bookNames, units: units)
+        if units.isEmpty, let first = locations.first {
+            throw .noSuchVerse(book: chapters.name, chapter: first.chapter, verse: first.verse)
+        }
+        return Passage(reference: reference, translations: sources.map(\.translation), bookNames: bookNames,
+                       verseCounts: sources.map { $0.verseCounts(in: book) }, units: units)
     }
 }
 
@@ -62,10 +65,11 @@ private struct Chapters {
 
     /// The span's verses that exist, in order. A start without a verse is the chapter's title
     /// (verse 0) where it has one; an end without a verse is the chapter's last verse. Named
-    /// verses must exist; gaps between them are skipped.
+    /// verses must exist; gaps between them are skipped. A span that ends before it starts is an error.
     func locations(in span: Reference.Span) throws(PassageError) -> [VerseLocation] {
         let first = try verse(span.start, default: 0)
         let last = try verse(span.end, default: lastVerse(of: span.end.chapter))
+        guard (span.start.chapter, first) <= (span.end.chapter, last) else { throw .backwardsSpan }
         var result: [VerseLocation] = []
         for chapter in stride(from: span.start.chapter, through: span.end.chapter, by: 1) {
             let from = chapter == span.start.chapter ? first : 0

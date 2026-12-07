@@ -28,7 +28,7 @@ Covers: SRC-7
 
 - The reference text is `referenceText(forUnits:translation:)` (and `referenceText(translation:)` for the whole passage), the name the plan fixed, not `referenceText(for:in:)`.
 - `typedIn` and every source must have equal numbering in this ticket; a source with another numbering is refused with `numberingDiffers` in one place in the builder, which SRC-10 (E05-T02) replaces.
-- A list across chapters reads `Матфея 5:3,5-6:2,4`: a run names its chapter only when it starts in another chapter than the one named last. A run crosses into the next chapter's verse 1 unless a unit between them lacks a verse in that translation; the passage holds no verse counts, so a reference written as `5:1-47` then `6:1` would read `5:1-6:1` (the parser never makes one).
-- Not in the plan, decided here: a verse a reference names twice gives one unit (unique IDs); a span across a chapter end reads through the next chapter's title; a unit no source has a verse for takes its ID from `typedIn`; a backwards span gives no units.
-- The end-to-end sample list uses `Чис 7:12-14`: `Числ` is not in the book-name table (`Чис`, `Чисел`, `Числа` are). Adding it is a data change for the name table, not done here.
+- A list across chapters reads `Матфея 5:3,5:5-6:2,6:4`: an item names its chapter unless it and the item before it are both within one chapter. A run crosses a chapter end only from that translation's last verse of the chapter, so the passage carries each translation's `verseCounts`.
+- Decided in review: a verse a reference names twice gives one unit (unique IDs); a span across a chapter end reads through the next chapter's title; a backwards span is `backwardsSpan`; a location no source has gives no unit, and a reference left with none is `noSuchVerse` for its first verse; a unit range outside the passage is clamped.
+- `Числ`, `Иоан` and `Апок` were added to the book names (build script and data). Tests that used `Иоан` as an unknown name now use `Иоа`, and `1. Иоан` now reads John. `1 Иоан` (1 John) is still not a name.
 - Nothing here needs ProPresenter; everything is covered by tests.

@@ -114,7 +114,7 @@ A reference fetched from one or more translations (one or two in the app).
 
 | Type | What it is |
 |---|---|
-| `Passage` | The `reference`, the `translations` in order (`TranslationInfo`), `bookNames` (each translation's own name for the book, same order) and the `units` |
+| `Passage` | The `reference`, the `translations` in order (`TranslationInfo`), `bookNames` (each translation's own name for the book, same order), `verseCounts` (each translation's last verse number of each chapter of the book, same order; the reference text needs them) and the `units`. Every unit has a verse in at least one translation |
 | `VerseUnit` | One row of a passage: `verses`, one array per translation in the passage's order, each `Verse` with its `location` (in that translation's numbering) and `text`. Usually one verse each; an empty array where that translation lacks the verse (and, once numberings are mapped, several where they differ) |
 | `VerseUnit.id` | A `VerseUnitID` (translation ID, book number, chapter, verse): the location of the unit's first verse in the first translation that has one. It stays the same when the other translation changes, so manual breaks can be stored by unit. `VerseUnitID(translationID:location:)` builds one from a `VerseLocation` |
 
@@ -128,9 +128,9 @@ A reference fetched from one or more translations (one or two in the app).
    - the span's chapters and its named verses must exist; a named verse that is a gap in the data doesn't. A range that ends past the chapter's last verse is an error, never cut short;
    - every verse from start to end that exists is taken, in order; gaps strictly inside are skipped. A span across a chapter end reads through the next chapter's title, where it has one.
 2. **Spans keep their order** (a verse list stays as written); a location that an earlier span already gave is not repeated, so unit IDs stay unique.
-3. **Each source gives its verse at the same location**, or an empty side when it lacks that verse. The unit's ID comes from the first source that has a verse; when none has, from `typedIn` at that location.
+3. **Each source gives its verse at the same location**, or an empty side when it lacks that verse. The unit's ID comes from the first source that has a verse. A location no source has a verse for (possible when `typedIn` is not among `sources`) gives no unit.
 
-**Errors** (`PassageError`), the first that applies:
+**Errors** (`PassageError`). The first three are checked before any span; then each span in turn (its chapters, its named verses, its direction); last, whether any source has a verse:
 
 | Error | When |
 |---|---|
@@ -138,13 +138,12 @@ A reference fetched from one or more translations (one or two in the app).
 | `.numberingDiffers(typedIn, source)` | A source's `Numbering` (scheme or corrections) differs from `typedIn`'s, by translation ID. Refused until the numbering is mapped (SRC-10); the check is in one place in the builder |
 | `.bookMissing(book, translation:)` | `typedIn` or a source lacks the book, by translation ID |
 | `.noSuchChapter(book:chapter:)` | A span's start or end chapter isn't in `typedIn`. `book` is `typedIn`'s own name: `noSuchChapter("Притчи", 32)` |
-| `.noSuchVerse(book:chapter:verse:)` | A named verse isn't in `typedIn`: past the chapter's end (`Притчи 9:1-40` → `("Притчи", 9, 40)`) or a gap in the data |
-
-A backwards span (`3:18-16`, `4:1-3:5`) gives no units; the parser never makes one.
+| `.backwardsSpan` | A span ends before it starts (`9:6-1`, `9:1-8:5`, `9-8`) |
+| `.noSuchVerse(book:chapter:verse:)` | A named verse isn't in `typedIn`: past the chapter's end (`Притчи 9:1-40` → `("Притчи", 9, 40)`) or a gap in the data. Also when no source has any verse of the reference: it names the reference's first verse |
 
 ### The reference text
 
-`passage.referenceText(forUnits: range, translation: index)` is the reference of any run of units in one translation: its book name (`bookNames[index]`) and its own numbers, taken from that translation's verses in the units. `referenceText(translation:)` is the whole passage. The group name, the slide labels and the reference boxes all come from it (SRC-7).
+`passage.referenceText(forUnits: range, translation: index)` is the reference of any run of units in one translation: its book name (`bookNames[index]`) and its own numbers, taken from that translation's verses in the units. `referenceText(translation:)` is the whole passage. A range reaching outside the units is clamped to them. The group name, the slide labels and the reference boxes all come from it (SRC-7).
 
 | Run | Text |
 |---|---|
@@ -152,16 +151,17 @@ A backwards span (`3:18-16`, `4:1-3:5`) gives no units; the parser never makes o
 | verses in a row | `Притчи 9:1-6` |
 | with a verse skipped | `Иоанна 3:16,18` |
 | a list | runs collapse: `Иоанна 3:16-18,20` |
-| across a chapter end | `Матфея 5:48-6:4` |
-| a list across chapters | `Матфея 5:3,5-6:2,4`; `Матфея 5:3,7:1-2` |
+| across a chapter end | `Матфея 5:48-6:4`; through a title: `Псалом 22:6-23:1` |
+| verses skipped at a chapter end | `Иоанна 3:16,4:1`; `Матфея 5:1-47,6:1` |
+| a list across chapters | `Матфея 5:3,5:5-6:2,6:4`; `Матфея 5:3,7:1-2,5` |
 | a whole chapter | its verses: `Псалом 22:1-6` |
 | a run that starts with a Psalm title | the same; verse 0 is never shown as a number |
 | a Psalm title alone | `Псалом 22` |
 | the translation has no verse in the run | empty; the reference box stays empty |
 
-- Runs are joined by a comma, with no space; the dash is the ASCII hyphen.
-- A run names its chapter only when it starts in another chapter than the one named last, so `5:3,5-6:2,4` is 5:3, 5:5 to 6:2, and 6:4.
-- A run continues from a chapter's verse into verse 1 of the next chapter unless a unit between them has no verse in this translation: when the other translation lacks 5:48, its text is `Matthew 5:47,6:1`. The passage holds no verse counts, so a list written as `5:1-47` then `6:1` in one reference would read `5:1-6:1`; the parser never makes such a reference.
+- Items (single verses or runs) are joined by a comma, with no space; the dash is the ASCII hyphen.
+- An item names its chapter unless it and the item before it are both within that one chapter; a run across chapters names both ends. So `3:16,18,20-22`, but `5:3,5:5-6:2,6:4`.
+- A run continues into the next chapter only from that translation's last verse of the chapter (`verseCounts`) to the next chapter's verse 1; the next chapter's title between them doesn't break it. Each translation uses its own counts: when the other translation's chapter 5 ends at 47, its `5:47` and `6:1` are a run.
 - Titles alone in several chapters show the first one's chapter.
 
 ## Decisions
@@ -173,4 +173,6 @@ A backwards span (`3:18-16`, `4:1-3:5`) gives no units; the parser never makes o
 | A passage formats its own reference text | The group name, the labels and the reference boxes must agree, in each translation's names and numbers |
 | Sources with another numbering are refused, in one place | Pairing by equal location would put the wrong verses side by side (Synodal Psalm 22 is KJV Psalm 23); the mapping (SRC-10) replaces that one branch |
 | A verse a reference names twice gives one unit | Unit IDs must be unique: manual breaks and the app's lists find a unit by its ID |
-| A list across chapters names a chapter only where it changes (`5:3,5-6:2,4`) | It is the shortest form that reads one way; `;` would split the entry when the text is pasted back |
+| A list across chapters names the chapter on every item outside the previous item's one chapter (`5:3,5:5-6:2,6:4`) | A bare number after a run that crosses chapters is easy to misread; `;` would split the entry when the text is pasted back |
+| A run crosses a chapter end only from the chapter's last verse | Otherwise `3:16` and `4:1` would show as `3:16-4:1`, claiming verses that aren't on the slide |
+| A backwards span is an error, and a location no source has gives no unit | An empty passage or an empty row would reach the slides with no text and an empty reference |

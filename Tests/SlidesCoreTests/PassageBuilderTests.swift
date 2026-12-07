@@ -154,6 +154,7 @@ struct PassageBuilderTests {
         let passage = try build(.verses(book("PRO"), 9, 1, 2), from: [first, second])
         #expect(passage.translations == [first.info, second.info])
         #expect(passage.bookNames == ["Притчи", "Proverbs"])
+        #expect(passage.verseCounts == [first.verseCounts(in: book("PRO")), second.verseCounts(in: book("PRO"))])
         #expect(passage.units.map(\.verses) == [1, 2].map { verse in
             [[VerseUnit.Verse(location: at("PRO", 9, verse), text: "П 9:\(verse)")],
              [VerseUnit.Verse(location: at("PRO", 9, verse), text: "P 9:\(verse)")]]
@@ -192,6 +193,30 @@ struct PassageBuilderTests {
             books: second.books)
         #expect(throws: PassageError.numberingDiffers("one", "fix")) {
             try build(.verses(book("PRO"), 9, 1), from: [first, corrected])
+        }
+    }
+
+    @Test func backwardsSpanIsAnError() {
+        #expect(throws: PassageError.backwardsSpan) {
+            try build(Reference(book: book("PRO"), spans: [span(point(9, 6), point(9, 1))]))
+        }
+        #expect(throws: PassageError.backwardsSpan) {
+            try build(Reference(book: book("PRO"), spans: [span(point(9, 1), point(8, 5))]))
+        }
+        #expect(throws: PassageError.backwardsSpan) {
+            try build(Reference(book: book("PRO"), spans: [span(point(9, nil), point(8, nil))]))
+        }
+    }
+
+    @Test func noUnitForAVerseNoSourceHas() throws {
+        // Typed in the first translation, shown only in the second, which lacks John 3:18.
+        let passage = try PassageBuilder.passage(for: .verses(book("JHN"), 3, 16, 18), typedIn: first, from: [second])
+        #expect(passage.units.map(\.id) == [VerseUnitID(translationID: "two", location: at("JHN", 3, 16))])
+    }
+
+    @Test func noSourceHasAnyVerseOfTheReference() {
+        #expect(throws: PassageError.noSuchVerse(book: "Иоанна", chapter: 3, verse: 18)) {
+            try PassageBuilder.passage(for: .verses(book("JHN"), 3, 18), typedIn: first, from: [second])
         }
     }
 
