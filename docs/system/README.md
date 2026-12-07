@@ -10,3 +10,4 @@ How the built app works. The plan for the parts not built yet is in [designs](..
 | [bible](bible.md) | `SlidesCore/Bible`: the 66 books, verse locations, and `BookNames`, the table that finds a book by name (its normalizing, the fixed table, the data file and where it came from) |
 | [translations](translations.md) | `VerseSource`, the bundled translation files and their format, `TextCleaner`, the bundled Synodal (its source, checksums, numbering) and the tool that builds the files (`TranslationTools`, `build-translation`) |
 | [schema](schema.md) | `ProPresenterSchema`: the generated protobuf types, how to regenerate them, the `swift-protobuf` pin |
+| [cli](cli.md) | `slides-cli` (`SlidesCLI`): `make`, its options, report, printed deck and exit codes; `OutputLocation` and the safety rule (PL-2); `fit-check` and the oracle files; the script that builds the folders for the user's checks |

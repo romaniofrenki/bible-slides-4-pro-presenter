@@ -71,21 +71,15 @@ Everything else stays a concrete type until a second implementation exists. The 
 
 ### Command-line tool
 
-`slides-cli` is the first user of the whole path, and stays as the tool for regression runs and for checks on another Mac.
-
-| Command | What it does |
-|---|---|
-| `slides-cli make <list.txt> -o <file.pro>` | Reads the list, builds the deck and writes the presentation. Options: the theme file (default: the church's `Basic theme`), the translation, the splitting mode, the reference mode, verse numbers on or off, the presentation's name, and breaks for an entry: `--break 2=3,5` starts a new slide before verses 3 and 5 of entry 2. Entries are counted across the whole list, each `;` part being one, as the tool prints them; a verse is written with its chapter (`6:1`) when the entry spans chapters. A group's color is an option too (`--color 2=#3A7BD5`), so the list file holds nothing but references. It prints what happened to each entry and each slide's issues, and ends with an error code when an entry failed or the output path is refused |
-| `slides-cli make … --print-deck` | Prints the deck as text instead of writing it, for regression diffs: groups, labels, texts, line counts and issues, but no measured heights, so the output is the same on every Mac |
-| `slides-cli fit-check <oracle files>` | Measures ProPresenter's own split points with the app's measurer and reports the mismatches: the check for the Mac mini ([E01-T05](../tickets/E01-spikes/T05-mac-mini-fit-check.md)) |
-
-The tool reads the theme from a copy it makes in a temporary folder, never from ProPresenter's folder itself.
+`slides-cli` is built ([cli](../system/cli.md)): `make`, `--print-deck` and `fit-check`. It stays as the tool for regression runs and for checks on another Mac.
 
 ### Safety (PL-2)
 
-- **Read-only toward ProPresenter.** The app never writes under `~/Documents/ProPresenter` or `~/Library/Application Support/RenewedVision`.
+The command-line tool's part is built ([cli](../system/cli.md#safety-pl-2)): `OutputLocation.check(_:home:)` refuses any path inside ProPresenter's folders, and the tool reads its theme from a temporary copy. The app's part is still to build:
+
+- **Read-only toward ProPresenter.** The app never writes under `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision`.
 - **Themes are copies.** A theme is read from a copy in the app's cache.
-- **Output folder.** Output goes to a folder you choose. `OutputLocation.check(_:)` refuses any path inside ProPresenter's folders, following links; the command-line tool and the app both ask it before writing.
+- **Output folder.** Output goes to a folder you choose; the app asks `OutputLocation.check` before writing there.
 
 ### Build and packaging
 
