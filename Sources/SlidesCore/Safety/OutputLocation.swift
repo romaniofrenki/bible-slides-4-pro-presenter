@@ -14,8 +14,8 @@ public enum OutputLocation {
             case .insideProPresenter(let folder):
                 let home = home.path.hasSuffix("/") ? home.path : home.path + "/"
                 let shown = folder.hasPrefix(home) ? "~/" + folder.dropFirst(home.count) : folder
-                return "refused: \(file.lastPathComponent) would be inside \(shown), "
-                    + "and the tool never writes into ProPresenter's folders (PL-2)"
+                return "refused: \"\(file.lastPathComponent)\" would be inside \(shown), "
+                    + "and nothing is ever written into ProPresenter's folders"
             }
         }
     }

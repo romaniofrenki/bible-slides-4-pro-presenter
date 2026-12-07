@@ -79,6 +79,7 @@ public final class ScreenshotWalk {
             model.inspectorIsOpen = true
             try await shoot("04-workspace-inspector", window)
             model.inspectorIsOpen = false
+            try await shootExport(window)
             let theme = model.themeFile
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
             try await shootLightAndDark("05-nothing-planned", window)
@@ -134,6 +135,63 @@ public final class ScreenshotWalk {
         guard model.canReadList else { throw Failure(description: "the list can't be read") }
         model.readList()
         await model.settled()
+    }
+
+    /// The Export sheet over the workspace (E06-T06), its folder `Exports` in the walk's temporary
+    /// folder: with nothing held (the two entries that need attention removed, then put back by
+    /// undo); the entries left out with the tick; a failure (a folder that is a file); the replace
+    /// question; a folder inside ProPresenter's (the system-wide one, only checked: nothing is
+    /// written or created there); after saving; and many entries left out at the smallest window.
+    /// Closed at the end, the list as it was.
+    private func shootExport(_ window: NSWindow) async throws {
+        let exports = cacheFolder.appendingPathComponent("Exports", isDirectory: true)
+        let attention = model.reviewRows.filter(\.needsAttention).map(\.id)
+        for entry in attention { model.remove(entry) }
+        var sheet = try openExport(in: exports)
+        try await shootLightAndDark("12-export", window)
+        model.closeExport()
+        for _ in attention { model.undo() }
+        await model.settled()
+
+        sheet = try openExport(in: exports)
+        sheet.leaveOutConfirmed = true
+        try await shoot("12b-export-items", window)
+        let notAFolder = cacheFolder.appendingPathComponent("Not a folder")
+        try Data("x".utf8).write(to: notAFolder)
+        sheet.chooseFolder(notAFolder)
+        sheet.save()
+        try await shoot("12c-export-failure", window)
+        sheet.chooseFolder(exports)
+        if let name = sheet.fileName {
+            try FileManager.default.createDirectory(at: exports, withIntermediateDirectories: true)
+            try Data("an older file".utf8).write(to: exports.appendingPathComponent(name))
+        }
+        sheet.save()
+        try await shoot("12d-export-replace", window)
+        sheet.cancelReplace()
+        sheet.chooseFolder(URL(fileURLWithPath: "/Library/Application Support/RenewedVision/Exports", isDirectory: true))
+        try await shoot("13-export-refused", window)
+        try await shoot("13-export-refused-smallest", window, size: Self.smallestWindowSize)
+        sheet.chooseFolder(exports)
+        sheet.save()
+        sheet.confirmReplace()
+        try await shootLightAndDark("14-export-saved", window)
+        model.closeExport()
+
+        model.add((1...16).map { "Нечто \($0):1" }.joined(separator: "\n"), after: nil)
+        await model.settled()
+        _ = try openExport(in: exports)
+        try await shoot("12e-export-many-smallest", window, size: Self.smallestWindowSize)
+        model.closeExport()
+        model.undo()
+    }
+
+    /// Opens the Export sheet over `folder`.
+    private func openExport(in folder: URL) throws -> ExportSheet {
+        model.openExport()
+        guard let sheet = model.exportSheet else { throw Failure(description: "the Export sheet didn't open") }
+        sheet.chooseFolder(folder)
+        return sheet
     }
 
     // MARK: - Steps
@@ -192,6 +250,7 @@ public final class ScreenshotWalk {
         }
         var frames = regions.frames(in: window)
         frames["toolbar"] = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - window.contentLayoutRect.maxY)
+        frames.merge(Self.sheetFrames(of: window, regions: regions)) { _, sheet in sheet }
         let file = RegionFile(size: [bounds.width, bounds.height], scale: Self.scale,
                               regions: frames.mapValues { [$0.minX, $0.minY, $0.width, $0.height] })
         let encoder = JSONEncoder()
@@ -226,10 +285,55 @@ public final class ScreenshotWalk {
             NSColor.windowBackgroundColor.setFill()
             bounds.fill()
             views.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+            drawSheet(of: window)
             NSGraphicsContext.restoreGraphicsState()
             drawn = picture
         }
         return drawn
+    }
+
+    // MARK: - A sheet (E06-T06)
+
+    /// The window's sheet, the sheet on that sheet (a question asked on it), and so on.
+    private static func sheets(of window: NSWindow) -> [NSWindow] {
+        Array(sequence(first: window.attachedSheet) { $0?.attachedSheet }.prefix { $0 != nil }.compactMap { $0 })
+    }
+
+    /// Where `sheet` sits on the window, in the window's frame view (origin bottom left).
+    private static func rect(of sheet: NSWindow, on window: NSWindow) -> CGRect {
+        CGRect(x: sheet.frame.minX - window.frame.minX, y: sheet.frame.minY - window.frame.minY,
+               width: sheet.frame.width, height: sheet.frame.height)
+    }
+
+    /// A sheet is a window of its own: each is drawn by its frame view, over the window's
+    /// background color, where it sits on the window, the one on top last. Into the current
+    /// graphics context.
+    private static func drawSheet(of window: NSWindow) {
+        for sheet in sheets(of: window) {
+            let rect = rect(of: sheet, on: window)
+            guard let frameView = sheet.contentView?.superview,
+                  let views = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: Int((rect.width * scale).rounded()),
+                    pixelsHigh: Int((rect.height * scale).rounded()), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                    isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { continue }
+            // In points, so the views draw at `scale`.
+            views.size = frameView.bounds.size
+            frameView.cacheDisplay(in: frameView.bounds, to: views)
+            NSColor.windowBackgroundColor.setFill()
+            rect.fill()
+            views.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        }
+    }
+
+    /// The named parts of the window's sheets, placed on the window (origin top left).
+    private static func sheetFrames(of window: NSWindow, regions: ScreenRegions) -> [String: CGRect] {
+        var frames: [String: CGRect] = [:]
+        for sheet in sheets(of: window) {
+            let rect = rect(of: sheet, on: window)
+            let top = window.frame.height - rect.maxY
+            frames.merge(regions.frames(in: sheet).mapValues { $0.offsetBy(dx: rect.minX, dy: top) }) { _, new in new }
+        }
+        return frames
     }
 
     private func finish(status: Int32) -> Never {

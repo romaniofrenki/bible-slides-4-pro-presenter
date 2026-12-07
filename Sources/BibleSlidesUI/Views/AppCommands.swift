@@ -12,15 +12,15 @@ struct AppCommands: Commands {
             // Asks first when the workspace has entries.
             Button("New List") { model.requestNewList() }
                 .keyboardShortcut("n")
+                .disabled(!model.canStartNewList)
             Button("Open List…") { openList() }
                 .keyboardShortcut("o")
                 .disabled(!model.canOpenList)
         }
         CommandGroup(replacing: .saveItem) {
-            // E06-T06: the Export sheet.
-            Button("Export…") {}
+            Button("Export…") { model.openExport() }
                 .keyboardShortcut("e")
-                .disabled(true)
+                .disabled(!model.canOpenExport)
         }
         // Edit ▸ Undo and Redo are the system's: a focused text field undoes its typing, and
         // otherwise the window's undo manager undoes the model's steps (`AppModel.undoManager`).

@@ -51,6 +51,9 @@ public final class AppModel {
         public var presets: PresetStore = Dependencies.temporaryPresets()
         /// Why `presets` isn't the app's own store, in one sentence; nil when it is (or in tests).
         public var presetsProblem: String?
+        /// What the Export sheet needs: the home folder for the PL-2 check, the clock, the
+        /// installed-version check, the writer and Finder.
+        public var exporting = ExportSheet.Dependencies()
 
         init(translations: [TranslationChoice],
              loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
@@ -138,6 +141,10 @@ public final class AppModel {
     /// `New List` was asked for while the workspace has entries: the window asks before it
     /// clears them (`confirmNewList`, `cancelNewList`).
     public private(set) var pendingNewList = false
+    /// The Export sheet, while it is open (`openExport`, `closeExport`).
+    public internal(set) var exportSheet: ExportSheet?
+    /// The slide an Export sheet item went to (`goTo`), for the preview to select.
+    public internal(set) var pendingSlide: ExportSheet.Place?
     /// The window's undo manager, from the view's environment: each step of the model is
     /// registered with it, so the standard Undo and Redo reach the model wherever no text field
     /// has the focus. Nil in tests that don't need it.
@@ -158,6 +165,7 @@ public final class AppModel {
     /// Why the saved presets aren't the app's own (its folder was refused), in one sentence; the
     /// theme sheet can show it. Nil when they are.
     public let presetsProblem: String?
+    @ObservationIgnored let exporting: ExportSheet.Dependencies
     /// The newest change's number; a plan of an older one is dropped when it ends.
     @ObservationIgnored private var generation = 0
     /// The plans still running, by their change's number.
@@ -182,6 +190,7 @@ public final class AppModel {
         presetStore = dependencies.presets
         presetsProblem = dependencies.presetsProblem
         readTheme = dependencies.readTheme
+        exporting = dependencies.exporting
         preview = PreviewModel(preferences: preferences, renderer: dependencies.renderer)
         preview.selectEntry = { [weak self] in self?.selection = $0 }
         startReadingTheme(themeFile, remember: false)
@@ -256,6 +265,7 @@ public final class AppModel {
 
     /// `New List` (⌘N): straight away on Paste or with no entries; otherwise the window asks first.
     public func requestNewList() {
+        guard canStartNewList else { return }
         if screen == .workspace && !workspace.job.entries.isEmpty {
             pendingNewList = true
         } else {

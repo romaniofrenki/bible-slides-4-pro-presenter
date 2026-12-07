@@ -1,0 +1,231 @@
+import AppKit
+import SwiftUI
+
+/// The Export sheet (`AppModel.exportSheet`): before saving, the name, the folder, what will be
+/// written, what needs a look first and the version line, then `Cancel` and `Save`; after saving,
+/// the saved file (`SavedFileView`). A refusal, a failure and "nothing to export" are one
+/// sentence each in the sheet, never an alert; replacing a file asks in a confirmation dialog.
+struct ExportSheetView: View {
+    @Environment(AppModel.self) private var model
+    let sheet: ExportSheet
+
+    var body: some View {
+        Group {
+            if let saved = sheet.saved {
+                SavedFileView(file: saved, showInFinder: sheet.showInFinder) { model.closeExport() }
+            } else {
+                form
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
+        .screenRegion("export")
+        // A refusal, a failure (the same one again too) and the saved file are said: each appears
+        // away from the button that caused it.
+        .onChange(of: sheet.announcementCount) {
+            if let sentence = sheet.announcement { AccessibilityNotification.Announcement(sentence).post() }
+        }
+    }
+
+    private var form: some View {
+        @Bindable var sheet = sheet
+        return VStack(alignment: .leading, spacing: 20) {
+            Text("Export the presentation")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Form {
+                TextField("Name", text: $sheet.name)
+                    .screenRegion("export.name")
+                LabeledContent("Folder") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            FolderPathControl(folders: sheet.folderPath)
+                                .help(sheet.shownFolder)
+                            Button("Choose…") { chooseFolder() }
+                                .help("Choose the folder the file is saved in")
+                        }
+                        if let refusal = sheet.folderRefusal {
+                            NoticeLine(sentence: refusal, label: "Folder refused")
+                                .screenRegion("export.refusal")
+                                // Apart from the next row's label.
+                                .padding(.bottom, 4)
+                        }
+                    }
+                }
+                .screenRegion("export.folder")
+                LabeledContent("Contents") {
+                    if let summary = sheet.summary {
+                        Text(summary)
+                    } else if let nothing = sheet.nothingToExport {
+                        NoticeLine(sentence: nothing, label: "Nothing to export")
+                    }
+                }
+                .screenRegion("export.summary")
+                if !sheet.needsALook.isEmpty {
+                    LabeledContent("Before you save") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            // About five items in view; more scroll, and the tick stays in view.
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ForEach(Array(sheet.needsALook.enumerated()), id: \.element.id) { index, item in
+                                        LookItemRow(item: item) { model.goTo(item) }
+                                            .screenRegion("export.item.\(index + 1)")
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(maxHeight: 230)
+                            .fixedSize(horizontal: false, vertical: true)
+                            // A scroll view has no baseline: the row's label sits on the first
+                            // item's, one body line's ascent below the top.
+                            .alignmentGuide(.firstTextBaseline) { $0[.top] + NSFont.preferredFont(forTextStyle: .body).ascender }
+                            if sheet.asksToLeaveOut {
+                                Toggle("Leave these entries out", isOn: $sheet.leaveOutConfirmed)
+                                    .padding(.top, 4)
+                                    // Nearer its items than the next row.
+                                    .padding(.bottom, 8)
+                            }
+                        }
+                    }
+                    .screenRegion("export.look")
+                }
+                LabeledContent("ProPresenter") {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        if sheet.versionWarning { WarningMark(label: "Warning") }
+                        Text(sheet.versionLine)
+                            .foregroundStyle(sheet.versionWarning ? .primary : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .screenRegion("export.version")
+            }
+            .formStyle(.columns)
+            if let failure = sheet.failure {
+                NoticeLine(sentence: failure, label: "Not saved")
+                    .textSelection(.enabled)
+                    .screenRegion("export.failure")
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // The one thing that holds `Save`, said where the button is.
+                if let hold = sheet.saveHold {
+                    Text(hold)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .screenRegion("export.hold")
+                }
+                Spacer(minLength: 12)
+                Button("Cancel") { model.closeExport() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") { sheet.save() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!sheet.canSave)
+                    .help(sheet.saveHelp)
+            }
+            .screenRegion("export.buttons")
+        }
+        .confirmationDialog(sheet.replaceQuestion ?? "",
+                            isPresented: Binding(get: { sheet.pendingReplace }, set: { if !$0 { sheet.cancelReplace() } })) {
+            Button("Replace", role: .destructive) { sheet.confirmReplace() }
+            Button("Cancel", role: .cancel) { sheet.cancelReplace() }
+        } message: {
+            Text("The file already in this folder will be replaced.")
+        }
+    }
+
+    /// The standard open panel for one folder, as a sheet on the Export sheet, starting in the
+    /// folder in use. It makes no folder: its `New Folder` would make one anywhere, inside
+    /// ProPresenter's folders too, before the sheet's check (PL-2); a folder is made in Finder,
+    /// or by saving into one that doesn't exist yet, after the check.
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.directoryURL = sheet.folder
+        let sheet = sheet
+        let chosen = { (response: NSApplication.ModalResponse) in
+            if response == .OK, let folder = panel.url { sheet.chooseFolder(folder) }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: chosen)
+        } else {
+            chosen(panel.runModal())
+        }
+    }
+}
+
+/// One sentence with the warning mark: why something wasn't done, where it happened.
+private struct NoticeLine: View {
+    let sentence: String
+    let label: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            WarningMark(label: label)
+            Text(sentence)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        // One stop for VoiceOver: the mark's label, then the sentence.
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A "Before you save" item: the mark, the entry's text or the slide's label as a link to its
+/// place, and why it needs a look under it.
+private struct LookItemRow: View {
+    let item: ExportSheet.Item
+    let goTo: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            WarningMark()
+            VStack(alignment: .leading, spacing: 2) {
+                Button(item.text, action: goTo)
+                    .buttonStyle(.link)
+                    .help(item.help)
+                Text(item.sentence)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The folder as the system's path control: each folder from the model's `folderPath` with its
+/// icon (the generic folder's for one that doesn't exist yet), shortened in the middle when the
+/// row is too narrow. Not editable and never takes the focus: `Choose…` changes it.
+private struct FolderPathControl: NSViewRepresentable {
+    let folders: [URL]
+
+    /// A path control that never becomes the first responder: no invisible stop for Tab.
+    final class Control: NSPathControl {
+        override var acceptsFirstResponder: Bool { false }
+    }
+
+    func makeNSView(context: Context) -> NSPathControl {
+        let control = Control()
+        control.pathStyle = .standard
+        control.isEditable = false
+        control.focusRingType = .none
+        control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        control.setAccessibilityLabel("Folder")
+        return control
+    }
+
+    func updateNSView(_ control: NSPathControl, context: Context) {
+        let files = FileManager.default
+        control.pathItems = folders.map { folder in
+            let item = NSPathControlItem()
+            let exists = files.fileExists(atPath: folder.path)
+            item.title = exists ? files.displayName(atPath: folder.path) : folder.lastPathComponent
+            let icon = exists ? NSWorkspace.shared.icon(forFile: folder.path) : NSWorkspace.shared.icon(for: .folder)
+            icon.size = NSSize(width: 16, height: 16)
+            item.image = icon
+            return item
+        }
+    }
+}

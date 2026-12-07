@@ -2,7 +2,7 @@
 
 The app has a core library with no UI, a command-line tool and a SwiftUI app. The modules, the data flow and the screens are below. Platform: [0001](../decisions/0001-native-macos-app-in-swift.md).
 
-Covers: IN-6, IN-8, IN-10, PRV-3, PL-2.
+Covers: IN-6, IN-8, IN-10, PRV-3.
 
 ## Design
 
@@ -127,12 +127,9 @@ Built: the groups in list order with their color well, the slides drawn from the
 
 #### 5. Export, a sheet over the workspace
 
-- **Job:** get one file out, and into ProPresenter, knowing what is in it.
-- **Opening it:** `Export…` in the toolbar or ⌘E.
-- **What is on it:** the presentation's name (default: `Bible Verses` and the date); the folder (default `~/Documents/BibleSlides/`, remembered); one line on what will be written (`6 groups, 12 slides`); what needs a look before saving (entries left out because they weren't read; slides that overflow), each a link back to its place, with a tick to leave the unread entries out; the ProPresenter version the file is written for, and a warning when the installed one differs (PL-3).
-- **A folder inside ProPresenter's own folders is refused** in the sheet, with the reason, before anything is written (PL-2).
-- **After saving,** the sheet shows the file: `Show in Finder`, and the saved file's icon to drag straight into ProPresenter's library or playlist. `Done` (↩) closes it. A file of that name is replaced only after asking.
-- **States:** nothing to export (every entry needs attention); saving failed (the reason, in the sheet); the validator refused the file (what it found: this is a defect in the app, and the sheet says so instead of writing a file ProPresenter would half-read).
+Built: the name, the folder and its refusal (PL-2), what will be written, "Before you save" with its tick (IN-6), the version line (PL-3), saving, replacing, the failures, and the saved file with `Show in Finder` and its drag ([app, exporting](../system/app.md#exporting-the-export-sheet)). Still to build:
+
+- **A slide's item goes to its slide:** today it selects the slide's entry; selecting the slide itself comes with the preview (E06-T05), which reads the slide the sheet keeps.
 
 #### The inspector: the list's settings
 
@@ -195,10 +192,7 @@ Built: the groups in list order with their color well, the slides drawn from the
 
 ### Safety (PL-2)
 
-The command-line tool's part is built ([cli](../system/cli.md#safety-pl-2)): `OutputLocation.check(_:home:)` refuses any path inside ProPresenter's folders, by path and by the folder's identity, and the tool reads its theme from a temporary copy. The app reads its theme from a copy in its cache folder ([app](../system/app.md#the-theme-copy-pl-2)). The rest of the app's part is still to build:
-
-- **Read-only toward ProPresenter.** The app never writes under `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision`.
-- **Output folder.** Output goes to a folder you choose; the app asks `OutputLocation.check` before writing there.
+Built: the command-line tool's part ([cli](../system/cli.md#safety-pl-2)), the app's theme copy ([app](../system/app.md#the-theme-copy-pl-2)) and the Export sheet's refusal of ProPresenter's folders, by the same `OutputLocation.check` ([app](../system/app.md#exporting-the-export-sheet)). Nothing of it is left to build.
 
 ## Decisions
 

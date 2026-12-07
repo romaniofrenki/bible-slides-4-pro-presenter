@@ -43,7 +43,9 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           05-nothing-planned 05-nothing-planned-dark 06-paste-no-theme 06-paste-no-theme-dark
           08-preview-one-language 08-preview-one-language-dark 09-preview-two-languages
           09-preview-two-languages-dark 09-preview-two-languages-inspector-smallest 10-preview-marks 10-preview-marks-dark 11-preview-large
-          11-preview-large-dark)
+          11-preview-large-dark
+          12-export 12-export-dark 13-export-refused 13-export-refused-smallest 14-export-saved
+          12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest 14-export-saved-dark)
 LIMIT=120   # seconds a run may take
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"

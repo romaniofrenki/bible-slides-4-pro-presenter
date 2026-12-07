@@ -219,7 +219,7 @@ struct MakeCommandTests {
             let result = SlidesTool.run(["make", "missing.txt", "-o", output, "--theme", sandbox.themeFile.path],
                                         environment: sandbox.environment())
             #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: """
-                error: refused: Sunday.pro would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)
+                error: refused: "Sunday.pro" would be inside ~/Documents/ProPresenter, and nothing is ever written into ProPresenter's folders
 
                 """), "\(output)")
         }

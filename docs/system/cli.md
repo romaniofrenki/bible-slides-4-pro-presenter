@@ -130,7 +130,7 @@ What stops the run (exit 2, nothing written), on standard error after `error: `:
 
 It only reads the file system.
 
-`make` asks it first, before it reads the list or copies the theme, and prints the refusal's sentence (`Refusal.sentence(file:home:)`), `refused: <file> would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)`. The theme is read from a copy (step 4 above), so the tool opens nothing in ProPresenter's folders for writing. Tests run with a made-up home folder.
+`make` asks it first, before it reads the list or copies the theme, and prints the refusal's sentence (`Refusal.sentence(file:home:)`), `refused: "<file>" would be inside ~/Documents/ProPresenter, and nothing is ever written into ProPresenter's folders`. The theme is read from a copy (step 4 above), so the tool opens nothing in ProPresenter's folders for writing. Tests run with a made-up home folder.
 
 The app's side of PL-2 (its own theme copies, the output folder it asks for) comes with the app, Phase 2.
 
