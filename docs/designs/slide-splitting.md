@@ -19,6 +19,7 @@ Two modules of `SlidesCore` do the work ([modules](app.md#modules)): the measure
 - **`SlidePlanInput`:** the splitting mode, the break overrides keyed by verse unit ID, the reference mode, and whether verse numbers are shown. It belongs to one entry of the list ([the job](presentation-output.md#the-job)), so two entries with the same reference never share overrides.
 - **The planner's result is the deck's own slide type.** A `DeckSlide` carries what the writer needs (label, text per box) and what the preview and manual splitting need (a `Fit` per box, issues). There is no separate planned-slide type to translate from.
 - **Which verses a slide holds** is read from its segments: every segment carries the ID of its verse unit, in every language (a language-2 segment carries the unit's ID, not its own verse's location), and the part it is when a verse is split (SPL-5). The slide stores no second list of units.
+- **Where they sit:** the `Fit` on each `DeckBox`, the issues on the `DeckSlide`. Both have empty defaults, so the writer and the validator, which ignore them, are untouched.
 - **Issues** are per slide and name the box: `overflow` (the text doesn't fit; ProPresenter would cut it off), `tight` (it fits only just), `noCounterpart` (a verse without a counterpart in the other language, SRC-9).
 
 ### Planner
@@ -37,11 +38,14 @@ So the manual mode is only another source of overrides. The command-line tool ac
 
 ### Join if it fits (SPL-2)
 
-The planner goes through the units in order and is greedy: the next unit joins the current slide unless that would make a box overflow that fits without it. The boxes that count are every verse box, and every reference box whose text changes with the slide (reference mode `slide`, OUT-8); in two-language mode, those of both languages.
+The planner goes through the units in order and is greedy. The next unit joins the current slide when, with it added:
+
+- every verse box fits, in each language; and
+- no reference box that fits without it overflows with it. Reference boxes count only when their text changes with the slide (reference mode `slide`, OUT-8).
 
 Otherwise the unit starts a new slide. Verses are never cut, except by SPL-5.
 
-A box that overflows already with a single unit doesn't stop later joins: it can't get worse by the rule above, and it is flagged `overflow` on its own. So a reference too long for its box never turns the mode into one verse per slide without saying so.
+Two cases follow from the rule. A verse too long for its box stays alone on its slide, flagged `overflow`: nothing joins a verse box that already overflows. A reference too long for its box even with one verse is flagged `overflow` too, but doesn't stop joins, since joining can't make it fit: it never turns the mode into one verse per slide without saying so.
 
 ### One-line verses (SPL-3)
 

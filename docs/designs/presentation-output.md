@@ -25,7 +25,7 @@ Built: the theme model, the deck model (`Deck`, `BoxText`) and the styler ([mode
 
 `ProPresenterVersion.installed(in:)` finds ProPresenter by its bundle identifier, because the app's folder name says nothing (it is still `ProPresenter 14.20.03.app`); it takes the folders to search, so tests point it at made-up bundles.
 
-The composer (not built) fills the deck: it puts each text in its box, and leaves a box empty with `BoxText.empty` for `last` and `none` (OUT-9) and for a verse without a counterpart in language 2.
+The planner fills the deck's slides: it puts each text in its box, and leaves a box empty with `BoxText.empty` for `last` and `none` (OUT-9) and for a verse without a counterpart in language 2.
 
 ### Writing the file
 
@@ -58,16 +58,17 @@ The planner has both boxes and the measured height of the verse text on every sl
 
 `Job` is the list as the user works on it, and the one call that turns it into a deck. The command-line tool and the app both use it; neither repeats the wiring.
 
-- **`ListEntry`:** one entry of the list: an ID that never changes, its text, and what belongs to this entry alone: its splitting mode if it has one (SPL-7), its break overrides (SPL-4) and its color (OUT-6). Reordering, deleting or correcting an entry (IN-6, IN-8) keeps the ID and whatever hangs on it. A job made from pasted text gives every entry of the list its own `ListEntry`; an entry that took its book from the one before it on the same line gets that book written into its text, so each entry stands alone.
+- **`ListEntry`:** one entry of the list: an ID that never changes, its text, and what belongs to this entry alone: its splitting mode if it has one (SPL-7), its break overrides (SPL-4) and its color (OUT-6). Reordering, deleting or correcting an entry (IN-6, IN-8) keeps the ID and whatever hangs on it. A job made from pasted text gives every entry of the list its own `ListEntry`, with the entry's text as it would stand on a line of its own: an entry that took its book from the one before it gets that entry's book name, as typed, in front (`Ин 3:16; 4:1` gives `Ин 3:16` and `Ин 4:1`). The parser hands this text out with each entry.
 - **`Job`:** the presentation's name, the entries in order, and the list's settings (default splitting mode, reference mode, verse numbers).
-- **`job.build(with:)`** takes what the job needs from outside (the verse sources and the one the list is typed in, the theme, the slot preset, the measurer, the palette) and gives the deck and a result per entry ID: planned (with its passage), not read (with the parser's outcome), or failed (with the passage's error). An entry that isn't planned is left out of the deck and never stops the others. Replanning after one change is the same call; it is fast enough that nothing is cached.
+- **`job.build(with:)`** takes what the job needs from outside (the verse sources and the one the list is typed in, the theme, the slot preset for one language and the one for two, the measurer, the palette; the presets default to the two built in for `Basic theme`) and gives the deck and a result per entry ID: planned (with its passage), not read (with the parser's outcome), or failed (with the passage's error). An entry that isn't planned is left out of the deck and never stops the others. Replanning after one change is the same call; it is fast enough that nothing is cached.
 - **The deck it builds** has one group per planned entry, in the list's order, so a repeated reference gets its own group (IN-7). A group carries its entry's ID, so the preview knows which entry a click belongs to. It is named with the passage's reference text in language 1 (OUT-5), and takes the entry's color or else the next color of the palette (OUT-6).
-- **The preset** follows the number of translations: one translation uses the single-language preset, two use the two-language one.
+- **The preset** follows the number of translations: one translation uses the preset for one language, two use the one for two.
+- **Setting a break by verse:** breaks are stored by verse unit ID, which exists only once the passage is built. `passage.unitID(chapter:verse:)` finds the unit of a verse in the numbering the list is typed in, so the command-line tool builds once, turns its `--break` verses into unit IDs, and builds again; the preview has the IDs already.
 
 ### Colors (OUT-6)
 
 - **Default:** colors cycle through a palette, ProPresenter's own group colors in order.
-- **Command-line tool:** an optional color per entry.
+- **Command-line tool:** an optional color per entry, as an option (`--color 2=#3A7BD5`).
 - **App:** a color picker per group.
 
 ### Checking and exporting

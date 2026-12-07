@@ -60,7 +60,7 @@ Everything else stays a concrete type until a second implementation exists. The 
 - **`Deck`:** the presentation about to be written, made of `DeckGroup`s (each with a name, color, layout and slides). Each `DeckSlide` holds:
   - its label;
   - the text per box, as `BoxText` (one segment per verse on the slide). One styler turns it into the string that is written, and the string that is measured and previewed ([output](presentation-output.md#model-and-interfaces));
-  - the fit result and the issues of each box, which the writer ignores (they join when the planner is built).
+  - the fit result of each box and the slide's issues, which the planner sets and the writer ignores.
 - **`Job`, `ListEntry`:** the list as the user works on it: its entries, each with a lasting ID that owns its mode, breaks and color, and the list's settings. `job.build(with:)` gives the deck and what happened to each entry ([output](presentation-output.md#the-job)). It can be saved later.
 ### Screens (SwiftUI, Phase 2)
 
@@ -75,7 +75,7 @@ Everything else stays a concrete type until a second implementation exists. The 
 
 | Command | What it does |
 |---|---|
-| `slides-cli make <list.txt> -o <file.pro>` | Reads the list, builds the deck and writes the presentation. Options: the theme file (default: the church's `Basic theme`), the translation, the splitting mode, the reference mode, verse numbers on or off, the presentation's name, and breaks for an entry: `--break 2=3,5` starts a new slide before verses 3 and 5 of entry 2. Entries are counted across the whole list, each `;` part being one, as the tool prints them; a verse is written with its chapter (`6:1`) when the entry spans chapters. An entry may be followed by a color for its group (`Ин 3:16 #3A7BD5; Пс 22:1-6 #D53A7B`). It prints what happened to each entry and each slide's issues, and ends with an error code when an entry failed or the output path is refused |
+| `slides-cli make <list.txt> -o <file.pro>` | Reads the list, builds the deck and writes the presentation. Options: the theme file (default: the church's `Basic theme`), the translation, the splitting mode, the reference mode, verse numbers on or off, the presentation's name, and breaks for an entry: `--break 2=3,5` starts a new slide before verses 3 and 5 of entry 2. Entries are counted across the whole list, each `;` part being one, as the tool prints them; a verse is written with its chapter (`6:1`) when the entry spans chapters. A group's color is an option too (`--color 2=#3A7BD5`), so the list file holds nothing but references. It prints what happened to each entry and each slide's issues, and ends with an error code when an entry failed or the output path is refused |
 | `slides-cli make … --print-deck` | Prints the deck as text instead of writing it, for regression diffs: groups, labels, texts, line counts and issues, but no measured heights, so the output is the same on every Mac |
 | `slides-cli fit-check <oracle files>` | Measures ProPresenter's own split points with the app's measurer and reports the mismatches: the check for the Mac mini ([E01-T05](../tickets/E01-spikes/T05-mac-mini-fit-check.md)) |
 
