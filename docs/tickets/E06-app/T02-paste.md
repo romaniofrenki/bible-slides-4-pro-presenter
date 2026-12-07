@@ -18,13 +18,13 @@ Covers: — (the first screen of the app)
 - [x] A text file dropped on the window fills the text area.
 - [x] A theme that can't be found shows which file was looked for and `Choose Theme File…`, on the screen itself.
 - [x] The screen's logic is in the state model and tested there; the screenshots option writes this screen empty, filled, and with the missing-theme state.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
 
 ## Sub-tickets
 
 - [x] The screen and its states.
 - [x] Reading the list and coming back; the dropped file.
-- [ ] The UI review; the `system/` doc.
+- [x] The UI review; the `system/` doc.
 
 ## Notes
 
@@ -41,3 +41,4 @@ Covers: — (the first screen of the app)
 - **⌘N on Paste** empties the text area, and ⌘Z brings the text back: no question is asked there, so undo is the way back. It is the text view's own undo, out of the model's reach, so it has no test.
 - **A missing theme file** says `Can't find the theme file "Theme"` (the format module's new `notFound`); the command-line tool says it too.
 - **Not tested here:** a real drag from Finder, a real ⌘↩ or Tab typed in the text area, the `Open List…` panel, VoiceOver's announcement, and the default button's look in a key window (the pictures are of a window that is never key). In the walk the app is never active and SwiftUI doesn't refresh the main menu from the model; whether the active app does (the `Show`/`Hide Inspector` title, `Open List…` off in the workspace) needs a person at the Mac.
+- **The UI review** ran twice. Round 1 (native audit 16/20) found seven things to fix: Tab was trapped in the text area, the ⌘↩ key was shown nowhere on the screen, the inspector cut translation names at the smallest window, a pop-up kept a stale width, the looked-for path was too faint, a refused file was silent for VoiceOver, and the button had its own control size. Round 2 (17/20) confirmed those and added the capitalisation rule, the hint's dimming while the button is off, the warning mark's contrast, one voice for the notices, and `Open List…` taking any file. Left for the epic's polish pass: the wrapped settings row is ragged in a narrow window. Kept on purpose: the ⌘↩ hint in the system's secondary color, and the text area showing its focus by the caret alone.
