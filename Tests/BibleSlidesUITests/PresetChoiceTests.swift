@@ -1,4 +1,4 @@
-import BibleSlidesUI
+@testable import BibleSlidesUI
 import Foundation
 import ProPresenterFixtures
 import SlidesCore
@@ -271,5 +271,70 @@ struct PresetChoiceTests {
 
         #expect(model.workspace.presetID1 == nil)
         #expect(model.workspace.presetID2 == nil)
+    }
+
+    // MARK: - After the closing review
+
+    @Test func aProblemThatIsNotTheMappingOffersNoMapping() async {
+        let model = await model(theme: secondTheme)
+
+        model.setTranslations(["one", "broken"], typedIn: nil)
+        await model.settled()
+
+        #expect(model.problem != nil)
+        #expect(model.problemNotice?.offersMapping == false)
+    }
+
+    @Test func anotherThemeFileFallsBackAndTheFirstBringsTheChoiceBack() async throws {
+        let one = try store.add(scripture, name: "RU only", themeFile: secondTheme, languages: 1)
+        let model = await model(theme: secondTheme)
+        await model.read("Ин 3:16")
+        model.setPreset(one.id, languages: 1)
+
+        model.chooseThemeFile(otherTheme)
+        await model.settled()
+        expectInUse(model, languages: 1, StoredPreset.builtIns[0], fellBack: true)
+        #expect(model.problemNotice?.offersMapping == true)
+
+        model.chooseThemeFile(secondTheme)
+        await model.settled()
+        expectInUse(model, languages: 1, one, fellBack: false)
+        #expect(model.problem == nil)
+        #expect(model.workspace.presetID1 == one.id)
+    }
+
+    @Test func theScreenshotWalksStoreIsTemporaryAndNotTheAppsOwn() {
+        let walk = ScreenshotWalk.dependencies(theme: nil).presets.folder.standardizedFileURL.path
+        let temporary = FileManager.default.temporaryDirectory.standardizedFileURL.path
+
+        #expect(walk.hasPrefix(temporary))
+        #expect(walk != AppModel.Dependencies.live().presets.folder.standardizedFileURL.path)
+    }
+
+    @Test func theAppsOwnStoreIsInApplicationSupport() {
+        // Only the path: building the store creates nothing.
+        let live = AppModel.Dependencies.live()
+
+        #expect(live.presets.folder.standardizedFileURL.path.hasSuffix("/Application Support/Bible Slides"))
+        #expect(live.presetsProblem == nil)
+    }
+
+    @Test func aRefusedFolderGivesATemporaryStoreAndItsSentence() async {
+        let refused = home.appendingPathComponent("Library/Application Support/RenewedVision/Bible Slides")
+        try? FileManager.default.createDirectory(at: refused.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        let presets = AppModel.Dependencies.presetStore(folder: refused, home: home)
+
+        #expect(presets.problem == "Refused: Bible Slides would be inside ~/Library/Application Support/RenewedVision, "
+            + "and the tool never writes into ProPresenter's folders (PL-2)")
+        #expect(presets.store.folder.standardizedFileURL.path.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path))
+        #expect(!FileManager.default.fileExists(atPath: refused.path))
+
+        var dependencies = harness.dependencies(themeFile: basicTheme)
+        dependencies.presets = presets.store
+        dependencies.presetsProblem = presets.problem
+        let model = AppModel(dependencies)
+        await model.settled()
+        #expect(model.presetsProblem == presets.problem)
     }
 }

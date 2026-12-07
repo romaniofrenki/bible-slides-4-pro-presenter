@@ -49,6 +49,8 @@ public final class AppModel {
         /// The saved presets (TH-4). By default a store in a new temporary folder, which holds
         /// nothing until a preset is saved: only `live()` gives the app's own folder.
         public var presets: PresetStore = Dependencies.temporaryPresets()
+        /// Why `presets` isn't the app's own store, in one sentence; nil when it is (or in tests).
+        public var presetsProblem: String?
 
         init(translations: [TranslationChoice],
              loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
@@ -83,7 +85,7 @@ public final class AppModel {
                 cacheFolder: caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true),
                 preferences: UserDefaults.standard,
                 exportFolder: home.appendingPathComponent("Documents/BibleSlides", isDirectory: true))
-            dependencies.presets = livePresets(home: home) ?? dependencies.presets
+            (dependencies.presets, dependencies.presetsProblem) = liveFolderPresets(home: home)
             return dependencies
         }
     }
@@ -110,6 +112,8 @@ public final class AppModel {
     public private(set) var isPlanning = false
     /// Why nothing can be planned, in one sentence; nil when the newest plan worked.
     public private(set) var problem: String?
+    /// The newest plan failed on the mapping (TH-4): the problem bar is to offer `Edit Mapping…`.
+    private(set) var problemIsTheMapping = false
     /// The chosen translations as the newest plan loaded them, in language order: the choices
     /// of the translation the list is typed in.
     public private(set) var translations: [TranslationInfo] = []
@@ -151,6 +155,9 @@ public final class AppModel {
     @ObservationIgnored private let planner: Planner
     /// The saved presets (TH-4); read afresh whenever a preset in use is needed.
     @ObservationIgnored let presetStore: PresetStore
+    /// Why the saved presets aren't the app's own (its folder was refused), in one sentence; the
+    /// theme sheet can show it. Nil when they are.
+    public let presetsProblem: String?
     /// The newest change's number; a plan of an older one is dropped when it ends.
     @ObservationIgnored private var generation = 0
     /// The plans still running, by their change's number.
@@ -173,6 +180,7 @@ public final class AppModel {
         cacheFolder = dependencies.cacheFolder
         planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
         presetStore = dependencies.presets
+        presetsProblem = dependencies.presetsProblem
         readTheme = dependencies.readTheme
         preview = PreviewModel(preferences: preferences, renderer: dependencies.renderer)
         preview.selectEntry = { [weak self] in self?.selection = $0 }
@@ -479,6 +487,7 @@ public final class AppModel {
             guard number == generation else { return }
             output = plan.output
             problem = plan.problem
+            problemIsTheMapping = plan.failedOnMapping
             translations = plan.translations
             typedInTranslation = plan.typedIn
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,

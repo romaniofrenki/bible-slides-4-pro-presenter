@@ -17,6 +17,9 @@ final class Planner: @unchecked Sendable {
         var typedIn: (any VerseSource)?
         /// Each box of the deck's preset and its slot, so the preview can name a marked box.
         var slots: [Box.ID: Slot] = [:]
+        /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
+        /// box it can't find, or no box for a language).
+        var failedOnMapping = false
     }
 
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
@@ -60,6 +63,10 @@ final class Planner: @unchecked Sendable {
                 plan.output = try workspace.job.build(with: resources)
             } catch {
                 plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
+                plan.failedOnMapping = switch error {
+                case is SlotPresetError, SlidePlannerError.noBox: true
+                default: false
+                }
             }
         }
         return plan
