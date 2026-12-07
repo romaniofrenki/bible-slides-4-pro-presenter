@@ -38,6 +38,10 @@ public struct TextCleaner: Sendable {
         case verseFinalHyphenIsDash
         /// Every run of whitespace becomes one space; none at the ends.
         case collapseWhitespace
+        /// `¶ And God said` → `And God said`: the paragraph mark of the 1769 KJV, with the spaces
+        /// after it. It is the printed page's layout, like its line breaks (a decision that
+        /// stretches SRC-8: docs/designs/references-and-verses.md).
+        case removeParagraphMark
     }
 
     public let rules: [Rule]
@@ -117,6 +121,10 @@ public struct TextCleaner: Sendable {
         ]
     )
 
+    /// eBible.org's `eng-kjv2006` USFM files: the paragraph mark, then the spaces the markup
+    /// left (a note between two spaces, a second space after `\+add`). No slips were found.
+    public static let ebibleKJV = TextCleaner(rules: [.removeParagraphMark, .collapseWhitespace], fixes: [])
+
     private static func location(_ code: String, _ chapter: Int, _ verse: Int) -> VerseLocation {
         VerseLocation(book: Book(code: code)!, chapter: chapter, verse: verse)
     }
@@ -128,6 +136,7 @@ extension TextCleaner.Rule {
     nonisolated(unsafe) private static let hyphenAfterPunctuation = #/([,;:.!?”])-(\s+|\z)/#
     nonisolated(unsafe) private static let verseFinalHyphen = #/\s+-\s*\z/#
     nonisolated(unsafe) private static let whitespace = #/\s+/#
+    nonisolated(unsafe) private static let paragraphMark = #/¶\s*/#
 
     func apply(to text: String) -> String {
         switch self {
@@ -139,6 +148,8 @@ extension TextCleaner.Rule {
             text.replacing(Self.verseFinalHyphen, with: " —")
         case .collapseWhitespace:
             text.replacing(Self.whitespace, with: " ").trimmingCharacters(in: .whitespaces)
+        case .removeParagraphMark:
+            text.replacing(Self.paragraphMark, with: "")
         }
     }
 }

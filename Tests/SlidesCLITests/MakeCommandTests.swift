@@ -310,8 +310,8 @@ struct MakeCommandTests {
         let noList = SlidesTool.run(["make", "missing.txt", "-o", "a.pro", "--theme", sandbox.themeFile.path],
                                     environment: sandbox.environment())
         #expect(noList == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the list file \"missing.txt\"\n"))
-        #expect(sandbox.make(["-o", "a.pro", "--translation", "kjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
-            error: no bundled translation "kjv"; the bundled ones: russyn
+        #expect(sandbox.make(["-o", "a.pro", "--translation", "nkjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+            error: no bundled translation "nkjv"; the bundled ones: russyn, kjv
 
             """))
         #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.outFolder.path).isEmpty)

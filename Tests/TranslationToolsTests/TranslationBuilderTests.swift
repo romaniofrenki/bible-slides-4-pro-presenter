@@ -154,3 +154,67 @@ extension String {
     /// A one-line raw sample with written `\n`s, turned into lines.
     var lines: String { replacingOccurrences(of: #"\n"#, with: "\n") }
 }
+
+/// Translations/kjv.recipe.json in this checkout.
+let kjvRecipeFile = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appendingPathComponent("Translations/kjv.recipe.json")
+
+@Suite struct KJVRecipeTests {
+    let file = kjvRecipeFile
+
+    @Test func describesTheKJV() throws {
+        let recipe = try TranslationRecipe(decoding: Data(contentsOf: file))
+
+        #expect(recipe.info == TranslationInfo(
+            id: "kjv", name: "King James Version", shortName: "KJV", language: "en",
+            numbering: Numbering(scheme: "eng", corrections: [
+                .init(from: "3JN 1:14", to: "3JN 1:14-15"),
+                .init(from: "REV 12:17", to: "REV 12:17-18"),
+            ])
+        ))
+        #expect(recipe.cleaner == "ebible-kjv")
+        #expect(recipe.source.url == "https://eBible.org/Scriptures/eng-kjv2006_usfm.zip")
+        #expect(recipe.source.retrieved == "2026-12-07")
+        #expect(recipe.source.license == "Public Domain")
+        #expect(recipe.source.sha256 == [
+            "eng-kjv2006_usfm.zip": "b6faa67117ccaba49df9e7df224a553f11758ae7c5d58f0f7979e2b73ac4480b",
+        ])
+    }
+
+    @Test func namesEveryBookAsEnglishBiblesPrintItInReferences() throws {
+        let recipe = try TranslationRecipe(decoding: Data(contentsOf: file))
+
+        let names = [
+            "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
+            "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra",
+            "Nehemiah", "Esther", "Job", "Psalm", "Proverbs", "Ecclesiastes", "Song of Solomon",
+            "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+            "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah",
+            "Malachi", "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians",
+            "2 Corinthians", "Galatians", "Ephesians", "Philippians", "Colossians", "1 Thessalonians",
+            "2 Thessalonians", "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James",
+            "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation",
+        ]
+        #expect(names.count == 66)
+        #expect(recipe.names == Dictionary(uniqueKeysWithValues: zip(Book.all.map(\.code), names)))
+    }
+
+    /// Review focus 2 through the whole build: a note between two spaces leaves one space, and
+    /// the paragraph mark goes with the space after it.
+    @Test func buildsWithTheKJVCleaner() throws {
+        let folder = try TemporaryFolder()
+        try folder.write("73-JHN.usfm", #"""
+            \id JHN
+            \c 1
+            \p
+            \v 1 \wj ¶ \+w Alpha|strong="G1"\+w* \f + \fr 1.1 \ft a note\f* \+add  beta\+add*.\wj*   
+            """#)
+        var recipe = try TranslationRecipe(decoding: Data(contentsOf: file))
+        recipe.names = ["JHN": "John"]
+
+        let data = try TranslationBuilder.build(recipe: recipe, usfmFolder: folder.url)
+
+        #expect(data.text(at: VerseLocation(book: Book(code: "JHN")!, chapter: 1, verse: 1)) == "Alpha beta.")
+    }
+}
