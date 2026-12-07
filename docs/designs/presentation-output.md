@@ -8,17 +8,20 @@ Covers: OUT-6, OUT-9, OUT-12, OUT-13, TH-3, TH-4, PL-3.
 
 ### Theme and slots (TH-3, TH-4)
 
-Reading a theme, the slots and the two `Basic theme` presets (TH-1, TH-2) are built: [model](../system/model.md) and [format](../system/format.md). Still to build:
+Reading a theme, the slots, `SlotPreset`, `SlotMapping` and the two `Basic theme` presets (TH-1, TH-2) are built: [model](../system/model.md) and [format](../system/format.md). Still to build:
 
-- choose any theme and map its boxes in a screen (TH-3);
-- save mappings as presets (TH-4): a saved preset is a `SlotPreset` with UUIDs filled in;
-- pre-fill from the mapping ProPresenter itself remembers.
+- **Any theme (TH-3).** The app reads a theme file you choose (from a copy, as always) and lists its layouts with their text boxes: each box's name, or `Text box 3` for an unnamed one, with its font size and frame. For one language and for two you pick a layout and say which box is which slot: verse and reference, per language. The screen is in [app](app.md#the-theme-sheet-th-3-th-4).
+- **A first guess.** A new mapping is filled in before you touch it: boxes named as `Basic theme` names them, else by shape: the largest boxes are the verse boxes, top to bottom in language order, and the nearest smaller box under each is its reference box. A guessed mapping says that it is a guess.
+- **What a mapping must have:** a verse box and a reference box for each language it serves, all different boxes of one layout. A mapping that lacks one can't be used, and the sheet says which slot is missing. A verse box that isn't top-aligned, or that shrinks its text, works, with a note: the reference box won't follow the text ([planning](../system/planning.md#the-reference-box-follows-the-text-out-18)).
+- **Presets (TH-4).** A mapping is saved under a name as a `SlotPreset` with its UUIDs filled in, together with the theme file it was made for. The saved presets are one JSON file in the app's own folder (`~/Library/Application Support/Bible Slides/presets.json`), next to the two built-in ones, which can't be changed or removed. The list's settings name one preset for one language and one for two; the job already takes both (`Job.Resources`).
+- **A preset that no longer fits:** the theme was edited in ProPresenter and a box is gone or renamed. Resolving is by UUID first and then by name, as built, and what can't be resolved is the typed error the app already shows in its problem bar, now with `Edit Mapping…` next to it.
+- **Not built:** pre-filling from the mapping ProPresenter itself remembers. It is kept in a preferences file that also holds passwords, and the app stays away from that file.
 
 ### Model and interfaces
 
 Built: the theme model, the deck model (`Deck`, `BoxText`) and the styler ([model](../system/model.md)), the theme reader, the writer with its validator, and `ProPresenterVersion` ([format](../system/format.md)).
 
-The planner fills the deck's slides, a verse without a counterpart in one language leaving that box empty ([planning](../system/planning.md#the-slide-planner-sourcesslidescoreplanning)). Still to add: it leaves the reference box empty with `BoxText.empty` for `last` and `none` (OUT-9).
+The planner fills the deck's slides, a verse without a counterpart in one language leaving that box empty ([planning](../system/planning.md#the-slide-planner-sourcesslidescoreplanning)). Still to add: the two reference modes of OUT-9 ([below](#text-on-a-slide)).
 
 ### Writing the file
 
@@ -30,9 +33,11 @@ The writer is built ([format](../system/format.md#writing-a-presentation-propres
 
 Verse numbers (OUT-10), the reference modes `slide` and `passage` (OUT-8) and the label (OUT-7) are built: [planning](../system/planning.md#what-a-slide-holds). Still to build:
 
-- **Reference box (OUT-9):** two more reference modes, each language in its own book names (SRC-7):
-  - `last`: the whole reference on the last slide only;
-  - `none`.
+- **Reference box (OUT-9):** two more values of `ReferenceMode`:
+  - `last`: the reference box of the group's last slide holds the whole passage's reference, each language in its own book names and numbers; every other slide's reference boxes are `BoxText.empty`;
+  - `none`: every reference box is empty.
+
+  An empty reference box never stops a join and is never flagged; the label and the group's name are what they were (OUT-7, OUT-5). In `last`, the join rule treats the last slide's reference like the mode `passage` does: its text doesn't depend on the slide's verses. A reference box that is empty doesn't move (OUT-18). The command-line tool's `--reference` takes `last` and `none`; the inspector's picker gets the two values.
 - **Later:** the translation name in the reference box (OUT-13).
 
 ### The job
@@ -73,6 +78,9 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 | What | Why |
 |---|---|
 | Presets store name and UUID, and resolve by UUID first | It is what ProPresenter's own mapping stores; names alone can't tell apart unnamed or same-named boxes, and changing a saved preset's shape later would break the saved ones |
+| Saved presets live in one file in the app's own folder, with the theme file each was made for | A preset is small and personal to this Mac; one readable file is easy to back up and to carry to the Mac mini |
+| The app guesses a mapping by names, then by shape, and says it is a guess | Most themes follow the same shape as `Basic theme`; a wrong guess costs one look, an empty sheet costs four choices |
+| No reading of ProPresenter's own remembered mapping | It sits in a preferences file with passwords in plain text |
 | A palette of our own, eight distinct colors | Adjacent groups must be told apart at a glance; ProPresenter's settings are never copied into the repo |
 
 ## Open questions

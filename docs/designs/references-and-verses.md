@@ -37,8 +37,20 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 
 The parser is built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). It splits the list, evens out the dashes, splits the name from the numbers, looks up the book and takes a missing book from the entry before it. What is left:
 
-1. **The other number forms (IN-3):** read the numbers as `CH[:V[-[CH:]V]][,V…]` or `CH-CH` in full: whole chapters (`3`), chapter ranges (`3-4`), cross-chapter ranges (`3:16-4:2`) and verse lists (`3:16,18`). The parser already recognizes these forms and reports them as not read yet (`unsupportedForm`); IN-3 turns them into spans, with no model change. A one-chapter book reads `Иуд 3` as verse 3.
-2. **Fuzzy matching (IN-5)** is a later step. It only suggests books in the review step and never picks one on its own. Bullets and quotes around a name, and a comma-separated list of references on one line, belong here too: today they come out as an unknown book or as trailing text. List markers (`1.`, `2)`) are already read: [bible](../system/bible.md#referenceparser).
+1. **The other number forms (IN-3).** The numbers are a list of items separated by commas; each item is a chapter, a verse or a range, read in the order written:
+   - **Before any `:`** a number is a chapter: `3` is the whole chapter, `3-4` the chapters 3 to 4, `3,5` the chapters 3 and 5.
+   - **With a `:`** an item is `CH:V`, `CH:V-V` or `CH:V-CH:V`; after it, a bare number is a verse of the chapter the item before it ended in (`3:16,18,20-22`; `5:3,5:5-6:2,6:4`).
+   - **A one-chapter book** has no chapter to name: `Иуд 3` is verse 3, `Иуд 3-5` the verses 3 to 5, and `Иуд 1:3` reads too.
+   - Spaces are allowed around `:`, `-` and `,`. A backwards range, a zero and a number left unfinished (`3:16-`, `3:16,`) stay the outcomes they are today.
+   - Each item becomes one span of the `Reference`, so the model doesn't change, and the outcome `unsupportedForm` goes away. Whatever the reference text writes (`Матфея 5:3,5:5-6:2,6:4`) the parser reads back as the same verses: a test holds every form of [the reference text](../system/bible.md#the-reference-text) to that.
+   - The builder's partial reading follows: a whole chapter is complete once its chapter is typed, and the verse grid takes a range into the next chapter ([app](app.md#the-builder-with-in-3)).
+2. **Several references on one line (IN-5).** A comma starts a new entry when what follows it begins with a letter (`Ин 3:16, Рим 8:28`); otherwise it stays a list of numbers. Bullets (`•`, `*`, `–`, `-` followed by a space) before a name, and quotes or brackets around an entry, are dropped the way list markers are.
+3. **Other spellings (IN-5).** `BookNames.suggestions(for:)` gives up to three books for a name the table doesn't know, best first, and none for a name it knows:
+   - a book with a name the typed text begins (`Иоа`), or that begins with it;
+   - a book with a name one edit away (a letter wrong, missing, extra, or two swapped), two edits for names of eight letters and more, measured on the normalized forms;
+   - the same text typed on the other keyboard layout (`By` for `Ин`), matched exactly.
+
+   It only suggests. The outcome stays `bookNotFound`; the review step shows the suggestions as the numbered candidates it already has for an ambiguous name ([app](app.md#suggestions-in-the-list-in-5)), and the command-line tool's report adds `did you mean …?`. Nothing is ever read as a suggested book without the operator choosing it.
 
 Whether the chapters and verses exist is not the parser's question. The passage builder checks that against the translation, so an entry can be read correctly and still fail there.
 
@@ -66,6 +78,9 @@ Built: the numbering tables, `VerseMapper` with the edition corrections, the aud
 |---|---|
 | Our own parser, built on alias data, instead of a parser library | No Swift library exists, and the alias data is the part that matters |
 | Exact matching first; fuzzy matching only suggests | You asked for exact matching in v1, and a wrong book on screen is worse than one more click |
+| A number before any `:` is a chapter | `Пс 22` and `Пс 22-23` are whole Psalms in every list we have seen; a one-chapter book is the one exception, because it has no chapter to name |
+| The parser reads back every form the reference text writes | A group's name pasted into a list must give the same verses |
+| Suggestions come from the names table alone: a prefix, one or two edits, the other keyboard layout | These are the slips of typing a reference in a hurry; anything looser would suggest wrong books |
 | Numbering chosen per list, mapped per translation | You type references in whatever translation you have at hand |
 | The list's numbering is a translation's, not an abstract scheme | Only a translation's data says which verses exist, so every check and the builder's lists need one |
 | Bundle eBible's Synodal as it is, although ProPresenter's edition differs | Its licence and origin are clear, and making it match ProPresenter's would mean editing the text (SRC-8). Changing the edition later replaces one data file: its text, names and numbering corrections |

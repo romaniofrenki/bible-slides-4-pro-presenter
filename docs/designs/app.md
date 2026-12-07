@@ -150,6 +150,49 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 - **A change replans the whole list at once.**
 - **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4), the reference on the last slide only or none (OUT-9), the translation's name on the slide (OUT-13), and more translations (SRC-4, SRC-5).
 
+#### Breaks by hand in the preview (PRV-3)
+
+- **Job:** move a verse to the next slide, or pull it back, without leaving the slides.
+- **Where:** the slide shown large (Space). Its verses are marked off: a thin line at each place where one verse ends and the next begins, drawn from the same layout the text is drawn from, in language 1's verse box. The preview's grid shows the result at once.
+- **With the mouse:** a click on the line between two verses starts a new slide at the second one. Between two slides of a group in the grid, a small join handle sits in the gap; a click pulls the next slide's first verse back onto the slide before it.
+- **With the keyboard,** in the large view: ↑ ↓ move a verse cursor through the slide's verses; `B` starts a new slide at the verse under the cursor, `J` joins it to the slide before (only the slide's first verse can be), `A` gives it a slide of its own, and ⌫ gives the verse back to the automatic rule. The same four are in the `Slide` menu with these keys, so they can be found.
+- **What is shown:** a verse with a decision of its own carries a small pin, in the large view and as a count on the thumbnail and on the entry's row. `Clear Breaks` in the entry's menu removes all of an entry's decisions.
+- **What it can't do** is said where the operator would try: a verse cut into parts shows its parts without lines between them, and the line above the slide says that a long verse is cut by the box, not by hand.
+- **A forced join that doesn't fit** is flagged `overflow` as built; the join is still made, because the operator asked for it.
+- Every decision is one undo step and stays with its entry through fixes.
+
+#### The selected entry (SPL-7)
+
+- **In the inspector,** under the list's settings, a section for the selected entry: its splitting mode (`List Default`, then the three modes), its color, `Clear Breaks`. With no entry selected the section isn't shown.
+- **The same choices** are in the row's context menu and in the `Entry` menu of the menu bar.
+- A row whose mode differs from the list's says so in its secondary line (`one verse per slide`).
+
+#### Moving entries (IN-8)
+
+- Rows can be dragged to a new place, and ⌥⌘↑ / ⌥⌘↓ move the selected entry one place; both are in the `Entry` menu. Removing (⌫) and adding after the selection are built.
+- A moved entry keeps its ID, color of its own, mode and breaks. A color that comes from the palette follows the group's place, as built, and the row's dot shows the new one at once.
+- One move is one undo step.
+
+#### Suggestions in the list (IN-5)
+
+- An entry whose book isn't known shows up to three suggested books as the numbered buttons an ambiguous name already has, under the sentence `No book called "Иоана". Did you mean:`. A digit on the selected row, or a click, rewrites the entry with that book's name and reads it again; nothing is chosen without that.
+- With no suggestion the row shows the sentence alone, and ↩ opens it for editing with the builder.
+
+#### The builder with IN-3
+
+- Once the parser reads whole chapters and ranges across chapters, the builder follows the text into them: a chapter typed without a verse lights the whole verse grid and the line above reads `Псалом 22`; a range that runs into the next chapter shows that chapter's grid with the range's end, and a click on a verse of another chapter while a first verse is set makes the range across.
+
+#### The theme sheet (TH-3, TH-4)
+
+- **Job:** point the app at another theme, once, and never think about it again.
+- **Opening it:** `Theme…` in the inspector (the row shows the theme's name and the presets in use), the `Edit Mapping…` button of the problem bar, or the app menu.
+- **What is on it,** top to bottom: the theme file (its name, `Choose…`); a switch between `One Language` and `Two Languages`; the preset for that case (a pop-up: the built-in one, the saved ones, `New…`); then the mapping itself: the layout (a pop-up of the theme's layouts) and one pop-up per slot listing that layout's text boxes by name, font size and frame; beside them a picture of the layout with each mapped box outlined and named by its slot, drawn at the slide's proportions, and a sample slide drawn through the mapping with the real measurer.
+- **A guessed mapping** is marked `Guessed from the theme. Check the boxes.` until something on it is changed or `Save` is pressed.
+- **Saving:** `Save` keeps the changes to a saved preset; a built-in preset can't be changed, so there `Save As…` asks for a name. `Delete` removes a saved preset after asking; a preset in use by the list falls back to the built-in one.
+- **States:** a file that isn't a theme (one sentence, the file's name); a layout with no text boxes; a mapping with a slot missing or a box used twice (the slot's row says so, `Save` is off); a preset whose theme file is gone (the sheet says which file it looked for and offers `Choose…`).
+- **The sheet changes nothing in ProPresenter's folders:** the theme is read from a copy, as everywhere.
+- Closing the sheet replans the list with the chosen presets; choosing a preset is one undo step.
+
 #### What holds for every screen
 
 - **Confirming the list (IN-6):** an entry that was read as meant needs nothing; leaving it is confirming it. An entry that needs attention is fixed or removed in the list, or left out on purpose: the Export sheet names every entry it would leave out, and saving asks for a tick next to them. So no file is written from a list nobody looked at.
