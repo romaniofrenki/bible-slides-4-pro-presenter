@@ -69,7 +69,7 @@ public enum BasicThemeFixture {
         try! document().serializedData()
     }
 
-    private static func layout(id: String, name: String, boxes: [RVData_Slide.Element]) -> RVData_Template.Slide {
+    static func layout(id: String, name: String, boxes: [RVData_Slide.Element]) -> RVData_Template.Slide {
         var slide = RVData_Template.Slide()
         slide.name = name
         slide.baseSlide.uuid.string = id
@@ -79,7 +79,7 @@ public enum BasicThemeFixture {
         return slide
     }
 
-    private static func textBox(
+    static func textBox(
         id: String,
         name: String,
         frame: (x: Double, y: Double, width: Double, height: Double),

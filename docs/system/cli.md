@@ -17,7 +17,7 @@ Run it with `swift run slides-cli …`, or build it with `swift build -c release
 ## `slides-cli make`
 
 ```
-slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>]
+slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>]
   [--translation <id>] [--translation2 <id>] [--typed-in <id>] [--mode join|verse] [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>]
   [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
 ```
@@ -28,6 +28,7 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>]
 | `-o <file.pro>` | Write the presentation there | one of `-o` and `--print-deck` |
 | `--print-deck` | Print the deck as text instead of writing it | |
 | `--theme <file>` | The theme file (a theme's `Theme` file) | `~/Documents/ProPresenter/Themes/Basic theme/Theme` |
+| `--preset <file>` | A JSON file with one saved mapping, used for the run's language count instead of the built-in preset ([below](#a-saved-mapping---preset)); given once | the built-in preset |
 | `--translation <id>` | Language 1's translation, a bundled one (`russyn`, `kjv`) | `russyn` |
 | `--translation2 <id>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled one, also the same as `--translation` (two boxes with the same text) | none: one language |
 | `--typed-in <id>` | The translation whose numbering the list is typed in (IN-9): every reference, `--break` verse and check of a verse's existence is in its numbering. It need not be shown | `--translation`'s |
@@ -49,7 +50,7 @@ Each translation option is given at most once; an unknown ID ends the run with `
 1. Reads the arguments; a mistake prints the error and the usage.
 2. Checks the output path with `OutputLocation.check` before anything else is read or made (below), and refuses an existing file without `--force`.
 3. Reads the list file and loads each translation the options name, once each. The list is read with our book names and every loaded translation's own (`BookNames.adding(_ source:)`), the typed-in one's included: a translation's own spelling of a book that our table lacks can be typed too. Our table already has Russian, Ukrainian and English names (`Psalm 23` reads in a `russyn` run), so with the bundled translations this adds nothing yet.
-4. Copies the theme file into a new temporary folder and reads the copy, which is removed afterwards: the original is only ever read, by the copy. A file that isn't a theme, or a theme without the Bible layouts or boxes, is an error that names the theme file and says why.
+4. Copies the theme file into a new temporary folder and reads the copy, which is removed afterwards: the original is only ever read, by the copy. A file that isn't a theme, or a theme without the Bible layouts or boxes, is an error that names the theme file and says why. With `--preset`, the preset file is read after the list, and checked against the theme once the theme is read ([below](#a-saved-mapping---preset)).
 5. Builds the [job](planning.md#the-job) with the shown translations in language order and the typed-in one, with each `--color` set on its entry.
 6. With `--break`: each entry named must have been planned; each verse is turned into its verse unit with `passage.unitID(chapter:verse:)` and set to `newSlide` on that entry, and the job is built again. An entry that gives no slides, a verse the entry doesn't have, or a verse without its chapter in an entry that spans chapters, is an error that names the entry; nothing is written.
 7. Prints the report, writes the presentation with `ProPresentationFile.data` (validated by the format module, [format](format.md#writing-a-presentation-propresentationfile)) and writes it atomically.
@@ -90,13 +91,35 @@ The boxes come in the layout's order: with two languages, in `Basic theme`'s `Bi
 
 It holds nothing that differs between runs or Macs: no IDs, dates or paths, and no measured heights other than a moved box's distance, rounded to a point. Line counts are the measurer's, so a different wrap shows as a diff.
 
+### A saved mapping (`--preset`)
+
+`--preset <file>` runs a list over another theme with a saved mapping (TH-4), for regression runs. The file holds one [`StoredPreset`](model.md#the-presets-store-presetstore-th-4) (a JSON object with a `preset` key, as in the app's `presets.json`) or a bare [`SlotPreset`](model.md#preset-json). Its mapping replaces the built-in preset for the run's language count: one without `--translation2`, two with it. The other count keeps its built-in preset, which the run doesn't use. It is checked with [`check(in:languages:)`](model.md#any-themes-boxes-the-first-guess-and-the-check-th-3) against the theme read; its notes are printed after the report, one line each, and don't change the exit code:
+
+```
+note: --preset: the verse box of language 1 isn't top-aligned, so the reference box won't follow the text
+```
+
+What stops the run (exit 2, nothing written), on standard error after `error: `:
+
+| The file | Message |
+|---|---|
+| missing or unreadable | `--preset: can't read the preset file "nope.json"` |
+| not a JSON object | `--preset: the preset file "preset.json" can't be used: it isn't a JSON object` |
+| a key missing, a value of the wrong type or not allowed; the place written as `preset.boxes[0].role` | `… can't be used: "layout" is missing`, `"<place>" has no value`, `"<place>" has the wrong type`, `"<place>" isn't valid` |
+| a `StoredPreset` for the other language count | `--preset: the preset "RU + EN" is for 2 languages, but this run shows 1` |
+| a mapping the check finds problems in | `--preset: the preset "RU + EN" doesn't fit the theme file "Theme": ` and the problems' sentences, joined by `; ` (`the mapping has no box for the reference of language 2; the box "Upper text" is used more than once: …`) |
+
+`--preset` given twice, or without a value, is an argument error with the usage. The preset file is only read; it isn't checked against ProPresenter's folders.
+
+`PresetOptionTests` run it over the second fixture theme ([format](format.md#fixtures-propresenterfixtures)): a bare `SlotPreset` for one language on `Scripture` and a `StoredPreset` for two on `Scripture Two` write files the validator accepts, whose slides are those layouts; each message above, and the note.
+
 ### Exit codes
 
 | Code | When |
 |---|---|
 | 0 | Every entry planned, and the file written (or the deck printed) |
 | 1 | Written (or printed), but some entries gave no slides; the report says which and why |
-| 2 | Nothing written: bad arguments, a refused or existing output path, an unreadable list or theme, an unknown translation, a `--break` error, every entry failed, or the file failed the format check |
+| 2 | Nothing written: bad arguments, a refused or existing output path, an unreadable list or theme, an unknown translation, a preset file that can't be read or doesn't fit, a `--break` error, every entry failed, or the file failed the format check |
 
 ## Safety (PL-2)
 

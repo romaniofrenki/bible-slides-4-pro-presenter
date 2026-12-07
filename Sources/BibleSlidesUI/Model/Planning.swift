@@ -17,6 +17,9 @@ final class Planner: @unchecked Sendable {
         var typedIn: (any VerseSource)?
         /// Each box of the deck's preset and its slot, so the preview can name a marked box.
         var slots: [Box.ID: Slot] = [:]
+        /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
+        /// box it can't find, or no box for a language).
+        var failedOnMapping = false
     }
 
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
@@ -33,8 +36,10 @@ final class Planner: @unchecked Sendable {
     }
 
     /// `theme`: nil while it is read, which plans nothing but loads the translations.
-    /// `themeFile`: the theme file's name, for the sentences about the theme.
-    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String) -> Plan {
+    /// `themeFile`: the theme file's name, for the sentences about the theme. `presets`: the
+    /// presets in use for one language and for two.
+    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String,
+              presets: (one: SlotPreset, two: SlotPreset) = (.basicThemeSingle, .basicThemeDouble)) -> Plan {
         let sources: [any VerseSource]
         do {
             sources = try workspace.translationIDs.map(source)
@@ -50,12 +55,18 @@ final class Planner: @unchecked Sendable {
         case .failure(let problem):
             plan.problem = problem.sentence
         case .success(let theme):
-            let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme, measurer: measurer)
+            let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme,
+                                          presetForOneLanguage: presets.one, presetForTwoLanguages: presets.two,
+                                          measurer: measurer)
             plan.slots = resources.boxSlots
             do {
                 plan.output = try workspace.job.build(with: resources)
             } catch {
                 plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
+                plan.failedOnMapping = switch error {
+                case is SlotPresetError, SlidePlannerError.noBox: true
+                default: false
+                }
             }
         }
         return plan
