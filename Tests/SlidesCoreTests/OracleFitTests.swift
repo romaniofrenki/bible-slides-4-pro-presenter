@@ -47,7 +47,7 @@ struct OracleFitTests {
         var overflowingBoxes = 0
         var checked = 0
         for sequence in sequences {
-            let fits = try sequence.boxes.map { try measurer.measure($0.text, in: Self.box($0)) }
+            let fits = try sequence.boxes.map { try measurer.measure($0.text, in: $0.box) }
             for (index, (box, fit)) in zip(sequence.boxes, fits).enumerated() {
                 let location = "\(sequence.key) | slide \(box.slideIndex + 1)"
                 checked += 1
@@ -68,7 +68,7 @@ struct OracleFitTests {
                     noFirstWord.append(location)
                     continue
                 }
-                let withWord = try measurer.measure(Self.appending(word, to: box.text), in: Self.box(box))
+                let withWord = try measurer.measure(Self.appending(word, to: box.text), in: box.box)
                 if !fit.fits {
                     mismatches.append("\(location): overflows, ProPresenter kept it (safe side)")
                 } else if withWord.fits {
@@ -93,34 +93,9 @@ struct OracleFitTests {
         #expect(tight == ["test-copy | Psalms 119:100-120 | bibleVerse | slide 3"], "\(summary)")
     }
 
-    /// The verse boxes grouped into sequences, without our own generator's groups and without
-    /// sequences an earlier file already has (a later save repeats groups).
+    /// The verse boxes grouped into sequences (`OracleBoxes.sequences`).
     private static func sequences(_ boxes: [OracleBox]) -> [Sequence] {
-        var order: [String] = []
-        var byKey: [String: [OracleBox]] = [:]
-        for box in boxes where verseBoxes.contains(box.name) && !OracleBoxes.ownGroups.contains(box.group) {
-            let key = "\(box.file)|\(box.groupIndex ?? -1)|\(box.group)|\(box.name)"
-            if byKey[key] == nil { order.append(key) }
-            byKey[key, default: []].append(box)
-        }
-        var seen = Set<String>()
-        return order.compactMap { key in
-            let boxes = byKey[key]!
-            let content = "\(boxes[0].group)|\(boxes[0].name)|" + boxes.map(\.rtf).joined()
-            return seen.insert(content).inserted ? Sequence(boxes: boxes) : nil
-        }
-    }
-
-    /// The box the oracle box sits in: every Bible box in the reference files is HelveticaNeue
-    /// with tab interval 84.
-    private static func box(_ box: OracleBox) -> Box {
-        Box(
-            id: box.name, name: box.name, frame: CGRect(x: 0, y: 0, width: box.width, height: box.height),
-            style: BoxStyle(
-                fontName: "HelveticaNeue", fontSize: box.fontSize, alignment: box.isRightAligned ? .right : .left,
-                margins: box.margins, defaultTabInterval: 84
-            )
-        )
+        OracleBoxes.sequences(boxes, named: verseBoxes).map(Sequence.init(boxes:))
     }
 
     /// The first word of a text, leading whitespace skipped; nil when it has none.

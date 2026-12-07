@@ -30,6 +30,20 @@ public struct OracleBox: Sendable {
     public var text: BoxText
 }
 
+extension OracleBox {
+    /// The box this one sits in, for measuring: every Bible box in the reference files is
+    /// HelveticaNeue with tab interval 84.
+    public var box: Box {
+        Box(
+            id: name, name: name, frame: CGRect(x: 0, y: 0, width: width, height: height),
+            style: BoxStyle(
+                fontName: "HelveticaNeue", fontSize: fontSize, alignment: isRightAligned ? .right : .left,
+                margins: margins, defaultTabInterval: 84
+            )
+        )
+    }
+}
+
 /// ProPresenter's own boxes, the oracle of the writer's and the measurer's tests. The files are
 /// made by spikes/fit/oracle_extract.py from the user's reference presentations.
 public enum OracleBoxes {
@@ -54,6 +68,25 @@ public enum OracleBoxes {
             .filter { $0.lastPathComponent.hasSuffix(".slides.json") }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
             .flatMap(load(file:))
+    }
+
+    /// The boxes with one of `names`, one sequence per box name in each group of each file, in
+    /// slide order; without our own generator's groups and without sequences an earlier file
+    /// already has (a later save repeats groups).
+    public static func sequences(_ boxes: [OracleBox], named names: Set<String>) -> [[OracleBox]] {
+        var order: [String] = []
+        var byKey: [String: [OracleBox]] = [:]
+        for box in boxes where names.contains(box.name) && !ownGroups.contains(box.group) {
+            let key = "\(box.file)|\(box.groupIndex ?? -1)|\(box.group)|\(box.name)"
+            if byKey[key] == nil { order.append(key) }
+            byKey[key, default: []].append(box)
+        }
+        var seen = Set<String>()
+        return order.compactMap { key in
+            let boxes = byKey[key]!
+            let content = "\(boxes[0].group)|\(boxes[0].name)|" + boxes.map(\.rtf).joined()
+            return seen.insert(content).inserted ? boxes : nil
+        }
     }
 
     /// Every box of one file, in the file's order.
