@@ -28,6 +28,23 @@ components:
     padding: "8px 6px"
   warning-mark:
     width: "18px"
+  group-header:
+    padding: "12px 20px 0px 20px"
+  slide-grid:
+    padding: "0px 20px"
+    column-gap: "12px"
+    row-gap: "20px"
+  slide-thumbnail:
+    width: "120px to 480px, 200px at first"
+    label-gap: "8px"
+    color-bar: "3px"
+  selection-ring:
+    width: "3px"
+    gap: "3px"
+    rounded: "4px"
+  preview-footer:
+    padding: "8px 20px"
+    slider-width: "160px"
 ---
 
 # Design System: Bible Slides
@@ -47,7 +64,7 @@ One window for one job: the operator prepares the slides alone, shortly before a
 - No decoration. No animation of the app's own. Nothing hidden behind a hover.
 - State is said in words and marks, never by color alone.
 
-**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen in full, the workspace as a skeleton. The Review and Preview panes are placeholders that later tickets replace; their rows and group headers are not canon yet.
+**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen in full, the Preview pane in full. The Review pane is a placeholder that a later ticket replaces; its rows are not canon yet.
 
 ## Colors
 
@@ -67,11 +84,13 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **`Color.orange` with `.white`**: the warning mark only (see Components).
 - **`Color.yellow` at 14% opacity**: the problem bar's fill. At 55% opacity: the inset bar's 1 pt border.
 - **`NSColor.keyboardFocusIndicatorColor`**: the paste area's 3 pt border while a file is dragged over the screen.
-- **The accent color**: only where the system puts it (the prominent button, the selection, switches).
+- **The accent color**: only where the system puts it (the prominent button, the selection, switches), and the selected slide's ring while the preview has the focus (`.secondary` otherwise).
+- **`Color.red`** (the system red): the overflow's icon in the app's chrome (under a slide, in a header, on a row).
 
 ### Data
 
-- **A group's dot** takes its color from the deck (the group's color in the output file), as sRGB. It is data, not a UI color, and is hidden from VoiceOver; the group's name stands next to it.
+- **A group's color** comes from the deck (the group's color in the output file), as sRGB: the color well's swatch and the 3 pt bar under each of its thumbnails. It is data, not a UI color: the well says its name (`colorName`) to VoiceOver, and the group's name stands next to it.
+- **The slide's colors** (`Preview/SlidePaint.swift`) are what ProPresenter shows, not UI colors: the slide's black (`#000000`, behind a transparent slide); the overflow's outline, `#FF3B30` (the system red's light value, fixed so the picture is the same in light and dark), 2 pt wide in the picture's points, just around the box and kept on the slide; the lines that won't show, drawn at 40% opacity. The picture has a 1 pt `.separator` edge around it, so an empty slide shows on a dark pane.
 
 ### Named Rules
 
@@ -89,7 +108,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 
 - **`.headline`**: a screen's or a group's heading (`Paste the list of references`, a group's name). Form section headers (`Translations`, `Slides`) get theirs from the grouped form.
 - **`.body`** (the default; `NSFont.preferredFont(forTextStyle: .body)` in the text view): all other text, the pasted list, labels, sentences.
-- **`.callout`**: a second line under a body line: the bar's `Looked for …`, the reason under a row, slide labels.
+- **`.callout`**: a second line under a body line: the bar's `Looked for …`, the reason under a row, a slide's label under its thumbnail, a group header's marks line, the marks in words under the large slide.
 - **`.monospacedDigit()`**: on counts that stack in a column (`1 slide`, `4 slides`).
 
 ### Words
@@ -101,7 +120,8 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **A sentence that reports a problem** names the thing, has no full stop, and uses straight quotes: `Can't find the theme file "Theme"`, `The file "Notes.rtf" isn't plain text: paste the list instead`, `No book called "Нечто"`.
 - **Empty texts and dialog messages** are full sentences with a full stop: `Nothing planned yet.`, `The list is empty. Add a reference below.`, `The current list will be cleared.`
 - **Tooltips** say the action and its shortcut: `Start a new list (⌘N)`.
-- **Counts** are worded by the model: `1 slide`, `2 slides`, `1 needs attention`, `2 need attention`.
+- **Counts** are worded by the model: `1 slide`, `2 slides`, `1 needs attention`, `2 need attention`, `1 slide overflows`, `2 slides are a tight fit`, `3 slides hold a part of a verse`, `1 slide has a verse without a counterpart`.
+- **A mark names its box:** `Language 2 verse box: no counterpart`, `Verse box: overflow, 2 lines hidden`.
 - **Views compute no text.** Every string a rule decides comes from `AppModel` (`Model/ScreenText.swift`). Error sentences are written where the error is defined, in the core or the format module.
 
 ## Layout
@@ -120,6 +140,8 @@ All values in points.
 - **Alignment:** a row of controls sits on `.lastTextBaseline`; a mark and its text on `.firstTextBaseline`. The settings row starts at the paste area's leading edge and the button ends at its trailing edge.
 - **Mark column:** every mark in a row is 18 wide, a blank one included, so texts start at the same x.
 
+- **Preview:** a group header's 12 above it, 12 between it and its slides, 24 between a group's last row and the next header. Thumbnails 12 apart across, 20 between rows (so a color bar isn't read as the next row's top). A thumbnail is never wider than the pane less its 20 pt edges.
+
 **The Wrap Rule.** A row of controls wraps at the smallest window and beside the inspector. Check it in the `-smallest` picture. Don't use `ViewThatFits` there: beside the inspector it looped the window's layout.
 
 ## Elevation & Depth
@@ -129,8 +151,9 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ## Shapes
 
 - The system's control shapes, unchanged.
-- Two drawn rectangles only: the paste area (6 radius, 1 pt `.separator` border) and the inset problem bar (8 radius, 1 pt border).
-- A group's dot: a 10 pt circle.
+- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring and the 3 pt bar of a group's color.
+- The color well's swatch: a 14 pt circle with a 1 pt `.separator` edge.
+- The selection ring: a 4 radius rounded rectangle, 3 pt, 3 pt outside the slide.
 - Icons are SF Symbols by name. No custom drawing.
 
 ## Components
@@ -145,7 +168,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 
 ### Menus (`AppCommands`)
 
-- Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add` ⌘L, `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I. Undo and Redo are the system's.
+- Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add` ⌘L, `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y. Undo and Redo are the system's.
 - Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts.
 
 ### Problem bar (`ProblemBar`)
@@ -202,6 +225,37 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 - **Keyboard:** Tab and Shift-Tab leave the area for the next and previous control.
 - **Drop:** a file dropped anywhere on the screen fills the area. While a file is over the screen the border is `keyboardFocusIndicatorColor`, 3 pt.
 - **Accessibility:** label `List of references`, help `For example: ` and the example.
+
+### Group header (Preview)
+
+- A bar across the pane, pinned at the top while its slides scroll under it: `textBackgroundColor`, opaque, 20 at the sides, 12 above.
+- First line: the color well, the group's name (`.headline`, one line, truncated in the middle, a header for VoiceOver), the slide count (`.secondary`, never truncated).
+- Second line, only when its slides have marks: each kind's icon and its count in words (`.callout`, `FlowLayout`, 20 across, 4 between rows).
+
+### Color well (Preview)
+
+- A `Menu` whose label is the group's color as a swatch. Its items: the palette's eight by name with their swatches, a divider, `Automatic`, `Other…` (the system's color panel; the color applies when a pick ends). A check mark on the group's own choice.
+- Named `Group color` for VoiceOver, its value the color's name (`Blue`, `Automatic`, `Custom`); its tooltip `Change the group's color`.
+
+### Slide thumbnail (Preview)
+
+- The slide's picture at its proportions, nothing drawn on it but an overflow. Until it is drawn, the black slide shape; no spinner.
+- 8 under it, the label line: the label (`.callout`, leading, one line, truncated in the middle) and the slide's marks (trailing, fixed size: each kind's icon once, a part as `2/3` in `.secondary` digits). 4 under that, a 3 pt bar of the group's color.
+- Selected: the selection ring. A click selects; a double click shows it large.
+- One element for VoiceOver: `Slide 5, <label>`, its marks in words as the value, the actions `Show Large` and select.
+
+### Mark icons
+
+- One per kind, the same under a slide, in a header and on a row: overflow `rectangle.badge.xmark` in the system red; a tight fit the `WarningMark`; a part `square.split.1x2`; a verse without a counterpart `text.badge.xmark`. Each stands next to its words or has a label.
+
+### Large slide (Preview)
+
+- In place of the grid: the slide as large as the pane allows (20 at the edges), and 12 under it its label, `Slide 2 of 3` (`.secondary`), and each mark in words with its icon (`.callout`).
+- ← → move on; Space, Esc, a double click or `Show All Slides` go back.
+
+### Preview footer
+
+- Under the slides, after a `Divider()`, 8 above and below, 20 at the sides, trailing: `Slide size` (`.secondary`, hidden from VoiceOver) and a 160 pt `Slider` named `Slide size`; while a slide is shown large, `Show All Slides` instead.
 
 ### Empty text
 

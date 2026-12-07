@@ -12,6 +12,9 @@ import SlidesCore
 public final class ScreenshotWalk {
     /// The list pasted on the way: a passage, a psalm, a book that doesn't exist, an ambiguous book.
     static let sampleList = "Ин 3:16-17\nПс 22:1-6\nНечто 1:1\n1. Ин 3:16"
+    /// The list in two languages (the Synodal and the KJV): a psalm whose first verses (its title)
+    /// the KJV has no counterpart for, and the Synodal's longest verse, cut into parts.
+    static let twoLanguageList = "Пс 50:1-3\nНав 21:42"
     /// The window's size in every picture but one: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
@@ -74,15 +77,61 @@ public final class ScreenshotWalk {
             model.inspectorIsOpen = true
             try await shoot("04-workspace-inspector", window)
             model.inspectorIsOpen = false
+            let theme = model.themeFile
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
             try await shootLightAndDark("05-nothing-planned", window)
             model.newList()
             try await shootLightAndDark("06-paste-no-theme", window)
+            try await walkThePreview(window, theme: theme)
             finish(status: 0)
         } catch {
             FileHandle.standardError.write(Data("error: the screenshots stopped: \(error)\n".utf8))
             finish(status: 1)
         }
+    }
+
+    /// The preview: one language with a slide selected, the marks (an overflow forced by joining
+    /// a psalm's verses), two languages, and a slide shown large.
+    private func walkThePreview(_ window: NSWindow, theme: URL) async throws {
+        model.chooseThemeFile(theme)
+        await model.settled()
+        try await read(Self.sampleList)
+        let groups = model.preview.groups
+        guard groups.count >= 2, let second = groups[1].slides.dropFirst().first ?? groups[1].slides.first else {
+            throw Failure(description: "the sample list gave \(groups.count) groups")
+        }
+        model.preview.select(second.id)
+        try await shootLightAndDark("08-preview-one-language", window)
+
+        // Until breaks can be set by hand (PRV-3): every verse of the psalm joins the one before.
+        let psalm = model.output?.deck.groups[1].slides.flatMap(\.unitIDs) ?? []
+        model.setOverrides(Dictionary(psalm.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
+                           for: groups[1].id)
+        try await shootLightAndDark("10-preview-marks", window)
+
+        model.newList()
+        model.language2ID = "kjv"
+        try await read(Self.twoLanguageList)
+        // A part of the cut verse, beside the psalm's slide without a counterpart.
+        let cut = model.preview.groups.last?.slides.dropFirst().first
+        if let cut { model.preview.select(cut.id) }
+        try await shootLightAndDark("09-preview-two-languages", window)
+        // The densest state at the smallest window, beside the inspector: the pane is narrower
+        // than a thumbnail would like, and the header's names and marks must still fit.
+        model.inspectorIsOpen = true
+        try await shoot("09-preview-two-languages-inspector-smallest", window, size: Self.smallestWindowSize)
+        model.inspectorIsOpen = false
+        model.preview.toggleLargeSlide()
+        try await shootLightAndDark("11-preview-large", window)
+    }
+
+    /// Pastes `list` and reads it, once the theme has been read.
+    private func read(_ list: String) async throws {
+        await model.settled()
+        model.pasteText = list
+        guard model.canReadList else { throw Failure(description: "the list can't be read") }
+        model.readList()
+        await model.settled()
     }
 
     // MARK: - Steps

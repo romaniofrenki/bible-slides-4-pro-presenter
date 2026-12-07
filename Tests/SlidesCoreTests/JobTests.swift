@@ -317,6 +317,30 @@ struct JobTests {
             == .failed(.noSuchVerse(book: "John", chapter: 3, verse: 40)))
     }
 
+    // MARK: - Boxes and their slots
+
+    @Test func boxSlotsGiveEachBoxOfThePresetInUseItsSlot() {
+        #expect(resources([one]).boxSlots == [
+            "id-bibleVerse": Slot(role: .verse, language: .first),
+            "id-Reference": Slot(role: .reference, language: .first),
+        ])
+        #expect(resources([one, two]).boxSlots == [
+            "id-bibleVerse_main": Slot(role: .verse, language: .first),
+            "id-reference_main": Slot(role: .reference, language: .first),
+            "id-bibleVerse_de": Slot(role: .verse, language: .second),
+            "id-reference_de": Slot(role: .reference, language: .second),
+        ])
+        #expect(resources([one], theme: theme(layouts: ["double"])).boxSlots == [:])
+    }
+
+    @Test func boxLanguagesAreGivenOnlyForTwoSources() {
+        #expect(resources([one]).boxLanguages == [:])
+        #expect(resources([one, two]).boxLanguages == [
+            "id-bibleVerse_main": .first, "id-reference_main": .first,
+            "id-bibleVerse_de": .second, "id-reference_de": .second,
+        ])
+    }
+
     // MARK: - Problems of the theme
 
     @Test func themeWithoutTheLayoutFailsTheBuild() {

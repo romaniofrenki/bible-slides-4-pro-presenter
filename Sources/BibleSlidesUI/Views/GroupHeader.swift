@@ -1,0 +1,120 @@
+import AppKit
+import SlidesCore
+import SwiftUI
+
+/// A group's header, a bar across the pane pinned while its slides scroll under it: the color
+/// well, the name (truncated in the middle) and the slide count; when its slides have marks, a
+/// second line says each kind in words, with its icon.
+struct GroupHeader: View {
+    let group: PreviewGroup
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                ColorWell(group: group)
+                Text(group.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .accessibilityAddTraits(.isHeader)
+                Text(group.slideCount)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                Spacer(minLength: 0)
+            }
+            if !group.markCounts.shown.isEmpty {
+                FlowLayout(spacing: 20, rowSpacing: 4) {
+                    ForEach(group.markCounts.shown, id: \.kind) { item in
+                        HStack(spacing: 6) {
+                            MarkIcon(kind: item.kind)
+                                .accessibilityHidden(true)
+                            Text(item.label)
+                        }
+                    }
+                }
+                .font(.callout)
+            }
+        }
+        // 12 above, under the toolbar or the group before; the stack's 12 below, to its slides.
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Opaque: the slides scroll under the pinned header.
+        .background(Color(nsColor: .textBackgroundColor))
+    }
+}
+
+/// The group's color as a menu: the palette's eight, `Automatic` (the palette's color for the
+/// group's place), and `Other…` (the system's color panel). Each choice is an undo step.
+private struct ColorWell: View {
+    let group: PreviewGroup
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Menu {
+            ForEach(PreviewModel.colorChoices, id: \.name) { choice in
+                // A toggle, for the check mark on the group's own choice.
+                Toggle(isOn: Binding(get: { group.colorName == choice.name },
+                                     set: { _ in model.setColor(choice.color, for: group.id) })) {
+                    Label { Text(choice.name) } icon: { Image(nsImage: Self.swatch(choice.color)) }
+                }
+            }
+            Divider()
+            Toggle("Automatic", isOn: Binding(get: { group.colorName == "Automatic" },
+                                              set: { _ in model.setColor(nil, for: group.id) }))
+            Button("Other…") {
+                let entry = group.id
+                ColorPanel.shared.open(with: group.color) { model.setColor($0, for: entry) }
+            }
+        } label: {
+            Image(nsImage: Self.swatch(group.color))
+        }
+        .fixedSize()
+        .accessibilityLabel("Group color")
+        .accessibilityValue(group.colorName)
+        .help("Change the group's color")
+    }
+
+    /// A filled circle of the color with a thin edge, so a light color shows on a light menu.
+    static func swatch(_ color: RGBAColor?) -> NSImage {
+        NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1))
+            if let color {
+                NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha).setFill()
+                circle.fill()
+            }
+            NSColor.separatorColor.setStroke()
+            circle.lineWidth = 1
+            circle.stroke()
+            return true
+        }
+    }
+}
+
+/// The system's color panel, for `Other…`: the color picked there goes to the last group it was
+/// opened for, once the pick ends (not on every move of the pointer, which would be an undo step each).
+@MainActor
+private final class ColorPanel: NSObject {
+    static let shared = ColorPanel()
+    private var pick: ((RGBAColor) -> Void)?
+
+    func open(with color: RGBAColor?, pick: @escaping (RGBAColor) -> Void) {
+        let panel = NSColorPanel.shared
+        // Setting the color below must not reach the previous group.
+        self.pick = nil
+        panel.isContinuous = false
+        panel.showsAlpha = false
+        if let color {
+            panel.color = NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha)
+        }
+        self.pick = pick
+        panel.setTarget(self)
+        panel.setAction(#selector(picked(_:)))
+        panel.orderFront(nil)
+    }
+
+    @objc private func picked(_ panel: NSColorPanel) {
+        guard let color = panel.color.usingColorSpace(.sRGB) else { return }
+        pick?(RGBAColor(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent, alpha: 1))
+    }
+}

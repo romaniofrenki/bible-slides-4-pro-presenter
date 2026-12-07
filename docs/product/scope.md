@@ -82,8 +82,8 @@ All splitting modes are optional settings.
 
 | ID | Requirement | From | Scope | Where |
 |---|---|---|---|---|
-| PRV-1 | Preview the slides before export, at their real size, with groups, labels and colors | user | now | [app](../designs/app.md) |
-| PRV-2 | Highlight overflow and split verses | assumption | now | [app](../designs/app.md) |
+| PRV-1 | Preview the slides before export, at their real size, with groups, labels and colors | user | now | [app](../system/app.md) |
+| PRV-2 | Highlight overflow and split verses | assumption | now | [app](../system/app.md) |
 | PRV-3 | Split and join slides by hand in the preview (the screen for SPL-4) | assumption | now | [app](../designs/app.md) |
 
 ## Platform

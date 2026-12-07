@@ -41,6 +41,18 @@ struct AppCommands: Commands {
             Button(model.inspectorMenuTitle) { model.inspectorIsOpen.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
             Divider()
+            // The thumbnails' size, as the slider under the slides sets it.
+            Button("Larger Slides") { model.preview.enlargeThumbnails() }
+                .keyboardShortcut("+")
+                .disabled(!model.preview.canEnlargeThumbnails)
+            Button("Smaller Slides") { model.preview.shrinkThumbnails() }
+                .keyboardShortcut("-")
+                .disabled(!model.preview.canShrinkThumbnails)
+            // Space does the same, but only in the preview: a plain key is never a menu shortcut.
+            Button(model.preview.largeSlideMenuTitle) { model.preview.toggleLargeSlide() }
+                .keyboardShortcut("y")
+                .disabled(!model.preview.canToggleLargeSlide)
+            Divider()
         }
     }
 

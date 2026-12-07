@@ -32,6 +32,8 @@ public final class AppModel {
         /// Reads one translation whole; called off the main actor, once per ID.
         public var loadTranslation: @Sendable (String) throws -> any VerseSource
         public var measurer: any Measurer
+        /// Draws the preview's slides; the app's lays them out with the planner's own measurer.
+        var renderer: SlideRenderer
         /// The theme file read when none was chosen.
         public var themeFile: URL
         /// The app's own cache folder: the theme's copy goes in it.
@@ -45,13 +47,14 @@ public final class AppModel {
         public var readTheme: @Sendable (_ file: URL, _ copyFolder: URL) throws(ProThemeFileError) -> ProThemeFile
             = ProThemeFile.readCopy
 
-        public init(translations: [TranslationChoice],
-                    loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
-                    measurer: any Measurer, themeFile: URL, cacheFolder: URL, preferences: any SettingsStore,
-                    exportFolder: URL) {
+        init(translations: [TranslationChoice],
+             loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
+             measurer: any Measurer, renderer: SlideRenderer, themeFile: URL, cacheFolder: URL,
+             preferences: any SettingsStore, exportFolder: URL) {
             self.translations = translations
             self.loadTranslation = loadTranslation
             self.measurer = measurer
+            self.renderer = renderer
             self.themeFile = themeFile
             self.cacheFolder = cacheFolder
             self.preferences = preferences
@@ -65,12 +68,14 @@ public final class AppModel {
             let home = files.homeDirectoryForCurrentUser
             let caches = files.urls(for: .cachesDirectory, in: .userDomainMask).first
                 ?? home.appendingPathComponent("Library/Caches", isDirectory: true)
+            let measurer = TextKitMeasurer()
             return Dependencies(
                 translations: BundledTranslations.ids.map {
                     TranslationChoice(id: $0, name: BundledTranslations.names[$0] ?? $0)
                 },
                 loadTranslation: { try BundledTranslations.load($0) },
-                measurer: TextKitMeasurer(),
+                measurer: measurer,
+                renderer: SlideRenderer(measurer: measurer),
                 themeFile: home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme"),
                 cacheFolder: caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true),
                 preferences: UserDefaults.standard,
@@ -113,8 +118,12 @@ public final class AppModel {
     public private(set) var themeFile: URL
     /// Where files are exported to (E06-T06); remembered.
     public private(set) var exportFolder: URL
-    /// The entry the operator is on; not undone.
-    public var selection: ListEntry.ID?
+    /// The entry the operator is on; not undone. The preview follows it.
+    public var selection: ListEntry.ID? {
+        didSet { if oldValue != selection { preview.entrySelected(selection) } }
+    }
+    /// The Preview pane's state: the newest plan's slides, their marks and the slide selection.
+    public let preview: PreviewModel
     /// Not undone.
     public var inspectorIsOpen = false
     /// `New List` was asked for while the workspace has entries: the window asks before it
@@ -157,6 +166,8 @@ public final class AppModel {
         cacheFolder = dependencies.cacheFolder
         planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
         readTheme = dependencies.readTheme
+        preview = PreviewModel(preferences: preferences, renderer: dependencies.renderer)
+        preview.selectEntry = { [weak self] in self?.selection = $0 }
         startReadingTheme(themeFile, remember: false)
     }
 
@@ -328,6 +339,15 @@ public final class AppModel {
         }
     }
 
+    /// The entry's breaks set by hand, as one undo step. Internal: the screenshot walk forces a
+    /// join with it until breaks can be set in the preview (PRV-3).
+    func setOverrides(_ overrides: [VerseUnitID: BreakDecision], for entry: ListEntry.ID) {
+        change { workspace in
+            guard let index = workspace.job.entries.firstIndex(where: { $0.id == entry }) else { return }
+            workspace.job.entries[index].overrides = overrides
+        }
+    }
+
     /// Reads `file` instead of the theme in use, off the main actor, and remembers it when it can
     /// be read. A file chosen while another is read wins over it. Not undone.
     public func chooseThemeFile(_ file: URL) {
@@ -414,6 +434,7 @@ public final class AppModel {
         // What was planned over the theme in use goes with it.
         output = nil
         problem = nil
+        preview.show(nil)
         themeReads[number] = Task {
             let read = await Task.detached { () -> Result<ProThemeFile, ThemeProblem> in
                 // The theme read is kept in memory; the copy is not needed afterwards.
@@ -451,6 +472,8 @@ public final class AppModel {
             problem = plan.problem
             translations = plan.translations
             typedInTranslation = plan.typedIn
+            preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,
+                         ownColors: workspace.job.entries.reduce(into: [:]) { $0[$1.id] = $1.color })
             isPlanning = false
         }
     }

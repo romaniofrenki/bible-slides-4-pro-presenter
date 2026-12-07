@@ -37,20 +37,6 @@ public struct ProblemNotice: Equatable, Sendable {
     }
 }
 
-/// One group of the Preview pane.
-public struct PreviewGroup: Identifiable, Equatable, Sendable {
-    /// Its place in the deck: two groups may come from the same text, never from the same place.
-    public let id: Int
-    public var name: String
-    public var color: RGBAColor?
-    /// `2 slides`.
-    public var slideCount: String
-    /// Each slide's label, in order.
-    public var labels: [String]
-    /// The entry it was built from.
-    public var entryID: ListEntry.ID?
-}
-
 /// What the screens show that needs a rule. The views read these and nothing else computes.
 extension AppModel {
     /// `Read the List` is on on Paste once there is text to read and the theme has been read. In
@@ -116,14 +102,6 @@ extension AppModel {
         }
     }
 
-    public var previewGroups: [PreviewGroup] {
-        (output?.deck.groups ?? []).enumerated().map { index, group in
-            PreviewGroup(id: index, name: group.name, color: group.color,
-                         slideCount: Self.counted(group.slides.count, "slide"),
-                         labels: group.slides.map(\.label), entryID: group.entryID)
-        }
-    }
-
     /// The Preview pane's one sentence when it has no slides to show.
     public var previewEmptyText: String? {
         if let reading = themeReadingText { return reading }
@@ -137,8 +115,9 @@ extension AppModel {
 
     // MARK: - Words
 
-    /// `1 slide`, `2 slides`.
-    static func counted(_ count: Int, _ noun: String) -> String {
+    /// `1 slide`, `2 slides`. English plurals only: a language with other plural forms needs
+    /// its own rule here.
+    nonisolated static func counted(_ count: Int, _ noun: String) -> String {
         "\(count) \(count == 1 ? noun : noun + "s")"
     }
 }

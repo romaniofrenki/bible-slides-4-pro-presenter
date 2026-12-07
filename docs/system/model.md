@@ -47,7 +47,7 @@ The [planner](planning.md#the-slide-planner-sourcesslidescoreplanning) builds th
 | | `writtenString(for:style:)` | `drawnString(for:style:)` |
 |---|---|---|
 | What it is | The string as ProPresenter stores it; the writer turns it into RTF | The string as ProPresenter draws it; measuring and the preview use it |
-| Verse numbers | Full size, `NSSuperScript` 1 | `verseNumberScale` (0.58) × the font size, no superscript |
+| Verse numbers | Full size, `NSSuperScript` 1 | `verseNumberScale` (0.58) × the font size, no superscript; runs marked for drawing raised ([layout](planning.md#the-layout-of-a-boxs-text)) |
 | Letters | As stored | The box's capitalization applied |
 
 - **Base attributes (both):** the box's font, its color as sRGB, and a paragraph style with the box's alignment (`.left` for left), no tab stops, the box's default tab interval and tightening factor 0. That is the recipe that reproduces ProPresenter's RTF byte for byte ([RTF](../research/2026-12-07-rtf-through-nsattributedstring.md#the-recipe)).

@@ -10,7 +10,7 @@ How `SlidesCore` decides what goes on each slide: the measurer says whether a bo
 
 | Adapter | Where | What it does |
 |---|---|---|
-| `TextKitMeasurer` | `SlidesCore` | Lays out the styler's drawn string with TextKit, by the model below. The app's measurer |
+| `TextKitMeasurer` | `SlidesCore` | Lays out the styler's drawn string with TextKit, by the model below. The app's measurer; its [layout](#the-layout-of-a-boxs-text) is what the preview draws |
 | `FakeMeasurer` | `TestSupport` | No fonts, for tests of what uses a measurer. A segment's length is its text's characters plus its number's digits; segments are joined by one space; lines are the length over `charactersPerLine`, rounded up; the height is the line count; it fits at `linesPerBox` lines or fewer; never tight. `perBoxName` gives some boxes other limits; a limit below 1 counts as 1 |
 
 ## The TextKit model
@@ -25,6 +25,12 @@ How `SlidesCore` decides what goes on each slide: the measurer says whether a bo
 - **Empty text** is 0 lines, 0 pt, fits, not tight. **A font that isn't installed** throws the styler's `StylerError.fontNotFound`, even for empty text: no fallback font, no fit.
 
 Both margins are values of `TextKitMeasurer.Model`, so data from another Mac can change them without touching what uses the measurer.
+
+### The layout of a box's text
+
+`TextKitMeasurer.layout(_ text: BoxText, in box: Box) throws(StylerError) -> TextLayout` is that same layout, read out: `measure` returns the `Fit` of the very TextKit layout that `layout` reads (the `Measurer` seam keeps its one method). A `TextLayout` (`Sources/SlidesCore/Typesetting/TextLayout.swift`) is an immutable value: `fit`, `string` (the drawn string) and `lines`, one per line fragment (also TextKit's empty last line), each with its UTF-16 `range`, its `rect` and its `baseline` in the box (origin top left, y down). Lines below the box are there too, so an overflow can be shown. The container sits at the box's left margin (for centered text `widthMargin` / 2 further in, for right-aligned all of it), and at the top margin, centered in or at the bottom of the room for a `middle` or `bottom` box, by the used height.
+
+`draw(in:)` draws the laid-out glyphs, at their laid-out positions, into a context whose user space is the box's (y down; scale it to draw smaller): the preview never lays text out itself, so its lines break exactly where the fit check says. Verse numbers (the styler marks their runs) are drawn raised by TextKit's own raise of the written string's superscript in the box's style (42 pt at HelveticaNeue 90): only their y moves, no line or x position changes.
 
 ### Why these numbers
 
@@ -179,7 +185,7 @@ The build:
 
 An entry that isn't planned is left out of the deck and never stops the others. What fails the whole build is a problem of the resources, not of an entry, and it throws a typed error: `Job.BuildError.noTranslation` when there is no source, `SlotPresetError` when the theme lacks the preset's layout or a box, `StylerError.fontNotFound` when a box's font isn't installed (thrown as soon as a planned entry is measured), and `SlidePlannerError` when the preset has no box for a language of the sources.
 
-**Sentences.** Each of these errors is an `ExplainedError`: `sentence(themeFile:)` says it in one plain sentence, starting lowercase, naming the theme file where it is about the theme (`the theme file "Theme" can't be used: it has no layout named "BibleVerses Regular"`). `Explanation.sentence(of:themeFile:)` gives any error's: an explained one's own, else `something unexpected went wrong: <the system's description>`. An entry's reason is its outcome's `sentence(bookNamesFrom:)` (an ambiguous book's candidates by the given translation's names) or its `PassageError`'s `sentence` ([bible](bible.md)). The command-line tool prints these and the app shows them, capitalized; neither has words of its own for them. `Job.Resources.boxLanguages` gives each box's language when there are two sources, so a slide issue can say which (`SlideIssue.sentence(in:languages:)`, [model](model.md)).
+**Sentences.** Each of these errors is an `ExplainedError`: `sentence(themeFile:)` says it in one plain sentence, starting lowercase, naming the theme file where it is about the theme (`the theme file "Theme" can't be used: it has no layout named "BibleVerses Regular"`). `Explanation.sentence(of:themeFile:)` gives any error's: an explained one's own, else `something unexpected went wrong: <the system's description>`. An entry's reason is its outcome's `sentence(bookNamesFrom:)` (an ambiguous book's candidates by the given translation's names) or its `PassageError`'s `sentence` ([bible](bible.md)). The command-line tool prints these and the app shows them, capitalized; neither has words of its own for them. `Job.Resources.boxSlots` gives each box of the preset in use its slot (the app's preview names a marked box by it: `Language 2 verse box`), and `boxLanguages` each box's language when there are two sources, so a slide issue can say which (`SlideIssue.sentence(in:languages:)`, [model](model.md)).
 
 ### The deck it builds
 
@@ -239,6 +245,7 @@ In `Tests/SlidesCoreTests/`:
 
 - `FakeMeasurerTests`: empty text, lines by characters, numbers counted as characters, per-box limits.
 - `TextKitMeasurerTests`, on made-up words in the fixture theme's two verse boxes (built in the test): 6 lines fit at 90 pt in `bibleVerse` and 7 don't, 5 fit at 75 pt in `bibleVerse_main` and 6 don't; TextKit's line heights; wrapping; numbers measured small (fewer lines than the written string); each margin side on its own, counted once; a trailing line break as an empty line; a shrinking box; empty text; a missing font; a word wider than the box; tight at the edge and not with room; a custom model.
+- `TextLayoutTests` (`Text layout`), on made-up words: lines cover the string once, in order, one per counted line; `fit` equals `measure`; overflowing lines laid out below the box; empty text; the top, middle and bottom placement and right alignment; baselines; numbers raised by the written superscript's raise, every glyph's x kept; the drawn pixels inside the lines' rects. `MeasurerPinTests` pins 150 `Fit`s (heights bit for bit) taken from the measurer before it moved onto the layout.
 - `FitOracleTests` (`Fit oracle`), over made-up oracle files built in the test (RTF written by the styler): reading a box and cutting its RTF at the verse numbers, round 1's form without size or margins, sequences without our own groups and repeats, split points with each problem.
 - `OracleFitTests` (`Oracle fit`), where the oracle folder is on the machine (`ORACLE_DIR` or the main checkout's `local/oracle`; it skips naming E04-T01 elsewhere). It reads ProPresenter's boxes with [`FitOracle`](#the-fit-oracle-fitoracle): the oracle files plus round 1's [boxes.json](../../spikes/fit/boxes.json), less our own generator's two groups and sequences repeated by a later save, and takes its split points (slide n must fit and slide n plus the next slide's first word must not); a split point with a problem fails the test; every other verse box must fit, apart from `Esther 8:9`, which ProPresenter lets overflow: its boxes must be there and must not fit. The one tight box must be `Psalms 119:100-120` slide 3. Without boxes.json (round 1's `Числа 7:12-14` point) the test asks for 18 points instead of 19. Today: 19 split points (90 pt: RU 11, EN 8), 157 boxes, 0 mismatches, 0 false overflows, 1 tight. Failures print files, groups, slides and box names, never words.
 - `DeckSlideTests`: see [model](model.md#tests).

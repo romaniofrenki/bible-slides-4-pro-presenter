@@ -18,6 +18,7 @@ struct Preferences {
         static let referenceFollowsText = "referenceFollowsText"
         static let exportFolder = "exportFolder"
         static let themeFile = "themeFile"
+        static let thumbnailWidth = "thumbnailWidth"
     }
 
     /// The workspace to start with: an empty list with the remembered settings. Translations are
@@ -61,6 +62,12 @@ struct Preferences {
     var themeFile: URL? {
         get { location(Key.themeFile, isDirectory: false) }
         nonmutating set { store.set(newValue?.path, forKey: Key.themeFile) }
+    }
+
+    /// The preview's thumbnail width, in points; nil when none was stored (or not as a number).
+    var thumbnailWidth: Double? {
+        get { (store.object(forKey: Key.thumbnailWidth) as? NSNumber)?.doubleValue }
+        nonmutating set { store.set(newValue, forKey: Key.thumbnailWidth) }
     }
 
     /// A stored string; nil for any other type (`string(forKey:)` would turn a number into text).

@@ -9,12 +9,19 @@ import Testing
 @Suite("screenshots")
 struct ScreenshotTests {
     /// Each picture the walk writes, and the regions it must name, each holding drawn content.
-    /// The workspace's pictures name each row of the sample list (four entries) and each group
-    /// it gives (two: the passage and the psalm), so a list or a preview that drew nothing fails.
+    /// The workspace's pictures name each row of the sample list (four entries), each group it
+    /// gives (two: the passage and the psalm) with its header, and the first slides, so a list
+    /// or a preview that drew nothing fails; a slide's region is its picture alone, so a slide
+    /// left black fails too.
     static let pictures: [String: [String]] = {
         let rows = (1...4).map { "review.row.\($0)" }
-        let groups = (1...2).map { "preview.group.\($0)" }
-        let workspace = ["toolbar", "review", "preview"] + rows + groups
+        let groups = (1...2).flatMap { ["preview.group.\($0)", "preview.header.\($0)", "preview.slide.\($0)"] }
+        let preview = ["preview.grid", "preview.footer"] + groups
+        let workspace = ["toolbar", "review", "preview"] + rows + preview
+        // The psalm and the cut verse: two groups, the cut verse's slides 2 to 4.
+        let twoLanguages = ["toolbar", "review", "preview", "review.row.1", "review.row.2"] + preview
+            + (3...4).map { "preview.slide.\($0)" }
+        let large = ["toolbar", "review", "preview", "review.row.1", "review.row.2", "preview.large", "preview.footer"]
         let nothingPlanned = ["toolbar", "review", "preview", "problem"] + rows
         let paste = ["toolbar", "paste", "paste.text", "paste.settings", "paste.read"]
         return [
@@ -34,6 +41,20 @@ struct ScreenshotTests {
             "05-nothing-planned-dark": nothingPlanned,
             "06-paste-no-theme": paste + ["problem"],
             "06-paste-no-theme-dark": paste + ["problem"],
+            // The sample list again, the psalm's second slide selected.
+            "08-preview-one-language": workspace,
+            "08-preview-one-language-dark": workspace,
+            "09-preview-two-languages": twoLanguages,
+            "09-preview-two-languages-dark": twoLanguages,
+            // At 1000 × 700 beside the inspector: one thumbnail a row, the first group in view.
+            "09-preview-two-languages-inspector-smallest": ["toolbar", "review", "preview", "inspector", "review.row.1",
+                                                            "review.row.2", "preview.grid", "preview.footer",
+                                                            "preview.header.1", "preview.group.1", "preview.slide.1"],
+            // The psalm's verses joined: one slide that overflows.
+            "10-preview-marks": workspace,
+            "10-preview-marks-dark": workspace,
+            "11-preview-large": large,
+            "11-preview-large-dark": large,
         ]
     }()
 

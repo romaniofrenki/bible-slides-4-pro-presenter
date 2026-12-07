@@ -1,12 +1,12 @@
 # App
 
-`Bible Slides` is a SwiftUI app with one window over one state model. This doc covers its shell: the targets, the model, the window's skeleton, the pictures it writes of its own screens, and how the `.app` is built and launched (PL-1, and the theme copy of PL-2). The screens still to build are in the [app design](../designs/app.md#screens).
+`Bible Slides` is a SwiftUI app with one window over one state model. This doc covers its shell: the targets, the model, the window, the Preview pane (PRV-1, PRV-2), the pictures it writes of its own screens, and how the `.app` is built and launched (PL-1, and the theme copy of PL-2). The screens still to build are in the [app design](../designs/app.md#screens).
 
 ## Where it lives
 
 | Target | What it holds |
 |---|---|
-| `BibleSlidesUI` (`Sources/BibleSlidesUI/`) | `Model/`: `AppModel`, `Workspace`, the planner, the theme copy, the preferences and the texts the screens show. `Views/`: the scene, the menus and the views. `Screenshots/`: the walk that writes the pictures and the region markers. `LaunchOptions.swift`: the command line. Depends on `SlidesCore` and `ProPresenterFormat`; no SwiftProtobuf, no schema types ([0005](../decisions/0005-domain-model-and-one-format-module.md)) |
+| `BibleSlidesUI` (`Sources/BibleSlidesUI/`) | `Model/`: `AppModel`, `Workspace`, the planner, the theme copy, the preferences and the texts the screens show. `Preview/`: the preview's state (`PreviewModel`), a slide's marks (`SlideMarks`), its picture (`SlideRenderer`) and the slide's colors (`SlidePaint`). `Views/`: the scene, the menus and the views. `Screenshots/`: the walk that writes the pictures and the region markers. `LaunchOptions.swift`: the command line. Depends on `SlidesCore` and `ProPresenterFormat`; no SwiftProtobuf, no schema types ([0005](../decisions/0005-domain-model-and-one-format-module.md)) |
 | `BibleSlides` (`Sources/BibleSlides/main.swift`) | The executable: only calls `BibleSlidesApp.main()` |
 | `BibleSlidesUITests` | The model's tests, without any view, and the screenshot test that runs the built binary. Depends on `BibleSlides` so the binary is built before the tests |
 
@@ -18,6 +18,7 @@
 |---|---|---|
 | `translations` (each a `TranslationChoice`: ID and name), `loadTranslation` | `BundledTranslations.ids` with `BundledTranslations.names`, `BundledTranslations.load` | made-up translations in memory, and `broken`, which can't be loaded |
 | `measurer` | `TextKitMeasurer` | the fake measurer |
+| `renderer` (internal) | a `SlideRenderer` over the same `TextKitMeasurer`, so the preview lays text out as the planner measured it | a `SlideRenderer` with real fonts, on purpose: the model's tests plan with the fake measurer and count slides and marks; the drawing has tests of its own |
 | `themeFile` | `~/Documents/ProPresenter/Themes/Basic theme/Theme` (only read) | the fixture theme in a temporary folder |
 | `cacheFolder` | `~/Library/Caches/app.bibleslides.BibleSlides/` | a temporary folder |
 | `preferences` (a `SettingsStore`) | `UserDefaults.standard` | `MemorySettings`, in memory: no test touches the user's preferences |
@@ -44,6 +45,7 @@ The model starts on `screen == .paste` with an empty list and the remembered set
 | `add(_:after:)` | the entries of the text (several lines add several) after the given entry, or at the end | a step |
 | `remove(_:)` | the entry goes, and the selection with it if it was selected | a step |
 | `setColor(_:for:)` | the entry's group color; nil takes the palette's | a step |
+| `setOverrides(_:for:)` (internal) | the entry's breaks set by hand; the screenshot walk forces a join with it until breaks can be set in the preview (PRV-3) | a step |
 | `dropFile(_:)` | a file dropped on Paste, or chosen with `Open List…`: its text replaces `pasteText`, or `pasteNotice` says why not and the text stays (see below). Nothing while `canOpenList` is false (the workspace), nor for a link that isn't to a file (a web page's link dropped on the window) | not a model step |
 | `chooseThemeFile(_:)` | reads that file instead (see below) | not undone |
 | `setExportFolder(_:)` | remembers the folder (used by the Export sheet, E06-T06) | not undone |
@@ -96,8 +98,9 @@ The settings are remembered in `preferences` (in the `.app`, the domain `app.bib
 | `referenceFollowsText` | a Boolean |
 | `exportFolder` | an absolute path |
 | `themeFile` | an absolute path, stored only when the file could be read |
+| `thumbnailWidth` | the preview's thumbnail width in points, a number; kept within 120 to 480 |
 
-A value that is missing, of the wrong type or unknown (an older or broken store) gives the default: language 1 is the first bundled translation, no language 2, the `Job`'s default settings, the default export folder and theme file.
+A value that is missing, of the wrong type or unknown (an older or broken store) gives the default: language 1 is the first bundled translation, no language 2, the `Job`'s default settings, the default export folder and theme file, and thumbnails 200 wide.
 
 ### What the views read
 
@@ -109,7 +112,7 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 | `reviewRows` | per entry: its ID, its text as typed, its result in words (`2 slides`, or the outcome's or error's own sentence, capitalized: `No book called "Нечто"`, `"Jo" could be JOS, JOB, JOL, JON or Иоанна` by the typed-in translation's book names; nil while nothing is planned) and its status (`notPlanned`, `read`, `needsAttention`) |
 | `reviewEmptyText` | `The list is empty. Add a reference below.` when there are no entries |
 | `attentionCount`, `attentionText` | the entries the newest plan couldn't read or find; `1 needs attention`, `2 need attention`, nil at 0 |
-| `previewGroups` | per group of the deck: its place, name, color, count (`4 slides`), slide labels and entry |
+| `preview` | the Preview pane's state, a `PreviewModel` ([below](#the-preview)) |
 | `previewEmptyText` | `themeReadingText` while the theme is read; `No slides until the theme file can be read.` with a theme problem; `No slides until the problem above is solved.` with another problem; `Nothing planned yet.`, `No slides yet: the list is empty.` or `None of the entries gives slides. Fix or remove the marked ones.`; nil when there are slides |
 | `problemNotice` | the bar for `problem`: its sentence, `Looked for <file>` and whether `Choose Theme File…` is offered (both only when the theme file is the problem); nil without a problem |
 | `pendingNewList` | the window asks before a new list clears the entries |
@@ -142,6 +145,8 @@ One `Window` scene titled `Bible Slides` (the name the Window menu shows; the to
 | List | `Add` | ⌘L | off until E06-T03 (Review) and E06-T04 (the builder) |
 | List | `Next Issue` | ⌘' | off until E06-T03 |
 | View | `Show Inspector` / `Hide Inspector` | ⌥⌘I | |
+| View | `Larger Slides`, `Smaller Slides`: the thumbnails' size, as the slider sets it; ⌘= works as ⌘+ (an invisible button in the pane carries it: a menu item holds one shortcut) | ⌘+, ⌘− | on while the grid shows slides, within the size's bounds |
+| View | `Show Slide Large` / `Show All Slides` (`largeSlideMenuTitle`) | ⌘Y | on while there are slides |
 
 The toolbar's `Add`, `Next Issue` and `Export…` are off the same way.
 
@@ -153,12 +158,40 @@ The toolbar's `Add`, `Next Issue` and `Export…` are off the same way.
 **Workspace.** A split view: Review on the left (300 to 560 pt wide; it opens at 300, since `HSplitView` ignores an ideal width), Preview on the right (at least 340, so the workspace fits beside the inspector at the window's smallest width).
 
 - *Review* lists `reviewRows`, selectable, bound to `selection`, and takes the focus when the workspace appears (the arrows move through it at once): a check for a read entry, the warning mark for one that needs attention, with the reason under its text; the count on the right. At its foot an `Add a reference…` field, off. The real rows, the add field and `Next Issue` come with E06-T03, the builder with E06-T04.
-- *Preview* lists `previewGroups`: each group's color dot, name and count, and its slide labels as text. The drawn slides come with E06-T05 (Preview). While `problem` is set a bar across its top, edge to edge with a divider under it and its content 20 pt in (in line with the group headers), shows `problemNotice`.
+- *Review*'s rows also show their entry's mark counts after the reference text (an icon and a number per kind; `preview.markCounts(for:)`), and the slide count alone at the trailing edge.
+- *Preview* shows the slides ([below](#the-preview)). While `problem` is set a bar across its top, edge to edge with a divider under it and its content 20 pt in (in line with the group headers), shows `problemNotice`.
 - Each pane shows its empty text when it has one.
 
 **Inspector** (⌥⌘I, 360 to 420 pt wide, opening at 360): a form with `Translations` (`Language 1`, `Language 2`, and `List numbered as` while the two number verses differently) and `Slides` (`Verses per slide`: `As Many as Fit`, `One`; `Reference`: `This Slide's Verses`, `Whole Passage`, `Last Slide Only`, `None`; `Verse numbers`; `Reference follows the text`). At 360 its longest row, `List numbered as` with `Синодальный перевод`, fits whole; so the window's content is at least 640 wide (1000 less 360), and at the smallest window the inspector is 360 on Paste and in the workspace alike. Each change is a model action, so it replans and, in the workspace, can be undone.
 
 **One set of settings controls.** `ListSettingsControls(rows:)` is every control over the list's settings, with its labels and choices. The labels are in sentence case (`Verses per slide`, `List numbered as`, `Verse numbers`); the choices, like buttons and menu items, in title case (`As Many as Fit`, `This Slide's Verses`): `.translations` (the two languages, from `translationChoices`, language 2 with `None` first; the typed-in choice, from `translations`, only while `translationsNumberDifferently`), `.mode`, and `.slideText` (the reference, verse numbers, reference follows the text). It gives its controls without a container: Paste lays `[.translations, .mode]` out in its row, the inspector `.translations` and `[.mode, .slideText]` in its form. So a change in either place shows in the other: both read the same model. The language pickers have all their choices from the first instant, so each pop-up has its width (its longest name) from the start.
+
+## The preview
+
+The Preview pane shows every slide as ProPresenter will show it (PRV-1) and marks the ones worth a look (PRV-2). Its state is `PreviewModel` (`AppModel.preview`), with view-free tests; the views read it and call its actions.
+
+**What a slide is drawn from.** The deck and the theme alone: `SlideRenderer.picture(of:layout:size:scale:)` draws each box the slide has text for, in its frame (the deck's moved frame when the planner moved a reference box, OUT-18, else the layout's), on black. Its text is laid out once, at full size, by the core's `TextKitMeasurer.layout` (the very layout `measure` reads its fit from, [planning](planning.md#the-layout-of-a-boxs-text)) and drawn through a scaling transform, verse numbers raised. The preview never lays text out itself, so the lines break where the fit check says they break, at any size. The renderer is pure and runs off the main actor; its pictures are kept in an `NSCache` keyed by all they depend on: the slide, the layout, the size in pixels and the scale.
+
+**Marks** (`SlideMarks`, from the slide's issues). One per issue, each naming its box by its slot (`Language 2 verse box: no counterpart`, `Verse box: overflow, 2 lines hidden`; one language: `Verse box`; a box without a slot: its name in the layout). Only an overflow is drawn on the picture: a red outline just around the box (kept on the slide when the box reaches its edge) and the lines that won't show drawn dimmed, never cut off. Their count is the renderer's own: the lines of the core's layout that don't lie whole between the box's margins, worked out only for a box that overflows. The other marks never cover the slide:
+
+- under each thumbnail, at the trailing end of its label line, each kind's icon once (`MarkCounts.kinds` order: overflow, tight, split, no counterpart), a part with its place (`2/3`);
+- under the large slide, each mark in words;
+- in a marked group's header, a second line: each kind's icon and its count in words (`1 slide overflows`, `2 slides are a tight fit`, `3 slides hold a part of a verse`, `1 slide has a verse without a counterpart`), counted by slides;
+- on the entry's Review row, an icon and a number per kind.
+
+**The grid.** The groups in list order in one lazy scrolling column, each header pinned while its slides scroll under it; the slides flow in rows (`LazyVGrid`, columns exactly `thumbnailWidth` wide: the gaps take what is left of a row). A header: the color well, the group's name (one line, truncated in the middle), `4 slides`, and the marks' line when there are marks. A thumbnail: the picture at the slide's proportions with a 1 pt separator edge, the label (truncated in the middle) and the marks under it, and a bar of the group's color under those. The selected slide has a ring, in the accent color while the pane has the focus, gray otherwise. A picture is asked for when its thumbnail comes into view (`task(id:)`), drawn off the main actor, and shown when ready; until then the thumbnail is the black slide shape. A request replaced meanwhile (a new size, the thumbnail gone) is cancelled: its picture, if drawn, is never shown, and one not yet started isn't drawn.
+
+**Sizes.** `thumbnailWidth`: 120 to 480 points, 200 at first, remembered (`thumbnailWidth` preference); the slider under the slides sets it, and the View menu's `Larger Slides` / `Smaller Slides` change it by 40. A thumbnail is never wider than the pane less its 20 pt edges (`thumbnailWidth(inPane:)`).
+
+**Selection and keys.** A click on a slide selects it and its entry (`select`); selecting an entry in the list selects its first slide and scrolls to its group (`scrollTarget`: a group to the top, a slide by way of its group, then only as far as it takes); a plan that brings the slides of an entry selected before it had any does the same. The pane's keys act only while it has the focus (a click on a slide gives it; taking it selects the first slide when none is): Space shows the selected slide large or the grid again (`toggleLargeSlide`), ← and → move from slide to slide across groups (`selectNextSlide`, `selectPreviousSlide`), Esc goes back to the grid. A double click, or VoiceOver's `Show Large`, shows a slide large (`showLarge`).
+
+**The large slide.** In place of the grid, as large as the pane allows at the slide's proportions; under it its label, `Slide 2 of 3`, and each mark in words. ← and → move on; Space, Esc, a double click, `Show All Slides` (under it) or the View menu go back, and the grid scrolls to the slide.
+
+**The color well.** A menu showing the group's color: the palette's eight by name (`Blue`, `Orange`, `Green`, `Purple`, `Red`, `Teal`, `Yellow`, `Pink`), `Automatic` (the palette's color for the group's place: `setColor(nil)`), then `Other…`, the system's color panel (the color applies when a pick ends, so one pick is one undo step). A check mark is on the group's own choice (`colorName`: a palette name, `Automatic` or `Custom`, also VoiceOver's value; the well is named `Group color`). Each choice is an undo step, stays with its entry through fixes and replans, and is the color written to the file.
+
+**The model** (`PreviewModel`): `groups` (per entry: its name, color, `colorName`, `slideCount`, `markCounts`, and its slides, each with its number in the deck, label, marks and what its picture is drawn from); `slide(_:)`, `group(_:)`, `position(of:)` (`Slide 2 of 3`), `markCounts(for:)`; `thumbnailWidth`, `setThumbnailWidth`, `enlargeThumbnails`, `shrinkThumbnails`, `canEnlargeThumbnails`, `canShrinkThumbnails`, `thumbnailWidth(inPane:)`; `selectedSlide`, `select`, `selectNextSlide`, `selectPreviousSlide`, `focused`; `largeSlide`, `toggleLargeSlide`, `showLarge`, `closeLargeSlide`, `canToggleLargeSlide`, `largeSlideMenuTitle`; `scrollTarget`, `scrolled`; `picture(of:width:scale:)`. `AppModel` hands it every plan (with each box's slot and the entries' own colors) and every change of the entry selection; selecting a slide selects its entry back. Building its state for a deck is linear and draws nothing.
+
+**Measured** (debug build, 300 distinct two-language slides): building the state 2.4 ms on the main actor; one thumbnail's layout and drawing 0.9 ms off it (all 300: 260 ms, but only those in view are drawn); 24 visible thumbnails redrawn after a size step 23 ms; a large slide about 3 ms. So no layout is cached across sizes.
 
 ## Pictures of the screens (`--screenshots`)
 
@@ -178,11 +211,16 @@ In this mode the app is not a foreground app (no Dock icon, no menu bar, it neve
 | `02c-paste-inspector` | the same with the inspector open | the same and `inspector` |
 | `02c-paste-inspector-smallest` | the same at the smallest window, 1000 × 700: the guard against the settings row's old layout loop, and the check that the inspector's names fit | the same |
 | `07-paste-file-refused`, `-dark` | language 2 back to none (on Paste that is no undo step), the inspector closed, and an RTF file (written in the walk's temporary folder) dropped: the text stays, `The file "Notes.rtf" isn't plain text: paste the list instead` under it | those of `01-paste-empty` and `paste.notice` |
-| `03-workspace` | the list read, its first entry selected | `toolbar`, `review`, `preview`, each row `review.row.<n>` (from 1), each group `preview.group.<n>` |
+| `03-workspace` | the list read, its first entry selected | `toolbar`, `review`, `preview`, each row `review.row.<n>` (from 1); the preview's `preview.grid`, `preview.footer`, and per group (from 1) `preview.header.<n>` and `preview.group.<n>` (its slides), per slide (numbered across the deck) `preview.slide.<n>`: the picture alone |
 | `03-workspace-dark` | the same, in dark mode | the same |
 | `04-workspace-inspector` | the inspector open | the same and `inspector` |
 | `05-nothing-planned`, `-dark` | a theme file that doesn't exist chosen: the problem bar | `toolbar`, `review`, `preview`, `problem`, `review.row.<n>` |
 | `06-paste-no-theme`, `-dark` | `New List` with that theme: the problem on Paste | those of `01-paste-empty` and `problem` |
+| `08-preview-one-language`, `-dark` | the theme back, the sample list read again, the psalm's second slide selected | those of `03-workspace` |
+| `09-preview-two-languages`, `-dark` | a new list with the KJV as language 2: `Пс 50:1-3` (a slide with a verse without a counterpart) and `Нав 21:42` (the Synodal's longest verse, cut into 3 parts), its second part selected | `toolbar`, `review`, `preview`, two rows, two groups, `preview.slide.1` to `.4` |
+| `09-preview-two-languages-inspector-smallest` | the same beside the inspector at 1000 × 700: one thumbnail a row | the first group's and `inspector` |
+| `10-preview-marks`, `-dark` | the sample list with the psalm's verses joined by force (`setOverrides`): one slide that overflows. No sample gives a tight fit cheaply, so no picture shows one | those of `03-workspace` |
+| `11-preview-large`, `-dark` | the cut verse's second part shown large | `toolbar`, `review`, `preview`, two rows, `preview.large`, `preview.footer` |
 
 Before each picture the walk waits for `settled()`, then for six turns of 100 ms, keeping the window at its size (1280 × 800, or 1000 × 700 for `-smallest`) and laying it out: SwiftUI applies a change on a later turn of the run loop and the inspector slides in on its own clock, and an off-screen window gives no signal that both are done, so a fixed wait it is. Each picture is `<name>.png` at scale 2 whatever screen the window is on (2560 × 1600 for the default size), and `<name>.regions.json` beside it. The walk first puts the window on the screen with the highest scale: a Mac may have a 1x and a 2x screen, and the window lands on either (this one has a 1x main screen and a 2x built-in one). The picture is drawn into the walk's own scale-2 bitmap, so its size never depends on the screen; on a 2x screen it is sharp, on a Mac with only 1x screens its controls come out soft:
 
@@ -216,7 +254,7 @@ Bible Slides.app/Contents/
 
 The app finds the core's bundle in `Contents/Resources`, its main bundle's resources ([translations](translations.md)). The script clears extended attributes, signs the nested bundles and then the app ad hoc (`codesign --force --sign -`), and fails unless `codesign --verify --deep --strict` passes.
 
-`check-app.sh` is the check that the `.app` builds and launches, run by hand and by the epic's gate; `swift test` doesn't run it (a build inside a test run would wait on the build folder's lock). It makes the app, then starts it twice with `--screenshots`, and fails unless each run writes all fourteen pictures and their region files within 120 s:
+`check-app.sh` is the check that the `.app` builds and launches, run by hand and by the epic's gate; `swift test` doesn't run it (a build inside a test run would wait on the build folder's lock). It makes the app, then starts it twice with `--screenshots`, and fails unless each run writes all twenty-three pictures and their region files within 120 s:
 
 1. the binary inside the bundle, which must end with 0;
 2. the bundle through LaunchServices, as Finder opens it: `open -n -W "Bible Slides.app" --args --screenshots …`. An app opened this way answers for itself to macOS's privacy rules and would wait on the Documents folder's prompt, so this run gets only paths in a temporary folder: a copy of the theme and the pictures' folder, moved into the work folder afterwards.
@@ -230,11 +268,12 @@ Copied to another Mac, the app is unsigned for Gatekeeper: macOS may block it on
 - `AppModelTests`, `PlanningTests`, `ThemeTests`, `ThemeLoadingTests`, `PreferencesTests`, `ScreenTextTests`, `SentenceTests`: the model without any view: the theme read off the main actor (a reader that blocks until released: the model usable meanwhile, the result arriving, a later choice winning, a refused read's sentence), the sentences the screens show, every action and its undo and redo, the newest plan winning over a slower older one (a measurer that blocks until released), each theme problem and its recovery, the preferences round trip and broken stores, the list never stored, the theme read from the copy with its folder unchanged.
 - `PasteTests`, `NewListAndUndoTests`: the Paste screen's rules: the translation choices from the start and a chosen one that can't be loaded, the typed-in choice going back to language 1, blank text not read, a setting on Paste remembered but no undo step, each kind of dropped file (a document, a link, a web link), `canOpenList`; the new-list question and the window's undo manager.
 - `ReferenceModeModelTests`: the reference modes `last` and `none` through the model: each replans (`Ин 3:16-17`, one verse a slide: the whole reference on the last slide only, or on none; the group name unchanged), is undone and redone as one step, and is remembered by the next model.
+- `PreviewModelTests`, `PreviewInTheModelTests`, `SlideMarksTests`, `SlideRendererTests`, `PreviewScaleTests`: the preview without any view: groups, numbers, marks and their words and counts, color names, sizes and their bounds, the walk across groups, the large slide, selection both ways and the scroll targets, a cancelled picture request, a color through fixes, replans, undo and into the written file; each mark's box and hidden lines (lines of unequal height included); the lines drawn equal the measurer's own layout at full size and the planner's fit at thumbnail scales 0.1, 0.25 and 0.6 (verse numbers, two languages, a cut verse, a moved reference box); text inside each box and black elsewhere; the overflow's dimmed lines and its outline, kept on the slide; the cache; 300 slides built without drawing, in linear time, one slide within 50 ms.
 - `LaunchOptionsTests`, `ScreenshotWalkTests`: the command line, and the walk's dependencies (settings in memory, a temporary cache).
-- `ScreenshotTests`: runs the built `BibleSlides` with `--screenshots` over the fixture theme (60 s at most) and checks the exit code, that the folder holds exactly the pictures and their region files, each picture's size (1280 × 800, or 1000 × 700 for `-smallest`, at scale 2), that each named region is at least 10 × 10 points (one line of text is) and holds drawn content, not one flat color, looked at pixel by pixel; in the workspace's pictures each of the sample list's four rows and two groups is a region of its own, so a list or a preview that drew nothing fails. The check itself is tested on made-up pictures.
+- `ScreenshotTests`: runs the built `BibleSlides` with `--screenshots` over the fixture theme (60 s at most) and checks the exit code, that the folder holds exactly the pictures and their region files, each picture's size (1280 × 800, or 1000 × 700 for `-smallest`, at scale 2), that each named region is at least 10 × 10 points (one line of text is) and holds drawn content, not one flat color, looked at pixel by pixel; in the workspace's pictures each of the sample list's four rows and two groups is a region of its own, and so is each slide's picture, so a list or a preview that drew nothing, or a slide left black, fails. The check itself is tested on made-up pictures.
 - `ResourceBundleTests` (in `SlidesCoreTests`): the core's bundle is found in an app's `Contents/Resources`.
 
-The launch through LaunchServices is checked by `check-app.sh` only. What no test here drives: a real drag from Finder onto the text area or the screen, a real ⌘↩ or Tab pressed while the caret is in the text area, the open panel of `Open List…`, and VoiceOver's announcement. In the walk the app is never active, and there SwiftUI doesn't refresh the main menu from the model (an item's title and on/off stay as at launch); whether the active app refreshes it is looked at by hand.
+The launch through LaunchServices is checked by `check-app.sh` only. What no test here drives: a real drag from Finder onto the text area or the screen, a real ⌘↩ or Tab pressed while the caret is in the text area, the open panel of `Open List…`, VoiceOver's announcement, the preview's keys (Space, ←, →, Esc) and ⌘=, the system color panel, and scrolling to a slide far off. Whether the preview looks as ProPresenter shows the slides is E06-T07's check. In the walk the app is never active, and there SwiftUI doesn't refresh the main menu from the model (an item's title and on/off stay as at launch); whether the active app refreshes it is looked at by hand.
 
 ## Decisions
 
@@ -244,3 +283,7 @@ The launch through LaunchServices is checked by `check-app.sh` only. What no tes
 | An older plan runs to its end and is dropped, not cancelled | A build can't be interrupted; dropping by the change's number is enough to show only the newest output |
 | The app writes pictures of its own screens | A screen capture needs a permission and a visible window; pictures written by the app work in any run, so every screen is checked every time |
 | Screenshot mode keeps its settings in memory and its cache in a temporary folder | A run of the walk must leave the user's preferences and cache as they were |
+| The preview draws the core's layout, made at full size, scaled; it never lays text out | Laying text out again at thumbnail size could break lines elsewhere than the fit check says |
+| Nothing but the overflow is drawn on a slide's picture | Badges on the slide covered its text; the overflow is the one mark that is about the picture itself |
+| An overflow's hidden lines are counted from the layout, for overflowing boxes only | One count, the one the picture dims; the model lays out only those boxes, so building the preview stays cheap |
+| No layout cache across thumbnail sizes | Measured: a thumbnail takes under a millisecond, and only those in view are drawn |

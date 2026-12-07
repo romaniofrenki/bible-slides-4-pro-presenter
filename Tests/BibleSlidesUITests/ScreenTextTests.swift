@@ -116,12 +116,12 @@ struct ScreenTextTests {
     @Test func previewGroupsGiveEachGroupItsNameCountColorAndLabels() async {
         let model = await harness.model()
         await model.read("Ин 3:16-18\nНечто 1:1\nПритчи 9:1")
-        let groups = model.previewGroups
+        let groups = model.preview.groups
         #expect(groups.map(\.name) == ["Иоанна 3:16-18", "Притчи 9:1"])
         #expect(groups.map(\.slideCount) == ["2 slides", "1 slide"])
-        #expect(groups.map(\.labels) == model.groups.map { $0.slides.map(\.label) })
+        #expect(groups.map { $0.slides.map(\.label) } == model.groups.map { $0.slides.map(\.label) })
         #expect(groups.map(\.color) == model.groups.map(\.color))
-        #expect(groups.map(\.entryID) == model.groups.map(\.entryID))
+        #expect(groups.map(\.id) == model.groups.map(\.entryID))
         #expect(Set(groups.map(\.id)).count == 2)
     }
 
