@@ -31,7 +31,7 @@ Scripts/generate-schema.sh
 
 ## Tests
 
-`Tests/ProPresenterSchemaTests/RoundTripTests.swift` builds a presentation and a theme document in code and checks that each decodes to an equal value and re-encodes to the same bytes, and that an unknown field survives. The round-trip on the user's real files is a spike, not a test.
+`Tests/ProPresenterSchemaTests/RoundTripTests.swift` builds a presentation and a theme document in code and checks that each decodes to an equal value and re-encodes to the same bytes, and that an unknown field survives. The round-trip on the user's real files is a spike, not a test ([research](../research/2026-12-07-swift-protobuf-round-trip.md)).
 
 ## Credits
 

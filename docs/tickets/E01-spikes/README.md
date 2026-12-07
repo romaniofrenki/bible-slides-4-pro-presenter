@@ -8,7 +8,7 @@ Answer the open yes/no questions of phase 0, so the product code starts from fac
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
 | [E01-T01](T01-fit-oracle.md) | S2: the fit model against every split point in the user's reference presentations | — | todo |
-| [E01-T02](T02-schema-round-trip.md) | S3: the package skeleton, the generated schema, and a byte-for-byte round-trip | — | todo |
+| [E01-T02](T02-schema-round-trip.md) | S3: the package skeleton, the generated schema, and a byte-for-byte round-trip | — | in-review |
 | [E01-T03](T03-rtf-attributed-string.md) | S4: RTF written by `NSAttributedString` measures like ProPresenter's | — | todo |
 | [E01-T04](T04-synodal-data.md) | S5: the public-domain Synodal data, cleaned, matches the test verses | — | todo |
 
