@@ -30,9 +30,8 @@ enum MakeCommand {
         if let output {
             do {
                 try OutputLocation.check(output, home: environment.home)
-            } catch .insideProPresenter(let folder) {
-                throw Failure(message: "refused: \(output.lastPathComponent) would be inside \(shown(folder, home: environment.home)), "
-                    + "and the tool never writes into ProPresenter's folders (PL-2)")
+            } catch {
+                throw Failure(message: error.sentence(file: output, home: environment.home))
             }
             if FileManager.default.fileExists(atPath: output.path), !arguments.force {
                 throw Failure(message: "\(output.lastPathComponent) exists; add --force to replace it")
@@ -77,7 +76,7 @@ enum MakeCommand {
             built = try build(job, with: resources, themeName: themeName)
         }
 
-        let languages = boxLanguages(resources)
+        let languages = resources.boxLanguages
         let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, languages: languages,
                                         source: translations.typedIn,
                                         installed: environment.installedVersion())
@@ -146,31 +145,15 @@ enum MakeCommand {
                             names: names)
     }
 
-    /// Each box's language when there are two, so the report and the printed deck can name it;
-    /// empty for one language, which prints as it always has. The build has resolved the preset.
-    private static func boxLanguages(_ resources: Job.Resources) -> [Box.ID: Slot.Language] {
-        guard resources.sources.count > 1,
-              let mapping = try? resources.presetForTwoLanguages.resolve(in: resources.theme) else { return [:] }
-        return Dictionary(mapping.boxIDs.map { ($0.value, $0.key.language) }, uniquingKeysWith: { first, _ in first })
-    }
-
     /// The theme read from a copy in a new temporary folder, which is removed afterwards: the
     /// original is only ever read, by the copy.
     private static func readCopy(of theme: URL, in environment: CommandEnvironment) throws -> ProThemeFile {
         let folder = try environment.makeTemporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let copy = folder.appendingPathComponent(theme.lastPathComponent)
         do {
-            try FileManager.default.copyItem(at: theme, to: copy)
+            return try ProThemeFile.readCopy(of: theme, into: folder)
         } catch {
-            throw Failure(message: "can't read the theme file \"\(theme.lastPathComponent)\"")
-        }
-        do {
-            return try ProThemeFile(contentsOf: copy)
-        } catch ProThemeFileError.notATheme(let why) {
-            throw Failure(message: "the theme file \"\(theme.lastPathComponent)\" can't be used: \(why)")
-        } catch {
-            throw Failure(message: "can't read the theme file \"\(theme.lastPathComponent)\"")
+            throw Failure(message: error.sentence(themeFile: theme.lastPathComponent))
         }
     }
 
@@ -231,11 +214,5 @@ enum MakeCommand {
 
     private static func written(_ verse: MakeArguments.Break.Verse) -> String {
         verse.chapter.map { "\($0):\(verse.verse)" } ?? "\(verse.verse)"
-    }
-
-    /// A protected folder as the user knows it: `~/…` under the home folder.
-    private static func shown(_ folder: String, home: URL) -> String {
-        let home = home.path.hasSuffix("/") ? home.path : home.path + "/"
-        return folder.hasPrefix(home) ? "~/" + folder.dropFirst(home.count) : folder
     }
 }

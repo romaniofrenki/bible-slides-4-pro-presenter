@@ -40,9 +40,7 @@ enum FitCheckCommand {
             do throws(StylerError) {
                 for sequence in fresh { checks += try FitOracle.splitPoints(in: sequence, measurer: environment.measurer) }
             } catch {
-                switch error {
-                case .fontNotFound(let font): return .failure("the font \"\(font)\" is not installed on this Mac")
-                }
+                return .failure(error.sentence)
             }
             let fileMismatches = checks.filter { $0.problem != nil }.count
             var head = "\(file.name): \(tally(checks.count, fileMismatches))"

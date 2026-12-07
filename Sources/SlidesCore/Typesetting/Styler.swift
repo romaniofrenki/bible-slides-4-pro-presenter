@@ -114,7 +114,20 @@ public enum Styler {
     }
 }
 
-public enum StylerError: Error, Equatable {
+public enum StylerError: ExplainedError, Equatable {
     /// The box's font is not installed. No fallback font: the fit would be measured wrong.
     case fontNotFound(String)
+
+    /// The font alone, for a run that reads no theme file.
+    public var sentence: String {
+        switch self {
+        case .fontNotFound(let font): "the font \"\(font)\" is not installed on this Mac"
+        }
+    }
+
+    public func sentence(themeFile: String) -> String {
+        switch self {
+        case .fontNotFound(let font): "the font \"\(font)\" of \(Explanation.themeFile(themeFile)) is not installed on this Mac"
+        }
+    }
 }

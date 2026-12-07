@@ -73,7 +73,7 @@ public enum ProPresentationFile {
     }
 }
 
-public enum ProPresentationFileError: Error, Equatable {
+public enum ProPresentationFileError: ExplainedError, Equatable {
     /// The deck names a layout (by ID) the theme doesn't have.
     case unknownLayout(String)
     /// The deck names a box (by ID) the layout doesn't have.
@@ -82,6 +82,18 @@ public enum ProPresentationFileError: Error, Equatable {
     case fontNotFound(String)
     /// The written bytes failed the validator (`issues(in:themeFile:)`); no data is returned.
     case invalid([ProPresentationIssue])
+
+    /// The format check's failure lists its issues, one indented line each.
+    public func sentence(themeFile: String) -> String {
+        let theme = Explanation.themeFile(themeFile)
+        return switch self {
+        case .unknownLayout(let layout): "\(theme) has no layout \(layout), which the deck uses"
+        case .unknownBox(let box, let layout): "\(theme) has no box \(box) in its layout \(layout), which the deck uses"
+        case .fontNotFound(let font): StylerError.fontNotFound(font).sentence(themeFile: themeFile)
+        case .invalid(let issues):
+            "the presentation failed the format check:\n" + issues.map { "  \($0)" }.joined(separator: "\n")
+        }
+    }
 }
 
 // MARK: - Mapping values

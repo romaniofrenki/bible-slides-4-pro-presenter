@@ -75,6 +75,9 @@ public final class AppModel {
     public private(set) var problem: String?
     /// The chosen translations as the newest plan loaded them, in language order.
     public private(set) var translations: [TranslationInfo] = []
+    /// The translation the list is typed in, as the newest plan loaded it: its book names name an
+    /// ambiguous book's candidates.
+    @ObservationIgnored private(set) var typedInTranslation: (any VerseSource)?
     /// The theme file in use: the chosen one, else the default.
     public private(set) var themeFile: URL
     /// Where files are exported to (E06-T06); remembered.
@@ -277,14 +280,16 @@ public final class AppModel {
         let workspace = workspace
         let theme = themeRead.map(\.theme)
         let planner = planner
+        let themeName = themeFile.lastPathComponent
         isPlanning = true
         plans[number] = Task {
-            let plan = await Task.detached { planner.plan(workspace, theme: theme) }.value
+            let plan = await Task.detached { planner.plan(workspace, theme: theme, themeFile: themeName) }.value
             plans[number] = nil
             guard number == generation else { return }
             output = plan.output
             problem = plan.problem
             translations = plan.translations
+            typedInTranslation = plan.typedIn
             isPlanning = false
         }
     }

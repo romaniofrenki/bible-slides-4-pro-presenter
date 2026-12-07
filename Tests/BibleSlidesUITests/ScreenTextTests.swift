@@ -67,7 +67,7 @@ struct ScreenTextTests {
         #expect(rows[1].result == "2 slides")
         #expect(rows.map(\.needsAttention) == [false, false, true, true])
         #expect(rows.map(\.status) == [.read, .read, .needsAttention, .needsAttention])
-        // The reason, in words: until each outcome says its own sentence (task 2), its description.
+        // The reason, in words: the outcome's own sentence (`SentenceTests`).
         #expect(rows[2].result?.contains("Нечто") == true)
         #expect(rows[3].result?.isEmpty == false)
     }

@@ -22,6 +22,8 @@ file.theme                                      // a SlidesCore Theme
 
 ### Not a theme
 
+`ProThemeFile.readCopy(of:into:)` is how the command-line tool and the app read a theme (PL-2): it empties the given folder, copies the file into it and reads the copy. It throws `ProThemeFileError.unreadable` when the file is missing or can't be copied or read, `.notAllowed` when the file system refuses it (macOS's privacy rules for a folder such as Documents, or the file's permissions), and what `ProThemeFile(data:)` throws. Each says its own `sentence(themeFile:)`: `can't read the theme file "Theme"`, `this app isn't allowed to read the theme file "Theme" or its folder`, `the theme file "Theme" can't be used: <reason>`.
+
 `ProThemeFile(data:)` throws `ProThemeFileError.notATheme(reason)`, with a reason in words for the user, when:
 
 - the bytes don't decode as a theme document (random bytes, most other files);
@@ -53,7 +55,7 @@ It writes the file the way ProPresenter's Bible panel builds its own slides: it 
 
 ### Errors
 
-`data(for:themeFile:)` throws `ProPresentationFileError`:
+`data(for:themeFile:)` throws `ProPresentationFileError`, each with its own `sentence(themeFile:)` (`the theme file "Theme" has no layout U1, which the deck uses`; a failed format check lists its issues):
 
 - `unknownLayout(id)`: a group names a layout the theme doesn't have;
 - `unknownBox(id, layout:)`: a slide names a box its layout doesn't have (box IDs are checked in sorted order, so the same deck always names the same box);
@@ -92,7 +94,7 @@ ProPresenterVersion.check()       // .matches, .differs(installed:) or .notInsta
 
 - **Target (PL-3):** the version installed on the development Mac. `target` is the one place the number lives; the writer's `application_info` reads it, and the executables read it to show it. `description` is `21.2` (with a patch, `21.2.1`); the build is left out.
 - **Installed:** `installed(in:)` looks at the `*.app` bundles directly in the folders given (default `applicationFolders`: `/Applications` and `~/Applications`), and keeps those whose `CFBundleIdentifier` is `com.renewedvision.propresenter`. The folder name says nothing: 21.2 installs as `ProPresenter 14.20.03.app`. The version is `CFBundleShortVersionString` (`21.2` reads as 21.2.0), the build `CFBundleVersion`. A bundle whose `Info.plist` or version can't be read is skipped. Of several, the highest version wins (major, minor, patch, then the build compared as a number). It only reads.
-- **Check:** compares major, minor and patch with the target; another build of 21.2 matches. A different version and no ProPresenter at all are values, never errors: the app shows them as a warning (the app epic).
+- **Check:** compares major, minor and patch with the target; another build of 21.2 matches. `Check.sentence` says it as the tool's first line (`writes for ProPresenter 21.2; installed: the same`). A different version and no ProPresenter at all are values, never errors: the app shows them as a warning (the app epic).
 
 ## Fixtures (`ProPresenterFixtures`)
 

@@ -155,9 +155,19 @@ public struct SlotMapping: Equatable, Sendable {
     }
 }
 
-public enum SlotPresetError: Error, Equatable {
+public enum SlotPresetError: ExplainedError, Equatable {
     case layoutNotFound(name: String)
     case ambiguousLayout(name: String)
     case boxNotFound(slot: Slot, name: String, layout: String)
     case ambiguousBox(slot: Slot, name: String, layout: String)
+
+    public func sentence(themeFile: String) -> String {
+        let why = switch self {
+        case .layoutNotFound(let name): "it has no layout named \"\(name)\""
+        case .ambiguousLayout(let name): "it has more than one layout named \"\(name)\""
+        case .boxNotFound(_, let name, let layout): "its layout \"\(layout)\" has no box named \"\(name)\""
+        case .ambiguousBox(_, let name, let layout): "its layout \"\(layout)\" has more than one box named \"\(name)\""
+        }
+        return "\(Explanation.themeFile(themeFile)) can't be used: \(why)"
+    }
 }

@@ -54,12 +54,12 @@ Every change replans. The model numbers the change, captures the workspace and t
 The planner loads each translation once, under a lock, and keeps it for later plans. A plan sets three things:
 
 - `output`: the job's `Job.Output`; nil before the first plan and while nothing can be planned.
-- `problem`: why nothing can be planned, in one sentence: a translation that can't be loaded, the theme problem's sentence, or a build error (a theme without the Bible layouts, a font that isn't installed). Until each error says its own sentence (E06-T01's last task) the words are the error's description. The entries stay editable, and the next change that can be planned clears it.
-- `translations`: the chosen translations' `TranslationInfo`, in language order. `translationsNumberDifferently` is true when the two number verses differently; only then is the typed-in choice offered.
+- `problem`: why nothing can be planned, in one sentence: a translation that can't be loaded, the theme problem's sentence, or a build error (a theme without the Bible layouts, a font that isn't installed). The words are the error's own sentence, the one the command-line tool prints (`Explanation.sentence(of:themeFile:)`, [planning](planning.md#the-job)), with a capital first letter: `The font "X" of the theme file "Theme" is not installed on this Mac`. The entries stay editable, and the next change that can be planned clears it.
+- `translations`: the chosen translations' `TranslationInfo`, in language order. The plan also keeps the translation the list is typed in, whose book names name an ambiguous book's candidates in the review rows. `translationsNumberDifferently` is true when the two number verses differently; only then is the typed-in choice offered.
 
 ### The theme copy (PL-2)
 
-The theme file is never read in place: `ThemeStore` copies it into `<cacheFolder>/theme/`, replacing the older copy, and reads the copy with `ProThemeFile(contentsOf:)`. The file in use is `themeFile`: the chosen one, else the default. `theme` is the theme read; `themeProblem` says why it can't be: a `ThemeProblem` with the file it looked for and one sentence, `can't read the theme file "Theme"` (missing or unreadable) or `the theme file "Theme" can't be used: <why>` (not a theme). `shownPath` gives the file with the home folder as `~`.
+The theme file is never read in place: `ThemeStore` copies it into `<cacheFolder>/theme/`, replacing the older copy, and reads the copy with `ProThemeFile(contentsOf:)`. The file in use is `themeFile`: the chosen one, else the default. `theme` is the theme read; `themeProblem` says why it can't be: a `ThemeProblem` with the file it looked for and one sentence: the format module's (`ProThemeFile.readCopy`, [format](format.md)), capitalized: `Can't read the theme file "Theme"` (missing or unreadable) or `The theme file "Theme" can't be used: <why>` (not a theme). `shownPath` gives the file with the home folder as `~`.
 
 `chooseThemeFile(_:)` copies and reads the chosen file at once and replans; the list stays as it is, and a file that can be read is remembered. So a theme problem is recovered from without a restart.
 
@@ -87,7 +87,7 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 
 | Property | What it gives |
 |---|---|
-| `reviewRows` | per entry: its ID, its text as typed, its result in words (`2 slides`, or the reason it gives none; nil while nothing is planned) and its status (`notPlanned`, `read`, `needsAttention`) |
+| `reviewRows` | per entry: its ID, its text as typed, its result in words (`2 slides`, or the outcome's or error's own sentence, capitalized: `No book called "Нечто"`, `"Jo" could be JOS, JOB, JOL, JON or Иоанна` by the typed-in translation's book names; nil while nothing is planned) and its status (`notPlanned`, `read`, `needsAttention`) |
 | `reviewEmptyText` | `The list is empty. Add a reference below.` when there are no entries |
 | `attentionCount`, `attentionText` | the entries the newest plan couldn't read or find; `1 needs attention`, `2 need attention`, nil at 0 |
 | `previewGroups` | per group of the deck: its place, name, color, count (`4 slides`), slide labels and entry |

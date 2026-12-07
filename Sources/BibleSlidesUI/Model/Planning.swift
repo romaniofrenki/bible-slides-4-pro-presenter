@@ -13,6 +13,8 @@ final class Planner: @unchecked Sendable {
         var problem: String?
         /// The workspace's translations, those that could be loaded, in language order.
         var translations: [TranslationInfo] = []
+        /// The translation the list is typed in: its book names name an ambiguous book's candidates.
+        var typedIn: (any VerseSource)?
     }
 
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
@@ -26,26 +28,29 @@ final class Planner: @unchecked Sendable {
         self.measurer = measurer
     }
 
-    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>) -> Plan {
+    /// `themeFile`: the theme file's name, for the sentences about the theme.
+    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>, themeFile: String) -> Plan {
         let sources: [any VerseSource]
         do {
             sources = try workspace.translationIDs.map(source)
         } catch {
-            return Plan(problem: Self.sentence(error))
+            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence)
         }
         let translations = sources.map(\.translation)
         let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }
+        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first)
         switch theme {
         case .failure(let problem):
-            return Plan(problem: problem.sentence, translations: translations)
+            plan.problem = problem.sentence
         case .success(let theme):
             let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme, measurer: measurer)
             do {
-                return Plan(output: try workspace.job.build(with: resources), translations: translations)
+                plan.output = try workspace.job.build(with: resources)
             } catch {
-                return Plan(problem: Self.sentence(error), translations: translations)
+                plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
             }
         }
+        return plan
     }
 
     private func source(_ id: String) throws -> any VerseSource {
@@ -55,11 +60,5 @@ final class Planner: @unchecked Sendable {
             loaded[id] = source
             return source
         }
-    }
-
-    /// An error or an entry's outcome in words. Until each says its own sentence (E06-T01,
-    /// task 2), its description: the one place the screens' words for them come from.
-    static func sentence(_ reason: Any) -> String {
-        String(describing: reason)
     }
 }

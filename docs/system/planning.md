@@ -173,6 +173,8 @@ The build:
 
 An entry that isn't planned is left out of the deck and never stops the others. What fails the whole build is a problem of the resources, not of an entry, and it throws a typed error: `Job.BuildError.noTranslation` when there is no source, `SlotPresetError` when the theme lacks the preset's layout or a box, `StylerError.fontNotFound` when a box's font isn't installed (thrown as soon as a planned entry is measured), and `SlidePlannerError` when the preset has no box for a language of the sources.
 
+**Sentences.** Each of these errors is an `ExplainedError`: `sentence(themeFile:)` says it in one plain sentence, starting lowercase, naming the theme file where it is about the theme (`the theme file "Theme" can't be used: it has no layout named "BibleVerses Regular"`). `Explanation.sentence(of:themeFile:)` gives any error's: an explained one's own, else `something unexpected went wrong: <the system's description>`. An entry's reason is its outcome's `sentence(bookNamesFrom:)` (an ambiguous book's candidates by the given translation's names) or its `PassageError`'s `sentence` ([bible](bible.md)). The command-line tool prints these and the app shows them, capitalized; neither has words of its own for them. `Job.Resources.boxLanguages` gives each box's language when there are two sources, so a slide issue can say which (`SlideIssue.sentence(in:languages:)`, [model](model.md)).
+
 ### The deck it builds
 
 The deck takes the job's name and has **one group per planned entry, in the list's order**, so a repeated reference gets a group of its own (IN-7). Each `DeckGroup` has:

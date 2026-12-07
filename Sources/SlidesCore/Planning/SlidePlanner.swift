@@ -1,11 +1,20 @@
 import CoreGraphics
 
 /// Why a passage can't be planned into the given boxes.
-public enum SlidePlannerError: Error, Equatable {
+public enum SlidePlannerError: ExplainedError, Equatable {
     /// The passage has a language that `boxes` has no box for in this slot.
     case noBox(Slot)
     /// The passage has more translations (this many) than a slide has languages.
     case tooManyTranslations(Int)
+
+    public func sentence(themeFile: String) -> String {
+        switch self {
+        case .noBox(let slot):
+            "\(Explanation.themeFile(themeFile)) can't be used: it has no box for the \(slot.role.rawValue) "
+                + "in language \(slot.language.rawValue)"
+        case .tooManyTranslations(let count): "a slide holds at most two languages, not \(count)"
+        }
+    }
 }
 
 /// Decides which verse units of a passage share a slide (SPL-1, SPL-2, SPL-4), cuts a unit too long

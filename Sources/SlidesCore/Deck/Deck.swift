@@ -77,6 +77,16 @@ public struct SlideIssue: Equatable, Sendable {
         /// The box holds a part of a verse unit that was cut because it doesn't fit an empty
         /// box (SPL-5).
         case split
+
+        /// `overflow`, `tight`, `no counterpart`, `split`.
+        public var sentence: String {
+            switch self {
+            case .overflow: "overflow"
+            case .tight: "tight"
+            case .noCounterpart: "no counterpart"
+            case .split: "split"
+            }
+        }
     }
 
     public var kind: Kind
@@ -85,6 +95,19 @@ public struct SlideIssue: Equatable, Sendable {
     public init(kind: Kind, boxID: Box.ID) {
         self.kind = kind
         self.boxID = boxID
+    }
+
+    /// `bibleVerse_de (language 2) no counterpart`: the box as `boxName` names it, then the kind.
+    public func sentence(in layout: Layout?, languages: [Box.ID: Slot.Language] = [:]) -> String {
+        "\(Self.boxName(boxID, in: layout, languages: languages)) \(kind.sentence)"
+    }
+
+    /// `bibleVerse`, or `bibleVerse_de (language 2)` when the deck has two languages: a box by its
+    /// name in `layout` (its ID when the layout lacks it), with its language from `languages`
+    /// (`Job.Resources.boxLanguages`), since a theme's names needn't say which language a box holds.
+    public static func boxName(_ id: Box.ID, in layout: Layout?, languages: [Box.ID: Slot.Language] = [:]) -> String {
+        let name = layout?.box(id: id)?.name ?? id
+        return languages[id].map { "\(name) (language \($0.rawValue))" } ?? name
     }
 }
 

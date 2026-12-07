@@ -15,26 +15,13 @@ public struct ThemeProblem: Error, Equatable, Sendable {
 /// Reads a theme from a copy in the app's cache folder (PL-2): the file itself, which is
 /// usually inside ProPresenter's folders, is only ever read, by the copy.
 enum ThemeStore {
-    /// Copies `file` into `cacheFolder/theme/`, replacing any older copy, and reads the copy.
+    /// Copies `file` into `cacheFolder/theme/`, replacing any older copy, and reads the copy; what
+    /// stops it is the format module's sentence.
     static func load(_ file: URL, cacheFolder: URL) -> Result<ProThemeFile, ThemeProblem> {
-        let name = "the theme file \"\(file.lastPathComponent)\""
-        let cantRead = ThemeProblem(file: file, sentence: "can't read \(name)")
-        let folder = cacheFolder.appendingPathComponent("theme", isDirectory: true)
-        let copy = folder.appendingPathComponent(file.lastPathComponent)
-        let files = FileManager.default
         do {
-            if files.fileExists(atPath: folder.path) { try files.removeItem(at: folder) }
-            try files.createDirectory(at: folder, withIntermediateDirectories: true)
-            try files.copyItem(at: file, to: copy)
+            return .success(try ProThemeFile.readCopy(of: file, into: cacheFolder.appendingPathComponent("theme", isDirectory: true)))
         } catch {
-            return .failure(cantRead)
-        }
-        do {
-            return .success(try ProThemeFile(contentsOf: copy))
-        } catch ProThemeFileError.notATheme(let why) {
-            return .failure(ThemeProblem(file: file, sentence: "\(name) can't be used: \(why)"))
-        } catch {
-            return .failure(cantRead)
+            return .failure(ThemeProblem(file: file, sentence: error.sentence(themeFile: file.lastPathComponent).capitalizedSentence))
         }
     }
 }

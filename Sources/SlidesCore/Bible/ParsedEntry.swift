@@ -23,6 +23,26 @@ public struct ParsedEntry: Equatable, Sendable {
         case bookAmbiguous(name: String, candidates: [Book])
         /// `at`: the offset in `raw`, in Characters, where the reading stopped.
         case notAReference(Problem, at: Int)
+
+        /// Why the entry gives no passage, in one sentence starting lowercase; an ambiguous
+        /// book's candidates by `source`'s own names (by code where it lacks one). A reference
+        /// is a reason only where one entry holds several.
+        public func sentence(bookNamesFrom source: any VerseSource) -> String {
+            switch self {
+            case .reference: "it is more than one reference"
+            case .bookNotFound(let name): "no book called \"\(name)\""
+            case .bookAmbiguous(let name, let candidates):
+                "\"\(name)\" could be \(Explanation.alternatives(candidates.map { source.bookName($0) ?? $0.code }))"
+            case .notAReference(let problem, _):
+                switch problem {
+                case .noNumbers: "no chapter or verse after the book's name"
+                case .unsupportedForm: "this form of reference can't be read yet"
+                case .malformedNumbers: "the numbers are no chapter and verse"
+                case .trailingText: "there is text after the reference"
+                case .noBook: "no book's name"
+                }
+            }
+        }
     }
 
     /// The entry as typed, trimmed.

@@ -62,8 +62,8 @@ extension AppModel {
             let words: String? = switch result {
             case nil: nil
             case .planned: Self.counted(slides[entry.id] ?? 0, "slide")
-            case .notRead(let outcome): Planner.sentence(outcome)
-            case .failed(let error): Planner.sentence(error)
+            case .notRead(let outcome): typedInTranslation.map { outcome.sentence(bookNamesFrom: $0).capitalizedSentence }
+            case .failed(let error): error.sentence.capitalizedSentence
             }
             let status: ReviewRow.Status = switch result {
             case nil: .notPlanned
@@ -115,5 +115,13 @@ extension ThemeProblem {
     /// The file it looked for, with the home folder as `~`.
     public var shownPath: String {
         (file.path as NSString).abbreviatingWithTildeInPath
+    }
+}
+
+extension String {
+    /// A sentence as the screens show it: the core's and the format module's sentences start
+    /// lowercase, to follow a label in the command-line tool's report.
+    var capitalizedSentence: String {
+        prefix(1).uppercased() + dropFirst()
     }
 }
