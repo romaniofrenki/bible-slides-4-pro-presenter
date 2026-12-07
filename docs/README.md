@@ -13,6 +13,7 @@ Every doc has one home, chosen by its lifecycle.
 | `designs/` | How unbuilt parts will work. [designs/README.md](designs/README.md) has the build order | Deleted once built (after asking the user) |
 | `decisions/` | Choices that bind more than one design: platform, stack, file formats, process | Written once; afterwards only the status changes |
 | `research/` | Dated findings: observations, file analysis, external sources | Never rewritten; only corrected |
+| `tickets/` | The work, broken down like a Jira board: epics and their tickets. [tickets/README.md](tickets/README.md) is the board | Status changes as work moves; done tickets stay as history |
 | [backlog.md](backlog.md) | Loose ideas that aren't requirements yet | Cleaned up from time to time |
 | `archive/` | Frozen material | Read-only; skipped unless asked |
 
@@ -31,8 +32,9 @@ Code that isn't the app lives outside `docs/`. `spikes/` holds throwaway researc
   - If it is about the scope, it goes in the scope's `## Open questions`.
   - Each question is listed once.
 - **A loose idea:** a sticky in [backlog.md](backlog.md). Once the user accepts it, it becomes a row in the scope.
+- **A piece of work to do:** a ticket in `tickets/`, under its epic. It points to scope IDs and its design; it never repeats them.
 - **Never in the repo:**
-  - handoffs, agent briefs, implementation plans, review outputs
+  - handoffs, agent briefs, implementation plans, review outputs. These working files go in the gitignored `local/` folder at the repo root
   - Bible text under copyright
   - copies of ProPresenter's preference files (they hold passwords in plain text)
   - screen recordings
@@ -85,6 +87,29 @@ Code that isn't the app lives outside `docs/`. `spikes/` holds throwaway researc
 - **Status:** a new record is `proposed`. It becomes `accepted` only when the user says so.
 - **Changes:** an accepted record is never rewritten. A change of mind is a new record; the old one gets `status: superseded` and `superseded_by`.
 
+## Tickets
+
+The work is broken down like a Jira board: the roadmap's phases ([designs/README.md](designs/README.md)) become **epics**, and each epic becomes **tickets**.
+
+```
+tickets/
+  README.md             the board: epics in build order, with the status of each
+  E01-<slug>/
+    README.md           the epic
+    T01-<slug>.md       a ticket
+```
+
+- **Epic** (`E01-<slug>/README.md`): `# E01: <name>`, a one-line goal, the phase it comes from, the designs it builds, its tickets with their status, and its exit gate: what must pass before the next epic starts.
+- **Ticket** (`T01-<slug>.md`): `# E01-T01: <title>`, then:
+  - a one-line goal, and `Covers:` with its scope IDs;
+  - `## Acceptance`: a checklist that a test or a person can check;
+  - `## Sub-tickets`: a checklist of pieces, each small enough for one agent;
+  - `## Notes`: decisions taken while building it, and anything left untested.
+- **Size:** one ticket is one branch and one pull request.
+- **IDs:** `E01-T03`, never reused. A dropped ticket stays with status `parked` and a note saying why.
+- **`needs-user`:** the ticket waits for something only the user can do, such as an import test in ProPresenter or a check on the Mac mini. It lists the exact steps.
+- **What a ticket never holds:** step-by-step plans, review outputs or agent briefs. Those go in `local/`, the gitignored folder at the repo root. A ticket never repeats a requirement or a design either; it points to them.
+
 ## Research
 
 - **File:** `research/YYYY-MM-DD-<topic>.md`.
@@ -107,6 +132,9 @@ Use frontmatter only where a field tells something the folder and git don't. The
 | `decisions/` | `superseded_by` | when superseded | decision number |
 | `research/` | `date` | yes | `YYYY-MM-DD` |
 | `research/` | `kind` | yes | `evidence` · `literature` |
+| `tickets/` | `status` | yes | `todo` · `in-progress` · `in-review` · `done` · `parked` · `needs-user` |
+| `tickets/` | `depends_on` | when it has any | list of ticket IDs |
+| `tickets/` | `pr` | once opened | PR number |
 
 ## Backlog stickies
 

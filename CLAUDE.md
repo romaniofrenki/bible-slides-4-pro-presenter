@@ -11,7 +11,8 @@ The full text is in [docs/README.md](docs/README.md). `docs/CLAUDE.md` loads it 
 - **Requirements** live only in [docs/product/scope.md](docs/product/scope.md), one row per ID. Only the user changes a scope value.
 - **Unbuilt work** goes in `docs/designs/`; the roadmap is in [docs/designs/README.md](docs/designs/README.md). **Built work** goes in `docs/system/`, updated in the same change as the code. Once a design is built, delete it, but only after asking the user.
 - **Decisions** binding more than one design are records in `docs/decisions/`. A new record is `proposed`; only the user accepts it.
-- **Never in the repo:** handoffs, agent briefs, implementation plans, review outputs. Skip `docs/archive/` unless asked, and never link to it.
+- **Tickets** break the roadmap into epics and tickets, like a Jira board, in `docs/tickets/`. A ticket says what to build and how to tell it's done, never how, step by step. Done tickets stay as history.
+- **Never in the repo:** handoffs, agent briefs, implementation plans, review outputs. These working files go in the gitignored `local/`. Skip `docs/archive/` unless asked, and never link to it.
 
 ## Code values
 
@@ -47,7 +48,10 @@ Full text: [overview, Constraints](docs/product/overview.md#constraints).
 
 ## Layout
 
-- `docs/`: product, designs, decisions, research.
+- `docs/`: product, designs, decisions, research, tickets.
+- `.claude/`: the agents for autonomous runs (`agents/`) and the guard hook that enforces the rules above in every permission mode (`hooks/guard.sh`, tested by `hooks/guard_test.py`).
+- `local/` (gitignored): working files: run state, plans, reviews, quarantined downloads.
+- `.worktrees/` (gitignored): one git worktree per ticket.
 - `spikes/`: throwaway research code; not the product and has no tests.
   - `pro-generator/`: the `.pro` generator.
   - `proto/`: the community `.proto` files (MIT).

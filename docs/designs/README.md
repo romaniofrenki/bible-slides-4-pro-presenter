@@ -60,7 +60,7 @@ SRC-4 (reading ProPresenter's installed Bibles, the route to the New Russian Tra
 
 ## Building it in one run
 
-The whole scope is `now`, and the goal is to build it in one autonomous run. The phases above are that run's order: each phase ends at a gate (tests, the fit check against ProPresenter's own splits, the `.pro` validator), and a later phase starts only after the earlier gate passes.
+The whole scope is `now`, and the goal is to build it in one autonomous run. The run breaks these phases into epics and tickets on the [board](../tickets/README.md). The phases above are that run's order: each phase ends at a gate (tests, the fit check against ProPresenter's own splits, the `.pro` validator), and a later phase starts only after the earlier gate passes.
 
 What stays manual:
 - **Before the run:** the remaining S2 reference passages, which need 75 pt, English and Psalm 118 points.

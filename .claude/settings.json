@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(~/Documents/ProPresenter/**)",
+      "Write(~/Documents/ProPresenter/**)",
+      "NotebookEdit(~/Documents/ProPresenter/**)",
+      "Edit(~/Library/Application Support/RenewedVision/**)",
+      "Write(~/Library/Application Support/RenewedVision/**)",
+      "NotebookEdit(~/Library/Application Support/RenewedVision/**)",
+      "Read(~/Library/Preferences/com.renewedvision*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
