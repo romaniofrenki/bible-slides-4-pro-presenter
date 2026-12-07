@@ -122,8 +122,9 @@ struct SlidePlannerRealTests {
                 #expect(slide.boxes[main.id]?.fit?.fits == true, "\(id) \(longest.location), part \(index + 1)")
                 #expect(slide.issues.contains(SlideIssue(kind: .split, boxID: main.id)))
             }
-            #expect(Self.words(slides, main) == longest.text.split(whereSeparator: \.isWhitespace),
-                    "\(id): words lost, repeated or reordered")
+            // A Bool, so a failure prints no verse text.
+            let wordsKept = Self.words(slides, main) == longest.text.split(whereSeparator: \.isWhitespace)
+            #expect(wordsKept, "\(id): words lost, repeated or reordered")
         }
 
         // Both in one unit, in a passage built here (placeholder book, same numbering).
@@ -147,7 +148,8 @@ struct SlidePlannerRealTests {
             }
         }
         for (box, text) in zip([main, second], texts) {
-            #expect(Self.words(slides, box) == text.split(whereSeparator: \.isWhitespace), "\(box.name)")
+            let wordsKept = Self.words(slides, box) == text.split(whereSeparator: \.isWhitespace)
+            #expect(wordsKept, "\(box.name): words lost, repeated or reordered")
         }
     }
 
@@ -176,7 +178,7 @@ struct SlidePlannerRealTests {
                                                boxes: Self.boxes(verse: verseBox), measurer: measurer)
             verseCount += passage.units.count
             slideCount += slides.count
-            if Self.unitsInOrder(slides) != passage.units.map(\.id) {
+            if unitsInOrder(slides) != passage.units.map(\.id) {
                 problems.append("\(location): units lost or duplicated")
             }
             for (index, slide) in slides.enumerated() {
@@ -196,13 +198,6 @@ struct SlidePlannerRealTests {
         #expect(sequences.count >= 3, "\(summary)")
         #expect(multiVerseSlides > 0, "nothing joined: the test would prove nothing. \(summary)")
         #expect(problems.isEmpty, "\(summary)\n\(problems.joined(separator: "\n"))")
-    }
-
-    /// The slides' units in order, a split verse (SPL-5) once for all its consecutive part slides.
-    private static func unitsInOrder(_ slides: [DeckSlide]) -> [VerseUnitID] {
-        slides.flatMap(\.unitIDs).reduce(into: []) { ids, id in
-            if ids.last != id { ids.append(id) }
-        }
     }
 
     /// The whole verses of a sequence, by number: a slide's text before its first number belongs to

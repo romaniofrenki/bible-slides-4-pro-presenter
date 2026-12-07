@@ -1,8 +1,10 @@
+import Foundation
 import ProPresenterFixtures
 import ProPresenterFormat
 import ProPresenterSchema
 import SlidesCore
 import Testing
+import TestSupport
 
 /// Loaded once for the whole suite: the file is a few megabytes.
 private let synodal = Result { try BundledTranslations.load("russyn") }
@@ -49,5 +51,41 @@ struct ListToFileTests {
         #expect(presentation.cueGroups.map(\.cueIdentifiers.count) == deck.groups.map(\.slides.count))
         #expect(presentation.cues.map { $0.actions.first?.label.text ?? "" } == deck.groups.flatMap { $0.slides.map(\.label) })
         #expect(presentation.cueGroups[0].group.color != presentation.cueGroups[3].group.color)
+    }
+
+    /// Two made-up translations (same numbering) in the two-language layout, through the job
+    /// with the fake measurer: verse 1 is cut into 3 parts, language 2 keeping its own 2 cuts and
+    /// an empty last part; verse 2 joins the last part. The writer takes it and the validator
+    /// finds nothing.
+    @Test func aSplitTwoLanguageDeckIsAValidatedPresentation() throws {
+        let themeFile = try ProThemeFile(data: BasicThemeFixture.data())
+        func translation(_ id: String, _ verses: [String]) -> TranslationData {
+            TranslationData(
+                info: TranslationInfo(id: id, name: id, shortName: id, language: "ru",
+                                      numbering: Numbering(scheme: "rsc", corrections: [])),
+                books: [.init(code: "PRO", name: "Притчи", chapters: Array(repeating: [nil], count: 8) + [[nil] + verses])])
+        }
+        // Verse boxes of 10 characters: `1aaa bbb`, `ccc ddd`, `eee 2ff`; language 2 `1a b ccccc`,
+        // `ddddd e`, then only `2gg` (its even cut would put `ccccc ddddd`, 11, on one part).
+        let sources = [translation("one", ["aaa bbb ccc ddd eee", "ff"]), translation("two", ["a b ccccc ddddd e", "gg"])]
+        let measurer = FakeMeasurer(charactersPerLine: 10, linesPerBox: 1,
+                                    perBoxName: ["reference_main": (100, 1), "reference_de": (100, 1)])
+        let job = Job(name: "Split", list: "Притчи 9:1-2")
+        let output = try job.build(with: Job.Resources(sources: sources, theme: themeFile.theme, measurer: measurer))
+
+        let group = try #require(output.deck.groups.first)
+        #expect(group.layoutID == BasicThemeFixture.doubleLayoutID)
+        #expect(group.slides.count == 3)
+        let split = [BasicThemeFixture.doubleVerseMainID, BasicThemeFixture.doubleVerseSecondID]
+            .map { SlideIssue(kind: .split, boxID: $0) }
+        #expect(group.slides.map(\.issues) == [split, split, [split[0]]])
+        let second = group.slides.map { $0.boxes[BasicThemeFixture.doubleVerseSecondID]?.text.segments.map(\.text) }
+        #expect(second == [["a b ccccc"], ["ddddd e"], ["", "gg"]])
+
+        let data = try ProPresentationFile.data(for: output.deck, themeFile: themeFile, makeUUID: { UUID() })
+        #expect(ProPresentationFile.issues(in: data, themeFile: themeFile).isEmpty)
+        let presentation = try RVData_Presentation(serializedBytes: data)
+        #expect(presentation.cueGroups.map(\.cueIdentifiers.count) == [3])
+        #expect(presentation.cues.map { $0.actions.first?.label.text ?? "" } == ["Притчи 9:1", "Притчи 9:1", "Притчи 9:1-2"])
     }
 }

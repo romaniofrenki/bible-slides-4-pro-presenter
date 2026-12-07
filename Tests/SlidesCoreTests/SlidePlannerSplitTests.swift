@@ -39,12 +39,10 @@ private let boxes: [Slot: Box] = [
 private let measurer = FakeMeasurer(charactersPerLine: 10, linesPerBox: 1, perBoxName: ["r1": (100, 1), "r2": (100, 1)])
 
 /// Plans with the four boxes, and checks that the slides hold every unit in order: once, or a
-/// split unit once on each of its consecutive part slides.
+/// cut unit on its consecutive part slides (`unitsInOrder`).
 private func plan(_ passage: Passage, _ input: SlidePlanInput = SlidePlanInput()) throws -> [DeckSlide] {
     let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: measurer)
-    var ids = slides.flatMap(\.unitIDs)
-    ids = ids.enumerated().filter { $0.offset == 0 || ids[$0.offset - 1] != $0.element }.map(\.element)
-    #expect(ids == passage.units.map(\.id), "units lost, repeated apart or out of order")
+    #expect(unitsInOrder(slides) == passage.units.map(\.id), "units lost, repeated or out of order")
     return slides
 }
 
