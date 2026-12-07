@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// The Paste screen's text area: the system's plain text view in its scroll view, in the system
-/// font at 14 pt, with the caret in it once it is in the window. A file dropped on it goes to
-/// `dropFile`: the system's text view would type the file's path instead. `isTargeted` is true
-/// while a file is over it.
+/// The Paste screen's text area: the system's plain text view in its scroll view, in the body text
+/// style, with the caret in it once it is in the window. A file dropped on it goes to `dropFile`:
+/// the system's text view would type the file's path instead. `isTargeted` is true while a file is
+/// over it. Tab and Shift-Tab move to the next and previous control: a list never needs a tab.
 ///
 /// Its own typing is undone by the window's undo manager, like any text view's; a text set by the
 /// model (a dropped file, a new list) replaces the whole text as one undoable change.
@@ -13,8 +13,10 @@ struct PasteTextArea: NSViewRepresentable {
     @Binding var isTargeted: Bool
     let dropFile: @MainActor (URL) -> Void
 
-    /// The text's size: the system font at a size that reads well for a list.
-    static let font = NSFont.systemFont(ofSize: 14)
+    /// The system's body text style.
+    static let font = NSFont.preferredFont(forTextStyle: .body)
+    /// The example the empty area shows, and VoiceOver's hint.
+    static let example = "Ин 3:16; Притчи 9:1-6"
     /// The space between the area's edges and the text.
     static let inset = NSSize(width: 6, height: 8)
 
@@ -41,7 +43,7 @@ struct PasteTextArea: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.setAccessibilityLabel("List of references")
-        textView.setAccessibilityHelp("For example: Ин 3:16; Притчи 9:1-6")
+        textView.setAccessibilityHelp("For example: \(Self.example)")
         textView.string = text
         textView.delegate = context.coordinator
         return scrollView
@@ -74,6 +76,19 @@ struct PasteTextArea: NSViewRepresentable {
             guard let textView = notification.object as? NSTextView, area.text != textView.string else { return }
             area.text = textView.string
         }
+
+        /// Tab and Shift-Tab leave the area, so the controls under it can be reached by the keyboard.
+        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            switch selector {
+            case #selector(NSResponder.insertTab(_:)):
+                textView.window?.selectNextKeyView(nil)
+            case #selector(NSResponder.insertBacktab(_:)):
+                textView.window?.selectPreviousKeyView(nil)
+            default:
+                return false
+            }
+            return true
+        }
     }
 }
 
@@ -86,9 +101,13 @@ final class FileDropTextView: NSTextView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard !tookFocus, let window else { return }
+        guard !tookFocus, window != nil else { return }
         tookFocus = true
-        window.makeFirstResponder(self)
+        // A turn later: SwiftUI sets the window's first responder while it builds the window.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window else { return }
+            window.makeFirstResponder(self)
+        }
     }
 
     /// The first file the drag carries; nil for a drag of text or of anything else.

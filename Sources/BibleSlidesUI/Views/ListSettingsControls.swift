@@ -9,9 +9,9 @@ struct ListSettingsControls: View {
     /// Which controls are shown.
     struct Rows: OptionSet {
         let rawValue: Int
-        /// `Language 1`, `Language 2` and, when the two number verses differently, `List typed in`.
+        /// `Language 1`, `Language 2` and, when the two number verses differently, `List numbered as`.
         static let translations = Rows(rawValue: 1 << 0)
-        /// `Splitting`.
+        /// `Verses per Slide`.
         static let mode = Rows(rawValue: 1 << 1)
         /// `Reference`, `Verse numbers` and `Reference follows the text`.
         static let slideText = Rows(rawValue: 1 << 2)
@@ -33,16 +33,16 @@ struct ListSettingsControls: View {
                 ForEach(model.translationChoices, id: \.id) { Text($0.name).tag(Optional($0.id)) }
             }
             if model.translationsNumberDifferently {
-                Picker("List typed in", selection: $model.typedInChoiceID) {
+                Picker("List numbered as", selection: $model.typedInChoiceID) {
                     ForEach(model.translations, id: \.id) { Text($0.name).tag($0.id) }
                 }
                 .help("The translation whose verse numbers the list uses")
             }
         }
         if rows.contains(.mode) {
-            Picker("Splitting", selection: Binding(get: { job.mode }, set: model.setMode)) {
-                Text("Join While They Fit").tag(SplitMode.joinIfFits)
-                Text("One Verse per Slide").tag(SplitMode.onePerVerse)
+            Picker("Verses per Slide", selection: Binding(get: { job.mode }, set: model.setMode)) {
+                Text("As Many as Fit").tag(SplitMode.joinIfFits)
+                Text("One").tag(SplitMode.onePerVerse)
             }
         }
         if rows.contains(.slideText) {

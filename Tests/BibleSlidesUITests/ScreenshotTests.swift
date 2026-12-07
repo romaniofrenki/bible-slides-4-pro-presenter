@@ -22,6 +22,11 @@ struct ScreenshotTests {
             "02-paste-text": paste,
             // KJV as language 2: it numbers verses differently, so the typed-in choice shows.
             "02b-paste-two-languages": paste,
+            "02c-paste-inspector": paste + ["inspector"],
+            // The smallest window: the guard against the settings row's layout loop.
+            "02c-paste-inspector-smallest": paste + ["inspector"],
+            "07-paste-file-refused": paste + ["paste.notice"],
+            "07-paste-file-refused-dark": paste + ["paste.notice"],
             "03-workspace": workspace,
             "03-workspace-dark": workspace,
             "04-workspace-inspector": workspace + ["inspector"],
@@ -31,6 +36,11 @@ struct ScreenshotTests {
             "06-paste-no-theme-dark": paste + ["problem"],
         ]
     }()
+
+    /// The window's size in points: the default, but the smallest for the one picture at it.
+    static func size(of picture: String) -> [Double] {
+        picture.hasSuffix("-smallest") ? [1000, 700] : [1280, 800]
+    }
 
     @Test(.timeLimit(.minutes(2)))
     func theAppWritesAPictureOfEachScreenAndQuits() throws {
@@ -54,7 +64,7 @@ struct ScreenshotTests {
             let regions = try JSONDecoder().decode(
                 RegionFile.self, from: Data(contentsOf: shots.appendingPathComponent("\(name).regions.json")))
             let picture = try Picture(png: Data(contentsOf: shots.appendingPathComponent("\(name).png")))
-            #expect(regions.size == [1280, 800], "\(name): the window's default size")
+            #expect(regions.size == Self.size(of: name), "\(name): the window's size")
             #expect(regions.scale >= 1)
             #expect(picture.width == Int(regions.size[0] * regions.scale), "\(name)")
             #expect(picture.height == Int(regions.size[1] * regions.scale), "\(name)")

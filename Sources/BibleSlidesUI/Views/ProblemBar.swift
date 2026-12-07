@@ -34,12 +34,13 @@ struct ProblemBar: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(notice.sentence)
                 if let detail = notice.detail {
+                    // In the primary color: the secondary one is too faint on the yellow tint.
                     Text(detail)
                         .font(.callout)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .textSelection(.enabled)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                        .foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 12)

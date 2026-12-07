@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The menus: every action of the window with its shortcut. Those whose ticket isn't built yet
 /// are there, with their shortcut, and off.
@@ -11,6 +13,9 @@ struct AppCommands: Commands {
             // Asks first when the workspace has entries.
             Button("New List") { model.requestNewList() }
                 .keyboardShortcut("n")
+            Button("Open List…") { openList() }
+                .keyboardShortcut("o")
+                .disabled(!model.canOpenList)
         }
         CommandGroup(replacing: .saveItem) {
             // E06-T06: the Export sheet.
@@ -37,6 +42,24 @@ struct AppCommands: Commands {
             Button(model.inspectorMenuTitle) { model.inspectorIsOpen.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
             Divider()
+        }
+    }
+
+    /// The standard open panel for one plain-text file, as a sheet on the window; the file goes
+    /// where a dropped one goes (`dropFile`).
+    private func openList() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.plainText]
+        let model = model
+        let open = { (response: NSApplication.ModalResponse) in
+            if response == .OK, let file = panel.url { model.dropFile(file) }
+        }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: open)
+        } else {
+            open(panel.runModal())
         }
     }
 }

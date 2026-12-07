@@ -12,8 +12,10 @@ import SlidesCore
 public final class ScreenshotWalk {
     /// The list pasted on the way: a passage, a psalm, a book that doesn't exist, an ambiguous book.
     static let sampleList = "Ин 3:16-17\nПс 22:1-6\nНечто 1:1\n1. Ин 3:16"
-    /// The window's size in every picture: the default one.
+    /// The window's size in every picture but one: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
+    /// The window's smallest size, for the picture of Paste beside the inspector at it.
+    static let smallestWindowSize = CGSize(width: 1000, height: 700)
 
     private let model: AppModel
     private let folder: URL
@@ -50,7 +52,19 @@ public final class ScreenshotWalk {
             // Paste a setting is no undo step, so taking it back leaves nothing behind.
             model.language2ID = "kjv"
             try await shoot("02b-paste-two-languages", window)
+            // The inspector beside Paste, with the longest row (the typed-in choice), and at the
+            // smallest window: there the settings row once sent the layout round in a loop.
+            model.inspectorIsOpen = true
+            try await shoot("02c-paste-inspector", window)
+            try await shoot("02c-paste-inspector-smallest", window, size: Self.smallestWindowSize)
+            model.inspectorIsOpen = false
             model.language2ID = nil
+            // A word processor's document dropped: refused, the text kept, and the reason shown.
+            let document = cacheFolder.appendingPathComponent("Notes.rtf")
+            try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
+            try Data("{\\rtf1\\ansi notes}".utf8).write(to: document)
+            model.dropFile(document)
+            try await shootLightAndDark("07-paste-file-refused", window)
             model.readList()
             model.selection = model.workspace.job.entries.first?.id
             try await shootLightAndDark("03-workspace", window)
@@ -99,16 +113,16 @@ public final class ScreenshotWalk {
         NSApp.appearance = NSAppearance(named: .aqua)
     }
 
-    /// Waits for the newest plan and for SwiftUI to lay the change out, then writes the picture and
-    /// its regions.
-    private func shoot(_ name: String, _ window: NSWindow) async throws {
+    /// Waits for the newest plan and for SwiftUI to lay the change out at `size`, then writes the
+    /// picture and its regions.
+    private func shoot(_ name: String, _ window: NSWindow, size: CGSize = windowSize) async throws {
         await model.settled()
         // SwiftUI applies a change on a later turn of the run loop, and the inspector slides in.
-        // Every picture is of the default size: closing the inspector can leave the window wider.
+        // The window is kept at `size`: closing the inspector can leave the window wider.
         for _ in 0..<6 {
             try await Task.sleep(for: .milliseconds(100))
-            if window.frame.size != Self.windowSize {
-                window.setFrame(CGRect(origin: window.frame.origin, size: Self.windowSize), display: false)
+            if window.frame.size != size {
+                window.setFrame(CGRect(origin: window.frame.origin, size: size), display: false)
             }
             window.contentView?.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
