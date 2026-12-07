@@ -50,6 +50,8 @@ A box the slide doesn't mention keeps the theme's content, placeholder included.
 - **Capitalization (drawn only):** all caps is exact. Small caps are drawn as full-size capitals. Title case and start case both raise the first letter of every word, small words too, and leave the other letters as typed (`the LORD is` → `The LORD Is`). These approximations never make text narrower than ProPresenter draws it, so a fit check errs on the safe side.
 - **A font that isn't installed** throws `StylerError.fontNotFound(name)` from both. There is no fallback font: the fit would be measured with the wrong one.
 
+The measurer, which measures the drawn string, is in [planning](planning.md).
+
 ## Slot presets (TH-1)
 
 Two presets are built in for `Basic theme`. They carry names only:
