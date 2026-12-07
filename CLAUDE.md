@@ -25,7 +25,7 @@ Full text: [0004](docs/decisions/0004-code-values.md).
 
 Full text: [overview, Constraints](docs/product/overview.md#constraints).
 
-- **ProPresenter's files are off-limits.** Never write into `~/Documents/ProPresenter` or `~/Library/Application Support/RenewedVision`. Read only copies, made in the session's scratchpad.
+- **ProPresenter's files: read, never write.** Reading `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` and `/Library/Application Support/RenewedVision` is fine; process copies made in `local/scratch/`. Never write, move or delete anything there.
 - **Never control ProPresenter.** Don't call its network API and don't import into it. The user runs every import test.
 - **Never copy ProPresenter's preference files or their values into the repo:** they hold passwords in plain text.
 - **Copyrighted Bible text** (for example KJ21) is never bundled or committed. Only public-domain translations are; the Russian Synodal is the test translation.
@@ -49,7 +49,7 @@ Full text: [overview, Constraints](docs/product/overview.md#constraints).
 ## Layout
 
 - `docs/`: product, designs, decisions, research, tickets.
-- `.claude/`: the agents for autonomous runs (`agents/`) and the guard hook that enforces the rules above in every permission mode (`hooks/guard.sh`, tested by `hooks/guard_test.py`).
+- `.claude/`: the agents for autonomous runs (`agents/`) and the guard hook that enforces the rules above in every permission mode (`hooks/guard.py`, tested by `hooks/guard_test.py`).
 - `local/` (gitignored): working files: run state, plans, reviews, quarantined downloads.
 - `.worktrees/` (gitignored): one git worktree per ticket.
 - `spikes/`: throwaway research code; not the product and has no tests.

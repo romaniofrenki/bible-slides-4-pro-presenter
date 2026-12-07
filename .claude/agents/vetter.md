@@ -16,11 +16,11 @@ You bring outside material in safely. Apply the rules in `CLAUDE.md` strictly:
    - Python: `docker.io/library/python:3.13-slim@sha256:23b1477718ab33f0a4ce93553ba085a09ac7ea65171c7f4af028a9aca223ab5d`.
    - Pull other images (such as `swift`) only when needed, pinned by digest.
 4. **Pre-approved sources:**
-   - apple/swift-protobuf (SwiftPM, exact version);
+   - apple/swift-protobuf at tag `1.42.1` (matches Homebrew's `protoc-gen-swift`). Check the tag's commit and record it. It's the one dependency that compiles on the host, through SwiftPM, without build plugins;
    - greyshirtguy/ProPresenter7-Proto (22.1, already in `spikes/proto`);
    - openbibleinfo/Bible-Passage-Reference-Parser-Languages (book names, MIT);
    - eBible.org `russyn` (Russian Synodal, public domain);
-   - KJV public-domain text;
+   - a public-domain KJV: eBible.org's, in the same format as `russyn`, or else seven1m/open-bibles `eng-kjv.osis.xml`. Confirm the public-domain line in its metadata;
    - nida-institute/versification (data CC BY-SA 4.0).
 
    Anything else may be used only if it passes every check above, and you list it as an addition in your report.

@@ -3,6 +3,7 @@
     "deny": [
       "Edit(~/Documents/ProPresenter/**)",
       "Edit(~/Library/Application Support/RenewedVision/**)",
+      "Edit(//Library/Application Support/RenewedVision/**)",
       "Read(~/Library/Preferences/com.renewedvision*)"
     ]
   },
@@ -13,7 +14,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.sh",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.py",
             "timeout": 30
           }
         ]
