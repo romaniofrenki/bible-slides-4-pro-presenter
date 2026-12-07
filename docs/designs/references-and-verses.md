@@ -2,7 +2,7 @@
 
 This design turns the pasted list into passages of verse text in one or two translations. The facts behind it are in [bible sources](../research/2026-12-07-bible-sources.md) and [Synodal data](../research/2026-12-07-synodal-data.md).
 
-Covers: IN-1, IN-2, IN-3, IN-4, IN-5, IN-9, SRC-1, SRC-3, SRC-4, SRC-5, SRC-6, SRC-7, SRC-8, SRC-9, SRC-10.
+Covers: IN-3, IN-4, IN-5, IN-9, SRC-1, SRC-3, SRC-4, SRC-5, SRC-6, SRC-7, SRC-8, SRC-9, SRC-10.
 
 ## Design
 
@@ -13,8 +13,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 **The model:**
 
 - **`Book`** and **`VerseLocation`** are built: [bible](../system/bible.md#books). A one-chapter book reads `Иуд 3` as verse 3.
-- **`Reference`:** what one entry of the list asks for: a book and one or more verse spans. A span runs from a start to an end and may cross chapters. A start or end without a verse means the start or the end of the chapter, which only a translation can fill in (whole chapters, IN-3). The start of a chapter is its title where it has one, so `Пс 22` shows the title and `Пс 22:1-6` doesn't.
-- **`ParsedEntry`:** one entry of the list as read: its raw text, the line it came from, and the outcome. The outcome is a `Reference`, or one of: book not found, book ambiguous (with the candidates), or not a reference (with the place the reading stopped). An entry is never dropped.
+- **`Reference`** and **`ParsedEntry`** are built: [bible](../system/bible.md#references). A start or end of a span without a verse means the start or the end of the chapter, which only a translation can fill in (whole chapters, IN-3). The start of a chapter is its title where it has one, so `Пс 22` shows the title and `Пс 22:1-6` doesn't.
 - **`TranslationInfo`:** a translation's ID, name, short name, language and numbering. The numbering is a scheme such as `rsc` or `eng`, plus that edition's own corrections to it: a list of pairs in the numbering tables' notation, from the edition's verses to the scheme's verses, or to none (`PRO 13:15-26` → `PRO 13:14-25`; `JOS 24:34-36` → none).
 - **`Passage`:** a reference fetched from one or two translations: the translations in order, and the `VerseUnit`s.
 - **`VerseUnit`:** one row of a passage. It holds, for each translation, the verses that belong to the row, each with its location and text: usually one, but none or several where the numbering differs. Its ID is the location of its first verse in the first translation that has one, so it stays the same when the mode, the theme or the other translation changes.
@@ -24,7 +23,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 | Interface | What it does |
 |---|---|
 | `BookNames.match(_ text:)` | Built: [bible](../system/bible.md#booknames). A loaded translation's book names are added to it, so they can always be typed (IN-9). Later it also suggests near matches (IN-5) |
-| `ReferenceParser.parse(_ list:)` | The pasted text in, one `ParsedEntry` per reference out, in order |
+| `ReferenceParser.parse(_ list:)` | Built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). IN-3 adds the other number forms |
 | `VerseSource` (protocol) | One translation's data: `translation` (its `TranslationInfo`); `bookName(_:)`, nil when it lacks the book; `verseCounts(in:)`, the last verse number of each chapter, empty when it lacks the book; `text(at:)`, nil when the verse doesn't exist (a gap inside a chapter is possible). Adapters: the bundled translations, an in-memory one for tests; later ProPresenter's installed Bibles (SRC-4) and a file you supply (SRC-5) |
 | `PassageBuilder.passage(for: Reference, typedIn: VerseSource, from: [VerseSource])` | Reads the reference in the numbering of the translation it was typed in, checks that its chapters and verses exist there, fetches the text from each translation, and lines the verses up into units. Errors are typed and say what doesn't exist (`no chapter 32 in Притчи`); a range that ends past the chapter's last verse is an error too, never cut short. In the first version `typedIn` is the one translation; with two it also maps the numbering ([below](#numbering-src-9-src-10-in-9)) |
 | `TextCleaner` | Applies a named set of rules to a verse's text. A set belongs to one source: the tool that builds the bundled data uses the set for that source, and the later readers of ProPresenter's Bibles and of your own files bring theirs |
@@ -48,15 +47,12 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 - Verse counts and the existence of a verse always come from a translation's own data, never from a numbering table. The two Synodal editions we compared differ from each other and from the published table in six chapters ([Synodal data](../research/2026-12-07-synodal-data.md#missing-verses-and-numbering)).
 - A list is always typed in the numbering of one translation (default: language 1's). So every check, and the builder's lists of chapters and verses (IN-10), read that translation's data.
 
-### Parsing (IN-1 to IN-5)
+### Parsing (IN-3, IN-5)
 
-1. **Split the list** into lines, then each line into entries on `;`. Empty lines and empty entries are skipped; every other entry gives one `ParsedEntry`.
-2. **Normalize the dashes:** every kind of dash becomes `-`. Everything else about spelling is `BookNames`' job.
-3. **Split an entry into name and numbers.** The numbers start at the first digit that comes after a letter; the book name is everything before it. So `1 Кор 13:4-7` has the name `1 Кор`, `2-е Коринфянам 1:3` the name `2-е Коринфянам`, and `Ин3:16` the name `Ин`. An entry with no such digit has no numbers.
-4. **Read the numbers** as `CH[:V[-[CH:]V]][,V…]`. The first version accepts only `CH:V` and `CH:V-V` (IN-2); the other forms come with IN-3. A form it doesn't read is "not a reference", and so is anything left after the numbers (`Ин 3:16 (чтение)`): nothing is ignored silently, and the outcome says where the reading stopped.
-5. **Look up the book** with `BookNames` ([built](../system/bible.md#booknames)): one book, an ambiguous name with its candidates, or none.
-6. **An entry without a book name** (`Ин 3:16; 4:1`) takes the book of the entry before it on the same line. If there is none, it is "not a reference".
-7. **Fuzzy matching (IN-5)** is a later step. It only suggests books in the review step and never picks one on its own.
+The parser is built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). It splits the list, evens out the dashes, splits the name from the numbers, looks up the book and takes a missing book from the entry before it. What is left:
+
+1. **The other number forms (IN-3):** read the numbers as `CH[:V[-[CH:]V]][,V…]` or `CH-CH` in full: whole chapters (`3`), chapter ranges (`3-4`), cross-chapter ranges (`3:16-4:2`) and verse lists (`3:16,18`). The parser already recognizes these forms and reports them as not read yet (`unsupportedForm`); IN-3 turns them into spans, with no model change. A one-chapter book reads `Иуд 3` as verse 3.
+2. **Fuzzy matching (IN-5)** is a later step. It only suggests books in the review step and never picks one on its own. Bullets and quotes around a name, and a comma-separated list of references on one line, belong here too: today they come out as an unknown book or as trailing text. List markers (`1.`, `2)`) are already read: [bible](../system/bible.md#referenceparser).
 
 Whether the chapters and verses exist is not the parser's question. The passage builder checks that against the translation, so an entry can be read correctly and still fail there.
 
