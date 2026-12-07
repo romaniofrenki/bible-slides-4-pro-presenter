@@ -1,5 +1,6 @@
 # Sourced by the scripts that write files (bash): the check that keeps them out of ProPresenter's
-# folders (PL-2), the same check as Scripts/make-user-folders.sh and OutputLocation.
+# folders (PL-2), as OutputLocation checks it. Sourced by make-app.sh, check-app.sh and
+# make-user-folders.sh: the one copy of this check.
 #
 #   refuse_protected <dir>   exits 2 with a message when <dir> is inside one of ProPresenter's
 #                            folders; returns otherwise. Run it before anything is created.
