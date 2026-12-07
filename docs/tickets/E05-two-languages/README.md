@@ -8,12 +8,14 @@ Add the second language: the KJV, verse numbering mapped between translations, t
 
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
-| E05-T01 | The bundled KJV, through the same converter and source as the Synodal | SRC-3 | todo |
-| E05-T02 | Versification: each translation declares its numbering; a reference is mapped from the list's numbering to each translation's; verses without a counterpart are flagged | IN-9, SRC-9, SRC-10 | todo |
-| E05-T03 | Two translations end to end: choosing language 1 and 2, passages aligned per verse, the two-language layout, and join-if-fits across both boxes (extends SPL-2) | SRC-1, OUT-4 | todo |
-| E05-T04 | A verse too long for an empty box is split at the last word that fits, in each language, with the same number of parts | SPL-5 | todo |
-| E05-T05 | The reference box moves up to sit under the verse text | OUT-18 | todo |
-| E05-T06 | The two-language import check: the generated files and the steps for the user | — | todo |
+| [E05-T01](T01-bundled-kjv.md) | The bundled KJV, through the same reader, tool and source as the Synodal | SRC-3 | todo |
+| [E05-T02](T02-numbering.md) | Numbering: the tables, the mapper between two translations' numberings, and passages lined up through it, with verses that have no counterpart flagged | IN-9, SRC-9, SRC-10 | todo |
+| [E05-T03](T03-two-translations.md) | Two translations end to end: choosing language 1 and 2 and the numbering the list is typed in, the two-language layout, and join-if-fits across both languages (extends SPL-2) | SRC-1, OUT-4 | todo |
+| [E05-T04](T04-split-long-verse.md) | A verse too long for an empty box is split at the last word that fits, with the same number of parts in each language | SPL-5 | todo |
+| [E05-T05](T05-reference-follows-text.md) | The reference box moves up to sit under the verse text | OUT-18 | todo |
+| [E05-T06](T06-import-check.md) | The two-language import check: the generated files and the steps for the user | — | needs-user |
+
+T01 and T02 don't depend on each other. T04 and T05 both change the planner and are built one after the other.
 
 ## Exit gate
 

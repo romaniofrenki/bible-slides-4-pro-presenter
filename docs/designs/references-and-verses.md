@@ -46,7 +46,14 @@ Whether the chapters and verses exist is not the parser's question. The passage 
 
 The bundled Synodal is built: its data file, the cleaner and the tool that builds it ([translations](../system/translations.md)). Still to come:
 
-- **KJV** as the English translation (SRC-3), from eBible.org's `eng-kjv2006`, in the same file format and through the same tool and recipe. The reader takes in the KJV's word, note and heading markers on purpose, marker by marker, and the KJV gets a cleaner set of its own ([what the KJV needs](../research/2026-12-07-synodal-data.md#what-the-kjv-needs)).
+- **KJV** as the English translation (SRC-3), from eBible.org's `eng-kjv2006`, in the same file format and through the same tool and a recipe of its own. The reader takes in the KJV's markers on purpose, marker by marker:
+  - a word with its dictionary number (`\w …|strong="…"\w*`) gives the word;
+  - added words (`\add`), the divine name (`\nd`) and words of Jesus (`\wj`) give their words, unmarked;
+  - footnotes and cross references (`\f`, `\x`) give nothing;
+  - a Psalm's title (`\d`) is the chapter's title, verse 0, as in the Synodal;
+  - headings inside the text (the Hebrew letters of Psalm 119, the notes after Paul's letters) give nothing: they are not verse text.
+
+  Its cleaner set removes the paragraph mark `¶` and nothing else. Its numbering is the scheme `eng` with no corrections; a test holds its verse counts against the scheme's table.
 - **The KJV's book names:** its file carries its own short names from its recipe (`Proverbs` and so on), which every reference text then uses ([SRC-7](../system/bible.md#the-reference-text)). eBible's own book titles are long and are not used.
 - **Text as written (SRC-8)** holds for every later source: words, brackets, Psalm titles and quotes stay as the translation has them, and each source brings a cleaner set that converts only its own file-format artifacts.
 - **Later sources:**
@@ -60,7 +67,11 @@ Translations number verses differently (Synodal Psalm 22 is KJV Psalm 23), and t
 - **Book names:** a reference can be typed with any loaded translation's book names, or with our own names and short forms.
 - **The list's numbering (IN-9):** the list is typed in one translation's numbering, chosen per list and defaulting to language 1's translation.
 - **Each translation declares its numbering:** a scheme (for example `rsc` for Synodal, `eng` for KJV) plus its edition's corrections, where the edition differs from the scheme's table. The bundled Synodal needs them for Joshua 24:34–36, Proverbs 4:28–29 and Proverbs 13:14–26. They travel in the translation's data file.
-- **Mapping (SRC-10):** each reference is mapped from the list's numbering to each chosen translation's numbering through the versification tables (CC BY-SA 4.0). One verse may then pair with several verses or with none, which `VerseUnit` allows. A Psalm title is verse 0 on both sides of the tables, so Synodal Psalm 50:1–2 pair with the KJV's title of Psalm 51, and 50:3 with 51:1.
+- **Mapping (SRC-10):** each reference is mapped from the list's numbering to each chosen translation's numbering through the versification tables. One verse may then pair with several verses or with none, which `VerseUnit` allows. A Psalm title is verse 0 on both sides of the tables, so Synodal Psalm 50:1–2 pair with the KJV's title of Psalm 51, and 50:3 with 51:1.
+  - **The tables** are data files in the core's resources, one per scheme (`rsc`, `eng`), built once from the Copenhagen Alliance's versification data. That data is CC BY-SA 4.0, so the files carry that licence and its credit in a notice next to them, apart from the app's own code.
+  - **`VerseMapper(from:to:)`** is the one interface: `map(_ location)` gives the locations in the other numbering: none, one or several. Inside, a location goes from the first edition to its scheme (the edition's corrections), from the scheme to the common numbering the tables share, on to the second scheme, and to the second edition (its corrections, backwards). Two equal numberings map every verse to itself without reading a table.
+  - **Where a table's entries overlap** (Synodal Psalm 9:22 is listed for both the title and the first verse of the next Psalm), a verse maps to every verse it is listed for. Ranges of the same length pair verse by verse; ranges of different lengths pair every verse of one with all of the other.
+  - **Lining up a passage:** the units follow the verses of the translation the list is typed in. Each unit takes, from each chosen translation, the verses its typed-in verse maps to that exist there and that no earlier unit of the passage has taken. So a verse that two typed-in verses map to is shown once, with the first; the second unit's side stays empty and is flagged.
 - **Showing the references:** the slides show each translation's own numbers (`Псалом 22:1` / `Psalm 23:1`).
 - **Warnings (SRC-9):** a verse with no counterpart in the other translation is flagged in the review step.
 
@@ -79,9 +90,11 @@ Translations number verses differently (Synodal Psalm 22 is KJV Psalm 23), and t
 | A cleaner rule set belongs to one source | A rule that is right for eBible's Synodal (a spaced hyphen is a dash) would edit another text. The cleaner itself is in the core because ProPresenter's Bibles (SRC-4) are cleaned when the app reads them |
 | The numbers start at the first digit after a letter | It reads `1 Кор 13:4` and `Ин3:16` alike, and leaves trailing text to be reported instead of swallowed into the name |
 | An entry that can't be read stays in the list with its outcome | The review step shows every entry; dropping one silently would lose a passage from the service |
+| The KJV's added words carry no mark, and its `¶` is removed | Slides can't show italics; brackets in 20,887 places would clutter the screen; the bundled Synodal shows its added words unmarked too. The paragraph mark belongs to the printed page |
+| A verse two typed-in verses map to is shown once, with the first | Showing it twice would put the same text on two slides; an empty, flagged side says what happened |
+| The numbering tables are separate data files with their own licence | They are CC BY-SA 4.0; kept apart, they don't pull the app's code under that licence |
 
 ## Open questions
 
 - **Which Synodal edition the church wants:** eBible's is bundled; why, and what that means next to ProPresenter's text, is in [translations](../system/translations.md#the-bundled-synodal). The choice is yours: [E01-T06](../tickets/E01-spikes/T06-synodal-edition.md).
-- **The KJV's added words and paragraph marks:** the printed KJV sets added words in italics and starts paragraphs with `¶`. Slides can't show italics yet, so the choice is between brackets, as eBible's plain-text edition has them (20,887 places), and no mark. Decided when the KJV is bundled (SRC-3).
 - **Swapping language 1 for a translation with another numbering** changes the unit IDs, so manual breaks made before the swap don't carry over. Accepted for now; decided with SPL-4 if it matters.
