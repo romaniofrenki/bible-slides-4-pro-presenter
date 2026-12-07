@@ -25,4 +25,4 @@ Covers: — (the open parts of S1 and S4)
 
 ## Notes
 
-- The folder and its checklist are written by E04-T04's tool at the end of this epic.
+- The folder is written by `Scripts/make-user-folders.sh` ([cli](../../system/cli.md)); run it again to refresh the files. Its `CHECKLIST.md` repeats these steps and names the slides the tool flagged.
