@@ -23,11 +23,12 @@
 | `cacheFolder` | `~/Library/Caches/app.bibleslides.BibleSlides/` | a temporary folder |
 | `preferences` (a `SettingsStore`) | `UserDefaults.standard` | `MemorySettings`, in memory: no test touches the user's preferences |
 | `exportFolder` | `~/Documents/BibleSlides/` | |
+| `presets` (a [`PresetStore`](model.md#the-presets-store-presetstore-th-4)) | `~/Library/Application Support/Bible Slides/` | by default a store in a new temporary folder (holding nothing until a preset is saved); the preset tests give one in the harness's folder; the screenshot walk a temporary one. No test reaches the app's own presets |
 | `readTheme` | `ProThemeFile.readCopy` | a reader that blocks on a chosen file until released, or one that is refused; the test harness waits for reads still running before it removes its folder |
 
 ### The workspace
 
-`Workspace` is a plain value: what the operator made, and what undo restores. It holds the `Job` (the entries and the list's settings: mode, reference mode, verse numbers, whether the reference follows the text; [planning](planning.md#the-job)), `translationIDs` (language 1, and language 2 when chosen) and `typedInID` (the translation the list is typed in, IN-9; nil means language 1's). The selection, the inspector and the Paste screen's text are not part of it: undo never moves them.
+`Workspace` is a plain value: what the operator made, and what undo restores. It holds the `Job` (the entries and the list's settings: mode, reference mode, verse numbers, whether the reference follows the text; [planning](planning.md#the-job)), `translationIDs` (language 1, and language 2 when chosen), `typedInID` (the translation the list is typed in, IN-9; nil means language 1's), and `presetID1` and `presetID2`: the saved preset for one language and for two, by `StoredPreset.id` (TH-4; nil means the built-in one, see [below](#the-presets-in-use-th-4)). The selection, the inspector and the Paste screen's text are not part of it: undo never moves them.
 
 The model starts on `screen == .paste` with an empty list and the remembered settings, starts reading the theme and plans the empty list (which loads the chosen translations). `init` returns at once: the window never waits on the theme.
 
@@ -45,6 +46,7 @@ The model starts on `screen == .paste` with an empty list and the remembered set
 | `add(_:after:)` | the entries of the text (several lines add several) after the given entry, or at the end | a step |
 | `remove(_:)` | the entry goes, and the selection with it if it was selected | a step |
 | `setColor(_:for:)` | the entry's group color; nil takes the palette's | a step |
+| `setPreset(_:languages:)` | the preset for one language or for two, by ID; nil takes the built-in one | a step |
 | `setOverrides(_:for:)` (internal) | the entry's breaks set by hand; the screenshot walk forces a join with it until breaks can be set in the preview (PRV-3) | a step |
 | `dropFile(_:)` | a file dropped on Paste, or chosen with `Open List…`: its text replaces `pasteText`, or `pasteNotice` says why not and the text stays (see below). Nothing while `canOpenList` is false (the workspace), nor for a link that isn't to a file (a web page's link dropped on the window) | not a model step |
 | `chooseThemeFile(_:)` | reads that file instead (see below) | not undone |
@@ -62,6 +64,15 @@ The planner loads a translation when it is first chosen, once, under a lock, and
 - `output`: the job's `Job.Output`; nil before the first plan and while nothing can be planned.
 - `problem`: why nothing can be planned, in one sentence: a chosen translation that can't be loaded, the theme problem's sentence, or a build error (a theme without the Bible layouts, a font that isn't installed). The words are the error's own sentence, the one the command-line tool prints (`Explanation.sentence(of:themeFile:)`, [planning](planning.md#the-job)), with a capital first letter: `The font "X" of the theme file "Theme" is not installed on this Mac`. The entries stay editable, and the next change that can be planned clears it.
 - `translations`: the chosen translations' `TranslationInfo`, in language order (the typed-in choice's choices). The plan also keeps the translation the list is typed in, whose book names name an ambiguous book's candidates in the review rows. `translationsNumberDifferently` is true when the two number verses differently; only then is the typed-in choice offered.
+
+### The presets in use (TH-4)
+
+The presets come from the `presets` store and are read afresh whenever they are needed (`PresetChoice.swift`):
+
+- `presetsOffered(languages:)` (1 or 2): the store's presets for the theme file in use (`themeFile`), the built-ins first; the built-ins belong to `Basic theme`'s file only. The same file through a link or in other letter case counts.
+- `presetInUse(languages:)`: the chosen preset when it is offered, else the built-in one, and `fellBack`. Nothing chosen gives the built-in with `fellBack` false, and so does a built-in chosen by its ID, on any theme. An ID that isn't offered gives the built-in with `fellBack` true: another Mac's, a deleted preset's (an undo back to one included), one made for another theme file or for the other language count. Nothing crashes on an ID the store doesn't have.
+- Every plan takes the presets in use for one language and for two into `Job.Resources`; the deck uses the one for the chosen languages.
+- `problemNotice.offersMapping` is true when the theme has been read and the preset in use for the chosen languages doesn't check clean against it (`check(in:languages:)`, [model](model.md#any-themes-boxes-the-first-guess-and-the-check-th-3)): on a theme the built-in preset doesn't fit, or a saved one no longer fits. `Edit Mapping…` comes with the theme sheet (E07-T08); until then no view shows it.
 
 ### The theme copy (PL-2)
 
@@ -96,11 +107,12 @@ The settings are remembered in `preferences` (in the `.app`, the domain `app.bib
 | `referenceMode` | `ReferenceMode`'s raw value |
 | `showVerseNumbers` | a Boolean |
 | `referenceFollowsText` | a Boolean |
+| `presetID1`, `presetID2` | a `StoredPreset` ID as text; missing for the built-in |
 | `exportFolder` | an absolute path |
 | `themeFile` | an absolute path, stored only when the file could be read |
 | `thumbnailWidth` | the preview's thumbnail width in points, a number; kept within 120 to 480 |
 
-A value that is missing, of the wrong type or unknown (an older or broken store) gives the default: language 1 is the first bundled translation, no language 2, the `Job`'s default settings, the default export folder and theme file, and thumbnails 200 wide.
+A value that is missing, of the wrong type or unknown (an older or broken store) gives the default: language 1 is the first bundled translation, no language 2, the `Job`'s default settings, the default export folder and theme file, no chosen presets (a value that isn't a UUID counts as none), and thumbnails 200 wide.
 
 ### What the views read
 
@@ -114,7 +126,8 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 | `attentionCount`, `attentionText` | the entries the newest plan couldn't read or find; `1 needs attention`, `2 need attention`, nil at 0 |
 | `preview` | the Preview pane's state, a `PreviewModel` ([below](#the-preview)) |
 | `previewEmptyText` | `themeReadingText` while the theme is read; `No slides until the theme file can be read.` with a theme problem; `No slides until the problem above is solved.` with another problem; `Nothing planned yet.`, `No slides yet: the list is empty.` or `None of the entries gives slides. Fix or remove the marked ones.`; nil when there are slides |
-| `problemNotice` | the bar for `problem`: its sentence, `Looked for <file>` and whether `Choose Theme File…` is offered (both only when the theme file is the problem); nil without a problem |
+| `problemNotice` | the bar for `problem`: its sentence, `Looked for <file>` and whether `Choose Theme File…` is offered (both only when the theme file is the problem), and `offersMapping` ([above](#the-presets-in-use-th-4)); nil without a problem |
+| `presetsOffered(languages:)`, `presetInUse(languages:)` | the presets for the theme file in use, and the one the list uses with whether it fell back ([above](#the-presets-in-use-th-4)) |
 | `pendingNewList` | the window asks before a new list clears the entries |
 | `inspectorMenuTitle` | `Show Inspector` or `Hide Inspector` |
 | `canReadList` | on Paste, with text that isn't blank, once the theme has been read |
@@ -201,7 +214,7 @@ BibleSlides --screenshots <folder> [--theme <file>]
 
 Started this way, the app walks through its states and writes a picture of the window in each into the folder, then quits with 0 (or 1, printing `error: the screenshots stopped: <why>`). `--theme` without `--screenshots` prints the usage and exits with 2; arguments that aren't the app's (LaunchServices and Xcode add some) are ignored.
 
-In this mode the app is not a foreground app (no Dock icon, no menu bar, it never takes the keyboard), and its window's state isn't saved. The model has the app's own dependencies, except that the settings are kept in memory only and the cache folder is a temporary folder, removed at the end; the theme is the given file, else the default one, read through its copy. The app writes nothing outside the folder and that cache.
+In this mode the app is not a foreground app (no Dock icon, no menu bar, it never takes the keyboard), and its window's state isn't saved. The model has the app's own dependencies, except that the settings are kept in memory only, the cache folder is a temporary folder, removed at the end, and the presets store is in another temporary folder (never written: the walk saves no preset); the theme is the given file, else the default one, read through its copy. The app writes nothing outside the folder and that cache.
 
 | Picture | State | Regions |
 |---|---|---|
@@ -267,6 +280,7 @@ Copied to another Mac, the app is unsigned for Gatekeeper: macOS may block it on
 
 - `AppModelTests`, `PlanningTests`, `ThemeTests`, `ThemeLoadingTests`, `PreferencesTests`, `ScreenTextTests`, `SentenceTests`: the model without any view: the theme read off the main actor (a reader that blocks until released: the model usable meanwhile, the result arriving, a later choice winning, a refused read's sentence), the sentences the screens show, every action and its undo and redo, the newest plan winning over a slower older one (a measurer that blocks until released), each theme problem and its recovery, the preferences round trip and broken stores, the list never stored, the theme read from the copy with its folder unchanged.
 - `PasteTests`, `NewListAndUndoTests`: the Paste screen's rules: the translation choices from the start and a chosen one that can't be loaded, the typed-in choice going back to language 1, blank text not read, a setting on Paste remembered but no undo step, each kind of dropped file (a document, a link, a web link), `canOpenList`; the new-list question and the window's undo manager.
+- `PresetChoiceTests`, with a made-up home folder holding `Basic theme` at its place and the second fixture theme elsewhere, and a store in the harness's folder: the presets offered per theme file and language count; the built-ins in use with nothing chosen and when chosen by ID; the chosen preset planned (the deck on `Scripture`, and on `Scripture Two` with two languages); `offersMapping` on a theme the built-in doesn't fit, not on one it fits nor with a missing theme; falling back for an ID not in the store, a preset made for another theme file or language count, an undo back to a deleted preset (and redo); the same theme file through a link; one undo step, no step for the same choice; remembered by the next model, and a broken stored ID as none.
 - `ReferenceModeModelTests`: the reference modes `last` and `none` through the model: each replans (`Ин 3:16-17`, one verse a slide: the whole reference on the last slide only, or on none; the group name unchanged), is undone and redone as one step, and is remembered by the next model.
 - `PreviewModelTests`, `PreviewInTheModelTests`, `SlideMarksTests`, `SlideRendererTests`, `PreviewScaleTests`: the preview without any view: groups, numbers, marks and their words and counts, color names, sizes and their bounds, the walk across groups, the large slide, selection both ways and the scroll targets, a cancelled picture request, a color through fixes, replans, undo and into the written file; each mark's box and hidden lines (lines of unequal height included); the lines drawn equal the measurer's own layout at full size and the planner's fit at thumbnail scales 0.1, 0.25 and 0.6 (verse numbers, two languages, a cut verse, a moved reference box); text inside each box and black elsewhere; the overflow's dimmed lines and its outline, kept on the slide; the cache; 300 slides built without drawing, in linear time, one slide within 50 ms.
 - `LaunchOptionsTests`, `ScreenshotWalkTests`: the command line, and the walk's dependencies (settings in memory, a temporary cache).

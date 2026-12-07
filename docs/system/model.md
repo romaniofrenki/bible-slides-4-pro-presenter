@@ -76,7 +76,7 @@ Slots are resolved in slot order, so the same preset always reports the same err
 
 ## Preset JSON
 
-A saved preset (TH-4) will be the same type, with UUIDs filled in. Its JSON lists the boxes in slot order, and a missing UUID is `null`:
+A saved preset (TH-4) is the same type, with UUIDs filled in. Its JSON lists the boxes in slot order, and a missing UUID is `null`:
 
 ```json
 {"name": "BibleVerses Regular",
@@ -87,6 +87,87 @@ A saved preset (TH-4) will be the same type, with UUIDs filled in. Its JSON list
 
 A slot listed twice is a decoding error.
 
+## Any theme's boxes, the first guess and the check (TH-3)
+
+All in `Sources/SlidesCore/Theme/`, plain values for the theme sheet (E07-T08) and the command-line tool.
+
+**The listing** (`ThemeBoxes.swift`). `layout.textBoxes` gives the layout's boxes in order, each a `NamedBox`: the `Box` (UUID, name, frame, style with its font size, alignment and `shrinksTextToFit`) and its `displayName`. That is the box's own name, or `Text box N` when it has none or shares it with another box of the layout; N counts the layout's boxes from 1. A box literally named `Text box 2` can share its shown name with a numbered unnamed box; a mapping refers to boxes by UUID, so they stay apart.
+
+**The first guess** (`MappingGuess.swift`). `theme.guessedMapping(languages:)` (1 or 2) gives a `MappingGuess`: a `SlotPreset` named after its layout with the layout's and each box's name and UUID, the `missing` slots in slot order, and `isComplete`. Nil when no layout has a box with an area.
+
+- **The layout:** the first whose boxes carry the `Basic theme` names (those of `basicThemeSingle` or `basicThemeDouble`), each name on exactly one box; else the first with a box for every slot (2 for one language, 4 for two); else the first with the most boxes.
+- **By names:** in that layout, when every name is there once, those boxes. So on `Basic theme` the guess is the built-in preset with its UUIDs.
+- **By shape**, otherwise: the largest boxes by area are the verse boxes (on equal area the higher, then the one further left), in language order from the top. A verse box's reference box is the nearest box that isn't a verse box and whose top is at or below the verse box's middle (`minY >= midY`, the middle itself counts). Nearest is measured from the verse box's bottom centre to the box's top centre, so side-by-side verse boxes take the box under each. A box both verse boxes could take goes to the nearer one (on equal distance language 1, then the box further left); the other's reference slot stays empty.
+- **Never guessed:** a box without an area (width or height 0), as a verse or a reference box, and in choosing the layout.
+- `layout.guessedMapping(languages:)` is the same guess within one layout, for a layout the operator picks.
+
+| Text boxes | One language | Two languages |
+|---|---|---|
+| 1 | verse only; reference 1 missing | verse 1 only; the other three missing |
+| 2 (a large one, a small one under it) | complete | verse boxes 1 and 2; both references missing |
+| 3 (two large, one small under the second) | the higher large box, and the other large one as its reference (it is nearer) | both verse boxes; the reference goes to the nearer, the other is missing |
+| 5 (a title on top, then verse, reference, verse, reference) | the largest and the nearest under it | complete; the title is left out |
+
+**The check** (`MappingCheck.swift`). `preset.check(in: theme, languages:)` (1 or 2) gives a `MappingCheck`: its `problems`, its `notes` and `isUsable` (no problems). Slots of other languages are ignored. Boxes are found as `resolve(in:)` finds them, by UUID and then by name, so a mapping that checks clean resolves to the boxes it was checked with. Problems, each a `MappingProblem` with its `sentence(themeFile:)` (an `ExplainedError`), in this order: the layout, each slot in slot order, then the boxes used twice:
+
+| Problem | When | Sentence |
+|---|---|---|
+| `unresolved(SlotPresetError)` | the layout, or a box, can't be found (not there, or its name on more than one) | the resolving error's own: `the theme file "Theme" can't be used: it has no layout named "Gone"` |
+| `missing(Slot)` | a language served has no verse or no reference box | `the mapping has no box for the reference of language 1` |
+| `otherLayout(Slot)` | the slot's UUID is a box of another layout, and not of the mapping's; checked before any name, so a same-named box of the mapping's layout never stands in for it | `the box for the reference of language 1 is in another layout: a mapping's boxes must all be in one layout` |
+| `usedTwice(box:, [Slot])` | one box for several slots; the box by its shown name | `the box "Body" is used more than once: for the verse of language 1 and the reference of language 1` |
+
+With the layout unresolved, only the missing slots are checked besides. A note (`MappingNote`, with its `sentence`) is about a verse box that works but won't let its reference box follow the text ([OUT-18](planning.md#the-reference-box-follows-the-text-out-18)): `notTopAligned(Slot)` (`the verse box of language 1 isn't top-aligned, so the reference box won't follow the text`) and `shrinksText(Slot)` (`… shrinks its text, so …`), in slot order, not top-aligned first.
+
+## The presets store (`PresetStore`, TH-4)
+
+`Sources/SlidesCore/Theme/PresetStore.swift`. Foundation only, so the app and the command-line tool share it.
+
+**`StoredPreset`** wraps one `SlotPreset`: its own `id` (a `UUID`), a `name`, the `themeFile` it was made for, `languages` (1 or 2), the `preset`, and `isBuiltIn`, which is never written. The theme file is written relative to the home folder (`~/Documents/…`) so the file can be carried to the Mac mini; a file outside the home folder keeps its path. `StoredPreset.builtIns` are `basicThemeSingle` and `basicThemeDouble` with fixed IDs (`0E070007-0000-4000-8000-0000000000B1` and `…B2`), named as the presets and belonging to `StoredPreset.basicThemeFile`, `~/Documents/ProPresenter/Themes/Basic theme/Theme`.
+
+**The file.** `PresetStore(folder:home:)` keeps `presets.json` in the folder it is given: the app's `~/Library/Application Support/Bible Slides/`; tests and the screenshot walk give a temporary one. `init` refuses a folder inside ProPresenter's folders through `OutputLocation.check` (`OutputLocation.Refusal`), before anything is created; the folder itself is created on the first change, and each write checks it again (a refusal is `PresetStoreError.refused` with the refusal's sentence). The file is pretty-printed with sorted keys and unescaped slashes:
+
+```json
+{
+  "formatVersion" : 1,
+  "presets" : [
+    {
+      "id" : "…",
+      "languages" : 1,
+      "name" : "RU only",
+      "preset" : { "boxes" : [ … ], "layout" : { … }, "name" : "RU only" },
+      "themeFile" : "~/Documents/ProPresenter/Themes/Second/Theme"
+    }
+  ]
+}
+```
+
+`preset` is the `SlotPreset`'s own JSON ([above](#preset-json)), unchanged.
+
+**Reading.** Every call reads the file afresh. `load()` gives the built-ins first, then the saved presets in the file's order, and at most one sentence; it never throws:
+
+| The file | Presets | Sentence |
+|---|---|---|
+| missing | the built-ins | none |
+| not JSON, or another shape | the built-ins | `the saved presets in "presets.json" can't be read; only the built-in presets are offered` |
+| `formatVersion` above 1 | the built-ins | `the saved presets in "presets.json" are from a newer version of the app; only the built-in presets are offered` |
+| some entries can't be read (a bad ID, `languages` not 1 or 2, a missing key, an ID used before or a built-in's) | the built-ins and the others | `1 saved preset in "presets.json" can't be read and is left out`, `2 saved presets … are left out` |
+
+`presets(for: themeFile, languages:)` gives the presets made for that file, the built-ins included, comparing paths as `OutputLocation` does: `~` expanded against the store's `home`, `.`, `..` and links resolved, letter case ignored.
+
+**Changing.** `add(_:name:themeFile:languages:)` returns the new `StoredPreset`; `rename(_:to:)`, `replace(_:with:)` and `delete(_:)` take its ID. Each reads the file, changes it and writes it whole, atomically, so a failed write leaves the old file as it was. A file that couldn't be read wholly is first copied to `presets (unreadable).json`, unless a copy is there already: the first breakage is never lost. A file from a newer version is never changed. Names are trimmed and must be unique, in any letter case, among the presets for the same theme file and language count, the built-ins included. Two stores changing the file at once lose one change; a process keeps one store. Each refusal is a `PresetStoreError` with its `sentence(themeFile:)`:
+
+| Error | Sentence |
+|---|---|
+| `builtIn(name)` | `the preset "BibleVerses Regular" is built in and can't be changed or removed` |
+| `notFound(id)` | `the preset is no longer saved` |
+| `nameInUse(name)` | `a preset named "RU only" already exists for this theme` |
+| `emptyName` | `a preset needs a name` |
+| `unsupportedLanguages(n)` | `a preset serves 1 or 2 languages, not 3` |
+| `newerFormat` | `the saved presets are from a newer version of the app, so they can't be changed here` |
+| `writeFailed(reason)` | `the presets can't be saved: <the system's reason>` |
+| `refused(sentence)` | the `OutputLocation` refusal's sentence |
+
 ## Decisions
 
 | What | Why |
@@ -94,6 +175,9 @@ A slot listed twice is a decoding error.
 | The deck holds `BoxText` (runs), not attributed strings or RTF | The deck stays a plain value that tests compare and the command-line tool prints; one styler turns it into the string that is written, measured and drawn |
 | Two styler results, written and drawn | ProPresenter stores one thing and draws another (number size, capitalization); with both in one place the measurer and the preview can't drift apart |
 | A box's text is a list of verse segments, each with its unit ID | Manual splitting needs verse boundaries inside a joined slide even when numbers are off; adding the ID later would reshape every user of the type |
+| The check finds boxes as `resolve(in:)` does, but a UUID of another layout's box is a problem before any name | A clean check must mean the mapping resolves to those boxes; falling back to a same-named box would use a box the operator didn't pick |
+| A stored preset wraps a `SlotPreset` instead of extending it | `SlotPreset`'s JSON stays the shape ProPresenter's own mapping has; the store's ID, theme file and language count are the store's business |
+| The store reads the file on every call and keeps nothing | One file, a few presets: no cache to go stale between the app's sheet and the command-line tool |
 
 ## Tests
 
@@ -102,4 +186,6 @@ In `Tests/SlidesCoreTests/`:
 - `SlotPresetTests`, on themes built from plain values: both built-in presets, UUID over name, a stale UUID, missing and ambiguous layouts and boxes, the error order, unnamed boxes, the slot order, and the JSON shape and round-trip.
 - `StylerTests`: the joined string and its superscripts, the RTF against the research note's example, right alignment, the empty string's RTF, segments without numbers, a line break and non-Latin text through an RTF round trip, the drawn number size, all caps, title and start case keeping the typed letters, an empty segment adding no space, kerning and line height in both strings, a missing font, a segment's `part` changing neither string.
 - `BoxTextTests`: emptiness, `BoxText(plain:)` and a segment's `part` defaulting to nil.
+- `ThemeBoxesTests`, `MappingGuessTests`, `MappingCheckTests`, on themes built from plain values: the shown names (unnamed and same-named boxes numbered); the guess by names on the `Basic theme` look-alike (the built-in presets with UUIDs, names winning over an earlier layout, names that half fit falling back to shape), the layout's choice, 1, 2, 3 and 5 boxes, the ties (equal area by top then left, a reference box exactly at the middle counting, just above it not), side-by-side verse boxes, boxes without area, unnamed and same-named boxes told apart by UUID; the check's problems and their order and sentences, a stale UUID falling back to the name, a box of another layout whose name is also in the mapping's, the notes, the built-in presets clean.
+- `PresetStoreTests`, in a made-up home folder in a temporary folder: the built-ins, a round trip through another store, the file's shape, a preset's JSON equal to its own encoding and one written by the code before the store read unchanged, presets per theme file and language count (through a link, in other letter case, outside the home folder), rename, replace and delete, names in use, the built-ins unchangeable, each broken file, a newer file never changed, the first unreadable copy kept, a failed write leaving the old file, and a folder inside ProPresenter's folders refused (also through a link, and on a later write) with nothing created.
 - `DeckSlideTests`: `unitIDs` once each, from the box with the most units (ties to the smaller ID), a slide without verses, the defaults of `fit` and `issues`, the plan input's defaults.

@@ -100,6 +100,8 @@ ProPresenterVersion.check()       // .matches, .differs(installed:) or .notInsta
 
 `BasicThemeFixture` builds a look-alike of the church's `Basic theme` in code: the layouts `BibleVerses Regular` and `BibleVerses Double Lang` with the frames, font sizes and alignments of the real theme (the box table in the [format note](../research/2026-12-07-pro-file-format.md#text-boxes-in-basic-themetheme-212-16-theme-slides)), `HelveticaNeue`, white, margins 0, scale behavior none, line height multiple 1, default tab interval 84. Each box carries placeholder RTF and an original-font custom attribute, as the real boxes do. The ids are made up and the placeholder words are our own: nothing is copied from the user's file, so tests run anywhere. Only tests depend on this target.
 
+`SecondThemeFixture` is a theme unlike `Basic theme`, for mappings other than the built-in ones (TH-3, TH-4), built with the same helpers: `Announcement` (one unnamed, middle-aligned box), `Scripture` (`Heading`, a small box on top; `Passage`, the large verse box; `Source` under it) and `Scripture Two` (`Lower source`, `Upper text`, `Upper source`, `Lower text`: four boxes for two languages, not listed in slot order). No layout carries the `Basic theme` names, so the built-in presets don't fit it. Each layout's and box's ID is a public constant.
+
 `TestSupport` (no dependencies, used by every test target) has `LocalFiles.url(env:default:)`: tests find gitignored local data through an environment variable or a path relative to the main checkout, also when they run in a worktree, so no machine's absolute path goes into the repo.
 
 ## Decisions
@@ -121,6 +123,8 @@ ProPresenterVersion.check()       // .matches, .differs(installed:) or .notInsta
 - on the fixture: layouts, box geometry and style, paragraph spacing, kerning, capitalization and margins, both built-in presets, elements without text, unnamed boxes, every scale behavior, an unknown top-level field (still a theme), reading from disk;
 - rejected input: empty data, random bytes, a slide without a UUID, and a presentation built in code (also one whose name decodes as a theme slide);
 - the real `Basic theme` file, read-only, from `THEME_FILE` or `~/Documents/ProPresenter/Themes/Basic theme/Theme`. It checks both presets and the `bibleVerse` box, and skips with a reason when the file isn't there.
+
+`Tests/ProPresenterFormatTests/FixtureMappingTests.swift`, the core's listing, guess and check ([model](model.md#any-themes-boxes-the-first-guess-and-the-check-th-3)) on both fixtures read from their bytes: the `Basic theme` guesses are the built-in presets with the fixture's UUIDs, and the built-ins check clean; the second theme's three layouts and their shown names (`Text box 1` for the unnamed box), the guess for one language (`Scripture`: `Passage`, `Source`) and for two (`Scripture Two`), both clean, `Announcement`'s guess (a verse box only, its note), and the built-in preset's `layoutNotFound` there.
 
 `Tests/ProPresenterFormatTests/ProPresentationFileTests.swift`, decks over the fixture, the output decoded with the generated types:
 
