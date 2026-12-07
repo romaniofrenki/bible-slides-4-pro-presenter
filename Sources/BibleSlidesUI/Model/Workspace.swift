@@ -1,3 +1,4 @@
+import Foundation
 import SlidesCore
 
 /// What the operator is working on: a plain value, the thing undo restores.
@@ -11,10 +12,17 @@ public struct Workspace: Equatable, Sendable {
     public var translationIDs: [String]
     /// The translation whose numbering the list is typed in (IN-9); nil: language 1's.
     public var typedInID: String?
+    /// The saved preset for one language and for two (TH-4), by `StoredPreset.id`; nil: the
+    /// built-in one. An ID the store doesn't offer for the theme file falls back to the built-in
+    /// (`AppModel.presetInUse(languages:)`).
+    public var presetID1: UUID?
+    public var presetID2: UUID?
 
-    public init(job: Job, translationIDs: [String], typedInID: String? = nil) {
+    public init(job: Job, translationIDs: [String], typedInID: String? = nil, presetID1: UUID? = nil, presetID2: UUID? = nil) {
         self.job = job
         self.translationIDs = translationIDs
         self.typedInID = typedInID
+        self.presetID1 = presetID1
+        self.presetID2 = presetID2
     }
 }

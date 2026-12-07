@@ -33,8 +33,10 @@ final class Planner: @unchecked Sendable {
     }
 
     /// `theme`: nil while it is read, which plans nothing but loads the translations.
-    /// `themeFile`: the theme file's name, for the sentences about the theme.
-    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String) -> Plan {
+    /// `themeFile`: the theme file's name, for the sentences about the theme. `presets`: the
+    /// presets in use for one language and for two.
+    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String,
+              presets: (one: SlotPreset, two: SlotPreset) = (.basicThemeSingle, .basicThemeDouble)) -> Plan {
         let sources: [any VerseSource]
         do {
             sources = try workspace.translationIDs.map(source)
@@ -50,7 +52,9 @@ final class Planner: @unchecked Sendable {
         case .failure(let problem):
             plan.problem = problem.sentence
         case .success(let theme):
-            let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme, measurer: measurer)
+            let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme,
+                                          presetForOneLanguage: presets.one, presetForTwoLanguages: presets.two,
+                                          measurer: measurer)
             plan.slots = resources.boxSlots
             do {
                 plan.output = try workspace.job.build(with: resources)

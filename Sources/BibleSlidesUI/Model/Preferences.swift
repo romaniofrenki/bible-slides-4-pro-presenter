@@ -2,7 +2,7 @@ import Foundation
 import SlidesCore
 
 /// The settings remembered between launches, in a preferences store: the translations, the
-/// typed-in translation, the list's settings, the export folder and the chosen theme file. Never
+/// typed-in translation, the list's settings, the chosen presets, the export folder and the chosen theme file. Never
 /// the list. A value that is missing, of the wrong type or unknown (an older or broken store)
 /// gives its default instead of failing.
 struct Preferences {
@@ -16,6 +16,8 @@ struct Preferences {
         static let referenceMode = "referenceMode"
         static let showVerseNumbers = "showVerseNumbers"
         static let referenceFollowsText = "referenceFollowsText"
+        static let presetID1 = "presetID1"
+        static let presetID2 = "presetID2"
         static let exportFolder = "exportFolder"
         static let themeFile = "themeFile"
         static let thumbnailWidth = "thumbnailWidth"
@@ -39,7 +41,9 @@ struct Preferences {
             ids = stored
         }
         let typedIn = text(Key.typedInID).flatMap { ids.contains($0) ? $0 : nil }
-        return Workspace(job: job, translationIDs: ids, typedInID: typedIn)
+        return Workspace(job: job, translationIDs: ids, typedInID: typedIn,
+                         presetID1: text(Key.presetID1).flatMap(UUID.init(uuidString:)),
+                         presetID2: text(Key.presetID2).flatMap(UUID.init(uuidString:)))
     }
 
     /// Stores the workspace's settings; its entries are never stored.
@@ -50,6 +54,8 @@ struct Preferences {
         store.set(workspace.job.referenceMode.rawValue, forKey: Key.referenceMode)
         store.set(workspace.job.showVerseNumbers, forKey: Key.showVerseNumbers)
         store.set(workspace.job.referenceFollowsText, forKey: Key.referenceFollowsText)
+        store.set(workspace.presetID1?.uuidString, forKey: Key.presetID1)
+        store.set(workspace.presetID2?.uuidString, forKey: Key.presetID2)
     }
 
     /// The folder files are exported to; nil when none was chosen.

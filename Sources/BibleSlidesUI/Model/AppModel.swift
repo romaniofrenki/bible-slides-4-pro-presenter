@@ -46,6 +46,9 @@ public final class AppModel {
         /// may wait (macOS's prompt for the Documents folder). `ProThemeFile.readCopy` by default.
         public var readTheme: @Sendable (_ file: URL, _ copyFolder: URL) throws(ProThemeFileError) -> ProThemeFile
             = ProThemeFile.readCopy
+        /// The saved presets (TH-4). By default a store in a new temporary folder, which holds
+        /// nothing until a preset is saved: only `live()` gives the app's own folder.
+        public var presets: PresetStore = Dependencies.temporaryPresets()
 
         init(translations: [TranslationChoice],
              loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
@@ -69,7 +72,7 @@ public final class AppModel {
             let caches = files.urls(for: .cachesDirectory, in: .userDomainMask).first
                 ?? home.appendingPathComponent("Library/Caches", isDirectory: true)
             let measurer = TextKitMeasurer()
-            return Dependencies(
+            var dependencies = Dependencies(
                 translations: BundledTranslations.ids.map {
                     TranslationChoice(id: $0, name: BundledTranslations.names[$0] ?? $0)
                 },
@@ -80,6 +83,8 @@ public final class AppModel {
                 cacheFolder: caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true),
                 preferences: UserDefaults.standard,
                 exportFolder: home.appendingPathComponent("Documents/BibleSlides", isDirectory: true))
+            dependencies.presets = livePresets(home: home) ?? dependencies.presets
+            return dependencies
         }
     }
 
@@ -144,6 +149,8 @@ public final class AppModel {
     @ObservationIgnored private let cacheFolder: URL
     @ObservationIgnored private let readTheme: @Sendable (URL, URL) throws(ProThemeFileError) -> ProThemeFile
     @ObservationIgnored private let planner: Planner
+    /// The saved presets (TH-4); read afresh whenever a preset in use is needed.
+    @ObservationIgnored let presetStore: PresetStore
     /// The newest change's number; a plan of an older one is dropped when it ends.
     @ObservationIgnored private var generation = 0
     /// The plans still running, by their change's number.
@@ -165,6 +172,7 @@ public final class AppModel {
         self.themeFile = themeFile
         cacheFolder = dependencies.cacheFolder
         planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
+        presetStore = dependencies.presets
         readTheme = dependencies.readTheme
         preview = PreviewModel(preferences: preferences, renderer: dependencies.renderer)
         preview.selectEntry = { [weak self] in self?.selection = $0 }
@@ -387,7 +395,7 @@ public final class AppModel {
 
     /// Changes the workspace as one undo step; a change to the same value is none. On Paste a
     /// change of the settings is no step: there is no list yet, and undo would undo into nothing.
-    private func change(_ edit: (inout Workspace) -> Void) {
+    func change(_ edit: (inout Workspace) -> Void) {
         var next = workspace
         edit(&next)
         guard next != workspace else { return }
@@ -463,9 +471,10 @@ public final class AppModel {
         let theme = themeRead.map { $0.map(\.theme) }
         let planner = planner
         let themeName = themeFile.lastPathComponent
+        let presets = presetsForPlanning
         isPlanning = true
         plans[number] = Task {
-            let plan = await Task.detached { planner.plan(workspace, theme: theme, themeFile: themeName) }.value
+            let plan = await Task.detached { planner.plan(workspace, theme: theme, themeFile: themeName, presets: presets) }.value
             plans[number] = nil
             guard number == generation else { return }
             output = plan.output

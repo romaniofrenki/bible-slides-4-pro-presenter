@@ -29,11 +29,15 @@ public struct ProblemNotice: Equatable, Sendable {
     public var detail: String?
     /// `Choose Theme File…` is offered: another theme file would help.
     public var offersThemeChoice: Bool
+    /// `Edit Mapping…` is to be offered: the preset in use doesn't fit the theme (TH-4). The
+    /// action comes with the theme sheet (E07-T08); until then no view shows it.
+    public var offersMapping: Bool
 
-    public init(sentence: String, detail: String?, offersThemeChoice: Bool) {
+    public init(sentence: String, detail: String?, offersThemeChoice: Bool, offersMapping: Bool = false) {
         self.sentence = sentence
         self.detail = detail
         self.offersThemeChoice = offersThemeChoice
+        self.offersMapping = offersMapping
     }
 }
 
@@ -58,7 +62,7 @@ extension AppModel {
     public var problemNotice: ProblemNotice? {
         guard let problem else { return nil }
         return ProblemNotice(sentence: problem, detail: themeProblem.map { "Looked for \($0.shownPath)" },
-                             offersThemeChoice: themeProblem != nil)
+                             offersThemeChoice: themeProblem != nil, offersMapping: presetInUseDoesNotFit)
     }
 
     /// The View menu's item for the inspector.
