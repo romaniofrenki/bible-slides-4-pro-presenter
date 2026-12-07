@@ -1,8 +1,8 @@
 # Presentation output
 
-This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator, the version check, the job and the two-language path (OUT-4) are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile), [planning](../system/planning.md#the-job). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
+This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator, the version check, the job, the two-language path (OUT-4) and the reference box that follows the text (OUT-18) are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile), [planning](../system/planning.md#the-job) and [the reference box](../system/planning.md#the-reference-box-follows-the-text-out-18). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
-Covers: OUT-6, OUT-9, OUT-12, OUT-13, OUT-18, TH-3, TH-4, PL-3.
+Covers: OUT-6, OUT-9, OUT-12, OUT-13, TH-3, TH-4, PL-3.
 
 ## Design
 
@@ -33,19 +33,7 @@ Verse numbers (OUT-10), the reference modes `slide` and `passage` (OUT-8) and th
 - **Reference box (OUT-9):** two more reference modes, each language in its own book names (SRC-7):
   - `last`: the whole reference on the last slide only;
   - `none`.
-- **Split verses:** a slide that holds a second part of a split verse does not repeat the number (SPL-5).
 - **Later:** the translation name in the reference box (OUT-13).
-
-### Reference box follows the text (OUT-18)
-
-The planner has both boxes and the measured text of every slide, so it is the planner that sets the frame.
-
-- **How far it moves:** by the lines the verse box leaves empty. A box that holds six lines and has three moves its reference box up by three line heights. So a full box leaves the reference where the layout has it, and the distance between the last line of the verse and the reference is the layout's own on every slide.
-- **The numbers come from the fit:** the line height is the text's measured height divided by its lines, and the lines a box holds are its height, less its top and bottom margins, divided by that and rounded down. At 90 pt the church's verse box holds six lines: three lines of text put the reference box three line heights higher, six leave it where the layout has it. An empty verse box moves nothing.
-- **When it doesn't move:** a verse box whose text isn't top-aligned, or that shrinks its text, keeps its reference box in place. The box never moves below its place in the layout.
-- **Where the change lives:** in the `Deck`, as an optional frame per box; the writer already writes it into the copied element's bounds. The preview draws it the same way.
-- **Two languages:** each language's reference box moves by its own verse box's empty lines; the verse blocks stay where the layout puts them.
-- **A setting:** following the text is on by default and can be turned off for a list: one of the list's settings in the job, passed to the planner in its input.
 
 ### The job
 

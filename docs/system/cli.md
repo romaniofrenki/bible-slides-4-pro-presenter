@@ -19,7 +19,7 @@ Run it with `swift run slides-cli …`, or build it with `swift build -c release
 ```
 slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>]
   [--translation <id>] [--translation2 <id>] [--typed-in <id>] [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>]
-  [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--force]
+  [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
 ```
 
 | Option | What it does | Default |
@@ -37,6 +37,7 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>]
 | `--name <text>` | The presentation's name | the list file's name without extension |
 | `--break <entry>=<verse>,…` | Start a new slide before these verses of that entry (SPL-4). A verse is `5`, or `6:1` with its chapter; repeatable | |
 | `--color <entry>=#RRGGBB` | That entry's group color (OUT-6); repeatable | the palette's |
+| `--fixed-reference` | Every reference box keeps the layout's place: turns off the list's setting that moves it up under its verse text ([OUT-18](planning.md#the-reference-box-follows-the-text-out-18)) | the reference follows the text |
 | `--force` | Replace an existing output file | refused |
 
 Each translation option is given at most once; an unknown ID ends the run with `no bundled translation "<id>"; the bundled ones: russyn, kjv`, after `--translation2: ` or `--typed-in: ` when one of those names it.
@@ -80,10 +81,12 @@ wrote Sunday.pro: 2 groups, 3 slides; 1 entry left out
 # <presentation name>
 ## <group name>  <#RRGGBB or ->
 - <slide label>
-    <box name>: <text, verse numbers as ⁽¹⁶⁾> (<n> lines) ! <issue>, …
+    <box name>: <text, verse numbers as ⁽¹⁶⁾> (<n> lines) (moved up <n> pt) ! <issue>, …
 ```
 
-The boxes come in the layout's order: with two languages, in `Basic theme`'s `BibleVerses Double Lang`, language 1's verse and reference box, then language 2's, each named with its language as in the report (`    bibleVerse_de (language 2): …`). A box with no text, such as language 2's boxes on a slide whose verse has no KJV counterpart, prints as `    <box name>:  (0 lines)`. It holds nothing that differs between runs or Macs: no measured heights, IDs, dates or paths. Line counts are the measurer's, so a different wrap shows as a diff.
+The boxes come in the layout's order: with two languages, in `Basic theme`'s `BibleVerses Double Lang`, language 1's verse and reference box, then language 2's, each named with its language as in the report (`    bibleVerse_de (language 2): …`). A box with no text, such as language 2's boxes on a slide whose verse has no KJV counterpart, prints as `    <box name>:  (0 lines)`. **A moved box** ends its line with `(moved up <n> pt)`, before its issues: how far the slide puts the box above its place in the layout, in whole points (OUT-18; `reference_main (language 1): Иоанна 11:35 (1 line) (moved up 356 pt)`). A box in the layout's place prints as it always has, and with `--fixed-reference` no line has the mark.
+
+It holds nothing that differs between runs or Macs: no IDs, dates or paths, and no measured heights other than a moved box's distance, rounded to a point. Line counts are the measurer's, so a different wrap shows as a diff.
 
 ### Exit codes
 
@@ -134,11 +137,12 @@ On the MacBook the three oracle files and round 1's give **19 split points, 0 mi
 
 ## The folders for the user's checks
 
-`Scripts/make-user-folders.sh` builds `slides-cli` in release mode from the checkout it is in and writes two folders under the main checkout's gitignored `local/out/for-user/` (or under `OUT=<dir>`; the oracle files come from `local/oracle/` or `ORACLE_DIR=<dir>`). Before it creates or builds anything, it refuses an `OUT` inside ProPresenter's folders: the path resolved as far as it exists, also with a `/System/Volumes/Data` prefix taken off, compared without regard to letter case. Nothing it writes is committed.
+`Scripts/make-user-folders.sh` builds `slides-cli` in release mode from the checkout it is in and writes three folders under the main checkout's gitignored `local/out/for-user/` (or under `OUT=<dir>`; the oracle files come from `local/oracle/` or `ORACLE_DIR=<dir>`). Before it creates or builds anything, it refuses an `OUT` inside ProPresenter's folders: the path resolved as far as it exists, also with a `/System/Volumes/Data` prefix taken off, compared without regard to letter case. Nothing it writes is committed.
 
 | Folder | What it holds |
 |---|---|
 | `fit-check/` (E01-T05) | `slides-cli` and its resource bundles; `oracle/` with the oracle files and round 1's boxes (`round-1.slides.json`); `expected.txt`, the copied tool's own `fit-check` output on this Mac; `README.md` with the exact steps for the Mac mini (the tool needs macOS 14 or later; copy the folder; let Gatekeeper open the tool with `xattr -dr com.apple.quarantine .` or System Settings ▸ Privacy & Security ▸ "Open Anyway"; run `./slides-cli fit-check oracle/*.slides.json` and show its own exit code; check that the exit code is 0 and the last line is `expected.txt`'s, and send the output back, since small differences in heights are worth seeing; note the versions; delete the folder: it holds copyrighted text) |
 | `phase-1/` (E04-T05) | `list.txt` (a repeated reference, passages that join, a break by hand, one verse too long for a slide); `phase-1-ru.pro`, written by the copied tool over the church's real `Basic theme` at its default path (only read, through the tool's copy) with `--break 3=5`; `deck.txt` (`--print-deck`); `report.txt`; `CHECKLIST.md`, the steps of E04-T05 as checkboxes and every slide the report flags |
+| `phase-2/` (E05-T06) | `list.txt`, typed in the Synodal's numbering: a Psalm whose numbers differ (`Пс 22:1-6`, KJV Psalm 23), a verse split in the two-language layout (`Есф 8:9`, 3 parts), short verses whose reference boxes move up (`Ин 11:35`, `1 Фес 5:16-18`) and a verse without a KJV counterpart (`Пс 50:1-2`); `phase-2-ru-en.pro`, written the same way with `--translation russyn --translation2 kjv`; `deck.txt`; `report.txt`; `CHECKLIST.md`, the steps of E05-T06 as checkboxes, the split verse and its parts, the numbers that differ, every moved reference box (from `deck.txt`) and every slide the report flags. The script fails when no verse of the list is split |
 
 The script fails when the copied tool's `fit-check` has a mismatch or when `make` doesn't end with 0, so a finished run also shows that the copied tool runs from its own folder.

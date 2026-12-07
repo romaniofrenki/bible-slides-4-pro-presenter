@@ -65,7 +65,7 @@ All splitting modes are optional settings.
 | OUT-13 | Optional translation name on the slide | observed | now | [output](../designs/presentation-output.md) |
 | OUT-14 | Put the presentation straight into a ProPresenter library, without the import step | user | never | [output](../designs/presentation-output.md#delivery-to-propresenter) |
 | OUT-15 | Add the presentation to a chosen playlist through ProPresenter's network API | user | never | [output](../designs/presentation-output.md#delivery-to-propresenter) |
-| OUT-18 | When the verse text uses fewer lines than the box holds, move the reference box up to sit right under the text | user | now | [output](../designs/presentation-output.md#reference-box-follows-the-text) |
+| OUT-18 | When the verse text uses fewer lines than the box holds, move the reference box up to sit right under the text | user | now | [planning](../system/planning.md#the-reference-box-follows-the-text-out-18) |
 | OUT-16 | Open and edit existing `.pro` files | user | never | [0005](../decisions/0005-domain-model-and-one-format-module.md) |
 | OUT-17 | Outputs other than ProPresenter (PowerPoint, PDF, text) | user | never | [0005](../decisions/0005-domain-model-and-one-format-module.md) |
 
