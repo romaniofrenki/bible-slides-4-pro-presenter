@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "ProPresenterSchema", targets: ["ProPresenterSchema"]),
         .library(name: "SlidesCore", targets: ["SlidesCore"]),
+        .library(name: "ProPresenterFormat", targets: ["ProPresenterFormat"]),
     ],
     dependencies: [
         // Safety-checked at 1.42.1 (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b). No build plugin:
@@ -21,6 +22,23 @@ let package = Package(
         ),
         // The app's own model. Never depends on SwiftProtobuf or ProPresenterSchema (decision 0005).
         .target(name: "SlidesCore"),
+        // The one module that knows ProPresenter's format.
+        .target(
+            name: "ProPresenterFormat",
+            dependencies: [
+                "SlidesCore",
+                "ProPresenterSchema",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
+        // Test data built in code (a look-alike of the church theme); used by tests only.
+        .target(
+            name: "ProPresenterFixtures",
+            dependencies: [
+                "ProPresenterSchema",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
         .testTarget(
             name: "ProPresenterSchemaTests",
             dependencies: [
@@ -29,5 +47,15 @@ let package = Package(
             ]
         ),
         .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore"]),
+        .testTarget(
+            name: "ProPresenterFormatTests",
+            dependencies: [
+                "ProPresenterFormat",
+                "ProPresenterFixtures",
+                "ProPresenterSchema",
+                "SlidesCore",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
     ]
 )
