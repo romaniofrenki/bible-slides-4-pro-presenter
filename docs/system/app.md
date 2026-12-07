@@ -53,7 +53,7 @@ The model starts on `screen == .paste` with an empty list and the remembered set
 | `chooseThemeFile(_:)` | reads that file instead (see below) | not undone |
 | `setExportFolder(_:)` | remembers the folder files are exported to; the Export sheet calls it when a file is saved there | not undone |
 | `openExport()`, `closeExport()` | `Export…` (⌘E): opens the Export sheet (`exportSheet`) in the workspace, nothing on Paste or while a sheet is open (`canOpenExport`); `Cancel`, `Done` and ⎋ close it. While it is open `New List` is off too (`canStartNewList`; `requestNewList` does nothing) | not a model step |
-| `goTo(_:)` | an item of the sheet's "Before you save": closes the sheet and selects its entry, or for a slide's item that slide in the preview (`preview.select`), which selects its entry too | not a model step |
+| `goTo(_:)` | an item of the sheet's "Before you save": closes the sheet and goes to its place (`reveal`, as `Next Issue` does): its entry, or for a slide's item that slide in the preview with its entry, scrolled to | not a model step |
 | `undo()`, `redo()` | restore the previous or next workspace | |
 | the Review list's: `chooseCandidate`, `beginEditing`, `commitEditing`, `cancelEditing`, `focusAddField`, `commitAdd`, `cancelAdd`, `removeSelection`, `nextIssue`, `handleListKey`, `reviewAppeared` | [below](#the-review-list) | a step each that changes the list |
 
@@ -131,7 +131,7 @@ A value that is missing, of the wrong type or unknown (an older or broken store)
 | `folderPath`, `shownFolder` | the folders the path control shows, outermost first: from the home folder when the folder is under it, else from `/`; the whole path with the home folder as `~`, its help |
 | `summary` | `2 groups, 3 slides`; nil with nothing to export |
 | `nothingToExport` | with no group to write: the problem bar's sentence when nothing can be planned (`Can't find the theme file "Theme"`), else `Nothing to export: no entry of the list gives slides`; nil otherwise |
-| `needsALook` | the items of "Before you save": each entry not read or found (its text as typed and its review sentence), then each slide with an overflow (its label and the core's sentence for the issue, `SlideIssue.sentence(in:languages:)` over the group's layout and, with two translations, the plan's box languages (`Job.Resources.boxLanguages`): the box as the theme names it, its language with two, then `overflow`, capitalized as the app shows the core's sentences: `Reference overflow`, `Reference_main (language 1) overflow`). Each `Item` has a `Place`: `.entry(id)`, or `.slide(entry:index:)`, the slide's entry and its place in the entry's group, and a `help`: `Show this entry in the list`, `Show this slide in the preview` |
+| `needsALook` | the items of "Before you save": each entry not read or found (its text as typed and its review sentence), then each slide with an overflow (its label and the core's sentence for the issue, `SlideIssue.sentence(in:languages:)` over the group's layout and, with two translations, the plan's box languages (`Job.Resources.boxLanguages`): the box as the theme names it, its language with two, then `overflow`, capitalized as the app shows the core's sentences: `Reference overflow`, `Reference_main (language 1) overflow`). Each `Item` has a `Place` (a `ListPlace`, the place `Next Issue` goes to as well): `.entry(id)`, or `.slide(entry:index:)`, the slide's entry and its place in the entry's group, and a `help`: `Show this entry in the list`, `Show this slide in the preview` |
 | `asksToLeaveOut`, `leaveOutConfirmed` | entries would be left out: `Save` is off until `Leave these entries out` is ticked (IN-6). The tick confirms the entries left out when it was set: another set of them (an undo through the window's menu while the sheet is open) unticks it. Overflowing slides don't ask |
 | `folderRefusal` | the core's refusal of the folder (PL-2), capitalized: `Refused: "Sunday.pro" would be inside ~/Documents/ProPresenter, and nothing is ever written into ProPresenter's folders`; nil when it may be written |
 | `versionLine`, `versionWarning` | `ProPresenterVersion.Check.sentence`, capitalized: `Writes for ProPresenter 21.2; installed: the same`, `…; warning: the installed ProPresenter is 22.1` or `…; no ProPresenter is installed on this Mac` (PL-3), checked when the sheet opens; `versionWarning` when the installed one differs |
@@ -149,7 +149,7 @@ A value that is missing, of the wrong type or unknown (an older or broken store)
 - the format module's sentence, capitalized; for a file the validator refused, its issues and then the line `This is a defect in the app, so nothing was written`;
 - the disk's refusal: `Can't write "Sunday.pro": ` and the system's reason, in straight quotes and without its full stop. A folder the save created for the file stays (only the file is never left).
 
-**Going to an item** (`goTo`) closes the sheet and selects the item's entry; for a slide, `preview.select(PreviewSlide.ID(entry:index:))` selects that slide and its entry.
+**Going to an item** (`goTo`) closes the sheet and goes to the item's place (`reveal(_:)`, the one way `Next Issue` goes too): an entry is selected; a slide is selected with its entry and scrolled to (`preview.reveal`).
 
 ### What the views read
 
@@ -209,7 +209,9 @@ The entry's slide marks are the preview's (`preview.markCounts(for:)`).
 | `commitAdd()` | ↩ in the add field: the entries of `addText` (several lines, or several on a line) after the selected entry, or at the end; the last one added selected, `addText` emptied, the focus kept in the field. Blank text adds nothing |
 | `cancelAdd()` | Esc in the add field: `addText` emptied |
 | `removeSelection()` | the selected entry goes and the next is selected, the previous at the end; with none left, the add field takes the focus. `canRemoveSelection` while an entry is selected |
-| `nextIssue()` | ⌘': the next stop after the selected entry and its selected slide, in list order, round to the first after the last: an entry that needs attention is selected; a slide with a mark is selected with its entry, and the preview scrolls to it (`preview.reveal`). Nothing without a stop (`canGoToNextIssue`) |
+| `nextIssue()` | ⌘': the next stop after the selected entry and its selected slide, in list order, round to the first after the last, gone to with `reveal(_:)` (a `ListPlace`, as the Export sheet's items): an entry that needs attention is selected; a slide with a mark is selected with its entry, and the preview scrolls to it. Nothing without a stop (`canGoToNextIssue`) |
+
+Nothing changes the list behind the open Export sheet, which reads it: while `exportSheet` is set, `canAddReference`, `canRemoveSelection` and `canGoToNextIssue` are false (as `canStartNewList`), and `focusAddField`, `removeSelection`, `nextIssue` and `handleListKey` do nothing.
 
 ## The window
 
@@ -229,10 +231,10 @@ One `Window` scene titled `Bible Slides` (the name the Window menu shows; the to
 | File | `Open List…`: the standard open panel for one file of any kind, as a sheet on the window; the file goes to `dropFile`, as a dropped one does, which says why when it can't be taken | ⌘O | on while `canOpenList` (Paste) |
 | File | `Export…` (replaces the Save items): opens the Export sheet | ⌘E | on while `canOpenExport` (the workspace) |
 | Edit | `Undo`, `Redo`: the system's items | ⌘Z, ⇧⌘Z | |
-| Edit | `Remove`: the selected entry (`removeSelection`); ⌫ does it while the list has the focus, so it has no shortcut of its own | | on while an entry is selected and the list has the focus |
+| Edit | `Remove`: the selected entry (`removeSelection`); ⌫ does it while the list has the focus, so it has no shortcut of its own | | on while an entry is selected and the list has the focus (`canRemoveSelection`: not while the sheet is open) |
 | List | `Read the List` (the Paste screen's button has ⌘↩ too, see below) | ⌘↩ | |
-| List | `Add Reference`: the caret to the add field (`focusAddField`) | ⌘L | on in the workspace |
-| List | `Next Issue` (`nextIssue`) | ⌘' | on while `canGoToNextIssue` |
+| List | `Add Reference`: the caret to the add field (`focusAddField`) | ⌘L | on in the workspace while the Export sheet isn't open (`canAddReference`) |
+| List | `Next Issue` (`nextIssue`) | ⌘' | on while `canGoToNextIssue` (not while the sheet is open) |
 | View | `Show Inspector` / `Hide Inspector` | ⌥⌘I | |
 | View | `Larger Slides`, `Smaller Slides`: the thumbnails' size, as the slider sets it; ⌘= works as ⌘+ (an invisible button in the pane carries it: a menu item holds one shortcut) | ⌘+, ⌘− | on while the grid shows slides, within the size's bounds |
 | View | `Show Slide Large` / `Show All Slides` (`largeSlideMenuTitle`) | ⌘Y | on while there are slides |
@@ -380,7 +382,7 @@ Copied to another Mac, the app is unsigned for Gatekeeper: macOS may block it on
 
 ## Tests
 
-- `ReviewListTests`: the Review list's rows (the title, the typed text, the sentences, the chapter's last verse, the candidates), choosing, editing in place (the ID, color and breaks kept), adding one or several lines after the selection, removing and the selection after it, every key with each focus, `Next Issue` over entries and slides, and the undo of each.
+- `ReviewListTests`: the Review list's rows (the title, the typed text, the sentences, the chapter's last verse, the candidates), choosing, editing in place (the ID, color and breaks kept), adding one or several lines after the selection, removing and the selection after it, every key with each focus, `Next Issue` over entries and slides, and the undo of each; `Next Issue` and the Export sheet's links going one way (`reveal`); nothing changing the list while the sheet is open.
 - `AppModelTests`, `PlanningTests`, `ThemeTests`, `ThemeLoadingTests`, `PreferencesTests`, `ScreenTextTests`, `SentenceTests`: the model without any view: the theme read off the main actor (a reader that blocks until released: the model usable meanwhile, the result arriving, a later choice winning, a refused read's sentence), the sentences the screens show, every action and its undo and redo, the newest plan winning over a slower older one (a measurer that blocks until released), each theme problem and its recovery, the preferences round trip and broken stores, the list never stored, the theme read from the copy with its folder unchanged.
 - `PasteTests`, `NewListAndUndoTests`: the Paste screen's rules: the translation choices from the start and a chosen one that can't be loaded, the typed-in choice going back to language 1, blank text not read, a setting on Paste remembered but no undo step, each kind of dropped file (a document, a link, a web link), `canOpenList`; the new-list question and the window's undo manager.
 - `PresetChoiceTests`, with a made-up home folder holding `Basic theme` at its place and the second fixture theme elsewhere, and a store in the harness's folder: the presets offered per theme file and language count; the built-ins in use with nothing chosen and when chosen by ID; the chosen preset planned (the deck on `Scripture`, and on `Scripture Two` with two languages); `offersMapping` on a theme the built-in doesn't fit, not on one it fits, with a missing theme, nor for a translation that can't be loaded on such a theme; another theme file falling back and the first one bringing the choice back; falling back for an ID not in the store, a preset made for another theme file or language count, an undo back to a deleted preset (and redo); the same theme file through a link; one undo step, no step for the same choice; remembered by the next model, and a broken stored ID as none; the walk's store in a temporary folder and not `live()`'s, `live()`'s folder ending in `Application Support/Bible Slides` (the path only), and a refused folder giving a temporary store and its sentence as `presetsProblem`.

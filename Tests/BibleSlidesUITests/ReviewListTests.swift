@@ -415,6 +415,47 @@ struct ReviewListTests {
         #expect(model.selection == model.entries[1].id)
     }
 
+    /// `Next Issue` and the Export sheet's links go one way: a slide is selected with its entry
+    /// and scrolled to.
+    @Test func nextIssueAndTheSheetsLinksRevealASlideAlike() async {
+        let model = await modelWithIssues()
+        let slide = PreviewSlide.ID(entry: model.entries[2].id, index: 1)
+        model.reveal(.slide(entry: slide.entry, index: slide.index))
+        #expect(model.selection == slide.entry)
+        #expect(model.preview.selectedSlide == slide)
+        #expect(model.preview.scrollTarget == .slide(slide))
+        model.reveal(.entry(model.entries[1].id))
+        #expect(model.selection == model.entries[1].id)
+        #expect(model.preview.selectedSlide == nil)
+    }
+
+    /// Nothing changes the list behind the open Export sheet, which reads it: as `New List`,
+    /// `Add Reference`, `Remove`, `Next Issue` and the list's keys are off.
+    @Test func whileTheExportSheetIsOpenTheListStaysAsItIs() async {
+        let model = await modelWithIssues()
+        model.reviewFocus = .list
+        model.selection = model.entries[0].id
+        model.openExport()
+        #expect(model.exportSheet != nil)
+        #expect(!model.canAddReference)
+        #expect(!model.canRemoveSelection)
+        #expect(!model.canGoToNextIssue)
+
+        model.focusAddField()
+        #expect(model.reviewFocus == .list)
+        model.removeSelection()
+        model.nextIssue()
+        for key in [ListKey.delete, .return, .digit(1)] {
+            #expect(!model.handleListKey(key))
+        }
+        #expect(model.entries.count == 4)
+        #expect(model.selection == model.entries[0].id)
+        #expect(model.editingEntry == nil)
+
+        model.closeExport()
+        #expect(model.canAddReference && model.canRemoveSelection && model.canGoToNextIssue)
+    }
+
     @Test func theAddItemIsOnInTheWorkspace() async {
         let model = await harness.model()
         #expect(!model.canAddReference)

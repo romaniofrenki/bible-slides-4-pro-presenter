@@ -28,13 +28,9 @@ public final class ExportSheet {
         public init() {}
     }
 
-    /// Where a "Before you save" item goes.
-    public enum Place: Hashable, Sendable {
-        /// An entry that wasn't read or found.
-        case entry(ListEntry.ID)
-        /// A slide that overflows: its entry, and its place in the entry's group (from 0).
-        case slide(entry: ListEntry.ID, index: Int)
-    }
+    /// Where a "Before you save" item goes: an entry that wasn't read or found, or a slide that
+    /// overflows.
+    public typealias Place = ListPlace
 
     /// One thing to look at before saving, a link to its place.
     public struct Item: Identifiable, Equatable, Sendable {
@@ -357,15 +353,10 @@ extension AppModel {
         exportSheet = nil
     }
 
-    /// A "Before you save" item: closes the sheet and selects its entry, or its slide.
+    /// A "Before you save" item: closes the sheet and goes to its entry, or its slide (`reveal`,
+    /// as `Next Issue` does).
     public func goTo(_ item: ExportSheet.Item) {
         closeExport()
-        switch item.place {
-        case .entry(let entry):
-            selection = entry
-        case .slide(let entry, let index):
-            // Selects its entry too.
-            preview.select(PreviewSlide.ID(entry: entry, index: index))
-        }
+        reveal(item.place)
     }
 }

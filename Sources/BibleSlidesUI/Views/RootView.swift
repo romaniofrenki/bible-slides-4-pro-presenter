@@ -67,6 +67,7 @@ private struct WindowToolbar: ToolbarContent {
                     Button("Next Issue", systemImage: "arrow.down.circle") { model.nextIssue() }
                         .labelStyle(.titleAndIcon)
                         .help("Go to the next entry that needs attention or slide with a mark (⌘')")
+                        .disabled(!model.canGoToNextIssue)
                         .padding(.leading, 4)
                 }
                 .fixedSize()

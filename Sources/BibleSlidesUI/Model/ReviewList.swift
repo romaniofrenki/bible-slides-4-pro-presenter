@@ -8,17 +8,19 @@ import SlidesCore
 extension AppModel {
     // MARK: - What the pane and the menus read
 
-    /// `Add Reference` (⌘L): in the workspace.
-    public var canAddReference: Bool { screen == .workspace }
+    /// `Add Reference` (⌘L): in the workspace, while the Export sheet isn't open (nothing
+    /// changes the list behind it, as `canStartNewList`).
+    public var canAddReference: Bool { screen == .workspace && exportSheet == nil }
 
-    /// `Remove`: an entry is selected.
+    /// `Remove`: an entry is selected, and the Export sheet isn't open.
     public var canRemoveSelection: Bool {
-        guard let selection else { return false }
+        guard let selection, exportSheet == nil else { return false }
         return workspace.job.entries.contains { $0.id == selection }
     }
 
-    /// `Next Issue` (⌘'): an entry needs attention or a slide has a mark.
-    public var canGoToNextIssue: Bool { !issueStops.isEmpty }
+    /// `Next Issue` (⌘'): an entry needs attention or a slide has a mark, and the Export sheet
+    /// isn't open.
+    public var canGoToNextIssue: Bool { exportSheet == nil && !issueStops.isEmpty }
 
     // MARK: - Focus and keys
 
@@ -33,7 +35,7 @@ extension AppModel {
     /// entry, ↩ edits it in place, any other character does nothing. Returns whether the key was
     /// the list's; elsewhere (a field, the preview) it isn't, and it types.
     public func handleListKey(_ key: ListKey) -> Bool {
-        guard reviewFocus == .list else { return false }
+        guard reviewFocus == .list, exportSheet == nil else { return false }
         switch key {
         case .digit(let number): if let selection { chooseCandidate(number, for: selection) }
         case .delete: removeSelection()
@@ -118,7 +120,7 @@ extension AppModel {
     /// (the previous one at the end). With the last entry gone, the add field takes the focus.
     public func removeSelection() {
         let entries = workspace.job.entries
-        guard let selected = selection, let index = entries.firstIndex(where: { $0.id == selected }) else { return }
+        guard canRemoveSelection, let selected = selection, let index = entries.firstIndex(where: { $0.id == selected }) else { return }
         let next = index + 1 < entries.count ? entries[index + 1].id : index > 0 ? entries[index - 1].id : nil
         remove(selected)
         selection = next
@@ -127,26 +129,19 @@ extension AppModel {
 
     // MARK: - Next Issue
 
-    /// A place `Next Issue` stops at.
-    private enum IssueStop {
-        /// An entry that needs attention: it gives no slides.
-        case entry(ListEntry.ID)
-        /// A slide with a mark.
-        case slide(PreviewSlide.ID)
-    }
-
-    /// Every place `Next Issue` stops at, in list order, each with its place: the entry's, and the
-    /// slide's in its group (-1 for the entry itself).
-    private var issueStops: [(place: (entry: Int, slide: Int), stop: IssueStop)] {
+    /// Every place `Next Issue` stops at (an entry that needs attention, a slide with a mark), in
+    /// list order, each with its order: the entry's, and the slide's in its group (-1 for the
+    /// entry itself).
+    private var issueStops: [(place: (entry: Int, slide: Int), stop: ListPlace)] {
         guard let results = output?.results else { return [] }
-        var stops: [(place: (entry: Int, slide: Int), stop: IssueStop)] = []
+        var stops: [(place: (entry: Int, slide: Int), stop: ListPlace)] = []
         for (index, entry) in workspace.job.entries.enumerated() {
             switch results[entry.id] {
             case .notRead, .failed:
                 stops.append(((index, -1), .entry(entry.id)))
             case .planned, nil:
                 for slide in preview.group(entry.id)?.slides ?? [] where !slide.marks.marks.isEmpty {
-                    stops.append(((index, slide.id.index), .slide(slide.id)))
+                    stops.append(((index, slide.id.index), .slide(entry: entry.id, index: slide.id.index)))
                 }
             }
         }
@@ -157,13 +152,11 @@ extension AppModel {
     /// (and its selected slide), in list order, round to the first after the last; a slide is
     /// selected in the preview, with its entry, and scrolled to. Nothing when there is none.
     public func nextIssue() {
+        guard canGoToNextIssue else { return }
         let stops = issueStops
         let entryIndex = selection.flatMap { id in workspace.job.entries.firstIndex { $0.id == id } } ?? -1
         let slideIndex = preview.selectedSlide.flatMap { $0.entry == selection ? $0.index : nil } ?? -1
         guard let next = stops.first(where: { $0.place > (entryIndex, slideIndex) }) ?? stops.first else { return }
-        switch next.stop {
-        case .entry(let entry): selection = entry
-        case .slide(let slide): preview.reveal(slide)
-        }
+        reveal(next.stop)
     }
 }
