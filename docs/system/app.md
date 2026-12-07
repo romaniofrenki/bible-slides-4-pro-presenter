@@ -34,30 +34,33 @@ The model starts on `screen == .paste` with an empty list and the remembered set
 
 | Action | What it does | Undo |
 |---|---|---|
-| `readList()` | `pasteText` becomes the entries, one per entry of the text with the parser's text; the screen becomes `.workspace`; the settings stay | clears both stacks |
+| `readList()` | `pasteText` becomes the entries, one per entry of the text with the parser's text; the screen becomes `.workspace`; the settings stay. Nothing while `canReadList` is false (blank text, the theme still read, or the workspace open: reading again would drop its edits) | clears both stacks |
 | `requestNewList()` | `New List` (⌘N): on Paste or with no entries, `newList()` at once; otherwise sets `pendingNewList`, and the window asks `Start a new list?` (`The current list will be cleared.`, `New List`, `Cancel`), answered by `confirmNewList()` or `cancelNewList()` | |
 | `newList()` | empty text, no entries, back to `.paste` | clears both stacks |
-| `setTranslations(_:typedIn:)` | one or two IDs; `typedIn` counts only when it is one of them and not language 1 | a step |
+| `setTranslations(_:typedIn:)` | one or two IDs (a repeated one counts once); `typedIn` counts only when it is one of them and not language 1 | a step |
+| `language1ID`, `language2ID`, `typedInChoiceID` (settable, for the pickers) | language 1's translation (choosing language 2's leaves language 2 at none); language 2's, nil for none (choosing language 1's is none); the translation the list is typed in, language 1's unless language 2's is chosen. Each goes through `setTranslations`, so a typed-in translation no longer chosen goes back to language 1 | a step |
 | `setMode(_:)`, `setReferenceMode(_:)`, `setShowVerseNumbers(_:)`, `setReferenceFollowsText(_:)` | the list's settings (the last: each reference box moves up by the lines its verse box leaves empty, OUT-18; on by default) | a step |
 | `fix(_:text:)` | the entry's new text; its ID, and the color and breaks that hang on it, stay | a step |
 | `add(_:after:)` | the entries of the text (several lines add several) after the given entry, or at the end | a step |
 | `remove(_:)` | the entry goes, and the selection with it if it was selected | a step |
 | `setColor(_:for:)` | the entry's group color; nil takes the palette's | a step |
+| `dropFile(_:)` | a file dropped on Paste: its text replaces `pasteText`, or `pasteNotice` says why not and the text stays (see below) | not a model step |
 | `chooseThemeFile(_:)` | reads that file instead (see below) | not undone |
 | `setExportFolder(_:)` | remembers the folder (used by the Export sheet, E06-T06) | not undone |
 | `undo()`, `redo()` | restore the previous or next workspace | |
 
-Each step is also registered with the window's `UndoManager` (`undoManager`, set from the view's environment): the standard Edit ▸ Undo and Redo go to a focused text field's typing, else to the window's manager, which calls the model's `undo()` or `redo()` (each registers the way back, so redo works too). `readList()` and `newList()` clear the manager's actions, the Paste screen's typing included. A step is the workspace as it was before the change. A change to the same value makes no step, and a new change after an undo drops the redo stack. Undo and redo restore the whole workspace, remember its settings and replan, so the output shown is the restored workspace's, never a stale one. `canUndo` and `canRedo` say whether a step is there.
+Each step is also registered with the window's `UndoManager` (`undoManager`, set from the view's environment): the standard Edit ▸ Undo and Redo go to a focused text field's typing, else to the window's manager, which calls the model's `undo()` or `redo()` (each registers the way back, so redo works too). `readList()` and `newList()` clear the manager's actions, the Paste screen's typing included. A step is the workspace as it was before the change. On Paste a change of the settings is remembered and replans but makes no step: there is no list yet, and the next `readList()` would clear it anyway. A change to the same value makes no step, and a new change after an undo drops the redo stack. Undo and redo restore the whole workspace, remember its settings and replan, so the output shown is the restored workspace's, never a stale one. `canUndo` and `canRedo` say whether a step is there.
 
 ### Planning, and the newest wins
 
 Every change replans. The model numbers the change, captures the workspace and the theme, and runs the plan in a detached task, off the main actor. Plans may overlap: an older plan isn't interrupted (a build can't be), but when it ends its result is dropped unless its number is still the newest. So `output` always belongs to the newest change. `isPlanning` is true until the newest plan ends; `settled()` returns once no theme read and no plan is running (for tests and the screenshot walk).
 
-The planner loads each translation once, under a lock, and keeps it for later plans. A plan sets three things:
+The planner loads each known translation once, under a lock, and keeps it, or why it couldn't be loaded, for later plans: the first plan loads them all, for their names. A plan sets four things:
 
 - `output`: the job's `Job.Output`; nil before the first plan and while nothing can be planned.
 - `problem`: why nothing can be planned, in one sentence: a translation that can't be loaded, the theme problem's sentence, or a build error (a theme without the Bible layouts, a font that isn't installed). The words are the error's own sentence, the one the command-line tool prints (`Explanation.sentence(of:themeFile:)`, [planning](planning.md#the-job)), with a capital first letter: `The font "X" of the theme file "Theme" is not installed on this Mac`. The entries stay editable, and the next change that can be planned clears it.
-- `translations`: the chosen translations' `TranslationInfo`, in language order. The plan also keeps the translation the list is typed in, whose book names name an ambiguous book's candidates in the review rows. `translationsNumberDifferently` is true when the two number verses differently; only then is the typed-in choice offered.
+- `translationChoices`: every known translation that could be loaded, in the order they are known: the pickers' choices for language 1 and 2. Empty until the first plan.
+- `translations`: the chosen translations' `TranslationInfo`, in language order (the typed-in choice's choices). The plan also keeps the translation the list is typed in, whose book names name an ambiguous book's candidates in the review rows. `translationsNumberDifferently` is true when the two number verses differently; only then is the typed-in choice offered.
 
 ### The theme copy (PL-2)
 
@@ -68,6 +71,16 @@ The theme file is never read in place: `readTheme` (`ProThemeFile.readCopy`) cop
 `chooseThemeFile(_:)` reads the chosen file the same way and replans once it is read; the list stays as it is, and a file that can be read is remembered. So a theme problem is recovered from without a restart.
 
 Opened from Finder, the app asks for itself whether it may read `~/Documents`: macOS shows its prompt for the Documents folder the first time the app copies the theme from there, and the read waits for the answer while the window stays usable. `Don't Allow` gives the theme problem `Not allowed to read the theme file "Theme". Choose it with Choose Theme File… to allow it.` (the format module's sentence, then the app's own): a file chosen in the open panel may be read.
+
+### A dropped file
+
+`dropFile(_:)` reads the file at once (`DroppedFile.text(of:)`, on the main actor: it is at most 1 MB). Taken: UTF-8 with or without its byte order mark, and UTF-16 with its mark; `\r\n` and `\r` become `\n`. Refused, with the text left as it was:
+
+| The file | `pasteNotice` |
+|---|---|
+| missing, a folder, not a `file:` URL, or unreadable | `Can't read the file "list.txt"` |
+| larger than 1 MB (1 048 576 bytes) | `The file "list.txt" is larger than 1 MB: too large for a list` |
+| holds a NUL byte, or is neither UTF-8 nor marked UTF-16 | `The file "list.txt" isn't text` |
 
 ### Preferences
 
@@ -101,6 +114,7 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 | `pendingNewList` | the window asks before a new list clears the entries |
 | `inspectorMenuTitle` | `Show Inspector` or `Hide Inspector` |
 | `canReadList` | on Paste, with text that isn't blank, once the theme has been read |
+| `pasteNotice` | why the file dropped on Paste wasn't taken, in one sentence; cleared by the next edit of `pasteText` or the next drop |
 | `isReadingTheme`, `themeReadingText` | the theme is being read; `Reading the theme file "Theme"…`, nil once read |
 
 ## The window

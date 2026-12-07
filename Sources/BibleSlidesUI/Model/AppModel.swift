@@ -68,8 +68,13 @@ public final class AppModel {
     }
 
     public private(set) var screen: Screen = .paste
-    /// The Paste screen's text; never stored, never undone.
-    public var pasteText = ""
+    /// The Paste screen's text; never stored, never undone. An edit clears `pasteNotice`.
+    public var pasteText = "" {
+        didSet { pasteNotice = nil }
+    }
+    /// Why the file dropped on Paste wasn't taken, in one sentence; nil once the text is edited or
+    /// another file is dropped.
+    public private(set) var pasteNotice: String?
     public private(set) var workspace: Workspace
     /// The newest plan's output; nil before the first and while nothing can be planned.
     public private(set) var output: Job.Output?
@@ -77,8 +82,12 @@ public final class AppModel {
     public private(set) var isPlanning = false
     /// Why nothing can be planned, in one sentence; nil when the newest plan worked.
     public private(set) var problem: String?
-    /// The chosen translations as the newest plan loaded them, in language order.
+    /// The chosen translations as the newest plan loaded them, in language order: the choices
+    /// of the translation the list is typed in.
     public private(set) var translations: [TranslationInfo] = []
+    /// Every translation that can be chosen for a language: those that could be loaded, in the
+    /// order they are known. Empty until the first plan has loaded them.
+    public private(set) var translationChoices: [TranslationInfo] = []
     /// The translation the list is typed in, as the newest plan loaded it: its book names name an
     /// ambiguous book's candidates.
     @ObservationIgnored private(set) var typedInTranslation: (any VerseSource)?
@@ -127,7 +136,8 @@ public final class AppModel {
         let themeFile = preferences.themeFile ?? dependencies.themeFile
         self.themeFile = themeFile
         cacheFolder = dependencies.cacheFolder
-        planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
+        planner = Planner(known: dependencies.translationIDs, loadTranslation: dependencies.loadTranslation,
+                          measurer: dependencies.measurer)
         readTheme = dependencies.readTheme
         startReadingTheme(themeFile, remember: false)
     }
@@ -166,11 +176,34 @@ public final class AppModel {
         translations.count == 2 && translations[0].numbering != translations[1].numbering
     }
 
+    // MARK: - The translations, as the pickers set them
+
+    /// Language 1's translation. Choosing language 2's leaves language 2 at none.
+    public var language1ID: String {
+        get { workspace.translationIDs.first ?? "" }
+        set { setTranslations([newValue] + workspace.translationIDs.dropFirst(), typedIn: workspace.typedInID) }
+    }
+
+    /// Language 2's translation; nil: none. Choosing language 1's is none.
+    public var language2ID: String? {
+        get { workspace.translationIDs.dropFirst().first }
+        set { setTranslations(workspace.translationIDs.prefix(1) + (newValue.map { [$0] } ?? []), typedIn: workspace.typedInID) }
+    }
+
+    /// The translation the list is typed in (IN-9): language 1's unless language 2's is chosen.
+    /// Offered only while `translationsNumberDifferently`; its choices are `translations`.
+    public var typedInChoiceID: String {
+        get { workspace.typedInID ?? language1ID }
+        set { setTranslations(workspace.translationIDs, typedIn: newValue) }
+    }
+
     // MARK: - Actions
 
     /// The pasted text becomes the list, one entry per entry of the text, and the workspace opens.
-    /// The list's settings stay; undo starts afresh.
+    /// The list's settings stay; undo starts afresh. Nothing while `canReadList` is false: blank
+    /// text, the theme still read, or the workspace already open (reading again would drop its edits).
     public func readList() {
+        guard canReadList else { return }
         var next = workspace
         next.job.entries = Job(name: next.job.name, list: pasteText).entries
         startAfresh(on: .workspace, with: next)
@@ -204,11 +237,14 @@ public final class AppModel {
         startAfresh(on: .paste, with: next)
     }
 
-    /// One or two translations; `typedIn` counts only when it is one of them and not language 1.
+    /// One or two translations (a repeated one counts once); `typedIn` counts only when it is one
+    /// of them and not language 1.
     public func setTranslations(_ ids: [String], typedIn: String?) {
+        var distinct: [String] = []
+        for id in ids where !distinct.contains(id) { distinct.append(id) }
         change {
-            $0.translationIDs = ids
-            $0.typedInID = typedIn.flatMap { ids.dropFirst().contains($0) ? $0 : nil }
+            $0.translationIDs = distinct
+            $0.typedInID = typedIn.flatMap { distinct.dropFirst().contains($0) ? $0 : nil }
         }
     }
 
@@ -260,6 +296,16 @@ public final class AppModel {
         }
     }
 
+    /// A file dropped on Paste: its text replaces the Paste screen's, or `pasteNotice` says why it
+    /// can't (not text, larger than 1 MB, unreadable) and the text stays as it was.
+    public func dropFile(_ file: URL) {
+        do throws(DroppedFile.Refusal) {
+            pasteText = try DroppedFile.text(of: file)
+        } catch {
+            pasteNotice = error.sentence
+        }
+    }
+
     /// Reads `file` instead of the theme in use, off the main actor, and remembers it when it can
     /// be read. A file chosen while another is read wins over it. Not undone.
     public func chooseThemeFile(_ file: URL) {
@@ -297,11 +343,13 @@ public final class AppModel {
 
     // MARK: - Changing the workspace
 
-    /// Changes the workspace as one undo step; a change to the same value is none.
+    /// Changes the workspace as one undo step; a change to the same value is none. On Paste a
+    /// change of the settings is no step: there is no list yet, and undo would undo into nothing.
     private func change(_ edit: (inout Workspace) -> Void) {
         var next = workspace
         edit(&next)
         guard next != workspace else { return }
+        guard screen == .workspace else { return show(next) }
         undoStack.append(workspace)
         redoStack.removeAll()
         show(next)
@@ -380,6 +428,7 @@ public final class AppModel {
             output = plan.output
             problem = plan.problem
             translations = plan.translations
+            translationChoices = plan.choices
             typedInTranslation = plan.typedIn
             isPlanning = false
         }

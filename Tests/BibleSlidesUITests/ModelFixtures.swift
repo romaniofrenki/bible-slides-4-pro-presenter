@@ -189,8 +189,10 @@ final class Harness: @unchecked Sendable {
 }
 
 extension AppModel {
-    /// Pastes `text`, reads it and waits for its plan.
+    /// Pastes `text`, reads it and waits for its plan; from the workspace, by way of a new list
+    /// (the list is read on Paste only).
     func read(_ text: String) async {
+        if screen == .workspace { newList() }
         pasteText = text
         readList()
         await settled()

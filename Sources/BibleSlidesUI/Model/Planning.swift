@@ -15,15 +15,22 @@ final class Planner: @unchecked Sendable {
         var translations: [TranslationInfo] = []
         /// The translation the list is typed in: its book names name an ambiguous book's candidates.
         var typedIn: (any VerseSource)?
+        /// Every translation that can be chosen and loaded, in the order they are known.
+        var choices: [TranslationInfo] = []
     }
 
+    private let known: [String]
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
     private let measurer: any Measurer
     /// Guards `loaded`; held while a translation loads, so each loads once.
     private let lock = NSLock()
-    private var loaded: [String: any VerseSource] = [:]
+    /// Each translation tried, or why it couldn't be loaded: it isn't tried again.
+    private var loaded: [String: Result<any VerseSource, any Error>] = [:]
 
-    init(loadTranslation: @escaping @Sendable (String) throws -> any VerseSource, measurer: any Measurer) {
+    /// `known`: the translations that can be chosen; each is loaded once, for its name.
+    init(known: [String], loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
+         measurer: any Measurer) {
+        self.known = known
         self.loadTranslation = loadTranslation
         self.measurer = measurer
     }
@@ -31,15 +38,17 @@ final class Planner: @unchecked Sendable {
     /// `theme`: nil while it is read, which plans nothing but loads the translations.
     /// `themeFile`: the theme file's name, for the sentences about the theme.
     func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String) -> Plan {
+        let choices = known.compactMap { try? source($0).translation }
         let sources: [any VerseSource]
         do {
             sources = try workspace.translationIDs.map(source)
         } catch {
-            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence)
+            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence,
+                        choices: choices)
         }
         let translations = sources.map(\.translation)
         let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }
-        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first)
+        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first, choices: choices)
         switch theme {
         case nil:
             break
@@ -58,10 +67,10 @@ final class Planner: @unchecked Sendable {
 
     private func source(_ id: String) throws -> any VerseSource {
         try lock.withLock {
-            if let source = loaded[id] { return source }
-            let source = try loadTranslation(id)
-            loaded[id] = source
-            return source
+            if let result = loaded[id] { return try result.get() }
+            let result = Result { try loadTranslation(id) }
+            loaded[id] = result
+            return try result.get()
         }
     }
 }
