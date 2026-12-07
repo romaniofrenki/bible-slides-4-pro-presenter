@@ -1,5 +1,6 @@
 ---
-status: in-review
+status: done
+pr: 3
 ---
 
 # E01-T02: S3, the package skeleton, the generated schema and the round-trip
