@@ -52,20 +52,21 @@ struct MakeCommandTests {
         let result = sandbox.make(["--print-deck", "--color", "2=#3A7BD5"])
 
         // The verse box is 20 characters wide: 16 and 17 together take 19 + 1 + 23 characters,
-        // more than its 2 lines.
+        // more than its 2 lines. The fake's lines are 1 pt high, so every reference box rises to its
+        // verse box's top (OUT-18).
         #expect(result.exitCode == 0)
         #expect(result.stdout == """
             # list
             ## Иоанна 11:35  #1E88E5
             - Иоанна 11:35
-                Reference: Иоанна 11:35 (1 line)
+                Reference: Иоанна 11:35 (1 line) (moved up 641 pt)
                 bibleVerse: ⁽³⁵⁾Иисус прослезился. (1 line)
             ## 1 Фессалоникийцам 5:16-17  #3A7BD5
             - 1 Фессалоникийцам 5:16
-                Reference: 1 Фессалоникийцам 5:16 (1 line)
+                Reference: 1 Фессалоникийцам 5:16 (1 line) (moved up 641 pt)
                 bibleVerse: ⁽¹⁶⁾Всегда радуйтесь. (1 line)
             - 1 Фессалоникийцам 5:17
-                Reference: 1 Фессалоникийцам 5:17 (1 line)
+                Reference: 1 Фессалоникийцам 5:17 (1 line) (moved up 641 pt)
                 bibleVerse: ⁽¹⁷⁾Непрестанно молитесь. (2 lines)
 
             """)
@@ -80,7 +81,7 @@ struct MakeCommandTests {
         defer { sandbox.remove() }
 
         // The verse doesn't fit the 10-character verse box: it is split, and its second word
-        // alone is still too wide.
+        // alone is still too wide. The fake's 1-pt lines lift the reference to the verse box's top.
         let tiny = FakeMeasurer(charactersPerLine: 10, linesPerBox: 1)
         let result = sandbox.make(["--print-deck", "--no-verse-numbers"], measurer: tiny)
 
@@ -88,13 +89,77 @@ struct MakeCommandTests {
             # list
             ## Иоанна 11:35  #1E88E5
             - Иоанна 11:35
-                Reference: Иоанна 11:35 (2 lines) ! overflow
+                Reference: Иоанна 11:35 (2 lines) (moved up 641 pt) ! overflow
                 bibleVerse: Иисус (1 line) ! split
             - Иоанна 11:35
-                Reference: Иоанна 11:35 (2 lines) ! overflow
+                Reference: Иоанна 11:35 (2 lines) (moved up 641 pt) ! overflow
                 bibleVerse: прослезился. (2 lines) ! overflow, split
 
             """)
+    }
+
+    // MARK: - The reference box follows the text (OUT-18)
+
+    /// The fake measurer's lines are 1 pt high, so in the fixture's 676-pt verse box a short
+    /// verse leaves hundreds of lines empty and the reference rises to the verse box's top:
+    /// 695.7 − 54.8 = 640.9 pt. The mark is on the moved box's line only.
+    @Test func printedDeckMarksAMovedReferenceBox() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["--print-deck"])
+
+        #expect(result.stdout == """
+            # list
+            ## Иоанна 11:35  #1E88E5
+            - Иоанна 11:35
+                Reference: Иоанна 11:35 (1 line) (moved up 641 pt)
+                bibleVerse: ⁽³⁵⁾Иисус прослезился. (1 line)
+
+            """)
+    }
+
+    /// The mark comes before the issues.
+    @Test func markComesBeforeTheIssues() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        let tiny = FakeMeasurer(charactersPerLine: 20, linesPerBox: 2, perBoxName: ["Reference": (5, 1)])
+        let result = sandbox.make(["--print-deck"], measurer: tiny)
+
+        #expect(result.stdout.contains("    Reference: Иоанна 11:35 (3 lines) (moved up 641 pt) ! overflow\n"))
+    }
+
+    @Test func fixedReferenceKeepsEveryLayoutFrame() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        let printed = sandbox.make(["--print-deck", "--fixed-reference"])
+        #expect(printed.stdout == """
+            # list
+            ## Иоанна 11:35  #1E88E5
+            - Иоанна 11:35
+                Reference: Иоанна 11:35 (1 line)
+                bibleVerse: ⁽³⁵⁾Иисус прослезился. (1 line)
+
+            """)
+
+        #expect(sandbox.make(["-o", sandbox.outFile.path, "--fixed-reference"]).exitCode == 0)
+        let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
+        let layout = BasicThemeFixture.document().slides[0].baseSlide.elements.map(\.element.bounds)
+        #expect(presentation.cues[0].actions[0].slide.presentation.baseSlide.elements.map(\.element.bounds) == layout)
+    }
+
+    @Test func referenceFollowsTheTextInTheWrittenFileByDefault() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        #expect(sandbox.make(["-o", sandbox.outFile.path]).exitCode == 0)
+        let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
+        let elements = presentation.cues[0].actions[0].slide.presentation.baseSlide.elements.map(\.element)
+        let reference = try #require(elements.first { $0.name == "Reference" })
+        let verse = try #require(elements.first { $0.name == "bibleVerse" })
+        #expect(reference.bounds.origin.y == verse.bounds.origin.y)
     }
 
     @Test func reportListsEntriesAndFlaggedSlides() throws {
@@ -337,9 +402,9 @@ struct MakeCommandTests {
             ## Иоанна 11:35  #1E88E5
             - Иоанна 11:35
                 bibleVerse_main (language 1): ⁽³⁵⁾Иисус прослезился. (1 line)
-                reference_main (language 1): Иоанна 11:35 (1 line)
+                reference_main (language 1): Иоанна 11:35 (1 line) (moved up 437 pt)
                 bibleVerse_de (language 2): ⁽³⁵⁾Jesus wept. (1 line)
-                reference_de (language 2): John 11:35 (1 line)
+                reference_de (language 2): John 11:35 (1 line) (moved up 437 pt)
 
             """)
     }

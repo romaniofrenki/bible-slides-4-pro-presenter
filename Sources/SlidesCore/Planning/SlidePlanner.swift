@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// Why a passage can't be planned into the given boxes.
 public enum SlidePlannerError: Error, Equatable {
     /// The passage has a language that `boxes` has no box for in this slot.
@@ -177,8 +179,33 @@ private struct Planner {
                 if missesAVerse { issues.append(SlideIssue(kind: .noCounterpart, boxID: box.id)) }
                 if holdsAPart { issues.append(SlideIssue(kind: .split, boxID: box.id)) }
             }
+            // The reference box was measured in its own size: moving it changes no fit.
+            if input.referenceFollowsText, let fit = boxes[language.verse.id]?.fit {
+                boxes[language.reference.id]?.frame = referenceFrame(language, verseFit: fit)
+            }
         }
         return DeckSlide(label: label(run.units), boxes: boxes, issues: issues)
+    }
+
+    /// Where a language's reference box goes when it follows its verse text (OUT-18): up by the
+    /// lines the verse box leaves empty, times the line height, both from the slide's own fit.
+    /// The line height is the fit's height over its lines; the lines the box holds are its height
+    /// less its top and bottom margins over that, rounded down. The canvas's y axis grows
+    /// downwards, so "up" is a smaller y. The box keeps its x and size, never moves below its
+    /// place in the layout and never above the verse box's top. Nil, the layout's frame, when
+    /// nothing moves: the reference box isn't under its verse box (its top above the verse box's
+    /// middle: beside it, above it or in its upper half), or the verse box is empty, not
+    /// top-aligned, shrinks its text, or is full.
+    private func referenceFrame(_ language: Language, verseFit fit: Fit) -> CGRect? {
+        let verse = language.verse, layout = language.reference.frame
+        guard layout.minY >= verse.frame.midY, fit.lines > 0, verse.style.verticalAlignment == .top,
+              !verse.style.shrinksTextToFit else { return nil }
+        let lineHeight = fit.height / Double(fit.lines)
+        let room = verse.frame.height - verse.style.margins.top - verse.style.margins.bottom
+        let emptyLines = max(0, (room / lineHeight).rounded(.down) - Double(fit.lines))
+        let y = min(layout.origin.y, max(verse.frame.origin.y, layout.origin.y - emptyLines * lineHeight))
+        guard y != layout.origin.y else { return nil }
+        return CGRect(origin: CGPoint(x: layout.origin.x, y: y), size: layout.size)
     }
 
     /// The slide's own reference text in language 1, or in the first language that has a verse

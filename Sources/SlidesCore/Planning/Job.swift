@@ -33,6 +33,8 @@ public struct Job: Equatable, Sendable {
     public var mode: SplitMode = .joinIfFits
     public var referenceMode: ReferenceMode = .slide
     public var showVerseNumbers: Bool = true
+    /// Each reference box moves up by the lines its verse box leaves empty (OUT-18).
+    public var referenceFollowsText: Bool = true
 
     public init(name: String, entries: [ListEntry]) {
         self.name = name
@@ -121,7 +123,8 @@ public struct Job: Equatable, Sendable {
             results[entry.id] = result
             guard case .planned(let passage) = result else { continue }
             let input = SlidePlanInput(mode: entry.mode ?? mode, overrides: entry.overrides,
-                                       referenceMode: referenceMode, showVerseNumbers: showVerseNumbers)
+                                       referenceMode: referenceMode, showVerseNumbers: showVerseNumbers,
+                                       referenceFollowsText: referenceFollowsText)
             let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: resources.measurer)
             var color = entry.color
             if color == nil {
