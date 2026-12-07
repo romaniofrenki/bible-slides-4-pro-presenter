@@ -9,7 +9,7 @@ Read the church's theme into the app's own model, and write a `Deck` as a `.pro`
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
 | [E02-T01](T01-theme-model-and-reader.md) | The `Theme` model, the `Basic theme` slot preset, and `ProThemeFile` reading a theme file into it | TH-1, TH-2 | todo |
-| [E02-T02](T02-deck-and-writer.md) | The `Deck` model and `ProPresentationFile` writing it as a `.pro` file | OUT-1, OUT-2 | todo |
+| [E02-T02](T02-deck-and-writer.md) | The `Deck` model and `ProPresentationFile` writing it as a `.pro` file | OUT-1, OUT-2, OUT-11 | todo |
 | [E02-T03](T03-validator-and-version.md) | The validator that checks a written file, and the version stamp with its installed-version check | PL-3 | todo |
 
 ## Exit gate
