@@ -15,9 +15,18 @@ struct PasteTests {
 
     // MARK: - The translation choices
 
-    @Test func theChoicesAreTheTranslationsThatCanBeLoaded() async {
+    /// The pickers have their choices from the first instant, before any translation is loaded:
+    /// each known translation, by its name.
+    @Test func theChoicesAreKnownFromTheStart() async {
+        let model = AppModel(harness.dependencies())
+        #expect(model.translationChoices == testTranslationIDs.map { TranslationChoice(id: $0, name: "Name of \($0)") })
+        #expect(model.language1ID == "one")
+        await model.settled()
+        #expect(model.translationChoices.map(\.id) == testTranslationIDs, "the same after the first plan")
+    }
+
+    @Test func theDefaultsAreLanguage1AndNone() async {
         let model = await harness.model()
-        #expect(model.translationChoices.map(\.id) == ["one", "two", "other"], "`broken` can't be loaded")
         #expect(model.language1ID == "one")
         #expect(model.language2ID == nil, "language 2 is none by default")
         #expect(model.typedInChoiceID == "one", "the list is typed in language 1's translation by default")
@@ -72,6 +81,21 @@ struct PasteTests {
         #expect(model.workspace.typedInID == nil)
         #expect(model.translations.map(\.id) == ["one"], "the list replans")
         #expect(model.groups.map(\.name) == ["Иоанна 3:16"])
+    }
+
+    /// A remembered translation that can't be loaded stays chosen, among the choices; why it
+    /// can't be used is a sentence over the screen.
+    @Test func aTranslationThatCantBeLoadedIsChosenAndSaidInASentence() async {
+        harness.preferences.set(["broken"], forKey: "translationIDs")
+        let model = await harness.model()
+        #expect(model.language1ID == "broken")
+        #expect(model.translationChoices.contains { $0.id == "broken" })
+        #expect(model.problem != nil)
+        #expect(model.problemNotice?.sentence == model.problem)
+
+        model.language1ID = "one"
+        await model.settled()
+        #expect(model.problem == nil)
     }
 
     @Test func typedInLanguage1IsNoChoiceOfItsOwn() async {

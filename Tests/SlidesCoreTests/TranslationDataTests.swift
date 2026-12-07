@@ -100,6 +100,14 @@ struct BundledTranslationsTests {
         #expect(BundledTranslations.ids == ["russyn", "kjv"])
     }
 
+    /// The names are known without loading a text, for the app's pickers: each is the file's own.
+    @Test func eachNameIsItsFilesOwn() throws {
+        #expect(Set(BundledTranslations.names.keys) == Set(BundledTranslations.ids))
+        for id in BundledTranslations.ids {
+            #expect(BundledTranslations.names[id] == (try BundledTranslations.load(id).translation.name), "\(id)")
+        }
+    }
+
     @Test func unknownIdThrows() {
         #expect(throws: BundledTranslations.LoadError.unknownID("kjv-nope")) {
             try BundledTranslations.load("kjv-nope")

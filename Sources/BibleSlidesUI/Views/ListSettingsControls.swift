@@ -27,14 +27,11 @@ struct ListSettingsControls: View {
             Picker("Language 1", selection: $model.language1ID) {
                 ForEach(model.translationChoices, id: \.id) { Text($0.name).tag($0.id) }
             }
-            // The choices load with the first plan, an instant after the window opens.
-            .disabled(model.translationChoices.isEmpty)
             Picker("Language 2", selection: $model.language2ID) {
                 Text("None").tag(String?.none)
                 Divider()
                 ForEach(model.translationChoices, id: \.id) { Text($0.name).tag(Optional($0.id)) }
             }
-            .disabled(model.translationChoices.isEmpty)
             if model.translationsNumberDifferently {
                 Picker("List typed in", selection: $model.typedInChoiceID) {
                     ForEach(model.translations, id: \.id) { Text($0.name).tag($0.id) }

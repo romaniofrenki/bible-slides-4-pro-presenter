@@ -3,6 +3,17 @@ import Observation
 import ProPresenterFormat
 import SlidesCore
 
+/// A translation as the language pickers offer it: known before its text is loaded.
+public struct TranslationChoice: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
 /// The app's state: one model every screen reads and sends its actions to. No view computes
 /// anything; whatever a screen shows that needs a rule is a property here.
 ///
@@ -15,8 +26,9 @@ public final class AppModel {
     /// on the main actor, by `init`; only `loadTranslation` and `measurer` are used off it, and
     /// both are `Sendable` (the settings store isn't, so the whole isn't).
     public struct Dependencies {
-        /// The translations that can be chosen; the first is language 1 by default.
-        public var translationIDs: [String]
+        /// The translations that can be chosen, in the pickers' order; the first is language 1 by
+        /// default.
+        public var translations: [TranslationChoice]
         /// Reads one translation whole; called off the main actor, once per ID.
         public var loadTranslation: @Sendable (String) throws -> any VerseSource
         public var measurer: any Measurer
@@ -33,10 +45,11 @@ public final class AppModel {
         public var readTheme: @Sendable (_ file: URL, _ copyFolder: URL) throws(ProThemeFileError) -> ProThemeFile
             = ProThemeFile.readCopy
 
-        public init(translationIDs: [String], loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
+        public init(translations: [TranslationChoice],
+                    loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
                     measurer: any Measurer, themeFile: URL, cacheFolder: URL, preferences: any SettingsStore,
                     exportFolder: URL) {
-            self.translationIDs = translationIDs
+            self.translations = translations
             self.loadTranslation = loadTranslation
             self.measurer = measurer
             self.themeFile = themeFile
@@ -53,7 +66,9 @@ public final class AppModel {
             let caches = files.urls(for: .cachesDirectory, in: .userDomainMask).first
                 ?? home.appendingPathComponent("Library/Caches", isDirectory: true)
             return Dependencies(
-                translationIDs: BundledTranslations.ids,
+                translations: BundledTranslations.ids.map {
+                    TranslationChoice(id: $0, name: BundledTranslations.names[$0] ?? $0)
+                },
                 loadTranslation: { try BundledTranslations.load($0) },
                 measurer: TextKitMeasurer(),
                 themeFile: home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme"),
@@ -85,9 +100,9 @@ public final class AppModel {
     /// The chosen translations as the newest plan loaded them, in language order: the choices
     /// of the translation the list is typed in.
     public private(set) var translations: [TranslationInfo] = []
-    /// Every translation that can be chosen for a language: those that could be loaded, in the
-    /// order they are known. Empty until the first plan has loaded them.
-    public private(set) var translationChoices: [TranslationInfo] = []
+    /// Every translation that can be chosen for a language, from the start: a chosen one that
+    /// can't be loaded stays chosen, and `problem` says why.
+    public let translationChoices: [TranslationChoice]
     /// The translation the list is typed in, as the newest plan loaded it: its book names name an
     /// ambiguous book's candidates.
     @ObservationIgnored private(set) var typedInTranslation: (any VerseSource)?
@@ -127,17 +142,17 @@ public final class AppModel {
     @ObservationIgnored private var themeReads: [Int: Task<Void, Never>] = [:]
 
     /// Starts on Paste with an empty list and the remembered settings, starts reading the theme
-    /// and plans the empty list, which loads the translations. Returns at once: the theme is read
+    /// and plans the empty list, which loads the chosen translations. Returns at once: the theme is read
     /// off the main actor, and the list is planned again once it is.
     public init(_ dependencies: Dependencies) {
         preferences = Preferences(store: dependencies.preferences)
-        workspace = preferences.workspace(named: "Bible Slides", known: dependencies.translationIDs)
+        translationChoices = dependencies.translations
+        workspace = preferences.workspace(named: "Bible Slides", known: dependencies.translations.map(\.id))
         exportFolder = preferences.exportFolder ?? dependencies.exportFolder
         let themeFile = preferences.themeFile ?? dependencies.themeFile
         self.themeFile = themeFile
         cacheFolder = dependencies.cacheFolder
-        planner = Planner(known: dependencies.translationIDs, loadTranslation: dependencies.loadTranslation,
-                          measurer: dependencies.measurer)
+        planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
         readTheme = dependencies.readTheme
         startReadingTheme(themeFile, remember: false)
     }
@@ -431,7 +446,6 @@ public final class AppModel {
             output = plan.output
             problem = plan.problem
             translations = plan.translations
-            translationChoices = plan.choices
             typedInTranslation = plan.typedIn
             isPlanning = false
         }

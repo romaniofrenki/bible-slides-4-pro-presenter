@@ -72,8 +72,8 @@ struct PlanningTests {
         #expect(model.output == nil)
     }
 
-    /// Every known translation is loaded once, for the pickers' names (`broken` is tried once),
-    /// and kept for every later plan.
+    /// A translation is loaded when it is first chosen, once (`broken` is tried once), and kept for
+    /// every later plan; one never chosen (`other`) is never loaded: the pickers' names don't need it.
     @Test func translationsAreLoadedOnceAndKept() async {
         let loads = Tally()
         var dependencies = harness.dependencies()
@@ -88,8 +88,11 @@ struct PlanningTests {
         model.setMode(.onePerVerse)
         model.setTranslations(["one", "two"], typedIn: nil)
         model.setTranslations(["one"], typedIn: nil)
+        model.setTranslations(["broken"], typedIn: nil)
         await model.settled()
-        #expect(loads.counts == ["one": 1, "two": 1, "other": 1, "broken": 1])
+        model.setTranslations(["two", "broken"], typedIn: nil)
+        await model.settled()
+        #expect(loads.counts == ["one": 1, "two": 1, "broken": 1])
     }
 }
 

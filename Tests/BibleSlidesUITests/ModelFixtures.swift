@@ -156,7 +156,7 @@ final class Harness: @unchecked Sendable {
     func dependencies(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil,
                       readTheme: GateThemeReader? = nil) -> AppModel.Dependencies {
         var dependencies = AppModel.Dependencies(
-            translationIDs: testTranslationIDs,
+            translations: testTranslationIDs.map { TranslationChoice(id: $0, name: "Name of \($0)") },
             loadTranslation: { id in
                 guard let translation = testTranslations[id] else { throw NoSuchTranslation() }
                 return translation

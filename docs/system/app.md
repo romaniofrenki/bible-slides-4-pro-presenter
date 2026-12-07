@@ -16,7 +16,7 @@
 
 | Dependency | `live()` | Tests |
 |---|---|---|
-| `translationIDs`, `loadTranslation` | `BundledTranslations.ids`, `BundledTranslations.load` | made-up translations in memory |
+| `translations` (each a `TranslationChoice`: ID and name), `loadTranslation` | `BundledTranslations.ids` with `BundledTranslations.names`, `BundledTranslations.load` | made-up translations in memory, and `broken`, which can't be loaded |
 | `measurer` | `TextKitMeasurer` | the fake measurer |
 | `themeFile` | `~/Documents/ProPresenter/Themes/Basic theme/Theme` (only read) | the fixture theme in a temporary folder |
 | `cacheFolder` | `~/Library/Caches/app.bibleslides.BibleSlides/` | a temporary folder |
@@ -28,7 +28,7 @@
 
 `Workspace` is a plain value: what the operator made, and what undo restores. It holds the `Job` (the entries and the list's settings: mode, reference mode, verse numbers, whether the reference follows the text; [planning](planning.md#the-job)), `translationIDs` (language 1, and language 2 when chosen) and `typedInID` (the translation the list is typed in, IN-9; nil means language 1's). The selection, the inspector and the Paste screen's text are not part of it: undo never moves them.
 
-The model starts on `screen == .paste` with an empty list and the remembered settings, starts reading the theme and plans the empty list (which loads the translations). `init` returns at once: the window never waits on the theme.
+The model starts on `screen == .paste` with an empty list and the remembered settings, starts reading the theme and plans the empty list (which loads the chosen translations). `init` returns at once: the window never waits on the theme.
 
 ### Actions
 
@@ -55,11 +55,10 @@ Each step is also registered with the window's `UndoManager` (`undoManager`, set
 
 Every change replans. The model numbers the change, captures the workspace and the theme, and runs the plan in a detached task, off the main actor. Plans may overlap: an older plan isn't interrupted (a build can't be), but when it ends its result is dropped unless its number is still the newest. So `output` always belongs to the newest change. `isPlanning` is true until the newest plan ends; `settled()` returns once no theme read and no plan is running (for tests and the screenshot walk).
 
-The planner loads each known translation once, under a lock, and keeps it, or why it couldn't be loaded, for later plans: the first plan loads them all, for their names. A plan sets four things:
+The planner loads a translation when it is first chosen, once, under a lock, and keeps it, or why it couldn't be loaded, for later plans (a loaded one stays in memory, the KJV's 4.6 MB included, so choosing it again replans at once). A translation never chosen is never loaded: the pickers' names come with the dependencies. A plan sets three things:
 
 - `output`: the job's `Job.Output`; nil before the first plan and while nothing can be planned.
-- `problem`: why nothing can be planned, in one sentence: a translation that can't be loaded, the theme problem's sentence, or a build error (a theme without the Bible layouts, a font that isn't installed). The words are the error's own sentence, the one the command-line tool prints (`Explanation.sentence(of:themeFile:)`, [planning](planning.md#the-job)), with a capital first letter: `The font "X" of the theme file "Theme" is not installed on this Mac`. The entries stay editable, and the next change that can be planned clears it.
-- `translationChoices`: every known translation that could be loaded, in the order they are known: the pickers' choices for language 1 and 2. Empty until the first plan.
+- `problem`: why nothing can be planned, in one sentence: a chosen translation that can't be loaded, the theme problem's sentence, or a build error (a theme without the Bible layouts, a font that isn't installed). The words are the error's own sentence, the one the command-line tool prints (`Explanation.sentence(of:themeFile:)`, [planning](planning.md#the-job)), with a capital first letter: `The font "X" of the theme file "Theme" is not installed on this Mac`. The entries stay editable, and the next change that can be planned clears it.
 - `translations`: the chosen translations' `TranslationInfo`, in language order (the typed-in choice's choices). The plan also keeps the translation the list is typed in, whose book names name an ambiguous book's candidates in the review rows. `translationsNumberDifferently` is true when the two number verses differently; only then is the typed-in choice offered.
 
 ### The theme copy (PL-2)
@@ -106,6 +105,7 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 
 | Property | What it gives |
 |---|---|
+| `translationChoices` | every translation that can be chosen for language 1 and 2, by ID and name (`TranslationChoice`), from the start: the dependencies' `translations`, none loaded. A chosen one that can't be loaded stays chosen, and `problem` says why |
 | `reviewRows` | per entry: its ID, its text as typed, its result in words (`2 slides`, or the outcome's or error's own sentence, capitalized: `No book called "Нечто"`, `"Jo" could be JOS, JOB, JOL, JON or Иоанна` by the typed-in translation's book names; nil while nothing is planned) and its status (`notPlanned`, `read`, `needsAttention`) |
 | `reviewEmptyText` | `The list is empty. Add a reference below.` when there are no entries |
 | `attentionCount`, `attentionText` | the entries the newest plan couldn't read or find; `1 needs attention`, `2 need attention`, nil at 0 |
@@ -154,7 +154,7 @@ The toolbar's `Add`, `Next Issue` and `Export…` are off the same way.
 
 **Inspector** (⌥⌘I, 280 to 400 pt wide, opening at 340 so a translation's full name fits): a form with `Translations` (`Language 1`, `Language 2`, and `List typed in` while the two number verses differently) and `Slides` (`Splitting`: `Join While They Fit`, `One Verse per Slide`; `Reference`: `This Slide's Verses`, `Whole Passage`; `Verse numbers`; `Reference follows the text`). Each change is a model action, so it replans and, in the workspace, can be undone.
 
-**One set of settings controls.** `ListSettingsControls(rows:)` is every control over the list's settings, with its labels and choices: `.translations` (the two languages, from `translationChoices`, language 2 with `None` first; the typed-in choice, from `translations`, only while `translationsNumberDifferently`), `.mode`, and `.slideText` (the reference, verse numbers, reference follows the text). It gives its controls without a container: Paste lays `[.translations, .mode]` out in its row, the inspector `.translations` and `[.mode, .slideText]` in its form. So a change in either place shows in the other: both read the same model. The language pickers are off for the instant before the first plan has loaded the choices.
+**One set of settings controls.** `ListSettingsControls(rows:)` is every control over the list's settings, with its labels and choices: `.translations` (the two languages, from `translationChoices`, language 2 with `None` first; the typed-in choice, from `translations`, only while `translationsNumberDifferently`), `.mode`, and `.slideText` (the reference, verse numbers, reference follows the text). It gives its controls without a container: Paste lays `[.translations, .mode]` out in its row, the inspector `.translations` and `[.mode, .slideText]` in its form. So a change in either place shows in the other: both read the same model. The language pickers have all their choices from the first instant, so each pop-up has its width (its longest name) from the start.
 
 ## Pictures of the screens (`--screenshots`)
 
