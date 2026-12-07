@@ -73,8 +73,8 @@ All splitting modes are optional settings.
 
 | ID | Requirement | From | Scope | Where |
 |---|---|---|---|---|
-| TH-1 | Works first with the `Basic theme` layouts | assumption | now | [output](../designs/presentation-output.md) |
-| TH-2 | Read the box sizes and fonts from the theme file | assumption | now | [output](../designs/presentation-output.md) |
+| TH-1 | Works first with the `Basic theme` layouts | assumption | now | [model](../system/model.md#slot-presets-th-1) |
+| TH-2 | Read the box sizes and fonts from the theme file | assumption | now | [format](../system/format.md#reading-a-theme-prothemefile) |
 | TH-3 | Import any theme, list its text boxes, and map them to the slots | user | now | [output](../designs/presentation-output.md) |
 | TH-4 | Save mappings as named presets (`RU only`, `RU + EN`) | assumption | now | [output](../designs/presentation-output.md) |
 
