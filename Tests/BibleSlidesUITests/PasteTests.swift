@@ -229,7 +229,10 @@ struct PasteTests {
         #expect(model.pasteNotice == "Can't read the file \"dangling.txt\"", "a link to nothing")
     }
 
-    static let notPlainText = "That file isn't plain text. Paste the list instead."
+    /// The refusal of a document: like every notice, it names the file, without a full stop.
+    static func notPlainText(_ name: String) -> String {
+        "The file \"\(name)\" isn't plain text: paste the list instead"
+    }
 
     /// A document of a word processor or a PDF: its markup would fill the text area.
     @Test(arguments: ["notes.rtf", "NOTES.RTF", "letter.doc", "letter.docx", "scan.pdf"])
@@ -239,7 +242,7 @@ struct PasteTests {
         model.pasteText = "kept"
         model.dropFile(file)
         #expect(model.pasteText == "kept")
-        #expect(model.pasteNotice == Self.notPlainText)
+        #expect(model.pasteNotice == Self.notPlainText(name))
     }
 
     @Test func rtfIsKnownByItsFirstBytesWhateverItsName() async throws {
@@ -248,7 +251,7 @@ struct PasteTests {
         model.pasteText = "kept"
         model.dropFile(file)
         #expect(model.pasteText == "kept")
-        #expect(model.pasteNotice == Self.notPlainText)
+        #expect(model.pasteNotice == Self.notPlainText("list.txt"))
     }
 
     /// TextEdit's document with pictures: a folder.
@@ -256,7 +259,7 @@ struct PasteTests {
         let model = await harness.model()
         let file = try harness.write(Data("{\\rtf1 Ин 3:16}".utf8), as: "notes.rtfd/TXT.rtf").deletingLastPathComponent()
         model.dropFile(file)
-        #expect(model.pasteNotice == Self.notPlainText)
+        #expect(model.pasteNotice == Self.notPlainText("notes.rtfd"))
     }
 
     @Test func aLinkToATextFileIsFollowed() async throws {
@@ -294,6 +297,23 @@ struct PasteTests {
         #expect(model.canOpenList)
         model.dropFile(file)
         #expect(model.pasteText == "Ин 4:1")
+    }
+
+    /// The view announces the notice each time the count grows: a second refusal with the same
+    /// sentence is announced too. A file taken, or an edit, doesn't count.
+    @Test func everyRefusalIsCounted() async throws {
+        let model = await harness.model()
+        #expect(model.refusalCount == 0)
+        let binary = try harness.write(Data([0, 1, 2]), as: "b.bin")
+        model.dropFile(binary)
+        #expect(model.refusalCount == 1)
+        model.dropFile(binary)
+        #expect(model.refusalCount == 2, "the same sentence again")
+        model.dropFile(try harness.write(Data("Ин 3:16".utf8), as: "ok.txt"))
+        model.pasteText = "Ин"
+        #expect(model.refusalCount == 2)
+        model.dropFile(harness.folder.appendingPathComponent("gone.txt"))
+        #expect(model.refusalCount == 3)
     }
 
     @Test func theNoticeGoesWithTheNextEditOrDrop() async throws {

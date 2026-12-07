@@ -90,7 +90,7 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 #### 1. Paste
 
-Built: the text area, the translations and the typed-in choice (IN-9, `List numbered as`), `Verses per Slide`, `Read the List`, `Open List…`, the dropped file and the missing-theme state ([app, the window](../system/app.md#the-window)). Nothing of it is left to build.
+Built: the text area, the translations and the typed-in choice (IN-9, `List numbered as`), `Verses per slide`, `Read the List`, `Open List…`, the dropped file and the missing-theme state ([app, the window](../system/app.md#the-window)). Nothing of it is left to build.
 
 #### 2. Review (IN-6), the left side of the workspace
 
@@ -157,9 +157,9 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 #### The selected entry (SPL-7)
 
-- **In the inspector,** under the list's settings, a section for the selected entry: its `Verses per Slide` (`List Default`, then the three modes), its color, `Clear Breaks`. With no entry selected the section isn't shown.
+- **In the inspector,** under the list's settings, a section for the selected entry: its `Verses per slide` (`List Default`, then the three modes), its color, `Clear Breaks`. With no entry selected the section isn't shown.
 - **The same choices** are in the row's context menu and in the `Entry` menu of the menu bar.
-- A row whose mode differs from the list's says so in its secondary line (`Verses per Slide: One`).
+- A row whose mode differs from the list's says so in its secondary line (`Verses per slide: One`).
 
 #### Moving entries (IN-8)
 

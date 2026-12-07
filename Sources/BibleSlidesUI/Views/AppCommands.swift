@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// The menus: every action of the window with its shortcut. Those whose ticket isn't built yet
 /// are there, with their shortcut, and off.
@@ -45,13 +44,12 @@ struct AppCommands: Commands {
         }
     }
 
-    /// The standard open panel for one plain-text file, as a sheet on the window; the file goes
-    /// where a dropped one goes (`dropFile`).
+    /// The standard open panel for one file of any kind, as a sheet on the window; the file goes
+    /// where a dropped one goes (`dropFile`), which says why when it can't be taken.
     private func openList() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.plainText]
         let model = model
         let open = { (response: NSApplication.ModalResponse) in
             if response == .OK, let file = panel.url { model.dropFile(file) }

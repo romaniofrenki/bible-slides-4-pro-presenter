@@ -78,12 +78,21 @@ struct PasteTextArea: NSViewRepresentable {
         }
 
         /// Tab and Shift-Tab leave the area, so the controls under it can be reached by the keyboard.
+        /// When the window's key view loop doesn't move on from the area, the area's own next or
+        /// previous valid key view takes the focus.
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard let window = textView.window else { return false }
             switch selector {
             case #selector(NSResponder.insertTab(_:)):
-                textView.window?.selectNextKeyView(nil)
+                window.selectNextKeyView(nil)
+                if window.firstResponder === textView, let next = textView.nextValidKeyView {
+                    window.makeFirstResponder(next)
+                }
             case #selector(NSResponder.insertBacktab(_:)):
-                textView.window?.selectPreviousKeyView(nil)
+                window.selectPreviousKeyView(nil)
+                if window.firstResponder === textView, let previous = textView.previousValidKeyView {
+                    window.makeFirstResponder(previous)
+                }
             default:
                 return false
             }

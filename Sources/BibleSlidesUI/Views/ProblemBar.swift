@@ -40,6 +40,8 @@ struct ProblemBar: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .textSelection(.enabled)
+                        // The whole path, when the line shortens it.
+                        .help(detail)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 }
             }

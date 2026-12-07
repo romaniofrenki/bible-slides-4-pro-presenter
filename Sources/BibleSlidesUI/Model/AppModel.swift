@@ -90,6 +90,9 @@ public final class AppModel {
     /// Why the file dropped on Paste wasn't taken, in one sentence; nil once the text is edited or
     /// another file is dropped.
     public private(set) var pasteNotice: String?
+    /// How many dropped or opened files were refused: the view announces `pasteNotice` each time
+    /// it grows, so a second refusal with the same sentence is heard too.
+    public private(set) var refusalCount = 0
     public private(set) var workspace: Workspace
     /// The newest plan's output; nil before the first and while nothing can be planned.
     public private(set) var output: Job.Output?
@@ -321,6 +324,7 @@ public final class AppModel {
             pasteText = try DroppedFile.text(of: file)
         } catch {
             pasteNotice = error.sentence
+            refusalCount += 1
         }
     }
 

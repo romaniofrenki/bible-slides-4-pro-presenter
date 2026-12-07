@@ -17,15 +17,15 @@ enum DroppedFile {
         case unreadable(name: String)
         case tooLarge(name: String)
         case notText(name: String)
-        case notPlainText
+        case notPlainText(name: String)
 
-        /// The one sentence the Paste screen shows.
+        /// The one sentence the Paste screen shows: it names the file, without a full stop.
         var sentence: String {
             switch self {
             case .unreadable(let name): "Can't read the file \"\(name)\""
             case .tooLarge(let name): "The file \"\(name)\" is larger than 1 MB: too large for a list"
             case .notText(let name): "The file \"\(name)\" isn't text"
-            case .notPlainText: "That file isn't plain text. Paste the list instead."
+            case .notPlainText(let name): "The file \"\(name)\" isn't plain text: paste the list instead"
             }
         }
     }
@@ -34,7 +34,7 @@ enum DroppedFile {
     static func text(of file: URL) throws(Refusal) -> String {
         let name = file.lastPathComponent
         let target = file.resolvingSymlinksInPath()
-        guard !documentExtensions.contains(target.pathExtension.lowercased()) else { throw .notPlainText }
+        guard !documentExtensions.contains(target.pathExtension.lowercased()) else { throw .notPlainText(name: name) }
         let values = try? target.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         guard target.isFileURL, values?.isRegularFile == true, let size = values?.fileSize else {
             throw .unreadable(name: name)
@@ -43,7 +43,7 @@ enum DroppedFile {
         guard let data = try? Data(contentsOf: target) else { throw .unreadable(name: name) }
         guard data.count <= largest else { throw .tooLarge(name: name) }
         guard let text = decoded(data), !text.contains("\u{0}" as Character) else { throw .notText(name: name) }
-        guard !text.hasPrefix("{\\rtf") else { throw .notPlainText }
+        guard !text.hasPrefix("{\\rtf") else { throw .notPlainText(name: name) }
         return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
 

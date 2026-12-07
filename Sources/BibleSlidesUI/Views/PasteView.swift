@@ -69,7 +69,7 @@ struct PasteView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     // The one key, in view: the menu and the tooltip are where it would otherwise hide.
                     Text(verbatim: "⌘↩")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(model.canReadList ? .secondary : .tertiary)
                         .accessibilityHidden(true)
                     // The window takes ⌘↩ before the List menu's item, which has it too: the text
                     // view doesn't, so it works with the caret in the text area.
@@ -83,9 +83,10 @@ struct PasteView: View {
             }
         }
         .padding(20)
-        // VoiceOver says why a dropped file wasn't taken: the sentence appears away from the drop.
-        .onChange(of: model.pasteNotice) { _, notice in
-            if let notice { AccessibilityNotification.Announcement(notice).post() }
+        // VoiceOver says why a dropped file wasn't taken, each time, the same sentence again
+        // included: the sentence appears away from the drop.
+        .onChange(of: model.refusalCount) {
+            if let notice = model.pasteNotice { AccessibilityNotification.Announcement(notice).post() }
         }
         .dropDestination(for: URL.self) { files, _ in
             guard let file = files.first else { return false }

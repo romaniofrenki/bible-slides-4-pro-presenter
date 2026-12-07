@@ -2,8 +2,9 @@ import SlidesCore
 import SwiftUI
 
 /// The list's settings: the one set of controls over the model's settings, on the Paste screen
-/// (in a row) and in the inspector (in a form). They are given without a container, so each place
-/// lays them out its own way. Each change is a model action: it replans, and in the workspace it
+/// (in a row) and in the inspector (in a form). Their labels are in sentence case (`Verses per
+/// slide`), their choices in title case (`As Many as Fit`), like buttons and menu items. They are
+/// given without a container, so each place lays them out its own way. Each change is a model action: it replans, and in the workspace it
 /// can be undone.
 struct ListSettingsControls: View {
     /// Which controls are shown.
@@ -11,7 +12,7 @@ struct ListSettingsControls: View {
         let rawValue: Int
         /// `Language 1`, `Language 2` and, when the two number verses differently, `List numbered as`.
         static let translations = Rows(rawValue: 1 << 0)
-        /// `Verses per Slide`.
+        /// `Verses per slide`.
         static let mode = Rows(rawValue: 1 << 1)
         /// `Reference`, `Verse numbers` and `Reference follows the text`.
         static let slideText = Rows(rawValue: 1 << 2)
@@ -40,7 +41,7 @@ struct ListSettingsControls: View {
             }
         }
         if rows.contains(.mode) {
-            Picker("Verses per Slide", selection: Binding(get: { job.mode }, set: model.setMode)) {
+            Picker("Verses per slide", selection: Binding(get: { job.mode }, set: model.setMode)) {
                 Text("As Many as Fit").tag(SplitMode.joinIfFits)
                 Text("One").tag(SplitMode.onePerVerse)
             }
