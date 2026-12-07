@@ -240,6 +240,22 @@ struct MakeCommandTests {
                                             stderr: "error: --color 4=#3A7BD5: there is no entry 4; the list has 3 entries\n"))
     }
 
+    /// A `--color` for an entry left out and a `--break` at an entry's first verse change
+    /// nothing: each says so in one line, and the run goes on.
+    @Test func colorAndBreakThatChangeNothingSaySo() throws {
+        let sandbox = try Sandbox(list: "Нечто 1:1\nИн 11:35\n1 Фес 5:16-18")
+        defer { sandbox.remove() }
+        let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
+
+        let result = sandbox.make(["-o", "Sunday.pro", "--color", "1=#3A7BD5", "--break", "3=16,17"], measurer: wide)
+
+        #expect(result.exitCode == 1)
+        let lines = result.stdout.split(separator: "\n").map(String.init)
+        #expect(lines.contains("note: --color 1=#3A7BD5: entry 1 \"Нечто 1:1\" gives no slides, so its color is unused"))
+        #expect(lines.contains("note: --break 3=16,17: verse 16 is the first verse of entry 3 \"1 Фес 5:16-18\", which starts a slide anyway"))
+        #expect(lines.last == "wrote Sunday.pro: 2 groups, 3 slides; 1 entry left out")
+    }
+
     @Test func themeIsReadFromACopy() throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer {

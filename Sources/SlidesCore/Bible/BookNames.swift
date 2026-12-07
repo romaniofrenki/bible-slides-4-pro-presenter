@@ -37,7 +37,12 @@ public struct BookNames: Sendable {
             var books: [String: [String]]
             var preferred: [String: String]
         }
-        guard let url = Bundle.module.url(forResource: "book-names", withExtension: "json", subdirectory: "Resources"),
+        // A missing bundle is reported by `BundledTranslations.load`, which a caller runs first;
+        // here it can only be a broken build.
+        guard let bundle = ResourceBundle.bundle else {
+            fatalError("No \(ResourceBundle.name) in \(ResourceBundle.places.map(\.path).joined(separator: " or ")).")
+        }
+        guard let url = bundle.url(forResource: "book-names", withExtension: "json", subdirectory: "Resources"),
               let data = try? Data(contentsOf: url),
               let file = try? JSONDecoder().decode(File.self, from: data)
         else { fatalError("The bundled book-names.json is missing or unreadable.") }

@@ -86,6 +86,56 @@ enum DeckPrinter {
         }
     }
 
+    /// A typed error of the core or the format module in plain words, for a run that ends with
+    /// it; `themeName` names the theme file the theme's errors are about. Never Swift's own
+    /// description of an error.
+    static func problem(_ error: any Error, themeName: String) -> String {
+        let theme = "the theme file \"\(themeName)\""
+        switch error {
+        case let error as SlotPresetError:
+            let why = switch error {
+            case .layoutNotFound(let name): "it has no layout named \"\(name)\""
+            case .ambiguousLayout(let name): "it has more than one layout named \"\(name)\""
+            case .boxNotFound(_, let name, let layout): "its layout \"\(layout)\" has no box named \"\(name)\""
+            case .ambiguousBox(_, let name, let layout): "its layout \"\(layout)\" has more than one box named \"\(name)\""
+            }
+            return "\(theme) can't be used: \(why)"
+        case StylerError.fontNotFound(let font), ProPresentationFileError.fontNotFound(let font):
+            return "the font \"\(font)\" of \(theme) is not installed on this Mac"
+        case let error as SlidePlannerError:
+            switch error {
+            case .noBox(let slot):
+                return "\(theme) can't be used: it has no box for the \(slot.role.rawValue) in language \(slot.language.rawValue)"
+            case .tooManyTranslations(let count):
+                return "a slide holds at most two languages, not \(count)"
+            }
+        case Job.BuildError.noTranslation:
+            return "no translation to read the list in"
+        case ProThemeFileError.notATheme(let why):
+            return "\(theme) can't be used: \(why)"
+        case let error as ProPresentationFileError:
+            switch error {
+            case .unknownLayout(let layout): return "\(theme) has no layout \(layout), which the deck uses"
+            case .unknownBox(let box, let layout): return "\(theme) has no box \(box) in its layout \(layout), which the deck uses"
+            case .fontNotFound(let font): return "the font \"\(font)\" of \(theme) is not installed on this Mac"
+            case .invalid(let issues):
+                return "the presentation failed the format check:\n" + issues.map { "  \($0)" }.joined(separator: "\n")
+            }
+        case let error as BundledTranslations.LoadError:
+            switch error {
+            case .unknownID(let id):
+                return "no bundled translation \"\(id)\"; the bundled ones: \(BundledTranslations.ids.joined(separator: ", "))"
+            case .missingFile(let id):
+                return "the bundled translation \"\(id)\" is missing from the tool's resources"
+            case .noResourceBundle(let name, let places):
+                return "the tool's resources are missing: no \(name) in \(alternatives(places)); "
+                    + "keep the .bundle folders next to slides-cli"
+            }
+        default:
+            return "something unexpected went wrong: \(error.localizedDescription)"
+        }
+    }
+
     /// `#RRGGBB`, opacity left out.
     static func hex(_ color: RGBAColor) -> String {
         "#" + [color.red, color.green, color.blue].map { channel in

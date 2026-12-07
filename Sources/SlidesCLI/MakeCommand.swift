@@ -14,7 +14,7 @@ enum MakeCommand {
         } catch let failure as Failure {
             return .failure(failure.message, stdout: failure.stdout)
         } catch {
-            return .failure("\(error)")
+            return .failure(DeckPrinter.problem(error, themeName: "Theme"))
         }
     }
 
@@ -43,15 +43,15 @@ enum MakeCommand {
         guard let list = try? String(contentsOf: listFile, encoding: .utf8) else {
             throw Failure(message: "can't read the list file \"\(listFile.lastPathComponent)\"")
         }
+        let themePath = arguments.theme.map(environment.url(for:))
+            ?? environment.home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme")
+        let themeName = themePath.lastPathComponent
         let source: TranslationData
         do {
             source = try BundledTranslations.load(arguments.translation)
         } catch {
-            throw Failure(message: "no bundled translation \"\(arguments.translation)\"; "
-                + "the bundled ones: \(BundledTranslations.ids.joined(separator: ", "))")
+            throw Failure(message: DeckPrinter.problem(error, themeName: themeName))
         }
-        let themePath = arguments.theme.map(environment.url(for:))
-            ?? environment.home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme")
         let themeFile = try readCopy(of: themePath, in: environment)
 
         var job = Job(name: arguments.name ?? listFile.deletingPathExtension().lastPathComponent, list: list)
@@ -64,17 +64,24 @@ enum MakeCommand {
         }
 
         let resources = Job.Resources(sources: [source], theme: themeFile.theme, measurer: environment.measurer)
-        let themeName = themePath.lastPathComponent
         var built = try build(job, with: resources, themeName: themeName)
+        // Options that change nothing say so, one line each, after the report.
+        var notes: [String] = []
+        for color in arguments.colors where !isPlanned(job.entries[color.entry - 1], in: built) {
+            let entry = job.entries[color.entry - 1]
+            notes.append("note: --color \(color.entry)=\(DeckPrinter.hex(color.color)): entry \(color.entry) \"\(entry.text)\" "
+                + "gives no slides, so its color is unused")
+        }
         if !arguments.breaks.isEmpty {
             for request in arguments.breaks {
-                try apply(request, to: &job, results: built.results)
+                notes += try apply(request, to: &job, results: built.results)
             }
             built = try build(job, with: resources, themeName: themeName)
         }
 
         let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, source: source,
                                         installed: environment.installedVersion())
+            + notes.map { $0 + "\n" }.joined()
         let deck = built.deck
         let leftOut = job.entries.count - deck.groups.count
         guard !deck.groups.isEmpty else {
@@ -91,11 +98,8 @@ enum MakeCommand {
         let data: Data
         do {
             data = try ProPresentationFile.data(for: deck, themeFile: themeFile)
-        } catch ProPresentationFileError.invalid(let issues) {
-            throw Failure(message: "nothing written: the presentation failed the format check:\n"
-                + issues.map { "  \($0)" }.joined(separator: "\n"), stdout: report)
         } catch {
-            throw Failure(message: "nothing written: the presentation can't be made: \(error)", stdout: report)
+            throw Failure(message: "nothing written: " + DeckPrinter.problem(error, themeName: themeName), stdout: report)
         }
         do {
             try data.write(to: output, options: .atomic)
@@ -133,24 +137,15 @@ enum MakeCommand {
     private static func build(_ job: Job, with resources: Job.Resources, themeName: String) throws -> Job.Output {
         do {
             return try job.build(with: resources)
-        } catch let error as SlotPresetError {
-            let why = switch error {
-            case .layoutNotFound(let name): "it has no layout named \"\(name)\""
-            case .ambiguousLayout(let name): "it has more than one layout named \"\(name)\""
-            case .boxNotFound(_, let name, let layout): "its layout \"\(layout)\" has no box named \"\(name)\""
-            case .ambiguousBox(_, let name, let layout): "its layout \"\(layout)\" has more than one box named \"\(name)\""
-            }
-            throw Failure(message: "the theme file \"\(themeName)\" can't be used: \(why)")
-        } catch StylerError.fontNotFound(let font) {
-            throw Failure(message: "the font \"\(font)\" of the theme file \"\(themeName)\" is not installed on this Mac")
         } catch {
-            throw Failure(message: "the theme file \"\(themeName)\" can't be used: \(error)")
+            throw Failure(message: DeckPrinter.problem(error, themeName: themeName))
         }
     }
 
     /// Sets a `--break`'s verses to start new slides on its entry, which the first build planned.
+    /// Returns a note for a verse that starts the entry, where the break changes nothing.
     static func apply(_ request: MakeArguments.Break, to job: inout Job,
-                              results: [ListEntry.ID: Job.EntryResult]) throws {
+                      results: [ListEntry.ID: Job.EntryResult]) throws -> [String] {
         let written = "\(request.entry)=" + request.verses.map(written).joined(separator: ",")
         let index = try entryIndex(request.entry, of: job, option: "--break \(written)")
         let entry = job.entries[index]
@@ -158,6 +153,7 @@ enum MakeCommand {
         guard case .planned(let passage) = results[entry.id] else {
             throw Failure(message: "--break \(written): \(named) gives no slides, so it has no verse to break at")
         }
+        var notes: [String] = []
         for verse in request.verses {
             guard let unitID = passage.unitID(chapter: verse.chapter, verse: verse.verse) else {
                 // Without its chapter, a verse is only found in an entry within one chapter.
@@ -169,8 +165,18 @@ enum MakeCommand {
                 }
                 throw Failure(message: "--break \(written): \(named) has no verse \(self.written(verse))")
             }
+            if unitID == passage.units.first?.id {
+                notes.append("note: --break \(written): verse \(self.written(verse)) is the first verse of \(named), "
+                    + "which starts a slide anyway")
+            }
             job.entries[index].overrides[unitID] = .newSlide
         }
+        return notes
+    }
+
+    private static func isPlanned(_ entry: ListEntry, in output: Job.Output) -> Bool {
+        if case .planned = output.results[entry.id] { return true }
+        return false
     }
 
     /// The index of the entry numbered `number` from 1; an error naming the option otherwise.

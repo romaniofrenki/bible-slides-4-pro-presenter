@@ -37,6 +37,34 @@ struct BinaryTests {
                 == ["Иоанна 11:35", "1 Фессалоникийцам 5:16-17"])
     }
 
+    /// Without its resource bundles next to it, the tool says what is missing instead of crashing.
+    @Test func withoutItsResourcesSaysWhatIsMissing() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+        let alone = sandbox.root.appendingPathComponent("alone/slides-cli")
+        try FileManager.default.createDirectory(at: alone.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: try Self.binary(), to: alone)
+
+        let process = Process()
+        process.executableURL = alone
+        process.arguments = ["make", "list.txt", "-o", "out/Sunday.pro", "--theme", "theme/Theme"]
+        process.currentDirectoryURL = sandbox.root
+        process.environment = [:]
+        let stderr = Pipe()
+        process.standardOutput = Pipe()
+        process.standardError = stderr
+        try process.run()
+        let printed = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+
+        #expect(process.terminationStatus == 2, "\(printed)")
+        #expect(printed.hasPrefix("error: the tool's resources are missing: no BibleVersesForProPresenter_SlidesCore.bundle in "),
+                "\(printed)")
+        #expect(printed.contains(alone.deletingLastPathComponent().lastPathComponent))
+        #expect(printed.hasSuffix("; keep the .bundle folders next to slides-cli\n"), "\(printed)")
+        #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
+    }
+
     /// `slides-cli` next to this test bundle in the build's products folder: the test target
     /// depends on it, so it is built first.
     private static func binary() throws -> URL {

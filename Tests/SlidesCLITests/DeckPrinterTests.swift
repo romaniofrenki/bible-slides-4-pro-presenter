@@ -1,3 +1,5 @@
+import Foundation
+import ProPresenterFormat
 @testable import SlidesCLI
 import SlidesCore
 import Testing
@@ -41,6 +43,41 @@ struct DeckPrinterTests {
         ]
         for (error, words) in cases {
             #expect(DeckPrinter.reason(.failed(error), source: source) == words)
+        }
+    }
+}
+
+/// Every typed error the core and the format module can throw at the tool, in plain words; also
+/// the ones one bundled translation can't reach today.
+@Suite("Problems")
+struct ProblemWordsTests {
+    @Test func everyTypedErrorInPlainWords() {
+        let reference2 = Slot(role: .reference, language: .second)
+        let cases: [(any Error, String)] = [
+            (SlotPresetError.layoutNotFound(name: "L"), "the theme file \"Theme\" can't be used: it has no layout named \"L\""),
+            (SlotPresetError.ambiguousLayout(name: "L"), "the theme file \"Theme\" can't be used: it has more than one layout named \"L\""),
+            (SlotPresetError.boxNotFound(slot: reference2, name: "B", layout: "L"),
+             "the theme file \"Theme\" can't be used: its layout \"L\" has no box named \"B\""),
+            (SlotPresetError.ambiguousBox(slot: reference2, name: "B", layout: "L"),
+             "the theme file \"Theme\" can't be used: its layout \"L\" has more than one box named \"B\""),
+            (StylerError.fontNotFound("F"), "the font \"F\" of the theme file \"Theme\" is not installed on this Mac"),
+            (SlidePlannerError.noBox(reference2), "the theme file \"Theme\" can't be used: it has no box for the reference in language 2"),
+            (SlidePlannerError.tooManyTranslations(3), "a slide holds at most two languages, not 3"),
+            (Job.BuildError.noTranslation, "no translation to read the list in"),
+            (ProThemeFileError.notATheme("it has no theme slides"), "the theme file \"Theme\" can't be used: it has no theme slides"),
+            (ProPresentationFileError.unknownLayout("U1"), "the theme file \"Theme\" has no layout U1, which the deck uses"),
+            (ProPresentationFileError.unknownBox("B1", layout: "U1"), "the theme file \"Theme\" has no box B1 in its layout U1, which the deck uses"),
+            (ProPresentationFileError.fontNotFound("F"), "the font \"F\" of the theme file \"Theme\" is not installed on this Mac"),
+            (ProPresentationFileError.invalid([ProPresentationIssue(kind: .slideMatchesNoLayout, group: "G", slide: 2)]),
+             "the presentation failed the format check:\n  group \"G\", slide 2: the slide is a copy of no layout of the theme"),
+            (BundledTranslations.LoadError.unknownID("kjv"), "no bundled translation \"kjv\"; the bundled ones: russyn"),
+            (BundledTranslations.LoadError.missingFile("russyn"), "the bundled translation \"russyn\" is missing from the tool's resources"),
+            (BundledTranslations.LoadError.noResourceBundle(name: "X.bundle", lookedIn: ["/a", "/b"]),
+             "the tool's resources are missing: no X.bundle in /a or /b; keep the .bundle folders next to slides-cli"),
+            (CocoaError(.fileReadCorruptFile), "something unexpected went wrong: " + CocoaError(.fileReadCorruptFile).localizedDescription),
+        ]
+        for (error, words) in cases {
+            #expect(DeckPrinter.problem(error, themeName: "Theme") == words)
         }
     }
 }
