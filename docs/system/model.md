@@ -29,18 +29,18 @@ A presentation to write, as plain values (`Equatable`, `Sendable`) that tests co
 | `Deck` | A `name` and its `groups`, in order |
 | `DeckGroup` | A `name`, an optional `color` (nil: a group without color), the `layoutID` every slide is copied from, its `slides` in order, and an optional `entryID` (default nil): the list entry it was built from ([the job](planning.md#the-job)), which the writer ignores. Two groups with the same name stay two groups |
 | `Palette` | The colors groups take in turn; `Palette.standard` is the app's own eight ([the palette](planning.md#the-palette-sourcesslidescoredeckpaletteswift)) |
-| `DeckSlide` | A `label` (the cue's label, OUT-7), `boxes`: per `Box.ID` a `DeckBox`, and `issues` (default none): `SlideIssue`s, each a `kind` (`overflow`, `tight`, `noCounterpart`) and the `boxID` it names. `unitIDs` reads the slide's verse units from its segments |
+| `DeckSlide` | A `label` (the cue's label, OUT-7), `boxes`: per `Box.ID` a `DeckBox`, and `issues` (default none): `SlideIssue`s, each a `kind` (`overflow`, `tight`, `noCounterpart`, `split`) and the `boxID` it names. `unitIDs` reads the slide's verse units from its segments |
 | `DeckBox` | The box's `text` (`BoxText`), an optional `frame` that replaces the layout's (OUT-18; nil keeps the layout's frame), and an optional `fit` (default nil), the box's `Fit` as the planner measured it |
 
 A box the slide doesn't mention keeps the theme's content, placeholder included. A box with `BoxText.empty` is an empty box. The two are different on purpose.
 
 The [planner](planning.md#the-slide-planner-sourcesslidescoreplanning) builds the slides, fits and issues included. The writer and the validator ignore `fit` and `issues`; their defaults keep every slide built without them as it was.
 
-**`unitIDs`** are the unit IDs of the slide's segments, each once, in order. The planner gives every verse box a segment for every unit of the slide (an empty one where the language has no verse), so they are read from one box: the one with the most segments that carry an ID, on a tie the smaller `Box.ID`. The slide stores no second list of units.
+**`unitIDs`** are the unit IDs of the slide's segments, each once, in order; a verse cut into parts (SPL-5) is on each of its part slides, so over a group's slides it repeats on consecutive slides. The planner gives every verse box a segment for every unit of the slide (an empty one where the language has no verse), so they are read from one box: the one with the most segments that carry an ID, on a tie the smaller `Box.ID`. The slide stores no second list of units.
 
 ## Box text and the styler (`Sources/SlidesCore/Typesetting/`)
 
-**`BoxText`** is what is in one box, as `segments`. A `Segment` is one verse, or one part of a verse: its `text`, an optional `verseNumber` to show (OUT-10) and an optional `unitID` (`VerseUnitID`: translation, book, chapter, verse), which the writer ignores and manual splitting will use to find verse boundaries. A reference is one segment without number or ID: `BoxText(plain:)`. `BoxText.empty` has no segments; `isEmpty` is true when there are no segments or only empty texts without numbers. How the text looks comes from the box's `BoxStyle`.
+**`BoxText`** is what is in one box, as `segments`. A `Segment` is one verse, or one part of a verse: its `text`, an optional `verseNumber` to show (OUT-10), an optional `unitID` (`VerseUnitID`: translation, book, chapter, verse), which the writer ignores and manual splitting will use to find verse boundaries, and an optional `part` (`index` of `count`) when its verse was cut into parts ([planning](planning.md#a-verse-too-long-for-an-empty-box)), which the styler and the writer ignore. A reference is one segment without number or ID: `BoxText(plain:)`. `BoxText.empty` has no segments; `isEmpty` is true when there are no segments or only empty texts without numbers. How the text looks comes from the box's `BoxStyle`.
 
 **`Styler`** is the one place that turns a `BoxText` and a `BoxStyle` into attributed strings. Both results join the segments into one paragraph (OUT-11): each segment's number directly before its text, one space between segments, the space ending the earlier segment's run. A segment with neither text nor number adds nothing, not even a space. An empty `BoxText` gives the empty string.
 
@@ -100,6 +100,6 @@ A slot listed twice is a decoding error.
 In `Tests/SlidesCoreTests/`:
 
 - `SlotPresetTests`, on themes built from plain values: both built-in presets, UUID over name, a stale UUID, missing and ambiguous layouts and boxes, the error order, unnamed boxes, the slot order, and the JSON shape and round-trip.
-- `StylerTests`: the joined string and its superscripts, the RTF against the research note's example, right alignment, the empty string's RTF, segments without numbers, a line break and non-Latin text through an RTF round trip, the drawn number size, all caps, title and start case keeping the typed letters, an empty segment adding no space, kerning and line height in both strings, a missing font.
-- `BoxTextTests`: emptiness and `BoxText(plain:)`.
+- `StylerTests`: the joined string and its superscripts, the RTF against the research note's example, right alignment, the empty string's RTF, segments without numbers, a line break and non-Latin text through an RTF round trip, the drawn number size, all caps, title and start case keeping the typed letters, an empty segment adding no space, kerning and line height in both strings, a missing font, a segment's `part` changing neither string.
+- `BoxTextTests`: emptiness, `BoxText(plain:)` and a segment's `part` defaulting to nil.
 - `DeckSlideTests`: `unitIDs` once each, from the box with the most units (ties to the smaller ID), a slide without verses, the defaults of `fit` and `issues`, the plan input's defaults.

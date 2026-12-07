@@ -162,11 +162,13 @@ enum DeckPrinter {
         layout?.box(id: id)?.name ?? id
     }
 
-    private static func words(_ kind: SlideIssue.Kind) -> String {
+    /// An issue's kind in plain words.
+    static func words(_ kind: SlideIssue.Kind) -> String {
         switch kind {
         case .overflow: "overflow"
         case .tight: "tight"
         case .noCounterpart: "no counterpart"
+        case .split: "split"
         }
     }
 

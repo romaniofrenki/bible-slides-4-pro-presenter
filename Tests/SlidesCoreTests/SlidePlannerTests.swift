@@ -121,6 +121,8 @@ struct SlidePlannerTests {
 
     @Test func tooLongVerseStaysAloneAndIsFlagged() throws {
         // Verse 2 (26 characters) overflows an empty box: it is alone, and verse 3 doesn't join it.
+        // It is one word, so there is nothing to cut (SPL-5; a verse of several words is split:
+        // SlidePlannerSplitTests).
         let slides = try plan(passage([3, 25, 3, 3]))
         #expect(runs(slides) == [[1], [2], [3, 4]])
         #expect(slides.map(\.issues) == [[], [SlideIssue(kind: .overflow, boxID: "v1")], []])

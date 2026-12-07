@@ -181,4 +181,18 @@ struct StylerTests {
     private func withoutCocoaVersion(_ rtf: String) -> String {
         rtf.replacingOccurrences(of: #"\\cocoartf[0-9]+"#, with: #"\\cocoartf"#, options: .regularExpression)
     }
+
+    /// A part (SPL-5) is information for the preview and the report: it draws and writes as a
+    /// segment without one.
+    @Test func stylerIgnoresThePart() throws {
+        let parts = BoxText(twoVerses.segments.enumerated().map { index, segment in
+            var part = segment
+            part.part = .init(index: index + 1, count: 2)
+            return part
+        })
+        #expect(try Styler.writtenString(for: parts, style: verseStyle())
+                == (try Styler.writtenString(for: twoVerses, style: verseStyle())))
+        #expect(try Styler.drawnString(for: parts, style: verseStyle())
+                == (try Styler.drawnString(for: twoVerses, style: verseStyle())))
+    }
 }

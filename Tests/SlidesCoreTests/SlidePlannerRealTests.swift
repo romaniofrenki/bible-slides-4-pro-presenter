@@ -75,6 +75,84 @@ struct SlidePlannerRealTests {
         }
     }
 
+    /// The two-language layout's verse boxes (`bibleVerse_main`, `bibleVerse_de`: HelveticaNeue
+    /// 75, margins 0), built here.
+    private static func doubleVerse(_ name: String) -> Box {
+        Box(id: name, name: name, frame: CGRect(x: 0, y: 0, width: 1862.4, height: 457.56),
+            style: BoxStyle(fontName: "HelveticaNeue", fontSize: 75, defaultTabInterval: 84))
+    }
+
+    /// The longest verse of a translation by characters: its location and text.
+    private static func longestVerse(_ data: TranslationData) -> (location: String, book: Book, chapter: Int, verse: Int, text: String) {
+        var longest = (location: "", book: Book(code: "GEN")!, chapter: 0, verse: 0, text: "")
+        for book in data.books {
+            for (chapter, verses) in zip(1..., book.chapters) {
+                for (verse, text) in verses.enumerated() {
+                    guard let text, text.count > longest.text.count else { continue }
+                    longest = ("\(book.code) \(chapter):\(verse)", Book(code: book.code)!, chapter, verse, text)
+                }
+            }
+        }
+        return longest
+    }
+
+    /// A verse box's words over all slides, in order.
+    private static func words(_ slides: [DeckSlide], _ box: Box) -> [Substring] {
+        slides.flatMap { Self.verseText($0, box).segments.flatMap { $0.text.split(whereSeparator: \.isWhitespace) } }
+    }
+
+    /// The longest verse of the bundled Synodal and of the KJV, each alone in the two-language
+    /// layout's verse box and then both together: split into parts that fit. Prints locations,
+    /// lengths and counts, never words.
+    @Test func theLongestVersesSplitIntoPartsThatFit() throws {
+        let measurer = TextKitMeasurer()
+        let main = Self.doubleVerse("bibleVerse_main"), second = Self.doubleVerse("bibleVerse_de")
+        var texts: [String] = []
+        for id in ["russyn", "kjv"] {
+            let data = try BundledTranslations.load(id)
+            let longest = Self.longestVerse(data)
+            texts.append(longest.text)
+            let passage = try PassageBuilder.passage(
+                for: .verses(longest.book, longest.chapter, longest.verse, longest.verse), typedIn: data, from: [data])
+            let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(), boxes: Self.boxes(verse: main),
+                                               measurer: measurer)
+            print("Longest verse of \(id): \(longest.location), \(longest.text.count) characters, \(slides.count) parts")
+            #expect(slides.count > 1, "\(id) \(longest.location): not split")
+            for (index, slide) in slides.enumerated() {
+                #expect(slide.boxes[main.id]?.fit?.fits == true, "\(id) \(longest.location), part \(index + 1)")
+                #expect(slide.issues.contains(SlideIssue(kind: .split, boxID: main.id)))
+            }
+            // A Bool, so a failure prints no verse text.
+            let wordsKept = Self.words(slides, main) == longest.text.split(whereSeparator: \.isWhitespace)
+            #expect(wordsKept, "\(id): words lost, repeated or reordered")
+        }
+
+        // Both in one unit, in a passage built here (placeholder book, same numbering).
+        let sources = texts.enumerated().map { index, text in
+            TranslationData(
+                info: TranslationInfo(id: "t\(index)", name: "t", shortName: "t", language: "ru", numbering: Self.numbering),
+                books: [.init(code: "ECC", name: "Book", chapters: [[nil, text]])])
+        }
+        let passage = try PassageBuilder.passage(for: .verses(Book(code: "ECC")!, 1, 1, 1), typedIn: sources[0], from: sources)
+        var boxes = Self.boxes(verse: main)
+        boxes[Slot(role: .verse, language: .second)] = second
+        boxes[Slot(role: .reference, language: .second)] = Box(
+            id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
+        let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(), boxes: boxes, measurer: measurer)
+        let parts = [main, second].map { box in slides.filter { !Self.verseText($0, box).isEmpty }.count }
+        print("Both longest verses together: \(slides.count) slides; parts with text \(parts)")
+        #expect(slides.count > 1)
+        for (index, slide) in slides.enumerated() {
+            for box in [main, second] where !Self.verseText(slide, box).isEmpty {
+                #expect(slide.boxes[box.id]?.fit?.fits == true, "slide \(index + 1), \(box.name)")
+            }
+        }
+        for (box, text) in zip([main, second], texts) {
+            let wordsKept = Self.words(slides, box) == text.split(whereSeparator: \.isWhitespace)
+            #expect(wordsKept, "\(box.name): words lost, repeated or reordered")
+        }
+    }
+
     /// E04-T02: runs only where the oracle folder exists; skips with this reason elsewhere.
     @Test(.enabled(if: OracleFiles.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E04-T02)"))
     func replannedOracleVersesAlwaysFit() throws {
@@ -100,7 +178,7 @@ struct SlidePlannerRealTests {
                                                boxes: Self.boxes(verse: verseBox), measurer: measurer)
             verseCount += passage.units.count
             slideCount += slides.count
-            if slides.flatMap(\.unitIDs) != passage.units.map(\.id) {
+            if unitsInOrder(slides) != passage.units.map(\.id) {
                 problems.append("\(location): units lost or duplicated")
             }
             for (index, slide) in slides.enumerated() {

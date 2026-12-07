@@ -57,14 +57,15 @@ On standard output (with `--print-deck`, on standard error), one line each:
 writes for ProPresenter 21.2; installed: the same
 1. Ин 3:16 → Иоанна 3:16, 1 slide
 2. Нечто 1:1 → not read: no book called "Нечто"
-3. Есф 8:9 → Есфирь 8:9, 1 slide
-   slide 1 "Есфирь 8:9": bibleVerse overflow
-wrote Sunday.pro: 2 groups, 2 slides; 1 entry left out
+3. Есф 8:9 → Есфирь 8:9, 2 slides
+   slide 1 "Есфирь 8:9": bibleVerse split
+   slide 2 "Есфирь 8:9": bibleVerse split
+wrote Sunday.pro: 2 groups, 3 slides; 1 entry left out
 ```
 
 - **The version line:** the target version (PL-3), then `installed: the same`, `warning: the installed ProPresenter is <version>`, or `no ProPresenter is installed on this Mac`.
 - **An entry:** `N. <entry> → <group name>, <k> slides`, or `→ not read: <reason>` (the parser's outcome: no book called "…", "…" could be A or B, there is text after the reference, …) or `→ failed: <reason>` (no chapter 32 in Притчи, no verse 40 in …, the verses run backwards, …).
-- **A flagged slide**, under its entry: `   slide <i> "<label>": <box name> overflow|tight|no counterpart, …`, the boxes named by the theme's layout ([issues](planning.md#fit-and-issues)).
+- **A flagged slide**, under its entry: `   slide <i> "<label>": <box name> overflow|tight|no counterpart|split, …`, the boxes named by the theme's layout ([issues](planning.md#fit-and-issues)).
 - **Notes**, after the entries, for options that change nothing: `note: --color <n>=#RRGGBB: entry <n> "<entry>" gives no slides, so its color is unused`, and `note: --break <option>: verse <v> is the first verse of entry <n> "<entry>", which starts a slide anyway`. They don't change the exit code.
 - **Errors** end the run on standard error as `error: <message>`. Every typed error of the core and the format module has its own words (`DeckPrinter.problem`): a theme without a layout or box, a font that isn't installed, a theme without a box for a language, more than two languages, no translation, a deck the writer can't map, a file that fails the format check (its issues listed), an unknown or missing translation, missing resources; anything else is `something unexpected went wrong: <the system's description>`.
 - **The last line** with `-o`: `wrote <file>: <g> groups, <s> slides`, and `; <n> entries left out` when some gave no slides.

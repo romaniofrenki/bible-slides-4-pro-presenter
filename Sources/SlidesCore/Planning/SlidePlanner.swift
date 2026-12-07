@@ -6,7 +6,8 @@ public enum SlidePlannerError: Error, Equatable {
     case tooManyTranslations(Int)
 }
 
-/// Decides which verse units of a passage share a slide (SPL-1, SPL-2, SPL-4), and gives each slide
+/// Decides which verse units of a passage share a slide (SPL-1, SPL-2, SPL-4), cuts a unit too long
+/// for an empty verse box into parts on slides of their own (SPL-5), and gives each slide
 /// its texts (OUT-8, OUT-10), its label (OUT-7), a `Fit` per box and its issues. No state, no side
 /// effects: the same passage, input, boxes and measurer always give the same slides.
 public enum SlidePlanner {
@@ -44,33 +45,74 @@ private struct Language {
     var reference: Box
 }
 
+/// The units on one slide: a run of consecutive units, the first of which may be a part of a
+/// split unit (SPL-5).
+private struct Run {
+    var units: Range<Int>
+    /// The first unit's part: its verse box text in each language; nil for the whole unit.
+    var firstPart: [BoxText]?
+}
+
+/// The slide being filled: the next unit may still join it.
+private struct OpenSlide {
+    var run: Run
+    var slide: DeckSlide
+}
+
 private struct Planner {
     let passage: Passage
     let input: SlidePlanInput
     let languages: [Language]
     let measurer: any Measurer
 
-    /// Walks the units in order: each one starts a new slide or joins the current one.
+    /// Walks the units in order: each one joins the open slide or starts its own slides.
     func slides() throws -> [DeckSlide] {
         guard !passage.units.isEmpty else { return [] }
-        var slides: [DeckSlide] = []
-        var start = 0
-        var current = try slide(0..<1)
+        var (slides, open) = try ownSlides(0)
         for index in passage.units.indices.dropFirst() {
-            let joined: DeckSlide? = switch step(before: index) {
-            case .breaks: nil
-            case .joins: try slide(start..<(index + 1))
-            case .joinsIfItFits: try fitting(slide(start..<(index + 1)), current: current)
+            if let joined = try join(index, to: open) {
+                open = joined
+                continue
             }
-            if let joined {
-                current = joined
-            } else {
-                slides.append(current)
-                start = index
-                current = try slide(index..<(index + 1))
-            }
+            let own = try ownSlides(index)
+            slides += [open.slide] + own.finished
+            open = own.open
         }
-        return slides + [current]
+        return slides + [open.slide]
+    }
+
+    /// The slides of a unit that starts a slide: one, or one per part when it doesn't fit an
+    /// empty verse box and can be cut (SPL-5). All but the last are finished: nothing joins a
+    /// first or middle part.
+    private func ownSlides(_ index: Int) throws -> (finished: [DeckSlide], open: OpenSlide) {
+        let whole = Run(units: index..<(index + 1))
+        let slide = try slide(whole)
+        guard !versesFit(on: slide),
+              let parts = try VerseSplitter.parts(of: passage.units[index], verseBoxes: languages.map(\.verse),
+                                                  showVerseNumbers: input.showVerseNumbers, measurer: measurer)
+        else { return ([], OpenSlide(run: whole, slide: slide)) }
+        let slides = try parts[0].indices.map { part in
+            let run = Run(units: whole.units, firstPart: parts.map { $0[part] })
+            return OpenSlide(run: run, slide: try self.slide(run))
+        }
+        return (slides.dropLast().map(\.slide), slides[slides.count - 1])
+    }
+
+    /// The open slide with unit `index` added, when it joins: the overrides first, then the mode.
+    private func join(_ index: Int, to open: OpenSlide) throws -> OpenSlide? {
+        var run = open.run
+        run.units = run.units.lowerBound..<(index + 1)
+        switch step(before: index) {
+        case .breaks:
+            return nil
+        case .joinsIfItFits:
+            let candidate = try slide(run)
+            return fitting(candidate, current: open.slide) ? OpenSlide(run: run, slide: candidate) : nil
+        case .joins:
+            // Forced, unless the unit is one to split: that starts on a slide of its own.
+            let candidate = try slide(run)
+            return try versesFit(on: candidate) || ownSlides(index).finished.isEmpty ? OpenSlide(run: run, slide: candidate) : nil
+        }
     }
 
     private enum Step { case breaks, joins, joinsIfItFits }
@@ -88,31 +130,34 @@ private struct Planner {
         }
     }
 
-    /// The slide with the unit added when it joins (SPL-2): every verse box fits, and no reference
-    /// box that fits without the unit stops fitting with it. Reference mode `passage` needs no
-    /// case of its own: its text is the same with and without the unit.
-    private func fitting(_ candidate: DeckSlide, current: DeckSlide) -> DeckSlide? {
-        let joins = languages.allSatisfy { language in
-            fits(language.verse, on: candidate)
-                && (!fits(language.reference, on: current) || fits(language.reference, on: candidate))
+    /// Whether the unit joins (SPL-2): every verse box fits, and no reference box that fits
+    /// without the unit stops fitting with it. Reference mode `passage` needs no case of its
+    /// own: its text is the same with and without the unit.
+    private func fitting(_ candidate: DeckSlide, current: DeckSlide) -> Bool {
+        versesFit(on: candidate) && languages.allSatisfy { language in
+            !fits(language.reference, on: current) || fits(language.reference, on: candidate)
         }
-        return joins ? candidate : nil
+    }
+
+    private func versesFit(on slide: DeckSlide) -> Bool {
+        languages.allSatisfy { fits($0.verse, on: slide) }
     }
 
     private func fits(_ box: Box, on slide: DeckSlide) -> Bool {
         slide.boxes[box.id]?.fit?.fits ?? true
     }
 
-    /// The slide of a run of units: every language's boxes filled and measured, and its issues
-    /// in the slots' order (language 1 first; per language the verse box, then the reference box).
-    private func slide(_ run: Range<Int>) throws -> DeckSlide {
-        let units = passage.units[run]
+    /// The slide of a run: every language's boxes filled and measured, and its issues in the
+    /// slots' order (language 1 first; per language the verse box, then the reference box).
+    private func slide(_ run: Run) throws -> DeckSlide {
+        let units = passage.units[run.units]
         var boxes: [Box.ID: DeckBox] = [:]
         var issues: [SlideIssue] = []
         for language in languages {
             // Every unit has a segment, so any verse box lists the slide's units in order; a unit
             // without a verse in this language gets an empty one that draws nothing.
-            let verses = BoxText(units.flatMap { unit in
+            let verses = BoxText(units.enumerated().flatMap { offset, unit in
+                if offset == 0, let part = run.firstPart { return part[language.index].segments }
                 let verses = unit.verses[language.index]
                 guard !verses.isEmpty else { return [BoxText.Segment(text: "", unitID: unit.id)] }
                 return verses.map { verse in
@@ -122,17 +167,18 @@ private struct Planner {
                 }
             })
             let missesAVerse = units.contains { $0.verses[language.index].isEmpty }
-            for (box, text) in [(language.verse, verses), (language.reference, referenceText(run, language: language.index))] {
+            let holdsAPart = verses.segments.contains { $0.part != nil }
+            for (box, text) in [(language.verse, verses), (language.reference, referenceText(run.units, language: language.index))] {
                 let fit = try measurer.measure(text, in: box)
                 boxes[box.id] = DeckBox(text: text, fit: fit)
                 if !fit.fits { issues.append(SlideIssue(kind: .overflow, boxID: box.id)) }
                 if fit.tight { issues.append(SlideIssue(kind: .tight, boxID: box.id)) }
-                if box.id == language.verse.id, missesAVerse {
-                    issues.append(SlideIssue(kind: .noCounterpart, boxID: box.id))
-                }
+                guard box.id == language.verse.id else { continue }
+                if missesAVerse { issues.append(SlideIssue(kind: .noCounterpart, boxID: box.id)) }
+                if holdsAPart { issues.append(SlideIssue(kind: .split, boxID: box.id)) }
             }
         }
-        return DeckSlide(label: label(run), boxes: boxes, issues: issues)
+        return DeckSlide(label: label(run.units), boxes: boxes, issues: issues)
     }
 
     /// The slide's own reference text in language 1, or in the first language that has a verse
