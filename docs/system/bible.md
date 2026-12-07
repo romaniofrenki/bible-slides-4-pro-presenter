@@ -26,7 +26,7 @@ The books of the Bible, the table that finds a book by its name (IN-4), the pars
    Word ordinals (`Первая`, `Перша`, `First`) are not rewritten: the table lists them;
 5. lower case, and every space removed.
 
-So `1-е Коринфянам`, `1 Кор.`, `1Кор`, `1-Кор` and `І Кор` are one key, and so are `ПЕСНЬ ПЕСНЕЙ` and `Песнь песней`. A name that is only a prefix (`Иоан`) or has an extra letter matches nothing: near matches are IN-5, which comes later. Empty and digits-only text match nothing.
+So `1-е Коринфянам`, `1 Кор.`, `1Кор`, `1-Кор` and `І Кор` are one key, and so are `ПЕСНЬ ПЕСНЕЙ` and `Песнь песней`. A name that is only a prefix (`Иоа`) or has an extra letter matches nothing: near matches are IN-5, which comes later. Empty and digits-only text match nothing.
 
 **A name listed for several books** is decided by the fixed table (`preferred` in the data file); without an entry there it is ambiguous. Each `preferred` key is also a name of its book.
 
@@ -59,10 +59,10 @@ Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` 
   - writes out the source's ordinal variables for numbered books (`1-я Царств`, `Перша Самуїлова`, `First Samuel`);
   - removes stress marks, and turns Latin look-alike vowels inside Cyrillic words (`Апокáліпсис`) into Cyrillic;
   - drops two Ukrainian names filed under the wrong book (`Послання до Филипійців` under Philemon, `Послання до Тита` under 2 John);
-  - adds Russian forms the source lacks (the `ADDED` list in the script; each is a name of one book only): `Иис Нав`, `Притч`, `Притчей`, `Еккл`, `Екклесиаста`, `Песнь песней`, `Песня песней` (ProPresenter's Synodal name), `Псалтырь`, `Исайя`, `Исайи`, `Плач Иер`, `Бытия`, `Чисел`, `Второзакония`, `Есфири`, `Матфей`, `Матф`, `Лук`, `Иоанн`, `1 Иоанн`–`3 Иоанн`, `Деяния апостолов`, `Деяния святых апостолов`, `1 Послание к Коринфянам`, `2 Послание к Коринфянам`, `1`/`2 Послание к Фессалоникийцам`, `1 Фесс`, `2 Фесс`, `1`/`2 Послание к Тимофею`, `1 Тимофей`, `2 Тимофей`, `Иаков`, `1 Петр`, `2 Петр`, `Откровение Иоанна`, `Откровение Иоанна Богослова`, `Апокалипсис`, `Ион`;
+  - adds Russian forms the source lacks (the `ADDED` list in the script; each is a name of one book only): `Иис Нав`, `Притч`, `Притчей`, `Еккл`, `Екклесиаста`, `Песнь песней`, `Песня песней` (ProPresenter's Synodal name), `Псалтырь`, `Исайя`, `Исайи`, `Плач Иер`, `Бытия`, `Чисел`, `Числ`, `Второзакония`, `Есфири`, `Матфей`, `Матф`, `Лук`, `Иоанн`, `Иоан`, `1 Иоанн`–`3 Иоанн`, `Деяния апостолов`, `Деяния святых апостолов`, `1 Послание к Коринфянам`, `2 Послание к Коринфянам`, `1`/`2 Послание к Фессалоникийцам`, `1 Фесс`, `2 Фесс`, `1`/`2 Послание к Тимофею`, `1 Тимофей`, `2 Тимофей`, `Иаков`, `1 Петр`, `2 Петр`, `Откровение Иоанна`, `Откровение Иоанна Богослова`, `Апокалипсис`, `Апок`, `Ион`;
   - checks that each of the 66 books has at least one Russian, one Ukrainian and one English name.
 
-  The file has 601 Russian, 1,371 Ukrainian and 3,637 English names (5,415 different names in all). The English names include the misspellings openbibleinfo lists on purpose (`Geneeses`).
+  The file has 604 Russian, 1,371 Ukrainian and 3,637 English names (5,418 different names in all). The English names include the misspellings openbibleinfo lists on purpose (`Geneeses`).
 - **Editing:** the file is ours now. Edit it by hand: add a name to its book's list, or an entry to `preferred` for a short form that should not be ambiguous. Tests in `BookNamesTests` cover each book by a Russian and an English name, the numbered books, the fixed table and the ambiguous forms.
 
 ## References
@@ -99,7 +99,7 @@ The parser reads only one-span references within a chapter today. The model alre
 |---|---|---|
 | `.notAReference(.noNumbers, at:)` | A name with no digit after it; `at` is the end of the entry. The name is not looked up | `Ин` → at 2 |
 | `.notAReference(.noBook, at: 0)` | Numbers only, and no entry before it on the line | `4:1` as the first entry of a line |
-| `.bookNotFound(name:)` | `BookNames` knows no such name; `name` is as typed | `Иоан 3:16` → `Иоан` |
+| `.bookNotFound(name:)` | `BookNames` knows no such name; `name` is as typed | `Иоа 3:16` → `Иоа` |
 | `.bookAmbiguous(name:candidates:)` | The name is several books' and the fixed table doesn't decide it; candidates in canon order | `Jo 3:16` → Joshua, Job, Joel, Jonah, John |
 | `.notAReference(.malformedNumbers, at:)` | The numbers are no reference form (`3:`, `3:16-`, `3:16:2`, `3-4:2`), or hold a zero, a number too long for an `Int`, or a backwards range; `at` is the offending number or separator, or the end of the entry when a number is missing there | `Ин 3:18-16` → at 8 (the `16`); `Ин 3:` → at 5 |
 | `.notAReference(.trailingText, at:)` | A form, read today or by IN-3, followed by other text; `at` is the first character of that text, after the spaces. Junk after a chapter is trailing text, never a later form | `Ин 3:16 (чтение)` → at 8 (the bracket); `Ин 3.16` → at 4 (the dot); `Ин 3 16` → at 5 |

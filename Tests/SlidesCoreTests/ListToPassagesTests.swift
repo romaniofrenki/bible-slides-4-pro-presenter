@@ -15,8 +15,7 @@ private func references(_ list: String) -> [Reference] {
 struct ListToPassagesTests {
     @Test func aSampleListBecomesPassagesFromTheBundledSynodal() throws {
         let source = try synodal.get()
-        // `Чис`: the name table has `Чис`, `Чисел` and `Числа`, not `Числ`.
-        let list = "Ин 3:16-17\nПритчи 9:1-6; Пс 22:1-6\nЕккл 3:1-8\nЧис 7:12-14\nРим 14:24-26"
+        let list = "Ин 3:16-17\nПритчи 9:1-6; Пс 22:1-6\nЕккл 3:1-8\nЧисл 7:12-14\nРим 14:24-26"
         let refs = references(list)
         #expect(refs.count == 6)
 
