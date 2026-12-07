@@ -48,7 +48,7 @@ struct PartialReadingTests {
     @Test func typedChapterWaitsForTheVerse() {
         #expect(reading("Ин 3") == PartialReading(
             name: "Ин", nameRange: 0..<2, books: .book(john), chapter: 3, verses: nil,
-            numbersRange: 3..<4, stage: .verse, problem: nil))
+            numbersRange: 3..<4, stage: .complete, problem: nil))
         let colon = reading("Ин 3:")
         #expect(colon.chapter == 3)
         #expect(colon.verses == nil)
@@ -75,21 +75,21 @@ struct PartialReadingTests {
         #expect(open.numbersRange == 3..<8)
     }
 
-    @Test func formNotReadYetStopsWhereTheTextGot() {
+    @Test func aLongerFormKeepsItsFirstItem() {
         let list = reading("Ин 3:16,18")
         #expect(list.chapter == 3)
         #expect(list.verses == 16...16)
-        #expect(list.stage == .verse)
-        #expect(list.problem == .notAReference(.unsupportedForm, at: 3))
+        #expect(list.stage == .complete)
+        #expect(list.problem == nil)
 
         let across = reading("Ин 3:16-4:2")
         #expect(across.verses == 16...16)
-        #expect(across.problem == .notAReference(.unsupportedForm, at: 3))
+        #expect(across.problem == nil)
 
         let chapters = reading("Ин 3-4")
         #expect(chapters.chapter == 3)
         #expect(chapters.verses == nil)
-        #expect(chapters.problem == .notAReference(.unsupportedForm, at: 3))
+        #expect(chapters.problem == nil)
     }
 
     @Test func malformedNumbersSayWhy() {
@@ -159,7 +159,7 @@ struct PartialReadingTests {
         #expect(chapter.nameRange == 0..<5)
         #expect(chapter.chapter == 13)
         #expect(chapter.numbersRange == 6..<8)
-        #expect(chapter.stage == .verse)
+        #expect(chapter.stage == .complete)
 
         let ordinal = reading("1-е Коринфянам 13:4")
         #expect(ordinal.name == "1-е Коринфянам")
@@ -204,7 +204,11 @@ struct PartialReadingTests {
                 let span = reference.spans[0]
                 #expect(partial.books == .book(reference.book), "\(text)")
                 #expect(partial.chapter == span.start.chapter, "\(text)")
-                #expect(partial.verses == span.start.verse!...span.end.verse!, "\(text)")
+                if let from = span.start.verse, let to = span.end.verse, span.end.chapter == span.start.chapter {
+                    #expect(partial.verses == from...to, "\(text)")
+                } else if span.start.verse == nil {
+                    #expect(partial.verses == nil, "\(text)")
+                }
             } else {
                 #expect(partial.stage != .complete, "\(text)")
             }

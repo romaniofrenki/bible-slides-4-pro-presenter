@@ -20,7 +20,6 @@ struct DeckPrinterTests {
             (.bookAmbiguous(name: "Ин", candidates: [book("JHN"), book("1JN"), book("2JN")]),
              "not read: \"Ин\" could be Иоанна, 1 Иоанна or 2 Иоанна"),
             (.notAReference(.noNumbers, at: 2), "not read: no chapter or verse after the book's name"),
-            (.notAReference(.unsupportedForm, at: 0), "not read: this form of reference can't be read yet"),
             (.notAReference(.malformedNumbers, at: 0), "not read: the numbers are no chapter and verse"),
             (.notAReference(.trailingText, at: 0), "not read: there is text after the reference"),
             (.notAReference(.noBook, at: 0), "not read: no book's name"),

@@ -16,7 +16,7 @@ struct ReferenceTests {
         #expect(reference.spans == [.init(start: .init(chapter: 3, verse: 16), end: .init(chapter: 3, verse: 18))])
     }
 
-    /// The forms IN-3 will read fit the model as it is.
+    /// The forms of IN-3 fit the model as it is.
     @Test func modelHoldsCrossChapterRangesWholeChaptersAndVerseLists() {
         let crossChapter = Reference(book: john, spans: [.init(start: .init(chapter: 3, verse: 16), end: .init(chapter: 4, verse: 2))])
         #expect(crossChapter.spans[0].end.chapter == 4)

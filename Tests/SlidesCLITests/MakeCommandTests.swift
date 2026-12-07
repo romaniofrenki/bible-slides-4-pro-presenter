@@ -333,8 +333,8 @@ struct MakeCommandTests {
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
     }
 
-    /// The parser doesn't read a span across chapters yet (IN-3), so no list gives such an entry:
-    /// the passage is built by hand, and the break set the way the command sets it.
+    /// An entry that spans chapters: the passage is built from the reference directly, and the
+    /// break set the way the command sets it.
     @Test func aVerseWithoutItsChapterInAnEntryThatSpansChaptersIsAnError() throws {
         let source = try BundledTranslations.load("russyn")
         let span = Reference.Span(start: .init(chapter: 11, verse: 57), end: .init(chapter: 12, verse: 1))

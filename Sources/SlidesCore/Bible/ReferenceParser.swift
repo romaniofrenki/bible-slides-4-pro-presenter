@@ -5,7 +5,9 @@
 /// spaces, direction marks, soft hyphens) are dropped first. An entry's numbers start at the first
 /// digit that comes after a letter; the text before them is the book name, which `BookNames` looks
 /// up as typed (only dashes and spaces are evened out first), with and without a leading list
-/// marker (`1.`, `2)`, `(3)`). This version reads `CH:V` and `CH:V-V`.
+/// marker (`1.`, `2)`, `(3)`). The numbers are items separated by commas, each one span of the
+/// `Reference`: a number before any `:` is a chapter, after one a verse of the chapter the item
+/// before it ended in, and every bare number of a one-chapter book is a verse.
 /// It never asks whether a chapter or verse exists: that is the passage builder's question.
 /// `partialReading(of:)` reads one entry's text as far as it has got, by the same steps.
 public struct ReferenceParser: Sendable {
@@ -100,19 +102,21 @@ public struct ReferenceParser: Sendable {
         var reading = EntryReading(outcome: .notAReference(.noNumbers, at: text.count), name: String(typed[nameRange]),
                                    nameRange: nameRange, match: lookUp(String(text[nameRange])))
         guard let numbersStart else { return reading }
-        var numbers = NumberReader(text: text, position: numbersStart)
+        let previous = lineBook
+        if nameRange.isEmpty {
+            if let previous { (reading.inheritedName, reading.match) = previous }
+        } else {
+            lineBook = (reading.name, reading.match)
+        }
+        let oneChapter = if case .book(let book) = reading.match { book.hasOneChapter } else { false }
+        var numbers = NumberReader(text: text, position: numbersStart, oneChapter: oneChapter)
         let read = Result { () throws(NumberReader.Stop) in try numbers.read() }
         reading.numbers = numbers
         reading.numbersRange = Self.trimmedRange(of: text, in: numbersStart..<numbers.position)
 
-        if nameRange.isEmpty {
-            guard let previous = lineBook else {
-                reading.outcome = .notAReference(.noBook, at: 0)
-                return reading
-            }
-            (reading.inheritedName, reading.match) = previous
-        } else {
-            lineBook = (reading.name, reading.match)
+        if nameRange.isEmpty, previous == nil {
+            reading.outcome = .notAReference(.noBook, at: 0)
+            return reading
         }
         let name = reading.inheritedName ?? reading.name
         switch (reading.match, read) {
@@ -120,8 +124,8 @@ public struct ReferenceParser: Sendable {
             reading.outcome = .bookNotFound(name: name)
         case (.ambiguous(let candidates), _):
             reading.outcome = .bookAmbiguous(name: name, candidates: candidates)
-        case (.book(let book), .success(let (chapter, from, to))):
-            reading.outcome = .reference(.verses(book, chapter, from, to))
+        case (.book(let book), .success(let spans)):
+            reading.outcome = .reference(Reference(book: book, spans: spans))
         case (.book, .failure(let stop)):
             reading.outcome = .notAReference(stop.problem, at: stop.at)
         }
@@ -209,19 +213,17 @@ extension ReferenceParser {
         }
         var noLineBook: BookLookup?
         let reading = read(entry.raw, lineBook: &noLineBook)
-        let laterForm = reading.numbers?.laterForm ?? false
 
         let stage: PartialReading.Stage = switch (reading.match, reading.outcome) {
         case (_, .reference) where entries.count == 1: .complete
         case (.book, _): reading.numbers?.chapter == nil ? .chapter : .verse
         default: .name
         }
-        // What only stops before the next number to type (`Ин 3`, `Ин 3:`, `Ин 3:16-`), and a name
-        // that is no single book, the stage says.
+        // What only stops before the next number to type (`Ин 3:`, `Ин 3:16-`, `Ин 3:16,`), and a
+        // name that is no single book, the stage says.
         var problem: ParsedEntry.Outcome? = switch reading.outcome {
-        case .notAReference(.malformedNumbers, let at) where at == entry.raw.count && !laterForm: nil
-        case .notAReference(.unsupportedForm, _) where !laterForm: nil
-        case .notAReference(let why, let at) where [.malformedNumbers, .unsupportedForm, .trailingText].contains(why):
+        case .notAReference(.malformedNumbers, let at) where at == entry.raw.count: nil
+        case .notAReference(let why, let at) where [.malformedNumbers, .trailingText].contains(why):
             .notAReference(why, at: place(at))
         default: nil
         }
@@ -237,8 +239,13 @@ extension ReferenceParser {
 
 // MARK: - The numbers
 
-/// Reads `CH[:V[-[CH:]V]][,V[-V]…]` or `CH[-CH]`, the forms of IN-2 and IN-3, with spaces allowed
-/// around the separators, and returns the two forms this version reads: `CH:V` and `CH:V-V`.
+/// Reads the numbers: items separated by commas, each `P` or `P-P`, where a point `P` is `N` or
+/// `N:N`, with spaces allowed around the separators. Each item is one span:
+/// - a bare number before any `:` is a chapter (`22`, `22-23`), and in a one-chapter book a verse
+///   of chapter 1 (`Иуд 3`);
+/// - after a `:`, a bare number is a verse of the chapter the item before it ended in (`3:16,18`,
+///   `5:5-6:2,4`), and so is a bare end after a verse (`3:16-18`).
+/// A range whose start names no verse and whose end does (`3-4:2`) is no form.
 private struct NumberReader {
     struct Stop: Error {
         var problem: ParsedEntry.Problem
@@ -247,53 +254,70 @@ private struct NumberReader {
 
     let text: [Character]
     var position: Int
+    /// The book has one chapter: a bare number is never a chapter.
+    let oneChapter: Bool
 
-    /// What `read` got to, also when it threw: the chapter, and the verse or the range within it
-    /// (never a backwards one).
+    /// What `read` got to in the first item, also when it threw: the chapter it starts in, and its
+    /// verse or range within that chapter (never a backwards one; only the start of a range across
+    /// chapters).
     private(set) var chapter: Int?
     private(set) var verses: ClosedRange<Int>?
-    /// The numbers went on into a form IN-3 will read: a chapter range, a range across chapters or
-    /// a verse list. A whole chapter is not counted: it is a reference waiting for its verse.
-    private(set) var laterForm = false
+
+    /// Whether the first point has been read.
+    private var begun = false
 
     /// Problems in order of importance: numbers that are no form (a stray separator, a zero, a
-    /// number too long), then a backwards range, then text after the numbers, then a form IN-3 will
-    /// read. So junk after a chapter (`3.16`, `3 16`) is trailing text, never a later form.
-    mutating func read() throws(Stop) -> (chapter: Int, from: Int, to: Int) {
-        let formStart = position
-        let chapter = try number()
-        self.chapter = chapter.value
-        var from = (value: 0, at: 0)
-        var to = from
-        if separator("-") {
-            laterForm = true  // a chapter range: `3-4`
-            _ = try number()
-        } else if separator(":") {
-            from = try number()
-            to = from
-            verses = from.value...from.value
+    /// number too long, a number missing), then a range that runs backwards, then text after the
+    /// numbers. So junk after a chapter (`3.16`, `3 16`) is trailing text.
+    mutating func read() throws(Stop) -> [Reference.Span] {
+        var spans: [Reference.Span] = []
+        var current: Int?  // the chapter the item before ended in, once a `:` has been read
+        var backwards: Int?
+        repeat {
+            let start = try point(versesOf: current)
+            var end = start
             if separator("-") {
-                to = try number()
-                if to.value >= from.value { verses = from.value...to.value }
-                if separator(":") {
-                    laterForm = true  // across chapters: `3:16-4:2`; `to` was a chapter
-                    verses = from.value...from.value
-                    _ = try number()
+                end = try point(versesOf: start.point.verse == nil ? nil : start.point.chapter,
+                                colonAllowed: start.point.verse != nil)
+                if backwards == nil, (end.point.chapter, end.point.verse ?? 0) < (start.point.chapter, start.point.verse ?? 0) {
+                    backwards = end.at
                 }
             }
-            while separator(",") {  // a verse list: `3:16,18`
-                laterForm = true
-                _ = try number()
-                if separator("-") { _ = try number() }
+            if spans.isEmpty, let from = start.point.verse, let to = end.point.verse,
+               end.point.chapter == start.point.chapter, to >= from {
+                verses = from...to
             }
-        }
+            if end.point.verse != nil { current = end.point.chapter }
+            spans.append(Reference.Span(start: start.point, end: end.point))
+        } while separator(",")
 
         let trailing = try rest()
-        let supported = !laterForm && verses != nil  // not a later form, and not a whole chapter
-        if supported, to.value < from.value { throw Stop(problem: .malformedNumbers, at: to.at) }
+        if let backwards { throw Stop(problem: .malformedNumbers, at: backwards) }
         if let trailing { throw Stop(problem: .trailingText, at: trailing) }
-        if !supported { throw Stop(problem: .unsupportedForm, at: formStart) }
-        return (chapter.value, from.value, to.value)
+        return spans
+    }
+
+    /// Reads `N` or `N:V`; `at` is where `N` is. A bare `N` is a verse of `chapter` when one is
+    /// given, else of chapter 1 in a one-chapter book, else a whole chapter. The first point read
+    /// sets `chapter` and `verses` as far as it gets.
+    private mutating func point(versesOf chapter: Int?, colonAllowed: Bool = true)
+        throws(Stop) -> (point: Reference.Point, at: Int) {
+        let isFirst = !begun
+        begun = true
+        let first = try number()
+        let colon = skippingSpaces(from: position)
+        let point: Reference.Point
+        if separator(":") {
+            guard colonAllowed else { throw Stop(problem: .malformedNumbers, at: colon) }
+            if isFirst { self.chapter = first.value }
+            point = Reference.Point(chapter: first.value, verse: try number().value)
+        } else if let chapter = chapter ?? (oneChapter ? 1 : nil) {
+            point = Reference.Point(chapter: chapter, verse: first.value)
+        } else {
+            point = Reference.Point(chapter: first.value, verse: nil)
+        }
+        if isFirst { (self.chapter, verses) = (point.chapter, point.verse.map { $0...$0 }) }
+        return (point, first.at)
     }
 
     /// A positive number that fits an `Int`.

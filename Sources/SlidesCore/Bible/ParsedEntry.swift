@@ -5,9 +5,8 @@ public struct ParsedEntry: Equatable, Sendable {
     public enum Problem: Equatable, Sendable {
         /// A name with no digit after it (`Ин`).
         case noNumbers
-        /// A form IN-3 will read and this version doesn't yet: `3`, `3:16,18`, `3:16-4:2`, `3-4`.
-        case unsupportedForm
-        /// Numbers that are no reference form: `3:`, `3:16-`, a zero, a backwards range, a number too long.
+        /// Numbers that are no reference form: `3:`, `3:16-`, `3-4:2`, a zero, a range backwards
+        /// within the numbers (`3:18-16`, `9-8`), a number too long.
         case malformedNumbers
         /// Text after numbers that read (`Ин 3:16 (чтение)`).
         case trailingText
@@ -36,7 +35,6 @@ public struct ParsedEntry: Equatable, Sendable {
             case .notAReference(let problem, _):
                 switch problem {
                 case .noNumbers: "no chapter or verse after the book's name"
-                case .unsupportedForm: "this form of reference can't be read yet"
                 case .malformedNumbers: "the numbers are no chapter and verse"
                 case .trailingText: "there is text after the reference"
                 case .noBook: "no book's name"
