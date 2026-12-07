@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E04-T01, E03-T04]
+pr: 21
 ---
 
 # E04-T02: The slide planner
