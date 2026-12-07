@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E03-T01]
+pr: 16
 ---
 
 # E03-T03: The bundled Synodal translation
