@@ -103,7 +103,9 @@ func lineHeight(_ f: NSFont, _ sample: String) -> CGFloat { layout(NSAttributedS
 
 // MARK: data
 
+/// `w` and `h` are the text area: the box size minus its margins (boxes.json has no margins: 0).
 struct Box { let file, group, label, name: String; let w, h: CGFloat; let text: NSAttributedString }
+func margin(_ e: [String: Any], _ side: String) -> CGFloat { CGFloat((e["margins"] as? [String: Double])?[side] ?? 0) }
 struct Sequence { let file, group, name: String; let boxes: [Box]; var lang = "", pt: CGFloat = 0 }
 
 var sequences: [Sequence] = []
@@ -123,7 +125,8 @@ for path in args {
         if let first = seen[content] { print("skip \(file): \(items[0]["group"]!) | \(items[0]["name"]!) (same as \(first))"); continue }
         seen[content] = file
         let boxes = items.map { Box(file: file, group: $0["group"] as! String, label: $0["label"] as? String ?? "", name: $0["name"] as! String,
-                                    w: CGFloat($0["w"] as! Double), h: CGFloat($0["h"] as! Double), text: read($0["rtf"] as! String)) }
+                                    w: CGFloat($0["w"] as! Double) - margin($0, "left") - margin($0, "right"),
+                                    h: CGFloat($0["h"] as! Double) - margin($0, "top") - margin($0, "bottom"), text: read($0["rtf"] as! String)) }
         var seq = Sequence(file: file, group: boxes[0].group, name: boxes[0].name, boxes: boxes)
         let all = boxes.map(\.text.string).joined()
         seq.lang = all.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } ? "RU" : "EN"

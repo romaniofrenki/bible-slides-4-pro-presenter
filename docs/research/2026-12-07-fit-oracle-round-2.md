@@ -92,7 +92,7 @@ The 21 empty EN boxes of `Псалтирь 118` are not counted.
 
 | Finding | Confidence |
 |---|---|
-| Every `full-size` and `small` mismatch is a `wrap`, and all are on the safe side: the model calls ProPresenter's full slide overflowing, so it would split one line early. None says a word fits that ProPresenter moved on | `confirmed` |
+| Every `full-size` mismatch, and every `small` mismatch at scales 0.58–0.74, is a `wrap` on the safe side: the model calls ProPresenter's full slide overflowing, so it would split one line early. None of them says a word fits that ProPresenter moved on. Below 0.55 that changes: the scan finds unsafe-side mismatches at 0.30–0.54 (#11, #16) | `confirmed` |
 | 3-digit verse numbers are what break 0.74: rows 13–15 have 9–12 digits on one slide | `confirmed` |
 
 ## Superscript scale scan
@@ -125,9 +125,10 @@ Each point's own range (step 0.01) is 0.30–1.00, except:
 |---|---|
 | ProPresenter's verse numbers are 0.55–0.60 × the font size wide, not up to 0.74 as round 1 allowed. The English points brought in the first lower bound (#11, #16) and the 3-digit numbers a tighter upper bound (#15) | `confirmed` (bound, this width); `unverified` (ProPresenter's exact rule) |
 | The window was fitted on the same 19 points it is tested on, and round 1's value (0.74) failed on the next 8 points. More data may move it again | `confirmed` (history) |
-| A wrong container width does not explain the data. One pt wider (`--dw 1`) breaks #10 at every scale: n + word then fits. Narrower widths shift the window down without widening it (−1 pt: 0.54–0.59; −2: 0.53–0.58; −3: 0.53–0.58; −4: 0.52–0.57; −6: 0.51–0.56). So no width makes 0.74 match, and ProPresenter's effective width is no more than 1 pt above the box width | `confirmed` |
-| On the unsafe side the model has **less than 1 pt of width** headroom at #10 | `confirmed` |
+| A wrong container width does not explain the data. One pt wider (`--dw 1`) breaks #10 at every scale: n + word then fits. Narrower widths shift the window down without widening it (−1 pt: 0.54–0.59; −2: 0.53–0.58; −3: 0.53–0.58; −4: 0.52–0.57; −6: 0.51–0.56). So no width makes 0.74 match. Half a pt wider (`--dw 0.5`) already breaks #10 at every scale, so ProPresenter's effective width is within 0.5 pt of the box width | `confirmed` |
+| On the unsafe side the model has **less than 0.5 pt of width** headroom at #10 | `confirmed` |
 | 0.58 lies inside the window at every width from −2 pt to 0 | `confirmed` |
+| 0.58 is close to 7/12 (0.583), a common size for typeset superscripts; ProPresenter may use a fixed ratio like it | `unverified` |
 
 ## One verse too long for the two-language layout
 
@@ -164,8 +165,8 @@ The model stays and gets a margin and a warning:
 
 | What | Value | Why |
 |---|---|---|
-| Verse numbers | **0.58 ×** font size, no baseline raise | Middle of the 0.55–0.60 window; still inside it with the width margin below. 0.74 is withdrawn |
-| Width margin | container = box width **− 2 pt** | The only unsafe-side headroom seen is under 1 pt (#10). With −2 pt, 0.58 still matches all 19 points and calls no box in the files overflowing except `Esther 8:9`. The margin moves errors to the safe side |
+| Verse numbers | **0.58 ×** font size, no baseline raise | The window is 0.55–0.60 at the box width and 0.53–0.58 at the recommended −2 pt. So 0.58 is the **top edge** of the −2 pt window: the most conservative value that still matches all 19 points. That edge is the safe one: 0.59 or more breaks #15 at −2 pt by splitting early. The unsafe edge is 0.05 below. Don't raise it to 0.59–0.60 as if it were mid-window. 0.74 is withdrawn |
+| Width margin | container = box width **− 2 pt** | The only unsafe-side headroom seen is under 0.5 pt (#10). With −2 pt, 0.58 still matches all 19 points and calls no box in the files overflowing except `Esther 8:9`. The margin moves errors to the safe side |
 | Height margin | **0** | Line counts decide; the slack is 31 / 76 pt at 90 pt and 12 / 77 pt at 75 pt, and every height mismatch came from the `as-is` model |
 | Warning | flag a slide **`tight`** (PRV-2) when a box fits at width − 2 pt but not at width − 6 pt | Its fit then rests on the last 4 pt, and you check it in ProPresenter. Over the 142 boxes in the files this fires once (`Psalms 119:100-120` slide 3, 12 digits) |
 | If the Mac mini or later data disagrees on the unsafe side | `full-size` numbers | All 4 of its mismatches are on the safe side, but it splits early on 4 of 19 points |
