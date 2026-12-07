@@ -53,24 +53,31 @@ public struct SlotPreset: Equatable, Sendable, Codable {
     /// Finds the layout and each box: by UUID when the theme has it, otherwise by exact name.
     /// A name that matches nothing, or more than one, is an error that names it.
     public func resolve(in theme: Theme) throws(SlotPresetError) -> SlotMapping {
-        let layout: Layout
-        switch Self.match(self.layout, among: theme.layouts, name: \.name) {
-        case .one(let found): layout = found
-        case .none: throw .layoutNotFound(name: self.layout.name)
-        case .many: throw .ambiguousLayout(name: self.layout.name)
-        }
-
+        let layout = try resolvedLayout(in: theme)
         var boxIDs: [Slot: Box.ID] = [:]
         // In slot order, so the same preset always reports the same error first.
         for slot in boxes.keys.sorted() {
-            let item = boxes[slot]!
-            switch Self.match(item, among: layout.boxes, name: \.name) {
-            case .one(let box): boxIDs[slot] = box.id
-            case .none: throw .boxNotFound(slot: slot, name: item.name, layout: layout.name)
-            case .many: throw .ambiguousBox(slot: slot, name: item.name, layout: layout.name)
-            }
+            boxIDs[slot] = try resolvedBox(boxes[slot]!, for: slot, in: layout).id
         }
         return SlotMapping(layoutID: layout.id, boxIDs: boxIDs)
+    }
+
+    /// The preset's layout in `theme`, found as `resolve(in:)` finds it.
+    func resolvedLayout(in theme: Theme) throws(SlotPresetError) -> Layout {
+        switch Self.match(self.layout, among: theme.layouts, name: \.name) {
+        case .one(let found): found
+        case .none: throw .layoutNotFound(name: self.layout.name)
+        case .many: throw .ambiguousLayout(name: self.layout.name)
+        }
+    }
+
+    /// The box `item` names for `slot` in `layout`, found as `resolve(in:)` finds it.
+    func resolvedBox(_ item: Item, for slot: Slot, in layout: Layout) throws(SlotPresetError) -> Box {
+        switch Self.match(item, among: layout.boxes, name: \.name) {
+        case .one(let box): box
+        case .none: throw .boxNotFound(slot: slot, name: item.name, layout: layout.name)
+        case .many: throw .ambiguousBox(slot: slot, name: item.name, layout: layout.name)
+        }
     }
 
     // MARK: - JSON (the format of saved presets, TH-4)
