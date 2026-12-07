@@ -178,6 +178,20 @@ struct PreviewInTheModelTests {
         #expect(live.renderer.measurer.model == measurer.model)
     }
 
+    @Test func aForcedJoinOverflowsAndIsUndone() async throws {
+        let model = await model()
+        let entry = model.entries[0].id
+        let units = model.groups[0].slides.flatMap(\.unitIDs)
+        model.setOverrides(Dictionary(uniqueKeysWithValues: units.dropFirst().map { ($0, .joinPrevious) }), for: entry)
+        await model.settled()
+        #expect(model.preview.groups[0].slides.count == 1)
+        #expect(model.preview.groups[0].markCounts[.overflow] == 1)
+        #expect(model.preview.markCounts(for: entry)[.overflow] == 1)
+        model.undo()
+        await model.settled()
+        #expect(model.preview.groups[0].slides.count == 2)
+    }
+
     @Test func markCountsReachTheEntrysRow() async {
         let model = await model()
         for entry in model.entries.map(\.id) {

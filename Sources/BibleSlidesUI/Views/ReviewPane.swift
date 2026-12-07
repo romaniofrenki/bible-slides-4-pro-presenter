@@ -19,7 +19,7 @@ struct ReviewPane: View {
             } else {
                 List(selection: $model.selection) {
                     ForEach(Array(model.reviewRows.enumerated()), id: \.element.id) { index, row in
-                        ReviewRowView(row: row)
+                        ReviewRowView(row: row, marks: model.preview.markCounts(for: row.id))
                             .screenRegion("review.row.\(index + 1)")
                     }
                 }
@@ -40,6 +40,8 @@ struct ReviewPane: View {
 
 private struct ReviewRowView: View {
     let row: ReviewRow
+    /// The marks on the entry's slides, counted as in its group's header.
+    let marks: MarkCounts
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -53,6 +55,7 @@ private struct ReviewRowView: View {
                 }
             }
             Spacer(minLength: 8)
+            MarkCountsView(counts: marks)
             if !row.needsAttention, let result = row.result {
                 Text(result)
                     .foregroundStyle(.secondary)

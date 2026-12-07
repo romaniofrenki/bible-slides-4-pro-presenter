@@ -59,8 +59,35 @@ public struct SlideMarks: Equatable, Sendable {
         }
     }
 
+    /// Every mark in words, for VoiceOver; nil without marks.
+    public var label: String? {
+        marks.isEmpty ? nil : marks.map(\.label).joined(separator: "; ")
+    }
+
     /// The kinds of mark on the slide.
     public var kinds: Set<SlideIssue.Kind> { Set(marks.map(\.issue)) }
+
+    /// The marks a box shows on the slide, where they go.
+    public struct Placement: Equatable, Sendable {
+        public var boxID: Box.ID
+        /// The box's frame, as fractions of the slide's size.
+        public var frame: CGRect
+        public var marks: [Mark]
+    }
+
+    /// The marks the view places on the slide, box by box in the order of the marks: all but an
+    /// overflow, which the picture shows (a red outline, the hidden lines dimmed).
+    public var placements: [Placement] {
+        var placements: [Placement] = []
+        for mark in marks where mark.issue != .overflow {
+            if let index = placements.firstIndex(where: { $0.boxID == mark.boxID }) {
+                placements[index].marks.append(mark)
+            } else {
+                placements.append(Placement(boxID: mark.boxID, frame: mark.frame, marks: [mark]))
+            }
+        }
+        return placements
+    }
 
     /// `Verse box`, `Language 2 reference box`; a box without a slot by its name in the layout.
     private static func name(of box: Box, slot: Slot?, twoLanguages: Bool) -> String {

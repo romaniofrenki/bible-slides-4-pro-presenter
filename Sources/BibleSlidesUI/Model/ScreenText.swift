@@ -117,7 +117,7 @@ extension AppModel {
 
     /// `1 slide`, `2 slides`. English plurals only: a language with other plural forms needs
     /// its own rule here.
-    static func counted(_ count: Int, _ noun: String) -> String {
+    nonisolated static func counted(_ count: Int, _ noun: String) -> String {
         "\(count) \(count == 1 ? noun : noun + "s")"
     }
 }

@@ -109,8 +109,11 @@ struct SlideRendererTests {
         #expect(hidden > 40)
         #expect(hidden < 160)
 
-        let edge = picture.pixel(Int(frame.minX * scale) + 1, Int(frame.midY * scale))
+        // Just outside the box: the outline never covers the text at the box's edge.
+        let edge = picture.pixel(Int(frame.minX * scale) - 1, Int(frame.midY * scale))
         #expect(edge[0] > 200 && edge[1] < 120 && edge[2] < 120)
+        let inside = picture.pixel(Int(frame.minX * scale) + 1, Int(frame.midY * scale))
+        #expect(!(inside[0] > 200 && inside[1] < 120 && inside[2] < 120), "the outline lies over the box: \(inside)")
     }
 
     @Test func aSlideThatFitsHasNoOutlineAndHidesNothing() throws {
@@ -119,7 +122,7 @@ struct SlideRendererTests {
         #expect(drawn.hiddenLines.isEmpty)
         #expect(!drawn.overflows)
         let picture = try Picture(image: try #require(renderer.picture(of: slide, layout: layout, size: Self.size(0.5), scale: 1)))
-        #expect(picture.pixel(Int(drawn.box.frame.minX * 0.5) + 1, Int(drawn.box.frame.midY * 0.5)) == [0, 0, 0, 255])
+        #expect(picture.pixel(Int(drawn.box.frame.minX * 0.5) - 1, Int(drawn.box.frame.midY * 0.5)) == [0, 0, 0, 255])
     }
 
     // MARK: - Pixels

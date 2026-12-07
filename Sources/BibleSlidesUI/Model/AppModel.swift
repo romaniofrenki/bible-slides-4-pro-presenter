@@ -339,6 +339,15 @@ public final class AppModel {
         }
     }
 
+    /// The entry's breaks set by hand, as one undo step. Internal: the screenshot walk forces a
+    /// join with it until breaks can be set in the preview (PRV-3).
+    func setOverrides(_ overrides: [VerseUnitID: BreakDecision], for entry: ListEntry.ID) {
+        change { workspace in
+            guard let index = workspace.job.entries.firstIndex(where: { $0.id == entry }) else { return }
+            workspace.job.entries[index].overrides = overrides
+        }
+    }
+
     /// Reads `file` instead of the theme in use, off the main actor, and remembers it when it can
     /// be read. A file chosen while another is read wins over it. Not undone.
     public func chooseThemeFile(_ file: URL) {

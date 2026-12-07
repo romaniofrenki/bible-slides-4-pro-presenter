@@ -8,6 +8,9 @@ public struct PreviewGroup: Identifiable, Equatable, Sendable {
     public let id: ListEntry.ID
     public var name: String
     public var color: RGBAColor?
+    /// The color as the color well names it for VoiceOver: a palette color's name, `Custom`, or
+    /// `None`.
+    public var colorName: String
     /// `2 slides`.
     public var slideCount: String
     /// The marks on its slides, counted.
@@ -29,6 +32,8 @@ public struct PreviewSlide: Identifiable, Equatable, Sendable {
     }
 
     public let id: ID
+    /// Its place in the deck, from 1.
+    public var number: Int
     public var label: String
     public var marks: SlideMarks
     /// The deck's slide and the layout it is copied from: all its picture depends on.
@@ -37,6 +42,22 @@ public struct PreviewSlide: Identifiable, Equatable, Sendable {
 
     /// The slide's width over its height.
     public var aspectRatio: Double { layout.size.width / layout.size.height }
+
+    /// `Slide 5, Ин 3:16`: what VoiceOver says for it.
+    public var spokenLabel: String { "Slide \(number), \(label)" }
+
+    /// As large as fits in `room`, at the slide's proportions.
+    public func size(fitting room: CGSize) -> CGSize {
+        guard room.width > 0, room.height > 0 else { return .zero }
+        let width = min(room.width, room.height * aspectRatio)
+        return CGSize(width: width, height: width / aspectRatio)
+    }
+}
+
+/// A color the color well offers, by name.
+public struct ColorChoice: Equatable, Sendable {
+    public var name: String
+    public var color: RGBAColor
 }
 
 /// How many slides carry each kind of mark: what a group's header and an entry's row show.
@@ -53,13 +74,44 @@ public struct MarkCounts: Equatable, Sendable {
 
     public var total: Int { slides.values.reduce(0, +) }
 
-    /// The kinds counted above 0, in `kinds` order, each with its count.
-    public var shown: [(kind: SlideIssue.Kind, count: Int)] {
-        Self.kinds.compactMap { kind in self[kind] > 0 ? (kind, self[kind]) : nil }
+    /// One kind's count, and its words: `2 slides overflow`.
+    public struct Item: Equatable, Sendable {
+        public var kind: SlideIssue.Kind
+        public var count: Int
+        public var label: String
+    }
+
+    /// The kinds counted above 0, in `kinds` order.
+    public var shown: [Item] {
+        Self.kinds.compactMap { kind in
+            self[kind] > 0 ? Item(kind: kind, count: self[kind], label: Self.words(self[kind], kind)) : nil
+        }
+    }
+
+    /// Every count above 0 in words, for VoiceOver; nil when there is none.
+    public var label: String? {
+        shown.isEmpty ? nil : shown.map(\.label).joined(separator: ", ")
     }
 
     mutating func add(_ marks: SlideMarks) {
-        for kind in marks.kinds { slides[kind, default: 0] += 1 }
+        for kind in marks.kinds { add(kind) }
+    }
+
+    /// One more slide with a mark of `kind`.
+    mutating func add(_ kind: SlideIssue.Kind) {
+        slides[kind, default: 0] += 1
+    }
+
+    /// `1 slide overflows`, `2 slides fit only just`. English only, as `AppModel.counted`.
+    private static func words(_ count: Int, _ kind: SlideIssue.Kind) -> String {
+        let one = count == 1
+        let what = switch kind {
+        case .overflow: one ? "overflows" : "overflow"
+        case .tight: one ? "fits only just" : "fit only just"
+        case .split: one ? "holds a part of a verse" : "hold a part of a verse"
+        case .noCounterpart: one ? "has no counterpart" : "have no counterpart"
+        }
+        return "\(AppModel.counted(count, "slide")) \(what)"
     }
 
     mutating func add(_ counts: MarkCounts) {
@@ -77,6 +129,10 @@ public final class PreviewModel {
     public static let defaultThumbnailWidth: Double = 200
     /// What ⌘+ and ⌘− change the width by.
     public static let thumbnailStep: Double = 40
+    /// The color well's colors: the palette's, by name.
+    public static let colorChoices: [ColorChoice] = zip(
+        ["Blue", "Orange", "Green", "Purple", "Red", "Teal", "Yellow", "Pink"], Palette.standard.colors
+    ).map { ColorChoice(name: $0, color: $1) }
 
     /// Where the pane should scroll: an entry's group (its entry was selected) or a slide (the
     /// arrows walked to it). The view scrolls, then calls `scrolled()`.
@@ -115,6 +171,17 @@ public final class PreviewModel {
     /// The selected slide while it is shown large; nil when the grid shows.
     public var largeSlide: PreviewSlide? {
         showsLargeSlide ? selectedSlide.flatMap(slide) : nil
+    }
+
+    /// `Slide 2 of 3`: where the slide is in its group, under the large slide.
+    public func position(of id: PreviewSlide.ID) -> String? {
+        guard slide(id) != nil, let group = group(id.entry) else { return nil }
+        return "Slide \(id.index + 1) of \(group.slides.count)"
+    }
+
+    /// The entry's group; nil when the entry gives no slides.
+    public func group(_ entry: ListEntry.ID) -> PreviewGroup? {
+        groupIndex[entry].map { groups[$0] }
     }
 
     public func slide(_ id: PreviewSlide.ID) -> PreviewSlide? {
@@ -200,6 +267,7 @@ public final class PreviewModel {
     /// its entry, else the first slide of an entry selected before it had any.
     func show(_ deck: Deck?, theme: Theme? = nil, slots: [Box.ID: Slot] = [:]) {
         var groups: [PreviewGroup] = []
+        var number = 0
         for group in deck?.groups ?? [] {
             // The app's deck comes from `Job.build`, which gives every group its entry and a
             // layout of the theme it was built over.
@@ -208,10 +276,12 @@ public final class PreviewModel {
             let slides = group.slides.enumerated().map { index, slide in
                 let marks = SlideMarks(slide: slide, layout: layout, slots: slots, renderer: renderer)
                 counts.add(marks)
-                return PreviewSlide(id: PreviewSlide.ID(entry: entry, index: index), label: slide.label, marks: marks,
-                                    slide: slide, layout: layout)
+                number += 1
+                return PreviewSlide(id: PreviewSlide.ID(entry: entry, index: index), number: number, label: slide.label,
+                                    marks: marks, slide: slide, layout: layout)
             }
-            groups.append(PreviewGroup(id: entry, name: group.name, color: group.color,
+            let colorName = group.color.map { color in Self.colorChoices.first { $0.color == color }?.name ?? "Custom" }
+            groups.append(PreviewGroup(id: entry, name: group.name, color: group.color, colorName: colorName ?? "None",
                                        slideCount: AppModel.counted(slides.count, "slide"),
                                        markCounts: counts, slides: slides))
         }

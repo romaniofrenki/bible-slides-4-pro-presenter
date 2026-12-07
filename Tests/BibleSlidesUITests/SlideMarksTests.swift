@@ -187,6 +187,19 @@ struct SlideMarksTests {
         #expect(mark.frame == CGRect(x: 0.1, y: 0.2, width: 0.8, height: 0.6))
     }
 
+    @Test func theMarksOnTheSlideArePlacedOnTheirBoxesAndTheOverflowIsLeftToThePicture() {
+        let text = BoxText([BoxText.Segment(text: "lorem", part: BoxText.Segment.Part(index: 1, count: 2))])
+        let slide = Self.slide([
+            "verse": DeckBox(text: text),
+            "verse2": DeckBox(text: BoxText([BoxText.Segment(text: "")])),
+        ], [(.overflow, "verse"), (.split, "verse"), (.tight, "verse"), (.noCounterpart, "verse2")])
+        let layout = Self.layout(Self.box("verse"), Self.box("verse2", y: 300, height: 200))
+        let placements = Self.marks(slide, layout, Self.twoLanguages).placements
+        #expect(placements.map(\.boxID) == ["verse", "verse2"])
+        #expect(placements.map { $0.marks.map(\.issue) } == [[.split, .tight], [.noCounterpart]])
+        #expect(placements[1].frame == CGRect(x: 0.1, y: 0.6, width: 0.8, height: 0.4))
+    }
+
     @Test func marksFollowTheIssuesOrderAndOneBoxMayHaveSeveral() {
         let text = BoxText([BoxText.Segment(text: "lorem", part: BoxText.Segment.Part(index: 1, count: 2))])
         let slide = Self.slide([
@@ -197,5 +210,7 @@ struct SlideMarksTests {
         let marks = Self.marks(slide, layout, Self.twoLanguages)
         #expect(marks.marks.map(\.issue) == [.overflow, .split, .noCounterpart])
         #expect(marks.kinds == [.overflow, .split, .noCounterpart])
+        #expect(marks.label == marks.marks.map(\.label).joined(separator: "; "))
+        #expect(Self.marks(Self.slide([:], []), layout, Self.twoLanguages).label == nil)
     }
 }

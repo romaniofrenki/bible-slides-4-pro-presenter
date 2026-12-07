@@ -71,6 +71,48 @@ struct PreviewModelTests {
         #expect(model.groups[0].slides[0].aspectRatio == 1920.0 / 1080.0)
     }
 
+    @Test func slidesAreNumberedAcrossTheDeckAndSpokenByNumberAndLabel() {
+        let model = shown()
+        #expect(model.groups.map { $0.slides.map(\.number) } == [[1, 2], [3], [4, 5, 6]])
+        #expect(model.groups[2].slides[1].spokenLabel == "Slide 5, C2")
+    }
+
+    @Test func aSlideSaysWhereItIsInItsGroup() {
+        let model = shown()
+        #expect(model.position(of: id(2, 1)) == "Slide 2 of 3")
+        #expect(model.position(of: id(1, 0)) == "Slide 1 of 1")
+        #expect(model.position(of: PreviewSlide.ID(entry: UUID(), index: 0)) == nil)
+    }
+
+    @Test func aGroupIsFoundByItsEntry() {
+        let model = shown()
+        #expect(model.group(entries[1])?.name == "Lorem 2:1")
+        #expect(model.group(UUID()) == nil)
+    }
+
+    @Test func eachGroupNamesItsColor() {
+        var deck = deck()
+        deck.groups[1].color = Palette.standard.colors[5]
+        let model = model()
+        model.show(deck, theme: PreviewFixtures.theme, slots: Self.slots)
+        #expect(model.groups.map(\.colorName) == ["Custom", "Teal", "Custom"])
+        deck.groups[1].color = nil
+        model.show(deck, theme: PreviewFixtures.theme, slots: Self.slots)
+        #expect(model.groups[1].colorName == "None")
+    }
+
+    @Test func theColorChoicesAreThePalettesEightByName() {
+        #expect(PreviewModel.colorChoices.map(\.name) == ["Blue", "Orange", "Green", "Purple", "Red", "Teal", "Yellow", "Pink"])
+        #expect(PreviewModel.colorChoices.map(\.color) == Palette.standard.colors)
+    }
+
+    @Test func theLargeSlideFillsTheRoomAtItsProportions() {
+        let slide = shown().groups[0].slides[0]
+        #expect(slide.size(fitting: CGSize(width: 1600, height: 450)) == CGSize(width: 800, height: 450))
+        #expect(slide.size(fitting: CGSize(width: 320, height: 900)) == CGSize(width: 320, height: 180))
+        #expect(slide.size(fitting: CGSize(width: -5, height: 100)) == .zero)
+    }
+
     @Test func eachSlideCarriesItsMarks() {
         let model = shown()
         let first = model.groups[0].slides[0]
@@ -90,6 +132,8 @@ struct PreviewModelTests {
         #expect(model.groups[0].markCounts.total == 3)
         #expect(model.groups[0].markCounts.shown.map(\.kind) == [.overflow, .split])
         #expect(model.groups[0].markCounts.shown.map(\.count) == [1, 2])
+        #expect(model.groups[0].markCounts.shown.map(\.label) == ["1 slide overflows", "2 slides hold a part of a verse"])
+        #expect(model.groups[2].markCounts.shown.map(\.label) == ["2 slides fit only just"])
         #expect(model.groups[1].markCounts.total == 0)
         #expect(model.groups[1].markCounts.shown.isEmpty)
         #expect(model.groups[2].markCounts[.tight] == 2)
@@ -97,6 +141,29 @@ struct PreviewModelTests {
         #expect(model.markCounts(for: entries[0]) == model.groups[0].markCounts)
         #expect(model.markCounts(for: entries[2])[.tight] == 2)
         #expect(model.markCounts(for: UUID()).total == 0)
+    }
+
+    @Test func eachKindIsCountedInWords() {
+        var counts = MarkCounts()
+        let kinds: [SlideIssue.Kind] = [.overflow, .tight, .split, .noCounterpart]
+        let marks = SlideMarks(slide: DeckSlide(label: "", boxes: [:], issues: []),
+                               layout: PreviewFixtures.theme.layouts[0], slots: [:], renderer: PreviewFixtures.renderer)
+        #expect(marks.marks.isEmpty)
+        for (index, kind) in kinds.enumerated() {
+            for _ in 0...index { counts.add(kind) }
+        }
+        #expect(counts.shown.map(\.label) == [
+            "1 slide overflows", "2 slides fit only just", "3 slides hold a part of a verse",
+            "4 slides have no counterpart",
+        ])
+        var one = MarkCounts()
+        for kind in kinds { one.add(kind) }
+        #expect(one.shown.map(\.label) == [
+            "1 slide overflows", "1 slide fits only just", "1 slide holds a part of a verse",
+            "1 slide has no counterpart",
+        ])
+        #expect(one.label == "1 slide overflows, 1 slide fits only just, 1 slide holds a part of a verse, 1 slide has no counterpart")
+        #expect(MarkCounts().label == nil)
     }
 
     @Test func twoMarksOfAKindOnOneSlideCountOnce() {
