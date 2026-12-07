@@ -8,8 +8,8 @@ public struct PreviewGroup: Identifiable, Equatable, Sendable {
     public let id: ListEntry.ID
     public var name: String
     public var color: RGBAColor?
-    /// The color as the color well names it for VoiceOver: a palette color's name, `Custom`, or
-    /// `None`.
+    /// The color as the color well names it (its check mark, and VoiceOver's value): `Automatic`
+    /// when the entry has none of its own, else the palette color's name, else `Custom`.
     public var colorName: String
     /// `2 slides`.
     public var slideCount: String
@@ -102,14 +102,14 @@ public struct MarkCounts: Equatable, Sendable {
         slides[kind, default: 0] += 1
     }
 
-    /// `1 slide overflows`, `2 slides fit only just`. English only, as `AppModel.counted`.
+    /// `1 slide overflows`, `2 slides are a tight fit`. English only, as `AppModel.counted`.
     private static func words(_ count: Int, _ kind: SlideIssue.Kind) -> String {
         let one = count == 1
         let what = switch kind {
         case .overflow: one ? "overflows" : "overflow"
-        case .tight: one ? "fits only just" : "fit only just"
+        case .tight: one ? "is a tight fit" : "are a tight fit"
         case .split: one ? "holds a part of a verse" : "hold a part of a verse"
-        case .noCounterpart: one ? "has no counterpart" : "have no counterpart"
+        case .noCounterpart: one ? "has a verse without a counterpart" : "have a verse without a counterpart"
         }
         return "\(AppModel.counted(count, "slide")) \(what)"
     }
@@ -194,17 +194,35 @@ public final class PreviewModel {
         groupIndex[entry].map { groups[$0].markCounts } ?? MarkCounts()
     }
 
-    public var canEnlargeThumbnails: Bool { thumbnailWidth < Self.thumbnailWidths.upperBound }
-    public var canShrinkThumbnails: Bool { thumbnailWidth > Self.thumbnailWidths.lowerBound }
+    /// The size items (⌘+ ⌘−) are on only while the grid shows slides, and within the bounds.
+    public var canEnlargeThumbnails: Bool { showsGrid && thumbnailWidth < Self.thumbnailWidths.upperBound }
+    public var canShrinkThumbnails: Bool { showsGrid && thumbnailWidth > Self.thumbnailWidths.lowerBound }
+
+    /// The width a thumbnail is drawn at in a pane `paneWidth` wide: `thumbnailWidth`, but never
+    /// wider than the pane less its 20 pt edges.
+    public func thumbnailWidth(inPane paneWidth: Double) -> Double {
+        max(min(thumbnailWidth, paneWidth - 40), 1)
+    }
+
+    /// View ▸ the large slide (⌘Y): on while there are slides.
+    public var canToggleLargeSlide: Bool { !order.isEmpty }
+    public var largeSlideMenuTitle: String { showsLargeSlide ? "Show All Slides" : "Show Slide Large" }
+
+    private var showsGrid: Bool { !groups.isEmpty && !showsLargeSlide }
 
     /// The slide drawn `width` points wide at its own proportions, `scale` pixels a point: drawn
-    /// off the main actor, from the cache when it was drawn before.
+    /// off the main actor, from the cache when it was drawn before. Nil when the asking task was
+    /// cancelled (the thumbnail went, or asks for another size): a picture no longer wanted is
+    /// never handed back, and one not yet started is never drawn.
     public nonisolated func picture(of slide: PreviewSlide, width: Double, scale: Double) async -> CGImage? {
         let renderer = renderer
         let size = CGSize(width: width, height: width / slide.aspectRatio)
-        return await Task.detached {
-            renderer.picture(of: slide.slide, layout: slide.layout, size: size, scale: scale)
-        }.value
+        let drawing = Task.detached { () -> CGImage? in
+            guard !Task.isCancelled else { return nil }
+            return renderer.picture(of: slide.slide, layout: slide.layout, size: size, scale: scale)
+        }
+        let picture = await withTaskCancellationHandler { await drawing.value } onCancel: { drawing.cancel() }
+        return Task.isCancelled ? nil : picture
     }
 
     // MARK: - Actions
@@ -251,7 +269,22 @@ public final class PreviewModel {
 
     /// Esc: the grid again.
     public func closeLargeSlide() {
+        guard showsLargeSlide else { return }
         showsLargeSlide = false
+        // Back in the grid, where the slide is.
+        if let selectedSlide { scrollTarget = .slide(selectedSlide) }
+    }
+
+    /// A double click on a slide, or VoiceOver's `Show Large`: that slide, large.
+    public func showLarge(_ slide: PreviewSlide.ID) {
+        guard self.slide(slide) != nil else { return }
+        select(slide)
+        showsLargeSlide = true
+    }
+
+    /// The pane took the focus: with no slide selected, the first is, so the keys have one to act on.
+    public func focused() {
+        if selectedSlide == nil, let first = order.first { select(first) }
     }
 
     /// The pane scrolled to `scrollTarget`.
@@ -261,11 +294,12 @@ public final class PreviewModel {
 
     // MARK: - From the owner
 
-    /// The newest plan's deck over the theme it was built with, and each box's slot (to name a
-    /// marked box); nil while nothing is planned. Lays out only the boxes that overflow, to count
+    /// The newest plan's deck over the theme it was built with, each box's slot (to name a
+    /// marked box) and the colors the entries chose (to name a group's); nil while nothing is planned. Lays out only the boxes that overflow, to count
     /// their hidden lines. Keeps the selected slide while it is there, else the nearest slide of
     /// its entry, else the first slide of an entry selected before it had any.
-    func show(_ deck: Deck?, theme: Theme? = nil, slots: [Box.ID: Slot] = [:]) {
+    func show(_ deck: Deck?, theme: Theme? = nil, slots: [Box.ID: Slot] = [:],
+              ownColors: [ListEntry.ID: RGBAColor] = [:]) {
         var groups: [PreviewGroup] = []
         var number = 0
         for group in deck?.groups ?? [] {
@@ -280,8 +314,8 @@ public final class PreviewModel {
                 return PreviewSlide(id: PreviewSlide.ID(entry: entry, index: index), number: number, label: slide.label,
                                     marks: marks, slide: slide, layout: layout)
             }
-            let colorName = group.color.map { color in Self.colorChoices.first { $0.color == color }?.name ?? "Custom" }
-            groups.append(PreviewGroup(id: entry, name: group.name, color: group.color, colorName: colorName ?? "None",
+            let colorName = ownColors[entry].map { color in Self.colorChoices.first { $0.color == color }?.name ?? "Custom" }
+            groups.append(PreviewGroup(id: entry, name: group.name, color: group.color, colorName: colorName ?? "Automatic",
                                        slideCount: AppModel.counted(slides.count, "slide"),
                                        markCounts: counts, slides: slides))
         }

@@ -2,23 +2,43 @@ import AppKit
 import SlidesCore
 import SwiftUI
 
-/// A group's header, pinned while its slides scroll under it: the color well, the name, the slide
-/// count and the counts of its marks.
+/// A group's header, a bar across the pane pinned while its slides scroll under it: the color
+/// well, the name (truncated in the middle) and the slide count; when its slides have marks, a
+/// second line says each kind in words, with its icon.
 struct GroupHeader: View {
     let group: PreviewGroup
 
     var body: some View {
-        HStack(spacing: 8) {
-            ColorWell(group: group)
-            Text(group.name)
-                .font(.headline)
-            Text(group.slideCount)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 12)
-            MarkCountsView(counts: group.markCounts)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                ColorWell(group: group)
+                Text(group.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .accessibilityAddTraits(.isHeader)
+                Text(group.slideCount)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                Spacer(minLength: 0)
+            }
+            if !group.markCounts.shown.isEmpty {
+                FlowLayout(spacing: 20, rowSpacing: 4) {
+                    ForEach(group.markCounts.shown, id: \.kind) { item in
+                        HStack(spacing: 6) {
+                            MarkIcon(kind: item.kind)
+                                .accessibilityHidden(true)
+                            Text(item.label)
+                        }
+                    }
+                }
+                .font(.callout)
+            }
         }
+        // 12 above, under the toolbar or the group before; the stack's 12 below, to its slides.
         .padding(.horizontal, 20)
-        .padding(.vertical, 8)
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         // Opaque: the slides scroll under the pinned header.
         .background(Color(nsColor: .textBackgroundColor))
     }
@@ -33,14 +53,15 @@ private struct ColorWell: View {
     var body: some View {
         Menu {
             ForEach(PreviewModel.colorChoices, id: \.name) { choice in
-                Button {
-                    model.setColor(choice.color, for: group.id)
-                } label: {
+                // A toggle, for the check mark on the group's own choice.
+                Toggle(isOn: Binding(get: { group.colorName == choice.name },
+                                     set: { _ in model.setColor(choice.color, for: group.id) })) {
                     Label { Text(choice.name) } icon: { Image(nsImage: Self.swatch(choice.color)) }
                 }
             }
             Divider()
-            Button("Automatic") { model.setColor(nil, for: group.id) }
+            Toggle("Automatic", isOn: Binding(get: { group.colorName == "Automatic" },
+                                              set: { _ in model.setColor(nil, for: group.id) }))
             Button("Other…") {
                 let entry = group.id
                 ColorPanel.shared.open(with: group.color) { model.setColor($0, for: entry) }
@@ -51,7 +72,7 @@ private struct ColorWell: View {
         .fixedSize()
         .accessibilityLabel("Group color")
         .accessibilityValue(group.colorName)
-        .help("Group color")
+        .help("Change the group's color")
     }
 
     /// A filled circle of the color with a thin edge, so a light color shows on a light menu.

@@ -98,8 +98,11 @@ struct SlideDrawing {
                 let width = SlidePaint.overflowOutlineWidth
                 context.setStrokeColor(SlidePaint.overflowOutline)
                 context.setLineWidth(width)
-                // Around the box, not on it: the text at the box's edge stays readable.
-                context.stroke(frame.insetBy(dx: -width / 2, dy: -width / 2))
+                // Around the box, not on it, so the text at the box's edge stays readable; but on
+                // the slide, so a box at the slide's edge keeps its outline there.
+                let outline = frame.insetBy(dx: -width / 2, dy: -width / 2)
+                    .intersection(CGRect(origin: .zero, size: size).insetBy(dx: width / 2, dy: width / 2))
+                if !outline.isNull { context.stroke(outline) }
             }
         }
     }

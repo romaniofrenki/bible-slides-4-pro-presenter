@@ -48,6 +48,10 @@ struct AppCommands: Commands {
             Button("Smaller Slides") { model.preview.shrinkThumbnails() }
                 .keyboardShortcut("-")
                 .disabled(!model.preview.canShrinkThumbnails)
+            // Space does the same, but only in the preview: a plain key is never a menu shortcut.
+            Button(model.preview.largeSlideMenuTitle) { model.preview.toggleLargeSlide() }
+                .keyboardShortcut("y")
+                .disabled(!model.preview.canToggleLargeSlide)
             Divider()
         }
     }

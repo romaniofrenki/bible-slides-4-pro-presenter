@@ -472,7 +472,8 @@ public final class AppModel {
             problem = plan.problem
             translations = plan.translations
             typedInTranslation = plan.typedIn
-            preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots)
+            preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,
+                         ownColors: workspace.job.entries.reduce(into: [:]) { $0[$1.id] = $1.color })
             isPlanning = false
         }
     }

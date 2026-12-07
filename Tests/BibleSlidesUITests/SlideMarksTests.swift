@@ -187,17 +187,18 @@ struct SlideMarksTests {
         #expect(mark.frame == CGRect(x: 0.1, y: 0.2, width: 0.8, height: 0.6))
     }
 
-    @Test func theMarksOnTheSlideArePlacedOnTheirBoxesAndTheOverflowIsLeftToThePicture() {
-        let text = BoxText([BoxText.Segment(text: "lorem", part: BoxText.Segment.Part(index: 1, count: 2))])
+    @Test func underTheSlideEachKindShowsOnceInTheCountsOrderAPartAsItsPlace() {
+        let part = BoxText([BoxText.Segment(text: "lorem", part: BoxText.Segment.Part(index: 2, count: 3))])
         let slide = Self.slide([
-            "verse": DeckBox(text: text),
-            "verse2": DeckBox(text: BoxText([BoxText.Segment(text: "")])),
-        ], [(.overflow, "verse"), (.split, "verse"), (.tight, "verse"), (.noCounterpart, "verse2")])
-        let layout = Self.layout(Self.box("verse"), Self.box("verse2", y: 300, height: 200))
-        let placements = Self.marks(slide, layout, Self.twoLanguages).placements
-        #expect(placements.map(\.boxID) == ["verse", "verse2"])
-        #expect(placements.map { $0.marks.map(\.issue) } == [[.split, .tight], [.noCounterpart]])
-        #expect(placements[1].frame == CGRect(x: 0.1, y: 0.6, width: 0.8, height: 0.4))
+            "verse": DeckBox(text: part),
+            "verse2": DeckBox(text: part),
+            "reference": DeckBox(text: BoxText(plain: "lorem")),
+        ], [(.split, "verse"), (.tight, "reference"), (.noCounterpart, "verse2"), (.split, "verse2"), (.tight, "verse")])
+        let layout = Self.layout(Self.box("verse"), Self.box("verse2", y: 300, height: 100), Self.box("reference", y: 400, height: 100))
+        let line = Self.marks(slide, layout, Self.twoLanguages).line
+        #expect(line.map(\.kind) == [.tight, .split, .noCounterpart])
+        #expect(line.map(\.badge) == [nil, "2/3", nil])
+        #expect(Self.marks(Self.slide([:], []), layout, Self.twoLanguages).line.isEmpty)
     }
 
     @Test func marksFollowTheIssuesOrderAndOneBoxMayHaveSeveral() {

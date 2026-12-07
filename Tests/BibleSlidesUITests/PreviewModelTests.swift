@@ -90,15 +90,16 @@ struct PreviewModelTests {
         #expect(model.group(UUID()) == nil)
     }
 
-    @Test func eachGroupNamesItsColor() {
+    @Test func eachGroupNamesItsColorAsTheWellOffersIt() {
         var deck = deck()
         deck.groups[1].color = Palette.standard.colors[5]
         let model = model()
+        // The first entry chose red, the second the palette's teal; the third has none of its own.
+        model.show(deck, theme: PreviewFixtures.theme, slots: Self.slots,
+                   ownColors: [entries[0]: red, entries[1]: Palette.standard.colors[5]])
+        #expect(model.groups.map(\.colorName) == ["Custom", "Teal", "Automatic"])
         model.show(deck, theme: PreviewFixtures.theme, slots: Self.slots)
-        #expect(model.groups.map(\.colorName) == ["Custom", "Teal", "Custom"])
-        deck.groups[1].color = nil
-        model.show(deck, theme: PreviewFixtures.theme, slots: Self.slots)
-        #expect(model.groups[1].colorName == "None")
+        #expect(model.groups.map(\.colorName) == ["Automatic", "Automatic", "Automatic"])
     }
 
     @Test func theColorChoicesAreThePalettesEightByName() {
@@ -133,7 +134,7 @@ struct PreviewModelTests {
         #expect(model.groups[0].markCounts.shown.map(\.kind) == [.overflow, .split])
         #expect(model.groups[0].markCounts.shown.map(\.count) == [1, 2])
         #expect(model.groups[0].markCounts.shown.map(\.label) == ["1 slide overflows", "2 slides hold a part of a verse"])
-        #expect(model.groups[2].markCounts.shown.map(\.label) == ["2 slides fit only just"])
+        #expect(model.groups[2].markCounts.shown.map(\.label) == ["2 slides are a tight fit"])
         #expect(model.groups[1].markCounts.total == 0)
         #expect(model.groups[1].markCounts.shown.isEmpty)
         #expect(model.groups[2].markCounts[.tight] == 2)
@@ -153,16 +154,17 @@ struct PreviewModelTests {
             for _ in 0...index { counts.add(kind) }
         }
         #expect(counts.shown.map(\.label) == [
-            "1 slide overflows", "2 slides fit only just", "3 slides hold a part of a verse",
-            "4 slides have no counterpart",
+            "1 slide overflows", "2 slides are a tight fit", "3 slides hold a part of a verse",
+            "4 slides have a verse without a counterpart",
         ])
         var one = MarkCounts()
         for kind in kinds { one.add(kind) }
         #expect(one.shown.map(\.label) == [
-            "1 slide overflows", "1 slide fits only just", "1 slide holds a part of a verse",
-            "1 slide has no counterpart",
+            "1 slide overflows", "1 slide is a tight fit", "1 slide holds a part of a verse",
+            "1 slide has a verse without a counterpart",
         ])
-        #expect(one.label == "1 slide overflows, 1 slide fits only just, 1 slide holds a part of a verse, 1 slide has no counterpart")
+        #expect(one.label == "1 slide overflows, 1 slide is a tight fit, 1 slide holds a part of a verse, "
+            + "1 slide has a verse without a counterpart")
         #expect(MarkCounts().label == nil)
     }
 
@@ -210,7 +212,7 @@ struct PreviewModelTests {
     }
 
     @Test func largerAndSmallerStepWithinTheBounds() {
-        let model = model()
+        let model = shown()
         let width = model.thumbnailWidth
         model.enlargeThumbnails()
         #expect(model.thumbnailWidth == width + PreviewModel.thumbnailStep)
@@ -226,6 +228,24 @@ struct PreviewModelTests {
         #expect(!model.canShrinkThumbnails)
         model.shrinkThumbnails()
         #expect(model.thumbnailWidth == PreviewModel.thumbnailWidths.lowerBound)
+    }
+
+    @Test func theSizeItemsAreOnOnlyWhileTheGridShowsSlides() {
+        let empty = model()
+        #expect(!empty.canEnlargeThumbnails && !empty.canShrinkThumbnails)
+        let model = shown()
+        #expect(model.canEnlargeThumbnails && model.canShrinkThumbnails)
+        model.toggleLargeSlide()
+        #expect(!model.canEnlargeThumbnails && !model.canShrinkThumbnails)
+    }
+
+    @Test func aThumbnailIsNeverWiderThanThePaneLessItsEdges() {
+        let model = shown()
+        model.setThumbnailWidth(300)
+        #expect(model.thumbnailWidth(inPane: 1000) == 300)
+        #expect(model.thumbnailWidth(inPane: 300) == 260)
+        // However narrow the pane, a thumbnail keeps a width.
+        #expect(model.thumbnailWidth(inPane: 20) == 1)
     }
 
     // MARK: - Walking the slides
@@ -303,13 +323,52 @@ struct PreviewModelTests {
         #expect(model.selectedSlide == id(0, 0))
     }
 
-    @Test func escapeClosesTheLargeSlide() {
+    @Test func escapeClosesTheLargeSlideAndTheGridScrollsToIt() {
         let model = shown()
+        model.select(id(2, 1))
         model.toggleLargeSlide()
         model.closeLargeSlide()
         #expect(model.largeSlide == nil)
+        #expect(model.scrollTarget == .slide(id(2, 1)))
+        model.scrolled()
         model.closeLargeSlide()
         #expect(model.largeSlide == nil)
+        #expect(model.scrollTarget == nil)
+    }
+
+    @Test func aSlideIsShownLargeAtOnce() {
+        let model = shown()
+        var selected: [ListEntry.ID?] = []
+        model.selectEntry = { selected.append($0) }
+        model.showLarge(id(1, 0))
+        #expect(model.largeSlide?.id == id(1, 0))
+        #expect(selected == [entries[1]])
+        model.showLarge(PreviewSlide.ID(entry: UUID(), index: 0))
+        #expect(model.largeSlide?.id == id(1, 0))
+    }
+
+    @Test func theMenuItemNamesWhatItDoesAndIsOffWithoutSlides() {
+        #expect(!model().canToggleLargeSlide)
+        #expect(model().largeSlideMenuTitle == "Show Slide Large")
+        let model = shown()
+        #expect(model.canToggleLargeSlide)
+        model.toggleLargeSlide()
+        #expect(model.largeSlideMenuTitle == "Show All Slides")
+    }
+
+    @Test func thePaneTakingTheFocusSelectsTheFirstSlideWhenNoneIs() {
+        let model = shown()
+        var selected: [ListEntry.ID?] = []
+        model.selectEntry = { selected.append($0) }
+        model.focused()
+        #expect(model.selectedSlide == id(0, 0))
+        #expect(selected == [entries[0]])
+        model.select(id(2, 1))
+        model.focused()
+        #expect(model.selectedSlide == id(2, 1))
+        let empty = self.model()
+        empty.focused()
+        #expect(empty.selectedSlide == nil)
     }
 
     // MARK: - Slides and entries
@@ -387,6 +446,14 @@ struct PreviewModelTests {
     }
 
     // MARK: - Pictures
+
+    @Test func aPictureAskedForByATaskSinceCancelledIsNone() async {
+        let model = shown()
+        let slide = model.groups[0].slides[0]
+        let task = Task { await model.picture(of: slide, width: 191, scale: 2) }
+        task.cancel()
+        #expect(await task.value == nil)
+    }
 
     @Test func aSlidesPictureIsDrawnAtTheGivenSize() async throws {
         let model = shown()

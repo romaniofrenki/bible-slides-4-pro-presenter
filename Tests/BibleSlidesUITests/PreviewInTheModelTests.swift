@@ -178,6 +178,15 @@ struct PreviewInTheModelTests {
         #expect(live.renderer.measurer.model == measurer.model)
     }
 
+    @Test func theWellKnowsAnEntrysOwnColorFromThePalette() async {
+        let model = await model()
+        #expect(model.preview.groups.map(\.colorName) == ["Automatic", "Automatic", "Automatic"])
+        model.setColor(PreviewModel.colorChoices[3].color, for: model.entries[1].id)
+        model.setColor(red, for: model.entries[2].id)
+        await model.settled()
+        #expect(model.preview.groups.map(\.colorName) == ["Automatic", "Purple", "Custom"])
+    }
+
     @Test func aForcedJoinOverflowsAndIsUndone() async throws {
         let model = await model()
         let entry = model.entries[0].id

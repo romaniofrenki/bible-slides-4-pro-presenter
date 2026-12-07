@@ -116,6 +116,11 @@ public final class ScreenshotWalk {
         let cut = model.preview.groups.last?.slides.dropFirst().first
         if let cut { model.preview.select(cut.id) }
         try await shootLightAndDark("09-preview-two-languages", window)
+        // The densest state at the smallest window, beside the inspector: the pane is narrower
+        // than a thumbnail would like, and the header's names and marks must still fit.
+        model.inspectorIsOpen = true
+        try await shoot("09-preview-two-languages-inspector-smallest", window, size: Self.smallestWindowSize)
+        model.inspectorIsOpen = false
         model.preview.toggleLargeSlide()
         try await shootLightAndDark("11-preview-large", window)
     }

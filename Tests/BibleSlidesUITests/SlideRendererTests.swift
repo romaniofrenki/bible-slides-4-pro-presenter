@@ -116,6 +116,21 @@ struct SlideRendererTests {
         #expect(!(inside[0] > 200 && inside[1] < 120 && inside[2] < 120), "the outline lies over the box: \(inside)")
     }
 
+    @Test func theOutlineOfABoxAsLargeAsTheSlideStaysOnTheSlide() throws {
+        // A box that fills the slide: around it is off the picture, so the outline sits just inside.
+        var layout = PreviewFixtures.theme.layout(id: BasicThemeFixture.regularLayoutID)!
+        layout.boxes = [layout.box(id: BasicThemeFixture.regularVerseID)!]
+        layout.boxes[0].frame = CGRect(origin: .zero, size: layout.size)
+        let text = PreviewFixtures.lorem(12)
+        let slide = DeckSlide(label: "Label", boxes: [layout.boxes[0].id: DeckBox(text: text)],
+                              issues: [SlideIssue(kind: .overflow, boxID: layout.boxes[0].id)])
+        let picture = try Picture(image: try #require(renderer.picture(of: slide, layout: layout, size: Self.size(0.25), scale: 2)))
+        func isRed(_ pixel: [UInt8]) -> Bool { pixel[0] > 200 && pixel[1] < 120 && pixel[2] < 120 }
+        let middleX = picture.width / 2, middleY = picture.height / 2
+        #expect(isRed(picture.pixel(0, middleY)) && isRed(picture.pixel(picture.width - 1, middleY)))
+        #expect(isRed(picture.pixel(middleX, 0)) && isRed(picture.pixel(middleX, picture.height - 1)))
+    }
+
     @Test func aSlideThatFitsHasNoOutlineAndHidesNothing() throws {
         let (slide, layout) = try PreviewFixtures.regularSlide(PreviewFixtures.lorem(1))
         let drawn = try #require(renderer.drawing(of: slide, layout: layout, size: Self.size(0.5)).boxes.first)

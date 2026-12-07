@@ -5,8 +5,9 @@ import SlidesCore
 /// box. Derived from the slide's issues; only an overflow lays its box's text out (through the
 /// renderer, the core's layout), so its count of hidden lines is the lines the picture dims.
 ///
-/// The renderer draws an overflow (a red outline, the hidden lines dimmed); the view places the
-/// other marks as small native overlays on `Mark.frame`, labelled with `Mark.label` for VoiceOver.
+/// The renderer draws an overflow (a red outline, the hidden lines dimmed) and nothing else on the
+/// slide; the view shows each kind under the thumbnail (`line`) and each mark in words
+/// (`Mark.label`) under the large slide and for VoiceOver.
 public struct SlideMarks: Equatable, Sendable {
     public struct Mark: Equatable, Sendable {
         public enum Kind: Equatable, Sendable {
@@ -67,26 +68,21 @@ public struct SlideMarks: Equatable, Sendable {
     /// The kinds of mark on the slide.
     public var kinds: Set<SlideIssue.Kind> { Set(marks.map(\.issue)) }
 
-    /// The marks a box shows on the slide, where they go.
-    public struct Placement: Equatable, Sendable {
-        public var boxID: Box.ID
-        /// The box's frame, as fractions of the slide's size.
-        public var frame: CGRect
-        public var marks: [Mark]
+    /// A kind of mark as the line under a thumbnail shows it: its icon, and a part's place.
+    public struct LineMark: Equatable, Sendable {
+        public var kind: SlideIssue.Kind
+        /// `2/3` for a part of a split verse; nil for the other kinds.
+        public var badge: String?
     }
 
-    /// The marks the view places on the slide, box by box in the order of the marks: all but an
-    /// overflow, which the picture shows (a red outline, the hidden lines dimmed).
-    public var placements: [Placement] {
-        var placements: [Placement] = []
-        for mark in marks where mark.issue != .overflow {
-            if let index = placements.firstIndex(where: { $0.boxID == mark.boxID }) {
-                placements[index].marks.append(mark)
-            } else {
-                placements.append(Placement(boxID: mark.boxID, frame: mark.frame, marks: [mark]))
-            }
+    /// The slide's marks under its thumbnail: each kind once, in `MarkCounts.kinds` order. Nothing
+    /// but an overflow is drawn on the picture itself, so no mark covers the slide's text.
+    public var line: [LineMark] {
+        MarkCounts.kinds.compactMap { kind in
+            guard let first = marks.first(where: { $0.issue == kind }) else { return nil }
+            let badge = marks.lazy.filter { $0.issue == kind }.compactMap(\.badge).first
+            return LineMark(kind: first.issue, badge: badge)
         }
-        return placements
     }
 
     /// `Verse box`, `Language 2 reference box`; a box without a slot by its name in the layout.

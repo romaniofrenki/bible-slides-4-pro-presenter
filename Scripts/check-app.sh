@@ -42,7 +42,7 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           07-paste-file-refused 07-paste-file-refused-dark 03-workspace 03-workspace-dark 04-workspace-inspector
           05-nothing-planned 05-nothing-planned-dark 06-paste-no-theme 06-paste-no-theme-dark
           08-preview-one-language 08-preview-one-language-dark 09-preview-two-languages
-          09-preview-two-languages-dark 10-preview-marks 10-preview-marks-dark 11-preview-large
+          09-preview-two-languages-dark 09-preview-two-languages-inspector-smallest 10-preview-marks 10-preview-marks-dark 11-preview-large
           11-preview-large-dark)
 LIMIT=120   # seconds a run may take
 

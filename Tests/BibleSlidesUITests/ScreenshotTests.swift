@@ -46,6 +46,10 @@ struct ScreenshotTests {
             "08-preview-one-language-dark": workspace,
             "09-preview-two-languages": twoLanguages,
             "09-preview-two-languages-dark": twoLanguages,
+            // At 1000 × 700 beside the inspector: one thumbnail a row, the first group in view.
+            "09-preview-two-languages-inspector-smallest": ["toolbar", "review", "preview", "inspector", "review.row.1",
+                                                            "review.row.2", "preview.grid", "preview.footer",
+                                                            "preview.header.1", "preview.group.1", "preview.slide.1"],
             // The psalm's verses joined: one slide that overflows.
             "10-preview-marks": workspace,
             "10-preview-marks-dark": workspace,

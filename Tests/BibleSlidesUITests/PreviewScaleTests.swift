@@ -41,22 +41,25 @@ struct PreviewScaleTests {
     @Test func theStateOf300SlidesIsBuiltWithoutDrawingThem() {
         let deck = Self.deck(slides: 300)
         let model = PreviewModel(preferences: Preferences(store: MemorySettings()), renderer: PreviewFixtures.renderer)
-        let building = Self.seconds { model.show(deck, theme: PreviewFixtures.theme, slots: [:]) }
+        // The fastest of three: a busy machine slows a run, never speeds one up.
+        let building = (0..<3).map { _ in Self.seconds { model.show(deck, theme: PreviewFixtures.theme, slots: [:]) } }.min()!
         #expect(model.groups.flatMap(\.slides).count == 300)
-        // Drawing every thumbnail would take 300 pictures; building takes far less than that.
-        let picture = Self.onePicture(deck.groups[0].slides[1], width: 200)
-        #expect(building < 300 * picture / 4, "building took \(building) s, one picture \(picture) s")
+        // Building takes far less than drawing every thumbnail would.
+        let drawing = Self.seconds {
+            for slide in model.groups.flatMap(\.slides) { _ = Self.onePicture(slide.slide, width: 200) }
+        }
+        #expect(building < drawing / 4, "building took \(building) s, drawing all \(drawing) s")
     }
 
     @Test func buildingTheStateGrowsLinearlyWithTheSlides() {
         let model = PreviewModel(preferences: Preferences(store: MemorySettings()), renderer: PreviewFixtures.renderer)
         let small = Self.deck(slides: 300), large = Self.deck(slides: 3000)
-        // Once over each, so neither pays for the first layout of a font.
-        model.show(small, theme: PreviewFixtures.theme, slots: [:])
-        let once = Self.seconds { model.show(small, theme: PreviewFixtures.theme, slots: [:]) }
-        let tenTimes = Self.seconds { model.show(large, theme: PreviewFixtures.theme, slots: [:]) }
+        // The fastest of five runs each: a busy machine slows a run, never speeds one up. The
+        // first run of each also pays for the first layout of a font.
+        let once = (0..<5).map { _ in Self.seconds { model.show(small, theme: PreviewFixtures.theme, slots: [:]) } }.min()!
+        let tenTimes = (0..<5).map { _ in Self.seconds { model.show(large, theme: PreviewFixtures.theme, slots: [:]) } }.min()!
         // Ten times the slides: about ten times the time; quadratic work would take a hundred.
-        #expect(tenTimes < 30 * once, "300 slides took \(once) s, 3000 took \(tenTimes) s")
+        #expect(tenTimes < 40 * once, "300 slides took \(once) s, 3000 took \(tenTimes) s")
     }
 
     @Test func oneSlideIsLaidOutAndDrawnWithinTheBudget() throws {

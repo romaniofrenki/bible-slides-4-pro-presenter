@@ -47,7 +47,11 @@ private struct ReviewRowView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             StatusMark(status: row.status)
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.text)
+                // The marks follow the reference; the slide count stands alone at the trailing edge.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(row.text)
+                    MarkCountsView(counts: marks)
+                }
                 if row.needsAttention, let result = row.result {
                     Text(result)
                         .font(.callout)
@@ -55,7 +59,6 @@ private struct ReviewRowView: View {
                 }
             }
             Spacer(minLength: 8)
-            MarkCountsView(counts: marks)
             if !row.needsAttention, let result = row.result {
                 Text(result)
                     .foregroundStyle(.secondary)
