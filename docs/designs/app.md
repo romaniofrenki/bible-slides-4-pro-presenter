@@ -113,8 +113,15 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 - **Job:** pick a reference without knowing how the translation spells its books, with lists that stay open: the opposite of ProPresenter's hover menu.
 - **One place to type.** The keyboard stays in the entry's own text field (the row being fixed, or the add field). The builder shows where that text has got to, and a click in it writes into the field. So typing a reference the usual way is the keyboard path, and the mouse path never needs the keyboard.
-- **Three columns, always visible while it is open,** across the window's full width so that 150 chapters or 176 verses fit without a scroll in most books: books (the 66 in the names of the translation the list is typed in; what is typed filters them by our whole table of names, so `ин`, `john` and `от иоанна` all find John), chapters (a grid of numbers), verses (a grid of numbers; a second click or a drag makes a range). Only chapters and verses that translation has are offered; a book it lacks is shown dimmed.
-- **Following the text:** letters filter the books; a space after a name that leaves one book, or ↩ on the highlighted book, settles it; digits then pick the chapter, and `:` settles it; digits and `-` pick the verses. ↓ ↑ move the highlight in the column the text has reached. ↩ on a complete reference adds it and keeps the builder open on the same book for the next one. Esc closes the builder and leaves the text as it is.
+- **Three columns, always visible while it is open,** across the window's full width, each scrolling on its own: books (the 66 in the names of the translation the list is typed in), chapters (a grid of numbers), verses (a grid of numbers; a second click or a drag makes a range). Only chapters and verses that translation has are offered; a book it lacks is shown dimmed.
+- **What the builder shows is what the parser reads.** The text is read by the same parser that reads the list, as far as it has got: the name before the numbers, then the chapter, then the verses. There is no second set of rules, so `1 Кор 13:4` and `3 Царств` are names with their numbers, as in the list.
+  - *While the name is being typed,* the books column shows the books that have a name beginning with it, in any language of the names table, with the best match highlighted; `ин`, `john` and `от иоа` all bring up John.
+  - *A name that could be two books* (`1. Ин`) highlights both.
+  - *A name no book begins with* empties the column and the line above says so.
+  - *Once the name is one book,* its chapters show; once the chapter is typed, its verses; a verse or a range lights up in the grid.
+  - *A form the parser doesn't read yet* (`3:16,18`) leaves the columns where the text got to, and the line above says the form isn't read yet.
+- **Clicks write text.** A click on a book puts that book's name in place of whatever name the field holds and keeps the numbers; a click on a chapter sets the chapter; on a verse, the verse, and a second click the range.
+- **Keys, while the field has the caret:** ↓ ↑ move the highlight in the column the text has reached; Tab writes the highlighted book or number into the text; ↩ reads the text as it stands (a complete reference is added or fixed, anything else stays in the list marked as needing attention) and, after adding, keeps the builder open on the same book; Esc gives the entry its old text back, or clears the add field, and closes the builder.
 - **The line above the columns** shows the reference as it will be read while it is built (`Иоанна 3:16-18`), or what is still missing.
 - **Later:** a whole chapter and a range across chapters, when the parser reads them (IN-3).
 
@@ -131,18 +138,21 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 - **Job:** get one file out, and into ProPresenter, knowing what is in it.
 - **Opening it:** `Export…` in the toolbar or ⌘E.
-- **What is on it:** the presentation's name (default: `Bible Verses` and the date); the folder (default `~/Documents/BibleSlides/`, remembered); one line on what will be written (`6 groups, 12 slides`); what needs a look before saving (entries left out because they weren't read; slides that overflow), each a link back to its place; the ProPresenter version the file is written for, and a warning when the installed one differs (PL-3).
+- **What is on it:** the presentation's name (default: `Bible Verses` and the date); the folder (default `~/Documents/BibleSlides/`, remembered); one line on what will be written (`6 groups, 12 slides`); what needs a look before saving (entries left out because they weren't read; slides that overflow), each a link back to its place, with a tick to leave the unread entries out; the ProPresenter version the file is written for, and a warning when the installed one differs (PL-3).
 - **A folder inside ProPresenter's own folders is refused** in the sheet, with the reason, before anything is written (PL-2).
-- **After saving,** the sheet shows the file: `Show in Finder`, and the file's icon to drag straight into ProPresenter's library or playlist. `Done` (↩) closes it. A file of that name is replaced only after asking.
+- **After saving,** the sheet shows the file: `Show in Finder`, and the saved file's icon to drag straight into ProPresenter's library or playlist. `Done` (↩) closes it. A file of that name is replaced only after asking.
 - **States:** nothing to export (every entry needs attention); saving failed (the reason, in the sheet); the validator refused the file (what it found: this is a defect in the app, and the sheet says so instead of writing a file ProPresenter would half-read).
 
 #### The inspector: the list's settings
 
-- **What is in it:** the translation for language 1 and for language 2; which of them the list is typed in, when they number verses differently; the splitting mode; the reference text (this slide's verses, or the whole passage); verse numbers on or off; whether the reference box follows the text.
+- **What is in it:** the same controls as on the Paste screen, and more: the translation for language 1 and for language 2; which of them the list is typed in, when they number verses differently; the splitting mode; the reference text (this slide's verses, or the whole passage); verse numbers on or off; whether the reference box follows the text.
 - **A change replans the whole list at once.**
 - **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4), the reference on the last slide only or none (OUT-9), the translation's name on the slide (OUT-13), and more translations (SRC-4, SRC-5).
 
 #### What holds for every screen
+
+- **Confirming the list (IN-6):** an entry that was read as meant needs nothing; leaving it is confirming it. An entry that needs attention is fixed or removed in the list, or left out on purpose: the Export sheet names every entry it would leave out, and saving asks for a tick next to them. So no file is written from a list nobody looked at.
+- **Plain keys belong to the pane that has the focus.** Space, ⌫, the arrows and the digits act on the list or the preview only while that pane has the focus, never as menu shortcuts, so typing `Ин 3` in a field types.
 
 - **The app's state is one model,** tested without the UI: the job, the loaded translations and theme, the last output, the selection. Views read it and send it actions; no view computes anything. Every change replans in the background and the screens follow.
 - **Words:** every error explains itself in one plain sentence, written where the error is defined (the core's in the core, the format's in the format module). The command-line tool and the app both print those sentences, so the two never disagree.

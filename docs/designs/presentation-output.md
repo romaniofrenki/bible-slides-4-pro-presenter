@@ -72,7 +72,7 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 | Option | Steps for you | What the app needs | Risk |
 |---|---|---|---|
 | A. Import dialog | `File ▸ Import ▸ File…`, pick the file. The dialog already asks for a library and, optionally, a playlist | Nothing | None |
-| B. Drag into ProPresenter | Drag the file from the app window into the library or playlist | Nothing (a file promise in the app) | None; ProPresenter has to accept the drop (unverified) |
+| B. Drag into ProPresenter | Drag the saved file from the app window into the library or playlist | Nothing (the app offers the saved file for dragging) | None; ProPresenter has to accept the drop (unverified) |
 | C. Write into a library folder | None, if ProPresenter picks the file up while it runs | Write access to `~/Documents/ProPresenter/Libraries/<library>/` | ProPresenter keeps an index (`LibraryData`); whether it notices new files is unverified, and a bad write touches the church's library |
 | D. C + API playlist | None: the presentation appears in the library and in the chosen playlist | C, plus `PUT /v1/playlist/{id}` on the local API, which must be enabled, has no password and replaces the whole playlist | All of C's risk, plus the API's |
 

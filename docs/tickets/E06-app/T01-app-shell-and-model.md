@@ -18,7 +18,7 @@ Covers: PL-1
 - [ ] The theme is read from a copy in the app's cache folder; when it can't be found or read, the model says which file it looked for, and a chosen file is used instead.
 - [ ] The last translations, mode, options and export folder are remembered between launches; the list is not.
 - [ ] Every error and outcome explains itself in one plain sentence where it is defined: the core's in the core, the format module's in the format module. The command-line tool prints those and keeps no wording of its own; its tests still pass with the same text.
-- [ ] Started with a screenshots option and a folder, the app walks through the states it has and writes a picture of each window and sheet into the folder, drawn by the window itself (no screen recording), then quits. A test runs this and checks, for each picture, its size and that each named region of it (toolbar, left pane, right pane) holds drawn content and not one flat color.
+- [ ] Started with a screenshots option and a folder, the app walks through the states it has and writes a picture of each window and sheet into the folder, drawn by the window itself with its toolbar, and each sheet by its own window (no screen recording), then quits. A test runs this and checks, for each picture, its size and that each named region of it (toolbar, left pane, right pane) holds drawn content and not one flat color.
 - [ ] The app has one window (⌘N starts a new list in it, never a second window), with its skeleton: the toolbar, the two panes, the inspector and the empty states, following the [design](../../designs/app.md#screens).
 - [ ] `docs/system/` describes the app's structure, the model and how to build and launch the `.app`.
 

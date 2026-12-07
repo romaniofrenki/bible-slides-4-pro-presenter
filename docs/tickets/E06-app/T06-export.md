@@ -11,10 +11,10 @@ Covers: — (the app's part of writing the file, refusing ProPresenter's folders
 
 ## Acceptance
 
-- [ ] `Export…` in the toolbar and ⌘E open the sheet. The sheet is as the [design](../../designs/app.md#5-export-a-sheet-over-the-workspace) says: the name, the folder, what will be written, what needs a look first (each a link back to its place), the ProPresenter version the file is for and a warning when the installed one differs.
+- [ ] `Export…` in the toolbar and ⌘E open the sheet. The sheet is as the [design](../../designs/app.md#5-export-a-sheet-over-the-workspace) says: the name, the folder, what will be written, what needs a look first (each a link back to its place, and a tick that must be set before entries are left out), the ProPresenter version the file is for and a warning when the installed one differs.
 - [ ] A folder inside ProPresenter's folders is refused in the sheet, with the reason, and nothing is written; the refusal is the core's check.
 - [ ] Saving writes the validated file; a file of that name is replaced only after asking. A failure to write, or a file the validator refused, is shown in the sheet with its reason, and no file is left behind.
-- [ ] After saving: `Show in Finder`, and the file's icon can be dragged into another app as a file. `Done` (↩) closes the sheet.
+- [ ] After saving: `Show in Finder`, and the saved file's icon can be dragged into another app as that file. `Done` (↩) closes the sheet.
 - [ ] With nothing to export the sheet says so and `Save` is off.
 - [ ] The sheet's logic (default name and folder, the summary, what needs a look, the refusal, the version line) is in the state model and tested there, writing only to temporary folders.
 - [ ] The screenshots option writes the sheet before saving, refused, and after saving.
