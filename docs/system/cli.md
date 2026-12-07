@@ -127,7 +127,7 @@ On the MacBook the three oracle files and round 1's give **19 split points, 0 mi
 
 ## The folders for the user's checks
 
-`Scripts/make-user-folders.sh` builds `slides-cli` in release mode from the checkout it is in and writes two folders under the main checkout's gitignored `local/out/for-user/` (or under `OUT=<dir>`; the oracle files come from `local/oracle/` or `ORACLE_DIR=<dir>`). It refuses an `OUT` inside ProPresenter's folders. Nothing it writes is committed.
+`Scripts/make-user-folders.sh` builds `slides-cli` in release mode from the checkout it is in and writes two folders under the main checkout's gitignored `local/out/for-user/` (or under `OUT=<dir>`; the oracle files come from `local/oracle/` or `ORACLE_DIR=<dir>`). Before it creates or builds anything, it refuses an `OUT` inside ProPresenter's folders: the path resolved as far as it exists, also with a `/System/Volumes/Data` prefix taken off, compared without regard to letter case. Nothing it writes is committed.
 
 | Folder | What it holds |
 |---|---|

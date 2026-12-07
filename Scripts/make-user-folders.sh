@@ -30,6 +30,63 @@ if [ -z "${OUT:-}" ]; then
   fi
   OUT="$MAIN/local/out/for-user"
 fi
+
+# An absolute path with symbolic links resolved as far as it exists, `.` and `..` applied to the
+# rest, and a /System/Volumes/Data prefix taken off (the data volume's folders are reachable
+# both ways).
+resolve() {
+  local path="$1" rest="" part result=""
+  case "$path" in /*) ;; *) path="$PWD/$path" ;; esac
+  while [ ! -d "$path" ]; do
+    rest="/$(basename "$path")$rest"
+    path="$(dirname "$path")"
+  done
+  path="$(cd "$path" && pwd -P)$rest"
+  local IFS=/
+  set -f
+  for part in $path; do
+    case "$part" in
+      "" | .) ;;
+      ..) result="${result%/*}" ;;
+      *) result="$result/$part" ;;
+    esac
+  done
+  set +f
+  shopt -s nocasematch
+  case "$result" in /System/Volumes/Data/*) result="${result#/System/Volumes/Data}" ;; esac
+  shopt -u nocasematch
+  echo "${result:-/}"
+}
+
+# PL-2, before anything is created or built: never into ProPresenter's folders, by path (case
+# ignored, as the Mac's file system does) and by identity (device and inode) of every existing
+# folder on the way up, as OutputLocation checks it. The tool checks the .pro itself as well.
+refuse_protected() {
+  local out protected folder ancestor
+  out="$(resolve "$1")"
+  for protected in "$HOME/Documents/ProPresenter" "$HOME/Library/Application Support/RenewedVision" \
+                   "/Library/Application Support/RenewedVision"; do
+    folder="$(resolve "$protected")"
+    shopt -s nocasematch
+    case "$out/" in "$folder/"* | "$protected/"*)
+      echo "error: refused: $1 is inside ProPresenter's folder $protected (PL-2)" >&2
+      exit 2 ;;
+    esac
+    shopt -u nocasematch
+    [ -d "$protected" ] || continue
+    ancestor="$out"
+    while :; do
+      if [ -e "$ancestor" ] && [ "$(stat -f '%d:%i' "$ancestor")" = "$(stat -f '%d:%i' "$protected")" ]; then
+        echo "error: refused: $1 is inside ProPresenter's folder $protected (PL-2)" >&2
+        exit 2
+      fi
+      [ "$ancestor" = "/" ] && break
+      ancestor="$(dirname "$ancestor")"
+    done
+  done
+}
+refuse_protected "$OUT"
+
 ORACLE_DIR="${ORACLE_DIR:-${MAIN:+$MAIN/local/oracle}}"
 if [ -z "$ORACLE_DIR" ] || ! ls "$ORACLE_DIR"/*.slides.json >/dev/null 2>&1; then
   echo "error: no oracle files (*.slides.json) in ${ORACLE_DIR:-local/oracle}; give ORACLE_DIR=<dir>" >&2
@@ -38,17 +95,6 @@ fi
 
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd -P)"
-# PL-2: never into ProPresenter's folders (the tool checks the .pro itself; this covers the rest).
-shopt -s nocasematch
-for protected in "$HOME/Documents/ProPresenter" "$HOME/Library/Application Support/RenewedVision" \
-                 "/Library/Application Support/RenewedVision"; do
-  real="$(cd "$protected" 2>/dev/null && pwd -P || echo "$protected")"
-  case "$OUT/" in "$real/"*)
-    echo "error: refused: $OUT is inside ProPresenter's folder $protected (PL-2)" >&2
-    exit 2 ;;
-  esac
-done
-shopt -u nocasematch
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 echo "building slides-cli (release) in $CHECKOUT"
