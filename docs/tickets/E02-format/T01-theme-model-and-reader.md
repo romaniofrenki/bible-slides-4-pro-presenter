@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E01-T02]
+pr: 10
 ---
 
 # E02-T01: The theme model and the theme reader
