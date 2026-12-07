@@ -17,6 +17,8 @@ Every doc has one home, chosen by its lifecycle.
 | [backlog.md](backlog.md) | Loose ideas that aren't requirements yet | Cleaned up from time to time |
 | `archive/` | Frozen material | Read-only; skipped unless asked |
 
+The app's design system (UI tokens, components, the rules for words and layout) is [DESIGN.md](../DESIGN.md) at the repo root, updated in the same change as the screens.
+
 Code that isn't the app lives outside `docs/`. `spikes/` holds throwaway research code; it is not the product and has no tests.
 
 ## Where a piece of knowledge goes

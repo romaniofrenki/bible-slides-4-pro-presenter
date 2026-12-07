@@ -122,6 +122,8 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 
 ## The window
 
+The look and the words of every screen follow [DESIGN.md](../../DESIGN.md): its tokens, components and rules, and its checklist for adding a screen.
+
 One `Window` scene titled `Bible Slides` (the name the Window menu shows; the toolbar doesn't: `.unified(showsTitle: false)`): ⌘N never opens a second one, and closing it quits the app. Its default size is 1280 × 800 and its smallest 1000 × 700 (the content's smallest height is 648, the window less its 52 pt toolbar). The pane in view follows `screen`: Paste, or the workspace.
 
 **Toolbar.** At the leading edge `New List` and `Add` (`.navigation`); in the middle the warning mark, the attention count in the primary color and `Next Issue` on one baseline (`.principal`), shown only while `attentionCount` is above 0; at the trailing edge `Inspector` and `Export…` (`.automatic`, after a `Spacer` item, which becomes the toolbar's flexible space: without it they follow the middle items). The toolbar is attached over the inspector too, so the trailing items stay at the window's edge with the inspector open. Each button shows its name and its icon (`.labelStyle(.titleAndIcon)` on each button, so the style doesn't reach the panes). `New List` asks first when the workspace has entries (`requestNewList`): a standard confirmation dialog, `Start a new list?`, `The current list will be cleared.`, `New List` / `Cancel`.

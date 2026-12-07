@@ -189,6 +189,7 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 #### What holds for every screen
 
+- **The design system:** every screen is built from the components and rules in [DESIGN.md](../../DESIGN.md), and adds to it what it introduces.
 - **Confirming the list (IN-6):** an entry that was read as meant needs nothing; leaving it is confirming it. An entry that needs attention is fixed or removed in the list, or left out on purpose: the Export sheet names every entry it would leave out, and saving asks for a tick next to them. So no file is written from a list nobody looked at.
 - **Plain keys belong to the pane that has the focus.** Space, ⌫, the arrows and the digits act on the list or the preview only while that pane has the focus, never as menu shortcuts, so typing `Ин 3` in a field types.
 - **Words:** every error explains itself in one plain sentence, written where the error is defined (the core's in the core, the format's in the format module). The command-line tool and the app both print those sentences, so the two never disagree.
