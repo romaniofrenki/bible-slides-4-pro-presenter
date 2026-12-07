@@ -33,13 +33,13 @@ The format lives in one module ([0005](../decisions/0005-domain-model-and-one-fo
 Sources/
   ProPresenterSchema/   generated *.pb.swift from spikes/proto, pinned; no hand-written code
   SlidesCore/           never imports SwiftProtobuf
-    Bible/              Book, BookNames, ReferenceParser, VerseSource (+ bundled), PassageBuilder, Versification
+    Bible/              Book, BookNames, ReferenceParser, VerseSource (+ bundled), PassageBuilder, TextCleaner, Versification
     Theme/              Theme, Layout, Box, BoxStyle, Slot, SlotPreset, SlotMapping
     Typesetting/        BoxText, Styler, Measurer (protocol), TextKitMeasurer
     Planning/           SlidePlanner, SplitMode, BreakOverride, PlannedSlide
     Deck/               Deck, DeckGroup, DeckSlide, DeckComposer (plans → deck), Palette
   ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), ProPresenterVersion
-  TranslationTools/     USFMReader, TextCleaner; the build-translation command writes the bundled data files (not part of the app)
+  TranslationTools/     USFMReader; the build-translation command writes the bundled data files (not part of the app)
   slides-cli/           wiring: list in → .pro out; prints the Deck for regression diffs
   BibleSlidesApp/       wiring + screens; the preview draws the Deck
 ```

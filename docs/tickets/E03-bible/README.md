@@ -17,5 +17,5 @@ Turn a pasted list into references, and references into verse text from the bund
 
 - `swift test` is green on `main`.
 - A sample list of references parses, and each reference returns its verses from the bundled Synodal data with the translation's book name.
-- The bundled Synodal data holds every word of its source: a word count of each book against the eBible USFM files finds no difference, and a rebuild from those files gives the committed bytes (both run where the download is present).
+- The bundled Synodal data holds every word of its source: the words of each book, in order, equal those of the eBible USFM files apart from the listed single-place corrections, and a rebuild from those files gives the committed bytes (both run where the download is present).
 - No network access is needed at run time.
