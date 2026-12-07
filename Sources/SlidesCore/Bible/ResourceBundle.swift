@@ -7,11 +7,14 @@ enum ResourceBundle {
     /// The folder's name: SwiftPM's `<package>_<target>.bundle`.
     static let name = "BibleVersesForProPresenter_SlidesCore.bundle"
 
-    /// Where to look, in `Bundle.module`'s order: an app's resources, a framework's, and next to
-    /// a command-line tool.
-    static var places: [URL] {
+    /// Where to look, in `Bundle.module`'s order: an app's resources (`Contents/Resources` of
+    /// `Bible Slides.app`), a framework's, and next to a command-line tool.
+    static var places: [URL] { places(main: .main) }
+
+    /// The places, with `main` as the program's main bundle.
+    static func places(main: Bundle) -> [URL] {
         let override = ProcessInfo.processInfo.environment["PACKAGE_RESOURCE_BUNDLE_PATH"].map(URL.init(fileURLWithPath:))
-        return [override, Bundle.main.resourceURL, Bundle(for: Finder.self).resourceURL, Bundle.main.bundleURL].compactMap { $0 }
+        return [override, main.resourceURL, Bundle(for: Finder.self).resourceURL, main.bundleURL].compactMap { $0 }
     }
 
     static let bundle: Bundle? = find(in: places)

@@ -1,0 +1,103 @@
+#!/bin/bash
+# Builds the app from the checkout this script is in and wraps it into `Bible Slides.app`
+# (docs/system/app.md): the BibleSlides binary, an Info.plist, every resource bundle the build
+# made (the bundled translations and the book names are in SlidesCore's) in Contents/Resources,
+# and an ad hoc signature that `codesign --verify --deep --strict` accepts.
+#
+# Writes only `<OUT>/Bible Slides.app`, replacing an older one. OUT defaults to the main
+# checkout's gitignored local/out/app/; a folder inside ProPresenter's folders is refused (PL-2).
+#
+# Usage: Scripts/make-app.sh [debug|release]      (default release; or OUT=<dir> Scripts/make-app.sh)
+set -euo pipefail
+
+CONFIG="${1:-release}"
+case "$CONFIG" in
+  debug | release) ;;
+  *) echo "usage: Scripts/make-app.sh [debug|release]" >&2; exit 2 ;;
+esac
+
+CHECKOUT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=lib/propresenter-folders.sh
+source "$CHECKOUT/Scripts/lib/propresenter-folders.sh"
+
+if [ -z "${OUT:-}" ]; then
+  # The main checkout: the folder of the repository's shared .git, also from a worktree.
+  if COMMON="$(git -C "$CHECKOUT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+      && [ "$(basename "$COMMON")" = ".git" ]; then
+    OUT="$(dirname "$COMMON")/local/out/app"
+  else
+    echo "error: not in a git checkout of this repo; give OUT=<dir>" >&2
+    exit 2
+  fi
+fi
+refuse_protected "$OUT"
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd -P)"
+
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+echo "building BibleSlides ($CONFIG) in $CHECKOUT"
+(cd "$CHECKOUT" && swift build -c "$CONFIG" --product BibleSlides >/dev/null)
+BIN="$(cd "$CHECKOUT" && swift build -c "$CONFIG" --show-bin-path)"
+
+APP="$OUT/Bible Slides.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN/BibleSlides" "$APP/Contents/MacOS/BibleSlides"
+
+# Every resource bundle beside the binary: the app finds SlidesCore's in Contents/Resources,
+# where SwiftPM's Bundle.module and the core's ResourceBundle look in an app.
+bundles=0
+for bundle in "$BIN"/*.bundle "$BIN"/*.resources; do
+  [ -e "$bundle" ] || continue
+  cp -R "$bundle" "$APP/Contents/Resources/"
+  bundles=$((bundles + 1))
+done
+if [ ! -d "$APP/Contents/Resources/BibleVersesForProPresenter_SlidesCore.bundle" ]; then
+  echo "error: no BibleVersesForProPresenter_SlidesCore.bundle next to the built BibleSlides in $BIN" >&2
+  exit 1
+fi
+
+cat > "$APP/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Bible Slides</string>
+	<key>CFBundleExecutable</key>
+	<string>BibleSlides</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.bibleslides.BibleSlides</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Bible Slides</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+</dict>
+</plist>
+EOF
+plutil -lint -s "$APP/Contents/Info.plist"
+
+# Extended attributes (Finder info, a download's quarantine) would fail the strict check. The
+# nested bundles are signed first, then the app, inside out.
+xattr -cr "$APP"
+for bundle in "$APP/Contents/Resources"/*; do
+  if [ -d "$bundle" ]; then codesign --force --sign - "$bundle" 2>/dev/null; fi
+done
+codesign --force --sign - "$APP" 2>/dev/null
+codesign --verify --deep --strict "$APP"
+
+echo "wrote $APP ($CONFIG, $bundles resource bundle(s), signed ad hoc)"
