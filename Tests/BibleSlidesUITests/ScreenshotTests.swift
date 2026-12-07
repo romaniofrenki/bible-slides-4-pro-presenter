@@ -65,12 +65,16 @@ struct ScreenshotTests {
                 RegionFile.self, from: Data(contentsOf: shots.appendingPathComponent("\(name).regions.json")))
             let picture = try Picture(png: Data(contentsOf: shots.appendingPathComponent("\(name).png")))
             #expect(regions.size == Self.size(of: name), "\(name): the window's size")
-            #expect(regions.scale >= 1)
+            // Whatever screen the window is on (a Mac may have a 1x and a 2x screen).
+            #expect(regions.scale == 2, "\(name): drawn at scale 2")
             #expect(picture.width == Int(regions.size[0] * regions.scale), "\(name)")
             #expect(picture.height == Int(regions.size[1] * regions.scale), "\(name)")
             for region in regionNames {
-                let rect = try #require(regions.pixels(of: region), "\(name): no region \(region)")
-                #expect(rect.width >= 20 && rect.height >= 20, "\(name): \(region) is \(rect)")
+                // At least 10 points each way, which one line of text is; whether it holds drawn
+                // content is looked at pixel by pixel.
+                let frame = try #require(regions.points(of: region), "\(name): no region \(region)")
+                #expect(frame.width >= 10 && frame.height >= 10, "\(name): \(region) is \(frame) points")
+                let rect = try #require(regions.pixels(of: region))
                 #expect(!picture.isFlat(in: rect), "\(name): \(region) is one flat color")
             }
         }
@@ -93,7 +97,9 @@ struct ScreenshotTests {
     @Test func aRegionFileGivesItsRegionsInPixels() throws {
         let json = #"{"size": [1280, 800], "scale": 2, "regions": {"review": [0, 52, 360, 748]}}"#
         let file = try JSONDecoder().decode(RegionFile.self, from: Data(json.utf8))
+        #expect(file.points(of: "review") == CGRect(x: 0, y: 52, width: 360, height: 748))
         #expect(file.pixels(of: "review") == CGRect(x: 0, y: 104, width: 720, height: 1496))
+        #expect(file.points(of: "preview") == nil)
         #expect(file.pixels(of: "preview") == nil)
     }
 

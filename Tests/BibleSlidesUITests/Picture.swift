@@ -73,9 +73,14 @@ struct RegionFile: Decodable {
     var scale: Double
     var regions: [String: [Double]]
 
+    /// A region's frame in points, as the file gives it.
+    func points(of name: String) -> CGRect? {
+        guard let frame = regions[name], frame.count == 4 else { return nil }
+        return CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3])
+    }
+
     /// A region's frame in the picture's pixels.
     func pixels(of name: String) -> CGRect? {
-        guard let frame = regions[name], frame.count == 4 else { return nil }
-        return CGRect(x: frame[0] * scale, y: frame[1] * scale, width: frame[2] * scale, height: frame[3] * scale)
+        points(of: name).map { CGRect(x: $0.minX * scale, y: $0.minY * scale, width: $0.width * scale, height: $0.height * scale) }
     }
 }

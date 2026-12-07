@@ -16,6 +16,9 @@ public final class ScreenshotWalk {
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
     static let smallestWindowSize = CGSize(width: 1000, height: 700)
+    /// Pixels per point in every picture, whatever screen the window is on: a Mac may have a 1x
+    /// and a 2x screen, and the window may land on either.
+    static let scale: CGFloat = 2
 
     private let model: AppModel
     private let folder: URL
@@ -97,12 +100,16 @@ public final class ScreenshotWalk {
         throw Failure(description: "no window appeared")
     }
 
-    /// The default size, light, and nothing of it saved: no frame, no restorable state.
+    /// The default size, light, on the sharpest screen (the window would otherwise land on any:
+    /// a 1x screen draws its controls soft, even at `scale`), and nothing of it saved: no frame,
+    /// no restorable state.
     private func prepare(_ window: NSWindow) {
         window.isRestorable = false
         window.setFrameAutosaveName("")
         NSApp.appearance = NSAppearance(named: .aqua)
-        window.setFrame(CGRect(origin: window.frame.origin, size: Self.windowSize), display: true)
+        let screen = NSScreen.screens.max { $0.backingScaleFactor < $1.backingScaleFactor }
+        let origin = screen.map { CGPoint(x: $0.visibleFrame.minX, y: $0.visibleFrame.minY) } ?? window.frame.origin
+        window.setFrame(CGRect(origin: origin, size: Self.windowSize), display: true)
     }
 
     /// `<name>` in light mode, then `<name>-dark`.
@@ -134,7 +141,7 @@ public final class ScreenshotWalk {
         }
         var frames = regions.frames(in: window)
         frames["toolbar"] = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - window.contentLayoutRect.maxY)
-        let file = RegionFile(size: [bounds.width, bounds.height], scale: window.backingScaleFactor,
+        let file = RegionFile(size: [bounds.width, bounds.height], scale: Self.scale,
                               regions: frames.mapValues { [$0.minX, $0.minY, $0.width, $0.height] })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -142,21 +149,25 @@ public final class ScreenshotWalk {
         try encoder.encode(file).write(to: folder.appendingPathComponent("\(name).regions.json"))
     }
 
-    /// The window's frame view drawn by itself (`cacheDisplay`, which needs no screen recording),
-    /// in the window's appearance, over the window's background color: the window server's
-    /// materials (the toolbar's and the window's backdrop) aren't drawn by the views and would
-    /// be left transparent.
+    /// The window's frame view drawn by itself (`cacheDisplay`, which needs no screen recording)
+    /// at `scale`, in the window's appearance, over the window's background color: the window
+    /// server's materials (the toolbar's and the window's backdrop) aren't drawn by the views and
+    /// would be left transparent.
     private static func picture(of frameView: NSView, in window: NSWindow) -> NSBitmapImageRep? {
         let bounds = frameView.bounds
+        let pixelsWide = Int((bounds.width * scale).rounded()), pixelsHigh = Int((bounds.height * scale).rounded())
+        func bitmap() -> NSBitmapImageRep? {
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: pixelsWide, pixelsHigh: pixelsHigh,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            // In points, so the views draw at `scale`, not at the window's screen's.
+            rep?.size = bounds.size
+            return rep
+        }
         var drawn: NSBitmapImageRep?
         window.effectiveAppearance.performAsCurrentDrawingAppearance {
-            guard let views = frameView.bitmapImageRepForCachingDisplay(in: bounds),
-                  let picture = NSBitmapImageRep(
-                    bitmapDataPlanes: nil, pixelsWide: views.pixelsWide, pixelsHigh: views.pixelsHigh,
-                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
-            // In points before the context is made, so it draws at the window's scale.
-            picture.size = bounds.size
+            guard let views = bitmap(), let picture = bitmap() else { return }
             guard let context = NSGraphicsContext(bitmapImageRep: picture) else { return }
             frameView.cacheDisplay(in: bounds, to: views)
             NSGraphicsContext.saveGraphicsState()
