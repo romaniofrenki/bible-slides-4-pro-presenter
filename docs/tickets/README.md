@@ -6,7 +6,7 @@ The board: epics in build order, with the status of each. The rules for epics an
 |---|---|---|---|
 | [E01: Spikes](E01-spikes/README.md) | 0 | done | 4 / 6, and 2 `needs-user` |
 | [E02: Format: theme in, presentation out](E02-format/README.md) | 1 | todo | 0 / 3 |
-| [E03: Bible: references and verse text](E03-bible/README.md) | 1 | todo | 0 / 3 |
+| [E03: Bible: references and verse text](E03-bible/README.md) | 1 | todo | 0 / 4 |
 | [E04: Slides and the command line](E04-slides-cli/README.md) | 1 | todo | 0 / 5 |
 | [E05: Two languages](E05-two-languages/README.md) | 2 | todo | 0 / 6 |
 | [E06: The app](E06-app/README.md) | 2 | todo | 0 / 7 |

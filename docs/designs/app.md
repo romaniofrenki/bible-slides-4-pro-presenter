@@ -33,12 +33,13 @@ The format lives in one module ([0005](../decisions/0005-domain-model-and-one-fo
 Sources/
   ProPresenterSchema/   generated *.pb.swift from spikes/proto, pinned; no hand-written code
   SlidesCore/           never imports SwiftProtobuf
-    Bible/              Canon, BookNames, ReferenceParser, VerseSource (+ bundled), TextCleaner, Versification
+    Bible/              Book, BookNames, ReferenceParser, VerseSource (+ bundled), PassageBuilder, TextCleaner, Versification
     Theme/              Theme, Layout, Box, BoxStyle, Slot, SlotPreset, SlotMapping
     Typesetting/        BoxText, Styler, Measurer (protocol), TextKitMeasurer
     Planning/           SlidePlanner, SplitMode, BreakOverride, PlannedSlide
     Deck/               Deck, DeckGroup, DeckSlide, DeckComposer (plans → deck), Palette
   ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), ProPresenterVersion
+  TranslationTools/     USFMReader; the build-translation command writes the bundled data files (not part of the app)
   slides-cli/           wiring: list in → .pro out; prints the Deck for regression diffs
   BibleSlidesApp/       wiring + screens; the preview draws the Deck
 ```
@@ -51,9 +52,9 @@ Everything else stays a concrete type until a second implementation exists. The 
 
 ### Data model
 
-- **`Reference`:** one pasted line after review. Holds the raw text, the verse spans and the parse status (`ok`, `ambiguous` with candidates, or `notFound`).
-- **`VerseUnit`:** one verse row of a passage. Holds the text in language 1 and in language 2 (0–2 verses, since the numbering can differ), plus warnings. Its `id` is stable within the passage, and splitting decisions are keyed by it.
-- **`Passage`:** a reference plus its units, plus the reference text shown on slides in each translation.
+- **`ParsedEntry`, `Reference`:** one entry of the pasted list as read (its raw text and the outcome), and what it asks for (a book and verse spans). Details: [references and verses](references-and-verses.md#model-and-interfaces).
+- **`VerseUnit`:** one verse row of a passage. Holds each translation's verses for the row (usually one; none or several where the numbering differs). Its ID is its first verse's location, and splitting decisions are keyed by it.
+- **`Passage`:** a reference fetched from one or two translations: its units, and the reference text of any run of them in each translation's names and numbers.
 - **`SlidePlanInput`:** the mode, `overrides: [unitID: BreakDecision]`, the reference mode and the verse-number switch.
 - **`PlannedSlide`:** the units on the slide (or part of one long verse), the text per box, the label, the fit result per box, and flags.
 - **`Deck`:** the presentation about to be written, made of `DeckGroup`s (each with a name, color, layout and slides). Each `DeckSlide` holds:
