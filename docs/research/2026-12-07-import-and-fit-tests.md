@@ -5,6 +5,9 @@ kind: evidence
 
 # Import and fit tests (spikes S1, S2)
 
+> [!NOTE] Correction 2026-12-07
+> [Round 2](2026-12-07-fit-oracle-round-2.md) adds 8 English split points. They narrow the matching superscript scale to 0.55–0.60, so 0.74 below is withdrawn (it gets one new point wrong, on the safe side); the recommendation there is 0.58 with a 2 pt width margin. Also, `DEVELOPER_DIR=/Applications/Xcode.app/…` now works on this machine.
+
 Results of the first two Phase 0 spikes ([roadmap](../designs/README.md#phase-0-spikes-about-24-days)). Short answer: **S1 passes**: ProPresenter 21.2 imports our generated `.pro` and keeps everything we wrote. **S2 passes on the data we have, after one model fix** (verse numbers measured smaller), but the data is too narrow to close the gate.
 
 Evidence: the user imported `Generated Bible Test.pro` (14.5 KB, made by the generator in the [format note](2026-12-07-pro-file-format.md#generated-test-file)), checked it on screen, added reference passages with the Bible panel and saved. We decoded a copy of the saved file (`resources/Generated Bible Test.pro`, 209 KB) with `protoc` and the 22.1 schema: 0 unknown fields.
