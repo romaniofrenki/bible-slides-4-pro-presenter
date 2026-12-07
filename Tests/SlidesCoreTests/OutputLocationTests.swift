@@ -108,6 +108,55 @@ struct OutputLocationTests {
         }
     }
 
+    /// The same folder through another path: macOS reaches the data volume's folders also under
+    /// `/System/Volumes/Data` (a firmlink, which `realpath` keeps as written), so only the
+    /// folder's identity shows it is ProPresenter's.
+    @Test(.enabled(if: Self.dataVolumeAlias(of: FileManager.default.temporaryDirectory) != nil,
+                   "the temporary folder has no /System/Volumes/Data alias on this Mac"))
+    func refusesTheSameFolderThroughTheDataVolumeAlias() throws {
+        try withHome { home in
+            let alias = try #require(Self.dataVolumeAlias(of: home))
+            let folder = home.appendingPathComponent("Documents/ProPresenter").path
+            for path in ["Documents/ProPresenter/Sunday.pro", "Documents/ProPresenter/new/deeper/Sunday.pro",
+                         "Documents/ProPresenter", "DOCUMENTS/propresenter/x.pro"] {
+                #expect(throws: OutputLocation.Refusal.insideProPresenter(folder: folder), "\(path)") {
+                    try OutputLocation.check(alias.appendingPathComponent(path), home: home)
+                }
+            }
+            try FileManager.default.createDirectory(at: home.appendingPathComponent("Documents/ProPresenter Backup"),
+                                                    withIntermediateDirectories: true)
+            try OutputLocation.check(alias.appendingPathComponent("Documents/ProPresenter Backup/Sunday.pro"), home: home)
+            try OutputLocation.check(alias.appendingPathComponent("Documents/Sunday.pro"), home: home)
+        }
+    }
+
+    /// The home reached through a link to a folder above it, and checked against the home as
+    /// given: the link's path and the home's share no prefix.
+    @Test func refusesTheSameFolderThroughALinkedParent() throws {
+        try withHome { home in
+            let link = FileManager.default.temporaryDirectory.appendingPathComponent("OutputLocationLink-\(UUID().uuidString)")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: home.deletingLastPathComponent())
+            defer { try? FileManager.default.removeItem(at: link) }
+            let viaLink = link.appendingPathComponent(home.lastPathComponent)
+            #expect(throws: OutputLocation.Refusal.self) {
+                try OutputLocation.check(viaLink.appendingPathComponent("Documents/ProPresenter/Sunday.pro"), home: home)
+            }
+            // And the other way round: the home given through the link, the path as it is.
+            #expect(throws: OutputLocation.Refusal.self) {
+                try OutputLocation.check(home.appendingPathComponent("Documents/ProPresenter/Sunday.pro"), home: viaLink)
+            }
+            try OutputLocation.check(viaLink.appendingPathComponent("Documents/Sunday.pro"), home: home)
+        }
+    }
+
+    /// `/System/Volumes/Data` + the folder's real path, when that alias exists.
+    private static func dataVolumeAlias(of folder: URL) -> URL? {
+        guard let real = realpath(folder.path, nil) else { return nil }
+        defer { free(real) }
+        let alias = URL(fileURLWithPath: "/System/Volumes/Data" + String(cString: real))
+        return FileManager.default.fileExists(atPath: alias.path) ? alias : nil
+    }
+
     /// A made-up home folder with the two per-user ProPresenter folders, removed afterwards.
     private func withHome(_ body: (URL) throws -> Void) throws {
         let home = FileManager.default.temporaryDirectory

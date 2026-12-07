@@ -88,7 +88,12 @@ The boxes come in the layout's order. It holds nothing that differs between runs
 
 ## Safety (PL-2)
 
-`OutputLocation.check(_:home:)` refuses a path that is, or is inside, `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision` (`OutputLocation.protectedFolders(home:)`), with `Refusal.insideProPresenter(folder:)`. It resolves the deepest part of the path that exists with the file system (so symbolic links are followed), applies `.` and `..` to the rest, and compares the components without regard to letter case, as the Mac's file system does. Each protected folder is compared both as written and resolved. It only reads the file system.
+`OutputLocation.check(_:home:)` refuses a path that is, or is inside, `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision` (`OutputLocation.protectedFolders(home:)`), with `Refusal.insideProPresenter(folder:)`. It refuses by two tests, either one enough:
+
+- **By path:** it resolves the deepest part of the path that exists with the file system (so symbolic links are followed), applies `.` and `..` to the rest, and compares the components without regard to letter case, as the Mac's file system does. Each protected folder is compared both as written and resolved. This covers a protected folder that doesn't exist yet.
+- **By identity:** a path string can't catch every alias: `/System/Volumes/Data/Users/<name>/Documents/ProPresenter` is the user's ProPresenter folder (a firmlink, which `realpath` keeps as written). So every folder that exists on the way from the path's deepest existing folder up to `/` is compared, by volume and file number (`stat`'s device and inode), with each protected folder that exists.
+
+It only reads the file system.
 
 `make` asks it first, before it reads the list or copies the theme, and prints `refused: <file> would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)`. The theme is read from a copy (step 4 above), so the tool opens nothing in ProPresenter's folders for writing. Tests run with a made-up home folder.
 

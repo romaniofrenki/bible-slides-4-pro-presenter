@@ -75,7 +75,7 @@ Everything else stays a concrete type until a second implementation exists. The 
 
 ### Safety (PL-2)
 
-The command-line tool's part is built ([cli](../system/cli.md#safety-pl-2)): `OutputLocation.check(_:home:)` refuses any path inside ProPresenter's folders, and the tool reads its theme from a temporary copy. The app's part is still to build:
+The command-line tool's part is built ([cli](../system/cli.md#safety-pl-2)): `OutputLocation.check(_:home:)` refuses any path inside ProPresenter's folders, by path and by the folder's identity, and the tool reads its theme from a temporary copy. The app's part is still to build:
 
 - **Read-only toward ProPresenter.** The app never writes under `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision`.
 - **Themes are copies.** A theme is read from a copy in the app's cache.
