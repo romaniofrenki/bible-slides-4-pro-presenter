@@ -50,3 +50,8 @@ Native macOS app in Swift with a SwiftUI window ([0001](../decisions/0001-native
 | Text box | A named element on a layout (`bibleVerse`) |
 | Slot | The role a text box plays: verse or reference, for language 1 or language 2 |
 | Passage | The verses of one reference, aligned across the chosen translations |
+| Reference | What one line of the pasted list asks for: a book and its verses |
+| Translation | One text of the Bible, with its own book names, numbering and wording (`Russian Synodal`, `KJV`) |
+| Edition | One publisher's version of a translation. Editions of the Synodal differ in wording, punctuation and a few verse numbers |
+| Numbering | How a translation numbers chapters and verses. Synodal Psalm 22 is KJV Psalm 23 |
+| Verse unit | One row of a passage: a verse in language 1 with its counterpart in language 2 |

@@ -10,7 +10,8 @@ Turn a pasted list into references, and references into verse text from the bund
 |---|---|---|---|
 | E03-T01 | The canon (66 books with stable IDs) and the table of book names and short forms (RU, UK, EN), with exact matching and the fixed table for ambiguous short forms | IN-4 | todo |
 | E03-T02 | The reference parser: a pasted list (lines, `;`) into references with single verses and ranges, each with a parse status | IN-1, IN-2 | todo |
-| E03-T03 | The bundled Synodal translation: the converter, the data, the text cleaner, and the `VerseSource` that serves it offline with its own book names and verse counts | SRC-2, SRC-6, SRC-7, SRC-8 | todo |
+| E03-T03 | The bundled Synodal translation: the USFM reader, the text cleaner, the data file built from them, and the `VerseSource` that serves it offline | SRC-2, SRC-6, SRC-8 | todo |
+| E03-T04 | Passages: a reference and a verse source give a passage (verse units, typed errors for chapters and verses that don't exist) that formats its own reference text in the translation's book names | SRC-7 | todo |
 
 ## Exit gate
 
