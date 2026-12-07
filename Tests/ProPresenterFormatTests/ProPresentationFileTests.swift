@@ -166,6 +166,31 @@ struct ProPresentationFileTests {
         #expect(Set(ids).isDisjoint(with: themeUUIDs()))
     }
 
+    @Test func referencesBetweenElementsFollowTheNewUUIDs() throws {
+        let foreignID = "0E020001-0000-4000-8000-0000000000FF"
+        let file = try linkedThemeFile(foreignID: foreignID)
+        let deck = Deck(name: "Sunday", groups: [regularGroup("A", slides: [verseSlide("A 1")])])
+
+        let presentation = try RVData_Presentation(serializedBytes: ProPresentationFile.data(for: deck, themeFile: file))
+
+        let slide = presentation.cues[0].actions[0].slide.presentation.baseSlide
+        let reference = slide.elements[0].element.uuid.string
+        let verse = slide.elements[1]
+        #expect(reference != Fixture.regularReferenceID)
+        #expect(verse.element.uuid.string != Fixture.regularVerseID)
+        let conditions = verse.dataLinks[0].visibilityLink.conditions
+        #expect(conditions.map(\.elementVisibility.otherElementUuid.string) == [reference, foreignID])
+        #expect(verse.dataLinks[1].alternateText.otherElementUuid.string == reference)
+        #expect(verse.dataLinks[2].alternateFill.otherElementUuid.string == reference)
+        #expect(verse.buildIn.elementUuid.string == verse.element.uuid.string)
+        #expect(verse.buildOut.elementUuid.string == verse.element.uuid.string)
+        let order = [reference, verse.element.uuid.string, foreignID]
+        #expect(slide.elementBuildOrder.map(\.string) == order)
+        #expect(slide.elementBuildOrderV2.map(\.string) == order)
+        // An element without builds or links gets none from the rewrite.
+        #expect(!slide.elements[0].hasBuildIn && slide.elements[0].dataLinks.isEmpty)
+    }
+
     @Test func uuidsAreUppercaseByDefault() throws {
         let deck = Deck(name: "Sunday", groups: [regularGroup("A", slides: [verseSlide("A 1")])])
 
@@ -331,6 +356,42 @@ struct ProPresentationFileTests {
 
     private func themeFile() throws -> ProThemeFile {
         try ProThemeFile(data: Fixture.data())
+    }
+
+    /// The fixture, with references between the elements of its regular layout: the verse box
+    /// shows only while the reference box (and an element of another slide) is visible, takes
+    /// its alternate text and fill from the reference box, has builds that name itself, and the
+    /// slide's build order lists both boxes and the foreign element.
+    private func linkedThemeFile(foreignID: String) throws -> ProThemeFile {
+        typealias DataLink = RVData_Slide.Element.DataLink
+        func condition(on id: String) -> DataLink.VisibilityLink.Condition {
+            var condition = DataLink.VisibilityLink.Condition()
+            condition.elementVisibility.otherElementUuid.string = id
+            return condition
+        }
+        func uuid(_ id: String) -> RVData_UUID {
+            var uuid = RVData_UUID()
+            uuid.string = id
+            return uuid
+        }
+        var visibility = DataLink()
+        visibility.visibilityLink.conditions = [condition(on: Fixture.regularReferenceID), condition(on: foreignID)]
+        var text = DataLink()
+        text.alternateText.otherElementUuid.string = Fixture.regularReferenceID
+        var fill = DataLink()
+        fill.alternateFill.otherElementUuid.string = Fixture.regularReferenceID
+
+        var document = Fixture.document()
+        var verse = document.slides[0].baseSlide.elements[1]
+        #expect(verse.element.uuid.string == Fixture.regularVerseID)
+        verse.dataLinks = [visibility, text, fill]
+        verse.buildIn.elementUuid.string = Fixture.regularVerseID
+        verse.buildOut.elementUuid.string = Fixture.regularVerseID
+        document.slides[0].baseSlide.elements[1] = verse
+        let order = [Fixture.regularReferenceID, Fixture.regularVerseID, foreignID].map(uuid)
+        document.slides[0].baseSlide.elementBuildOrder = order
+        document.slides[0].baseSlide.elementBuildOrderV2 = order
+        return try ProThemeFile(data: document.serializedData())
     }
 
     private func write(_ deck: Deck, makeUUID: () -> UUID = { UUID() }) throws -> RVData_Presentation {

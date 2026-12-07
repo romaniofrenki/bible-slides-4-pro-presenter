@@ -40,7 +40,8 @@ struct OracleRTFTests {
             }
         }
 
-        #expect(checked > 0, "no ProPresenter boxes in the oracle files")
+        // The S4 spike checked 254 boxes in these files: fewer means a shrunken or mis-filtered oracle.
+        #expect(checked >= 254, "only \(checked) ProPresenter boxes in the oracle files, expected at least 254")
         #expect(differing.isEmpty, "\(differing.count) of \(checked) boxes differ: \(differing.joined(separator: ", "))")
     }
 

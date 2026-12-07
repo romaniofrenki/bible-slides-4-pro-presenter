@@ -79,8 +79,12 @@ public enum ProPresentationFileError: Error, Equatable {
 
 extension RVData_UUID {
     init(_ uuid: UUID) {
+        self.init(string: uuid.uuidString)   // uppercase, as ProPresenter writes them
+    }
+
+    init(string: String) {
         self.init()
-        string = uuid.uuidString   // uppercase, as ProPresenter writes them
+        self.string = string
     }
 }
 

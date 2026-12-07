@@ -38,5 +38,6 @@ Covers: OUT-1, OUT-2, OUT-11
 - **Oracle:** 254 of 254 ProPresenter-written boxes rebuild byte for byte through `BoxText`, the styler and the writer on this Mac.
 - **Approximations in the drawn string:** small caps are drawn as full-size capitals; title case and start case both raise the first letter of every word and leave the other letters as typed. Neither makes text narrower than ProPresenter draws it.
 - **Unchecked:** whether ProPresenter writes line spacing and paragraph spacing into RTF the way Cocoa does (the styler sets them only when a box sets them; no `Basic theme` Bible box does). Kerning and line height multiple are confirmed from the theme's lyrics boxes.
-- **Not handled:** a slide's `element_build_order` and element links that point at other elements' UUIDs would keep the theme's UUIDs after the copy. The `Basic theme` Bible layouts have neither.
+- **Not read or written:** ligature style. ProPresenter writes `\CocoaLigature0` into RTF when a box sets it; no Bible box of the church theme does.
+- **References between elements** (build order, builds, data links to another element) follow the new UUIDs in the copy; references outside the slide stay as they are. The real theme has such links only in non-Bible layouts.
 - **Needs the user:** importing a written file into ProPresenter (the S1 check, repeated on this writer's output) has not been done.
