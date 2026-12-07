@@ -1,0 +1,105 @@
+import AppKit
+
+/// The one place that turns a box's content and style into attributed strings.
+///
+/// Both results join the segments into one paragraph: each segment's verse number (if any)
+/// directly before its text, one space between segments (OUT-11), the space ending the earlier
+/// segment's run. An empty `BoxText` gives the empty string, which Cocoa writes as the RTF
+/// ProPresenter writes for an empty slot.
+public enum Styler {
+    /// The size of a drawn verse number, as a share of the box's font size (fit check, SPL-6).
+    public static let verseNumberScale = 0.58
+
+    /// The string as ProPresenter stores it: verse numbers as full-size superscripts
+    /// (`NSSuperScript` 1), the text in its own case. Its RTF, written with no document
+    /// attributes, is ProPresenter's own (docs/research/2026-12-07-rtf-through-nsattributedstring.md).
+    public static func writtenString(for text: BoxText, style: BoxStyle) throws(StylerError) -> NSAttributedString {
+        let base = try baseAttributes(for: style)
+        var number = base
+        number[.superscript] = 1
+        return join(text, base: base, number: number, letters: { $0 })
+    }
+
+    /// The string as ProPresenter draws it, for measuring and previewing: verse numbers at
+    /// `verseNumberScale` × the font size without superscript, and the box's capitalization
+    /// applied to the letters.
+    public static func drawnString(for text: BoxText, style: BoxStyle) throws(StylerError) -> NSAttributedString {
+        let base = try baseAttributes(for: style)
+        let number = try baseAttributes(for: style, fontSize: style.fontSize * verseNumberScale)
+        return join(text, base: base, number: number, letters: capitalize(style.capitalization))
+    }
+
+    // MARK: - Building
+
+    private typealias Attributes = [NSAttributedString.Key: Any]
+
+    private static func join(
+        _ text: BoxText, base: Attributes, number: Attributes, letters: (String) -> String
+    ) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        guard !text.isEmpty else { return result }
+        for (index, segment) in text.segments.enumerated() {
+            if let verseNumber = segment.verseNumber {
+                result.append(NSAttributedString(string: String(verseNumber), attributes: number))
+            }
+            let isLast = index == text.segments.count - 1
+            result.append(NSAttributedString(string: letters(segment.text) + (isLast ? "" : " "), attributes: base))
+        }
+        return result
+    }
+
+    /// Font, sRGB color and paragraph style from the box (the RTF note's recipe). Kerning and
+    /// line spacing are added only when the box sets them, so a box that doesn't writes the
+    /// recipe's bytes exactly; ProPresenter writes them into RTF when set (same note).
+    private static func baseAttributes(
+        for style: BoxStyle, fontSize: Double? = nil
+    ) throws(StylerError) -> Attributes {
+        guard let font = NSFont(name: style.fontName, size: fontSize ?? style.fontSize) else {
+            throw .fontNotFound(style.fontName)
+        }
+        let color = style.textColor
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = alignment(style.alignment)
+        paragraph.tabStops = []
+        paragraph.defaultTabInterval = style.defaultTabInterval
+        paragraph.tighteningFactorForTruncation = 0
+        if style.lineHeightMultiple != 1 { paragraph.lineHeightMultiple = style.lineHeightMultiple }
+        if style.lineSpacing != 0 { paragraph.lineSpacing = style.lineSpacing }
+        if style.paragraphSpacingBefore != 0 { paragraph.paragraphSpacingBefore = style.paragraphSpacingBefore }
+        if style.paragraphSpacingAfter != 0 { paragraph.paragraphSpacing = style.paragraphSpacingAfter }
+
+        var attributes: Attributes = [
+            .font: font,
+            .foregroundColor: NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha),
+            .paragraphStyle: paragraph,
+        ]
+        if style.kerning != 0 { attributes[.kern] = style.kerning }
+        return attributes
+    }
+
+    /// `.left`, not `.natural`: both write the same RTF, and `.left` is what that RTF reads back as.
+    private static func alignment(_ alignment: BoxStyle.Alignment) -> NSTextAlignment {
+        switch alignment {
+        case .left: .left
+        case .center: .center
+        case .right: .right
+        case .justified: .justified
+        }
+    }
+
+    /// All caps is exact. Small caps are approximated as full-size capitals, and title case as
+    /// start case (every word capitalized, small words too); both err towards wider text,
+    /// which makes the fit check cautious rather than optimistic.
+    private static func capitalize(_ capitalization: BoxStyle.Capitalization) -> (String) -> String {
+        switch capitalization {
+        case .none: { $0 }
+        case .allCaps, .smallCaps: { $0.uppercased() }
+        case .titleCase, .startCase: { $0.capitalized }
+        }
+    }
+}
+
+public enum StylerError: Error, Equatable {
+    /// The box's font is not installed. No fallback font: the fit would be measured wrong.
+    case fontNotFound(String)
+}
