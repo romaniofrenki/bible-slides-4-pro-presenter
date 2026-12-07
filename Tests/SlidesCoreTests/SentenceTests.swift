@@ -77,7 +77,12 @@ struct SentenceTests {
         #expect(issue.sentence(in: layout) == "bibleVerse_de no counterpart")
         // A box the layout doesn't have is named by its ID.
         #expect(SlideIssue(kind: .overflow, boxID: "b9").sentence(in: layout) == "b9 overflow")
-        #expect(SlideIssue.Kind.noCounterpart.sentence == "no counterpart")
+        let kinds: [(SlideIssue.Kind, String)] = [
+            (.overflow, "overflow"), (.tight, "tight"), (.noCounterpart, "no counterpart"), (.split, "split"),
+        ]
+        for (kind, words) in kinds {
+            #expect(kind.sentence == words)
+        }
     }
 
     @Test func anErrorThatDoesntExplainItselfSaysSomethingUnexpectedHappened() {

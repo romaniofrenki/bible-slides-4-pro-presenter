@@ -14,7 +14,7 @@ enum MakeCommand {
         } catch let failure as Failure {
             return .failure(failure.message, stdout: failure.stdout)
         } catch {
-            return .failure(DeckPrinter.problem(error, themeName: "Theme"))
+            return .failure(Explanation.sentence(of: error, themeFile: "Theme"))
         }
     }
 
@@ -99,7 +99,7 @@ enum MakeCommand {
         do {
             data = try ProPresentationFile.data(for: deck, themeFile: themeFile)
         } catch {
-            throw Failure(message: "nothing written: " + DeckPrinter.problem(error, themeName: themeName), stdout: report)
+            throw Failure(message: "nothing written: " + Explanation.sentence(of: error, themeFile: themeName), stdout: report)
         }
         do {
             try data.write(to: output, options: .atomic)
@@ -134,7 +134,10 @@ enum MakeCommand {
                 loaded[id] = try BundledTranslations.load(id)
                 order.append(id)
             } catch {
-                let problem = DeckPrinter.problem(error, themeName: themeName)
+                var problem = Explanation.sentence(of: error, themeFile: themeName)
+                if case BundledTranslations.LoadError.noResourceBundle = error {
+                    problem += "; keep the .bundle folders next to slides-cli"
+                }
                 throw Failure(message: option == "--translation" ? problem : "\(option): \(problem)")
             }
         }
@@ -162,7 +165,7 @@ enum MakeCommand {
         do {
             return try job.build(with: resources)
         } catch {
-            throw Failure(message: DeckPrinter.problem(error, themeName: themeName))
+            throw Failure(message: Explanation.sentence(of: error, themeFile: themeName))
         }
     }
 

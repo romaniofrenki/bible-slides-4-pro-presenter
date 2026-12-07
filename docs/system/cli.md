@@ -12,7 +12,7 @@
 
 `CommandEnvironment` is everything a command takes from the Mac: the home folder (where ProPresenter's folders and the default theme are), the current folder (relative paths start there), a maker of temporary folders, the installed-version check (PL-3) and the measurer. `.live` is this Mac with `TextKitMeasurer`; tests pass a made-up home folder, their own temporary folders and the fake measurer.
 
-Run it with `swift run slides-cli …`, or build it with `swift build -c release --product slides-cli`. The binary needs the resource bundles the build puts next to it (`BibleVersesForProPresenter_SlidesCore.bundle` holds the bundled Synodal and the book names); copy them with it. Without them `make` ends with `the tool's resources are missing: no BibleVersesForProPresenter_SlidesCore.bundle in <the folders it tried>; keep the .bundle folders next to slides-cli` (exit 2) instead of crashing: it loads the translation, which reports the missing bundle, before anything reads the book names ([translations](translations.md)).
+Run it with `swift run slides-cli …`, or build it with `swift build -c release --product slides-cli`. The binary needs the resource bundles the build puts next to it (`BibleVersesForProPresenter_SlidesCore.bundle` holds the bundled Synodal and the book names); copy them with it. Without them `make` ends with `the tool's resources are missing: no BibleVersesForProPresenter_SlidesCore.bundle in <the folders it tried>; keep the .bundle folders next to slides-cli` (exit 2: the load error's own sentence, then the tool's hint) instead of crashing: it loads the translation, which reports the missing bundle, before anything reads the book names ([translations](translations.md)).
 
 ## `slides-cli make`
 

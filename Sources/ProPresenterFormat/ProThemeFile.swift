@@ -75,7 +75,7 @@ public enum ProThemeFileError: ExplainedError, Equatable {
         return switch self {
         case .notATheme(let why): "\(theme) can't be used: \(why)"
         case .unreadable: "can't read \(theme)"
-        case .notAllowed: "this app isn't allowed to read \(theme) or its folder"
+        case .notAllowed: "not allowed to read \(theme)"
         }
     }
 }

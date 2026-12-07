@@ -75,12 +75,6 @@ enum DeckPrinter {
         }
     }
 
-    /// An error that ends a run, in its own sentence (`Explanation`); `themeName` names the theme
-    /// file the theme's errors are about.
-    static func problem(_ error: any Error, themeName: String) -> String {
-        Explanation.sentence(of: error, themeFile: themeName)
-    }
-
     /// `#RRGGBB`, opacity left out.
     static func hex(_ color: RGBAColor) -> String {
         "#" + [color.red, color.green, color.blue].map { channel in
@@ -100,11 +94,6 @@ enum DeckPrinter {
         guard let layout else { return nil }
         let rise = Int((layout.minY - frame.minY).rounded())
         return rise > 0 ? "(moved up \(rise) pt)" : nil
-    }
-
-    /// An issue's kind in plain words: its own sentence.
-    static func words(_ kind: SlideIssue.Kind) -> String {
-        kind.sentence
     }
 
     /// A box's segments as the styler joins them, a verse number as superscript in brackets.

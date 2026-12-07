@@ -18,8 +18,7 @@ public enum BundledTranslations {
             case .missingFile(let id):
                 "the bundled translation \"\(id)\" is missing from the tool's resources"
             case .noResourceBundle(let name, let places):
-                "the tool's resources are missing: no \(name) in \(Explanation.alternatives(places)); "
-                    + "keep the .bundle folders next to slides-cli"
+                "the tool's resources are missing: no \(name) in \(Explanation.alternatives(places))"
             }
         }
     }

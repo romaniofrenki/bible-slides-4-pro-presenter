@@ -22,7 +22,7 @@ file.theme                                      // a SlidesCore Theme
 
 ### Not a theme
 
-`ProThemeFile.readCopy(of:into:)` is how the command-line tool and the app read a theme (PL-2): it empties the given folder, copies the file into it and reads the copy. It throws `ProThemeFileError.unreadable` when the file is missing or can't be copied or read, `.notAllowed` when the file system refuses it (macOS's privacy rules for a folder such as Documents, or the file's permissions), and what `ProThemeFile(data:)` throws. Each says its own `sentence(themeFile:)`: `can't read the theme file "Theme"`, `this app isn't allowed to read the theme file "Theme" or its folder`, `the theme file "Theme" can't be used: <reason>`.
+`ProThemeFile.readCopy(of:into:)` is how the command-line tool and the app read a theme (PL-2): it empties the given folder, copies the file into it and reads the copy. It throws `ProThemeFileError.unreadable` when the file is missing or can't be copied or read, `.notAllowed` when the file system refuses it (macOS's privacy rules for a folder such as Documents, or the file's permissions), and what `ProThemeFile(data:)` throws. Each says its own `sentence(themeFile:)`: `can't read the theme file "Theme"`, `not allowed to read the theme file "Theme"`, `the theme file "Theme" can't be used: <reason>`.
 
 `ProThemeFile(data:)` throws `ProThemeFileError.notATheme(reason)`, with a reason in words for the user, when:
 

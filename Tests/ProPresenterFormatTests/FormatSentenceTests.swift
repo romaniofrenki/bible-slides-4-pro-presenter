@@ -12,8 +12,7 @@ struct FormatSentenceTests {
         #expect(ProThemeFileError.notATheme("it has no theme slides").sentence(themeFile: "Theme")
             == "the theme file \"Theme\" can't be used: it has no theme slides")
         #expect(ProThemeFileError.unreadable.sentence(themeFile: "Theme") == "can't read the theme file \"Theme\"")
-        #expect(ProThemeFileError.notAllowed.sentence(themeFile: "Theme")
-            == "this app isn't allowed to read the theme file \"Theme\" or its folder")
+        #expect(ProThemeFileError.notAllowed.sentence(themeFile: "Theme") == "not allowed to read the theme file \"Theme\"")
     }
 
     @Test func aPresentationErrorNamesWhatTheDeckUses() {
@@ -89,6 +88,42 @@ struct ThemeCopyTests {
         }
         #expect(throws: ProThemeFileError.notAllowed) {
             try ProThemeFile.readCopy(of: theme, into: folder.appendingPathComponent("Cache"))
+        }
+    }
+}
+
+/// Every typed error the core and the format module can end a run with, in its own sentence
+/// (`Explanation`), as the command-line tool prints it and the app shows it (capitalized); also the
+/// ones one bundled translation can't reach today.
+@Suite("Explanations")
+struct ExplanationTests {
+    @Test func everyTypedErrorInPlainWords() {
+        let reference2 = Slot(role: .reference, language: .second)
+        let cases: [(any Error, String)] = [
+            (SlotPresetError.layoutNotFound(name: "L"), "the theme file \"Theme\" can't be used: it has no layout named \"L\""),
+            (SlotPresetError.ambiguousLayout(name: "L"), "the theme file \"Theme\" can't be used: it has more than one layout named \"L\""),
+            (SlotPresetError.boxNotFound(slot: reference2, name: "B", layout: "L"),
+             "the theme file \"Theme\" can't be used: its layout \"L\" has no box named \"B\""),
+            (SlotPresetError.ambiguousBox(slot: reference2, name: "B", layout: "L"),
+             "the theme file \"Theme\" can't be used: its layout \"L\" has more than one box named \"B\""),
+            (StylerError.fontNotFound("F"), "the font \"F\" of the theme file \"Theme\" is not installed on this Mac"),
+            (SlidePlannerError.noBox(reference2), "the theme file \"Theme\" can't be used: it has no box for the reference in language 2"),
+            (SlidePlannerError.tooManyTranslations(3), "a slide holds at most two languages, not 3"),
+            (Job.BuildError.noTranslation, "no translation to read the list in"),
+            (ProThemeFileError.notATheme("it has no theme slides"), "the theme file \"Theme\" can't be used: it has no theme slides"),
+            (ProPresentationFileError.unknownLayout("U1"), "the theme file \"Theme\" has no layout U1, which the deck uses"),
+            (ProPresentationFileError.unknownBox("B1", layout: "U1"), "the theme file \"Theme\" has no box B1 in its layout U1, which the deck uses"),
+            (ProPresentationFileError.fontNotFound("F"), "the font \"F\" of the theme file \"Theme\" is not installed on this Mac"),
+            (ProPresentationFileError.invalid([ProPresentationIssue(kind: .slideMatchesNoLayout, group: "G", slide: 2)]),
+             "the presentation failed the format check:\n  group \"G\", slide 2: the slide is a copy of no layout of the theme"),
+            (BundledTranslations.LoadError.unknownID("nkjv"), "no bundled translation \"nkjv\"; the bundled ones: russyn, kjv"),
+            (BundledTranslations.LoadError.missingFile("russyn"), "the bundled translation \"russyn\" is missing from the tool's resources"),
+            (BundledTranslations.LoadError.noResourceBundle(name: "X.bundle", lookedIn: ["/a", "/b"]),
+             "the tool's resources are missing: no X.bundle in /a or /b"),
+            (CocoaError(.fileReadCorruptFile), "something unexpected went wrong: " + CocoaError(.fileReadCorruptFile).localizedDescription),
+        ]
+        for (error, words) in cases {
+            #expect(Explanation.sentence(of: error, themeFile: "Theme") == words)
         }
     }
 }
