@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E04-T03, E02-T03]
+pr: 23
 ---
 
 # E04-T04: The command-line tool
