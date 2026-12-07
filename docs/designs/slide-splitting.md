@@ -42,7 +42,7 @@ Built: the measurer, its model and the planner's `overflow` and `tight` issues (
 
 ### Per-reference mode (SPL-7)
 
-Each entry of the list can carry its own splitting mode; if it has none, it uses the list's default ([the job](presentation-output.md#the-job)).
+Each entry of the list can carry its own splitting mode; if it has none, it uses the list's default ([the job](../system/planning.md#the-job)).
 
 ## Decisions
 
