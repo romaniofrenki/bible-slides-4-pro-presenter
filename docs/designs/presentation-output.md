@@ -1,6 +1,6 @@
 # Presentation output
 
-This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler and the writer are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
+This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator and the version check are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
 Covers: IN-7, OUT-3 to OUT-10, OUT-12, OUT-13, OUT-18, TH-3, TH-4, PL-3.
 
@@ -16,14 +16,7 @@ Reading a theme, the slots and the two `Basic theme` presets (TH-1, TH-2) are bu
 
 ### Model and interfaces
 
-Built: the theme model, the deck model (`Deck`, `BoxText`) and the styler ([model](../system/model.md)), the theme reader and the writer ([format](../system/format.md)). Still to build in the format module:
-
-| Entry point | What it does |
-|---|---|
-| `ProPresentationFile.data(for: Deck, themeFile:)` | Built without the check. Still to add: check the bytes with the validator, and throw the issues instead of returning a bad file. `issues(in: Data, themeFile:)` runs the same check on any bytes |
-| `ProPresenterVersion.target`, `.installed()` | The one version the files are stamped with (today an internal constant of the writer), and the version of the ProPresenter found on this Mac (or none). Comparing the two is the warning of PL-3 |
-
-`ProPresenterVersion.installed(in:)` finds ProPresenter by its bundle identifier, because the app's folder name says nothing (it is still `ProPresenter 14.20.03.app`); it takes the folders to search, so tests point it at made-up bundles.
+Built: the theme model, the deck model (`Deck`, `BoxText`) and the styler ([model](../system/model.md)), the theme reader, the writer with its validator, and `ProPresenterVersion` ([format](../system/format.md)).
 
 The planner fills the deck's slides: it puts each text in its box, and leaves a box empty with `BoxText.empty` for `last` and `none` (OUT-9) and for a verse without a counterpart in language 2.
 
@@ -32,7 +25,7 @@ The planner fills the deck's slides: it puts each text in its box, and leaves a 
 The writer is built ([format](../system/format.md#writing-a-presentation-propresentationfile)). Still open:
 
 - **Groups from references:** one group per reference, named after the reference in language 1 (OUT-5), with its color (OUT-6). The groups follow the order of the list, and repeated references get their own groups (IN-7); the writer already keeps same-named groups apart.
-- **Version:** the app shows the target version and warns when the installed ProPresenter differs (PL-3).
+- **Version:** the app shows `ProPresenterVersion.target` and warns when `ProPresenterVersion.check()` is not `.matches` (PL-3); the check is built ([format](../system/format.md#the-propresenter-version-propresenterversion)).
 
 ### Text on a slide
 
@@ -73,10 +66,7 @@ The planner has both boxes and the measured height of the verse text on every sl
 
 ### Checking and exporting
 
-- **Validator.** Before the file is saved, the validator:
-  1. decodes the output again;
-  2. compares each cue's wrapper (cue, action, label, slide) with the set of fields of a cue that ProPresenter's Bible panel produced, and each slide's elements with the layout they were copied from in the theme file, so a theme other than `Basic theme` (TH-3) is checked against itself;
-  3. checks that every UUID is unique and every RTF parses.
+- **Validator:** built; the writer returns only bytes it passes ([format](../system/format.md#checking-a-presentation-issuesinthemefile)).
 - **Export:** the file is saved to a folder you choose (default `~/Documents/BibleSlides/`).
 
 ### Delivery to ProPresenter
@@ -99,7 +89,6 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 | What | Why |
 |---|---|
 | Default reference mode `slide` | A joined slide shows exactly the verses on it |
-| The writer validates and throws; there is no way to get unchecked bytes | A file that ProPresenter rejects or half-reads is the costliest failure, and no caller has a reason to skip the check |
 | Presets store name and UUID, and resolve by UUID first | It is what ProPresenter's own mapping stores; names alone can't tell apart unnamed or same-named boxes, and changing a saved preset's shape later would break the saved ones |
 
 ## Open questions

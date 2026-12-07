@@ -105,6 +105,10 @@ ProPresenterVersion.check()       // .matches, .differs(installed:) or .notInsta
 | Copy the layout rather than build slides from scratch | It matches ProPresenter's own Bible slides field for field, and keeps any styling the theme has |
 | No `application_group_identifier` on groups | ProPresenter's global groups link by that field; leaving it out keeps same-named groups independent |
 | `ProThemeFile` keeps the decoded theme; `Theme` carries no format data | The writer must copy layout slides field for field, and the core must not hold bytes it can't read ([0005](../decisions/0005-domain-model-and-one-format-module.md)) |
+| The writer validates and throws; there is no way to get unchecked bytes | A file that ProPresenter rejects or half-reads is the costliest failure, and no caller has a reason to skip the check |
+| Slides are checked against the theme file passed in, not a fixed theme | Any theme (TH-3) checks against itself; only what the writer changes (UUIDs, text, frames) is ignored |
+| The cue's reference shape is committed as field paths only | It is ProPresenter's own Bible-panel cue (S1), and paths carry no copyrighted text |
+| ProPresenter is found by bundle identifier, not by app name | The app folder of 21.2 is named `ProPresenter 14.20.03.app` |
 
 ## Tests
 
