@@ -1,0 +1,174 @@
+@testable import BibleSlidesUI
+import CoreGraphics
+import ProPresenterFixtures
+import SlidesCore
+import Testing
+
+/// A slide's picture: drawn from the deck and the theme alone, with the measurer's own layout.
+/// Made-up words only.
+@Suite("Slide renderer")
+struct SlideRendererTests {
+    private let renderer = SlideRenderer()
+    private let measurer = PreviewFixtures.measurer
+    private static let canvas = CGSize(width: 1920, height: 1080)
+
+    private static func size(_ scale: Double) -> CGSize {
+        CGSize(width: canvas.width * scale, height: canvas.height * scale)
+    }
+
+    // MARK: - Break for break (review focus 1)
+
+    /// One language with verse numbers and a cut verse; two languages with a cut verse, a missing
+    /// counterpart and moved reference boxes.
+    static let decks: [Deck] = [
+        try! PreviewFixtures.deck(languages: 1),
+        try! PreviewFixtures.deck(languages: 2),
+        try! PreviewFixtures.deck(languages: 2, mode: .joinIfFits),
+    ]
+
+    @Test func theDecksHoldEachCase() {
+        let slides = Self.decks.flatMap { PreviewFixtures.slides(of: $0) }.map(\.slide)
+        let segments = slides.flatMap { $0.boxes.values.flatMap(\.text.segments) }
+        #expect(segments.contains { $0.verseNumber != nil })
+        #expect(slides.contains { $0.issues.contains { $0.kind == .split } })
+        #expect(slides.contains { $0.issues.contains { $0.kind == .noCounterpart } })
+        #expect(slides.contains { $0.boxes.values.contains { $0.frame != nil } })
+        #expect(Self.decks[1].groups[0].layoutID == BasicThemeFixture.doubleLayoutID)
+    }
+
+    @Test(arguments: [0.1, 0.25, 0.6])
+    func theLinesDrawnAreTheMeasurersAtFullSize(scale: Double) throws {
+        for deck in Self.decks {
+            for (slide, layout) in PreviewFixtures.slides(of: deck) {
+                let drawing = renderer.drawing(of: slide, layout: layout, size: Self.size(scale))
+                #expect(drawing.boxes.count == slide.boxes.count)
+                for drawn in drawing.boxes {
+                    let deckBox = try #require(slide.boxes[drawn.box.id])
+                    let box = try #require(layout.box(id: drawn.box.id)).placed(deckBox)
+                    #expect(drawn.box == box)
+                    let measured = try measurer.layout(deckBox.text, in: box)
+                    #expect(drawn.text.lines.map(\.range) == measured.lines.map(\.range))
+                    #expect(drawn.text.lines.count == deckBox.fit?.lines)
+                }
+            }
+        }
+    }
+
+    @Test func aMovedBoxIsDrawnInItsMovedFrame() throws {
+        let (slide, layout) = try #require(PreviewFixtures.slides(of: Self.decks[0]).first { pair in
+            pair.slide.boxes.values.contains { $0.frame != nil }
+        })
+        let (id, moved) = try #require(slide.boxes.first { $0.value.frame != nil })
+        let drawing = renderer.drawing(of: slide, layout: layout, size: Self.size(0.25))
+        #expect(drawing.boxes.first { $0.box.id == id }?.box.frame == moved.frame)
+        #expect(moved.frame != layout.box(id: id)?.frame)
+    }
+
+    // MARK: - Overflow (review focus 2)
+
+    @Test func theLinesThatWontShowAreTheMarksHiddenLines() throws {
+        let (slide, layout) = try PreviewFixtures.regularSlide(PreviewFixtures.lorem(5))
+        let marks = SlideMarks(slide: slide, layout: layout, slots: [:])
+        guard case .overflow(let hidden) = try #require(marks.marks.first).kind else {
+            Issue.record("no overflow mark")
+            return
+        }
+        let drawn = try #require(renderer.drawing(of: slide, layout: layout, size: Self.size(0.25)).boxes.first)
+        let bottom = drawn.box.frame.height - drawn.box.style.margins.bottom
+        #expect(hidden >= 1)
+        #expect(drawn.hiddenLines.count == hidden)
+        #expect(drawn.hiddenLines == Array(drawn.text.lines.indices.suffix(hidden)))
+        for index in drawn.hiddenLines {
+            #expect(drawn.text.lines[index].rect.maxY > bottom)
+        }
+        #expect(drawn.text.lines.count == slide.boxes[drawn.box.id]?.fit?.lines)
+    }
+
+    @Test func hiddenLinesAreDrawnDimmedInsideARedOutline() throws {
+        let (slide, layout) = try PreviewFixtures.regularSlide(PreviewFixtures.lorem(5))
+        let scale = 0.5
+        let drawn = try #require(renderer.drawing(of: slide, layout: layout, size: Self.size(scale)).boxes.first)
+        let picture = try Picture(image: try #require(renderer.picture(of: slide, layout: layout, size: Self.size(scale), scale: 1)))
+        let frame = drawn.box.frame
+        func brightest(fromY top: Double, toY bottom: Double) -> Int {
+            let rows = Int((frame.minY + top) * scale)..<min(Int((frame.minY + bottom) * scale), picture.height)
+            let columns = Int(frame.minX * scale) + 4..<Int(frame.maxX * scale) - 4
+            return rows.flatMap { y in columns.map { x in Int(picture.pixel(x, y)[1]) } }.max() ?? 0
+        }
+        let firstHidden = drawn.text.lines[try #require(drawn.hiddenLines.first)]
+        let lastShown = drawn.text.lines[try #require(drawn.hiddenLines.first) - 1]
+        let shown = brightest(fromY: drawn.text.lines[0].rect.minY, toY: lastShown.rect.maxY)
+        let hidden = brightest(fromY: firstHidden.rect.minY + 4, toY: firstHidden.rect.maxY)
+        #expect(shown > 230)
+        #expect(hidden > 40)
+        #expect(hidden < 160)
+
+        let edge = picture.pixel(Int(frame.minX * scale) + 1, Int(frame.midY * scale))
+        #expect(edge[0] > 200 && edge[1] < 120 && edge[2] < 120)
+    }
+
+    @Test func aSlideThatFitsHasNoOutlineAndHidesNothing() throws {
+        let (slide, layout) = try PreviewFixtures.regularSlide(PreviewFixtures.lorem(1))
+        let drawn = try #require(renderer.drawing(of: slide, layout: layout, size: Self.size(0.5)).boxes.first)
+        #expect(drawn.hiddenLines.isEmpty)
+        #expect(!drawn.overflows)
+        let picture = try Picture(image: try #require(renderer.picture(of: slide, layout: layout, size: Self.size(0.5), scale: 1)))
+        #expect(picture.pixel(Int(drawn.box.frame.minX * 0.5) + 1, Int(drawn.box.frame.midY * 0.5)) == [0, 0, 0, 255])
+    }
+
+    // MARK: - Pixels
+
+    @Test func textIsDrawnInsideEachBoxAndBlackIsAllElse() throws {
+        let deck = try PreviewFixtures.deck("Ин 1:1", languages: 2)
+        let (slide, layout) = try #require(PreviewFixtures.slides(of: deck).first)
+        let scale = 0.25
+        let image = try #require(renderer.picture(of: slide, layout: layout, size: Self.size(scale), scale: 2))
+        #expect(image.width == 960 && image.height == 540)
+        let picture = try Picture(image: image)
+        let pixels = 2 * scale
+        let frames = slide.boxes.map { id, deckBox in
+            layout.box(id: id)!.placed(deckBox).frame
+        }
+        for frame in frames {
+            let inPixels = CGRect(x: frame.minX * pixels, y: frame.minY * pixels,
+                                  width: frame.width * pixels, height: frame.height * pixels)
+            #expect(!picture.isFlat(in: inPixels), "no text in \(frame)")
+        }
+        // Outside every frame (less a pixel of antialiasing at the edges), only black.
+        for y in 0..<picture.height {
+            for x in 0..<picture.width {
+                let point = CGPoint(x: (Double(x) + 0.5) / pixels, y: (Double(y) + 0.5) / pixels)
+                guard !frames.contains(where: { $0.insetBy(dx: -2 / pixels, dy: -2 / pixels).contains(point) }) else { continue }
+                if picture.pixel(x, y) != [0, 0, 0, 255] {
+                    Issue.record("not black at \(x), \(y): \(picture.pixel(x, y))")
+                    return
+                }
+            }
+        }
+    }
+
+    @Test func aSlideWithoutBoxesIsBlack() throws {
+        let layout = PreviewFixtures.theme.layout(id: BasicThemeFixture.regularLayoutID)!
+        let image = try #require(renderer.picture(of: DeckSlide(label: "", boxes: [:]), layout: layout,
+                                                  size: Self.size(0.1), scale: 1))
+        #expect(try Picture(image: image).isFlat(in: CGRect(x: 0, y: 0, width: image.width, height: image.height), tolerance: 0))
+        #expect(try Picture(image: image).pixel(0, 0) == [0, 0, 0, 255])
+    }
+
+    // MARK: - Cache
+
+    @Test func theCacheGivesTheSameImageForTheSameSlideAndSize() throws {
+        let (slide, layout) = try PreviewFixtures.regularSlide(PreviewFixtures.lorem(1))
+        let first = try #require(renderer.picture(of: slide, layout: layout, size: Self.size(0.1), scale: 2))
+        let again = try #require(renderer.picture(of: slide, layout: layout, size: Self.size(0.1), scale: 2))
+        #expect(first === again)
+
+        let (changed, _) = try PreviewFixtures.regularSlide(PreviewFixtures.lorem(2))
+        #expect(renderer.picture(of: changed, layout: layout, size: Self.size(0.1), scale: 2) !== first)
+        #expect(renderer.picture(of: slide, layout: layout, size: Self.size(0.2), scale: 2) !== first)
+        #expect(renderer.picture(of: slide, layout: layout, size: Self.size(0.1), scale: 1) !== first)
+        var moved = layout
+        moved.boxes[0].frame.origin.y += 10
+        #expect(renderer.picture(of: slide, layout: moved, size: Self.size(0.1), scale: 2) !== first)
+    }
+}

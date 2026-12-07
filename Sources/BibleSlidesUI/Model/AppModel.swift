@@ -113,8 +113,12 @@ public final class AppModel {
     public private(set) var themeFile: URL
     /// Where files are exported to (E06-T06); remembered.
     public private(set) var exportFolder: URL
-    /// The entry the operator is on; not undone.
-    public var selection: ListEntry.ID?
+    /// The entry the operator is on; not undone. The preview follows it.
+    public var selection: ListEntry.ID? {
+        didSet { if oldValue != selection { preview.entrySelected(selection) } }
+    }
+    /// The Preview pane's state: the newest plan's slides, their marks and the slide selection.
+    public let preview: PreviewModel
     /// Not undone.
     public var inspectorIsOpen = false
     /// `New List` was asked for while the workspace has entries: the window asks before it
@@ -157,6 +161,10 @@ public final class AppModel {
         cacheFolder = dependencies.cacheFolder
         planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
         readTheme = dependencies.readTheme
+        // The preview lays slides out as the planner measures them.
+        preview = PreviewModel(preferences: preferences, renderer: SlideRenderer(
+            measurer: dependencies.measurer as? TextKitMeasurer ?? TextKitMeasurer()))
+        preview.selectEntry = { [weak self] in self?.selection = $0 }
         startReadingTheme(themeFile, remember: false)
     }
 
@@ -414,6 +422,7 @@ public final class AppModel {
         // What was planned over the theme in use goes with it.
         output = nil
         problem = nil
+        preview.show(nil)
         themeReads[number] = Task {
             let read = await Task.detached { () -> Result<ProThemeFile, ThemeProblem> in
                 // The theme read is kept in memory; the copy is not needed afterwards.
@@ -451,6 +460,7 @@ public final class AppModel {
             problem = plan.problem
             translations = plan.translations
             typedInTranslation = plan.typedIn
+            preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots)
             isPlanning = false
         }
     }

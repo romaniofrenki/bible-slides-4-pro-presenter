@@ -16,6 +16,11 @@ struct Picture {
     init(png data: Data) throws {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Unreadable() }
+        try self.init(image: image)
+    }
+
+    /// Reads an image, whatever its own pixel format, by drawing it into an RGBA context.
+    init(image: CGImage) throws {
         width = image.width
         height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
@@ -45,6 +50,11 @@ struct Picture {
             }
         }
         self.pixels = pixels
+    }
+
+    /// The pixel at `x`, `y` (from the top left): red, green, blue, alpha.
+    func pixel(_ x: Int, _ y: Int) -> [UInt8] {
+        Array(pixels[(y * width + x) * 4 ..< (y * width + x) * 4 + 4])
     }
 
     /// Whether every pixel of `rect` (in pixels, top left origin; clipped to the picture) is

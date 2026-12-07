@@ -76,11 +76,23 @@ public struct Job: Equatable, Sendable {
             self.names = names
         }
 
+        /// The preset a build over these sources uses: the one for two languages when there are two.
+        public var preset: SlotPreset {
+            sources.count > 1 ? presetForTwoLanguages : presetForOneLanguage
+        }
+
+        /// Each box of `preset` and its slot, so the preview can name a box by its role and
+        /// language; empty when the theme lacks the preset's layout or boxes. A box in two slots
+        /// takes the earlier one (`Slot`'s order).
+        public var boxSlots: [Box.ID: Slot] {
+            guard let mapping = try? preset.resolve(in: theme) else { return [:] }
+            return Dictionary(mapping.boxIDs.map { ($0.value, $0.key) }, uniquingKeysWith: min)
+        }
+
         /// Each box's language when there are two sources, so an issue can name it
         /// (`SlideIssue.boxName`); empty for one source, or when the theme lacks the preset's boxes.
         public var boxLanguages: [Box.ID: Slot.Language] {
-            guard sources.count > 1, let mapping = try? presetForTwoLanguages.resolve(in: theme) else { return [:] }
-            return Dictionary(mapping.boxIDs.map { ($0.value, $0.key.language) }, uniquingKeysWith: { first, _ in first })
+            sources.count > 1 ? boxSlots.mapValues(\.language) : [:]
         }
     }
 
@@ -121,8 +133,7 @@ public struct Job: Equatable, Sendable {
     ///   `SlidePlannerError` when the preset has no box for a language of the sources.
     public func build(with resources: Resources) throws -> Output {
         guard !resources.sources.isEmpty, let typedIn = resources.typedIn else { throw BuildError.noTranslation }
-        let preset = resources.sources.count > 1 ? resources.presetForTwoLanguages : resources.presetForOneLanguage
-        let mapping = try preset.resolve(in: resources.theme)
+        let mapping = try resources.preset.resolve(in: resources.theme)
         // `resolve` found the layout and every box in this theme.
         let layout = resources.theme.layout(id: mapping.layoutID)!
         let boxes = mapping.boxIDs.mapValues { layout.box(id: $0)! }

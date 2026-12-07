@@ -1,0 +1,260 @@
+import CoreGraphics
+import Observation
+import SlidesCore
+
+/// One group of the Preview pane: an entry's slides.
+public struct PreviewGroup: Identifiable, Equatable, Sendable {
+    /// The entry it was built from: one group per entry.
+    public let id: ListEntry.ID
+    public var name: String
+    public var color: RGBAColor?
+    /// `2 slides`.
+    public var slideCount: String
+    /// The marks on its slides, counted.
+    public var markCounts: MarkCounts
+    public var slides: [PreviewSlide]
+}
+
+/// One slide of the preview: its label, its marks, and what its picture is drawn from.
+public struct PreviewSlide: Identifiable, Equatable, Sendable {
+    /// The slide's entry and its place in the entry's group: stays while a replan keeps the slide.
+    public struct ID: Hashable, Sendable {
+        public let entry: ListEntry.ID
+        public let index: Int
+
+        public init(entry: ListEntry.ID, index: Int) {
+            self.entry = entry
+            self.index = index
+        }
+    }
+
+    public let id: ID
+    public var label: String
+    public var marks: SlideMarks
+    /// The deck's slide and the layout it is copied from: all its picture depends on.
+    public let slide: DeckSlide
+    public let layout: Layout
+
+    /// The slide's width over its height.
+    public var aspectRatio: Double { layout.size.width / layout.size.height }
+}
+
+/// How many slides carry each kind of mark: what a group's header and an entry's row show.
+public struct MarkCounts: Equatable, Sendable {
+    /// The order the kinds are shown in.
+    public static let kinds: [SlideIssue.Kind] = [.overflow, .tight, .split, .noCounterpart]
+
+    private var slides: [SlideIssue.Kind: Int] = [:]
+
+    public init() {}
+
+    /// The slides with a mark of this kind (a slide counts once, however many of its boxes have one).
+    public subscript(kind: SlideIssue.Kind) -> Int { slides[kind] ?? 0 }
+
+    public var total: Int { slides.values.reduce(0, +) }
+
+    /// The kinds counted above 0, in `kinds` order, each with its count.
+    public var shown: [(kind: SlideIssue.Kind, count: Int)] {
+        Self.kinds.compactMap { kind in self[kind] > 0 ? (kind, self[kind]) : nil }
+    }
+
+    mutating func add(_ marks: SlideMarks) {
+        for kind in marks.kinds { slides[kind, default: 0] += 1 }
+    }
+
+    mutating func add(_ counts: MarkCounts) {
+        slides.merge(counts.slides, uniquingKeysWith: +)
+    }
+}
+
+/// The Preview pane's state (PRV-1, PRV-2): the newest plan's groups with their slides and marks,
+/// the thumbnails' size, the selected slide, the slide shown large and where the pane should
+/// scroll. Owned by `AppModel`, which hands it every plan (`show`) and every change of the entry
+/// selection (`entrySelected`); selecting a slide selects its entry back (`selectEntry`).
+@MainActor @Observable
+public final class PreviewModel {
+    public static let thumbnailWidths: ClosedRange<Double> = 120...480
+    public static let defaultThumbnailWidth: Double = 200
+    /// What ⌘+ and ⌘− change the width by.
+    public static let thumbnailStep: Double = 40
+
+    /// Where the pane should scroll: an entry's group (its entry was selected) or a slide (the
+    /// arrows walked to it). The view scrolls, then calls `scrolled()`.
+    public enum ScrollTarget: Hashable, Sendable {
+        case group(ListEntry.ID)
+        case slide(PreviewSlide.ID)
+    }
+
+    /// The newest plan's groups, in list order; none while nothing is planned.
+    public private(set) var groups: [PreviewGroup] = []
+    /// The thumbnails' width in points, within `thumbnailWidths`; remembered.
+    public private(set) var thumbnailWidth: Double
+    public private(set) var selectedSlide: PreviewSlide.ID?
+    public private(set) var scrollTarget: ScrollTarget?
+    private var showsLargeSlide = false
+
+    /// Selects an entry in the list; set by the owner.
+    @ObservationIgnored var selectEntry: (ListEntry.ID?) -> Void = { _ in }
+    /// The entry selected in the list, as the owner last said.
+    @ObservationIgnored private var selectedEntry: ListEntry.ID?
+    /// Every slide's ID in order, and each one's place in it: the walk in O(1).
+    @ObservationIgnored private var order: [PreviewSlide.ID] = []
+    @ObservationIgnored private var places: [PreviewSlide.ID: Int] = [:]
+    @ObservationIgnored private var groupIndex: [ListEntry.ID: Int] = [:]
+    @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored private let renderer: SlideRenderer
+
+    init(preferences: Preferences, renderer: SlideRenderer) {
+        self.preferences = preferences
+        self.renderer = renderer
+        thumbnailWidth = (preferences.thumbnailWidth ?? Self.defaultThumbnailWidth).clamped(to: Self.thumbnailWidths)
+    }
+
+    // MARK: - What the pane shows
+
+    /// The selected slide while it is shown large; nil when the grid shows.
+    public var largeSlide: PreviewSlide? {
+        showsLargeSlide ? selectedSlide.flatMap(slide) : nil
+    }
+
+    public func slide(_ id: PreviewSlide.ID) -> PreviewSlide? {
+        guard let group = groupIndex[id.entry], groups[group].slides.indices.contains(id.index) else { return nil }
+        return groups[group].slides[id.index]
+    }
+
+    /// The marks of the entry's slides, counted: for its row in the Review pane.
+    public func markCounts(for entry: ListEntry.ID) -> MarkCounts {
+        groupIndex[entry].map { groups[$0].markCounts } ?? MarkCounts()
+    }
+
+    public var canEnlargeThumbnails: Bool { thumbnailWidth < Self.thumbnailWidths.upperBound }
+    public var canShrinkThumbnails: Bool { thumbnailWidth > Self.thumbnailWidths.lowerBound }
+
+    /// The slide drawn `width` points wide at its own proportions, `scale` pixels a point: drawn
+    /// off the main actor, from the cache when it was drawn before.
+    public nonisolated func picture(of slide: PreviewSlide, width: Double, scale: Double) async -> CGImage? {
+        let renderer = renderer
+        let size = CGSize(width: width, height: width / slide.aspectRatio)
+        return await Task.detached {
+            renderer.picture(of: slide.slide, layout: slide.layout, size: size, scale: scale)
+        }.value
+    }
+
+    // MARK: - Actions
+
+    /// The slider: the width, kept within `thumbnailWidths`, and remembered.
+    public func setThumbnailWidth(_ width: Double) {
+        thumbnailWidth = width.clamped(to: Self.thumbnailWidths)
+        preferences.thumbnailWidth = thumbnailWidth
+    }
+
+    /// ⌘+.
+    public func enlargeThumbnails() {
+        setThumbnailWidth(thumbnailWidth + Self.thumbnailStep)
+    }
+
+    /// ⌘−.
+    public func shrinkThumbnails() {
+        setThumbnailWidth(thumbnailWidth - Self.thumbnailStep)
+    }
+
+    /// A click on a slide: selects it and its entry. The pane doesn't scroll: the slide is in view.
+    public func select(_ slide: PreviewSlide.ID) {
+        guard self.slide(slide) != nil else { return }
+        selectedSlide = slide
+        selectEntry(slide.entry)
+    }
+
+    /// → : the next slide, into the next group at a group's end; the first without a selection.
+    public func selectNextSlide() {
+        walk(to: selectedSlide.flatMap { places[$0] }.map { min($0 + 1, order.count - 1) } ?? 0)
+    }
+
+    /// ← : the previous slide, into the previous group at a group's start; the last without a selection.
+    public func selectPreviousSlide() {
+        walk(to: selectedSlide.flatMap { places[$0] }.map { max($0 - 1, 0) } ?? order.count - 1)
+    }
+
+    /// Space: shows the selected slide large (the first when none is selected), or the grid again.
+    public func toggleLargeSlide() {
+        if showsLargeSlide { return closeLargeSlide() }
+        if selectedSlide == nil { selectNextSlide() }
+        showsLargeSlide = selectedSlide != nil
+    }
+
+    /// Esc: the grid again.
+    public func closeLargeSlide() {
+        showsLargeSlide = false
+    }
+
+    /// The pane scrolled to `scrollTarget`.
+    public func scrolled() {
+        scrollTarget = nil
+    }
+
+    // MARK: - From the owner
+
+    /// The newest plan's deck over the theme it was built with, and each box's slot (to name a
+    /// marked box); nil while nothing is planned. Keeps the selected slide while it is there,
+    /// else the nearest slide of its entry.
+    func show(_ deck: Deck?, theme: Theme? = nil, slots: [Box.ID: Slot] = [:]) {
+        var groups: [PreviewGroup] = []
+        for group in deck?.groups ?? [] {
+            // The app's deck comes from `Job.build`, which gives every group its entry and a
+            // layout of the theme it was built over.
+            guard let entry = group.entryID, let layout = theme?.layout(id: group.layoutID) else { continue }
+            var counts = MarkCounts()
+            let slides = group.slides.enumerated().map { index, slide in
+                let marks = SlideMarks(slide: slide, layout: layout, slots: slots)
+                counts.add(marks)
+                return PreviewSlide(id: PreviewSlide.ID(entry: entry, index: index), label: slide.label, marks: marks,
+                                    slide: slide, layout: layout)
+            }
+            groups.append(PreviewGroup(id: entry, name: group.name, color: group.color,
+                                       slideCount: AppModel.counted(slides.count, "slide"),
+                                       markCounts: counts, slides: slides))
+        }
+        self.groups = groups
+        groupIndex = Dictionary(groups.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        order = groups.flatMap { $0.slides.map(\.id) }
+        places = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+
+        if let selected = selectedSlide, let group = groupIndex[selected.entry], !groups[group].slides.isEmpty {
+            selectedSlide = PreviewSlide.ID(entry: selected.entry, index: min(selected.index, groups[group].slides.count - 1))
+        } else {
+            selectedSlide = selectedEntry.flatMap { firstSlide(of: $0) }
+        }
+        if selectedSlide == nil { showsLargeSlide = false }
+    }
+
+    /// The entry selected in the list changed: its first slide is selected and its group
+    /// scrolled to, unless the selected slide is already one of its own (it was clicked).
+    func entrySelected(_ entry: ListEntry.ID?) {
+        selectedEntry = entry
+        guard selectedSlide?.entry != entry || entry == nil else { return }
+        selectedSlide = entry.flatMap { firstSlide(of: $0) }
+        if let entry, selectedSlide != nil { scrollTarget = .group(entry) }
+        if selectedSlide == nil { showsLargeSlide = false }
+    }
+
+    // MARK: - Helpers
+
+    private func firstSlide(of entry: ListEntry.ID) -> PreviewSlide.ID? {
+        groupIndex[entry].flatMap { groups[$0].slides.first?.id }
+    }
+
+    private func walk(to place: Int) {
+        guard order.indices.contains(place) else { return }
+        let slide = order[place]
+        guard slide != selectedSlide else { return }
+        selectedSlide = slide
+        scrollTarget = .slide(slide)
+        selectEntry(slide.entry)
+    }
+}
+
+private extension Double {
+    func clamped(to range: ClosedRange<Double>) -> Double {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}

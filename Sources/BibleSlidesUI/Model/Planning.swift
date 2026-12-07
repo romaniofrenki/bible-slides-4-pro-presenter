@@ -15,6 +15,8 @@ final class Planner: @unchecked Sendable {
         var translations: [TranslationInfo] = []
         /// The translation the list is typed in: its book names name an ambiguous book's candidates.
         var typedIn: (any VerseSource)?
+        /// Each box of the deck's preset and its slot, so the preview can name a marked box.
+        var slots: [Box.ID: Slot] = [:]
     }
 
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
@@ -49,6 +51,7 @@ final class Planner: @unchecked Sendable {
             plan.problem = problem.sentence
         case .success(let theme):
             let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme, measurer: measurer)
+            plan.slots = resources.boxSlots
             do {
                 plan.output = try workspace.job.build(with: resources)
             } catch {

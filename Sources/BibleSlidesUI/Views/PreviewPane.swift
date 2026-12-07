@@ -20,9 +20,9 @@ struct PreviewPane: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 24) {
-                        ForEach(model.previewGroups) { group in
+                        ForEach(Array(model.preview.groups.enumerated()), id: \.element.id) { place, group in
                             GroupSection(group: group)
-                                .screenRegion("preview.group.\(group.id + 1)")
+                                .screenRegion("preview.group.\(place + 1)")
                         }
                     }
                     .padding(20)
@@ -55,8 +55,8 @@ private struct GroupSection: View {
             .accessibilityElement(children: .combine)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .leading)],
                       alignment: .leading, spacing: 6) {
-                ForEach(Array(group.labels.enumerated()), id: \.offset) { _, label in
-                    Text(label)
+                ForEach(group.slides) { slide in
+                    Text(slide.label)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
