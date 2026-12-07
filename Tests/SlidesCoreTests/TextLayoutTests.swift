@@ -71,6 +71,13 @@ struct TextLayoutTests {
         }
     }
 
+    @Test func theStringIsAnImmutableCopy() throws {
+        for text in [Self.paragraph, BoxText.empty] {
+            let layout = try measurer.layout(text, in: Self.box())
+            #expect(!(layout.string is NSMutableAttributedString))
+        }
+    }
+
     @Test func emptyTextGivesNoLines() throws {
         let layout = try measurer.layout(.empty, in: Self.box())
 

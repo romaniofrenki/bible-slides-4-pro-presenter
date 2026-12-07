@@ -195,8 +195,9 @@ public final class PreviewModel {
     // MARK: - From the owner
 
     /// The newest plan's deck over the theme it was built with, and each box's slot (to name a
-    /// marked box); nil while nothing is planned. Keeps the selected slide while it is there,
-    /// else the nearest slide of its entry.
+    /// marked box); nil while nothing is planned. Lays out only the boxes that overflow, to count
+    /// their hidden lines. Keeps the selected slide while it is there, else the nearest slide of
+    /// its entry, else the first slide of an entry selected before it had any.
     func show(_ deck: Deck?, theme: Theme? = nil, slots: [Box.ID: Slot] = [:]) {
         var groups: [PreviewGroup] = []
         for group in deck?.groups ?? [] {
@@ -205,7 +206,7 @@ public final class PreviewModel {
             guard let entry = group.entryID, let layout = theme?.layout(id: group.layoutID) else { continue }
             var counts = MarkCounts()
             let slides = group.slides.enumerated().map { index, slide in
-                let marks = SlideMarks(slide: slide, layout: layout, slots: slots)
+                let marks = SlideMarks(slide: slide, layout: layout, slots: slots, renderer: renderer)
                 counts.add(marks)
                 return PreviewSlide(id: PreviewSlide.ID(entry: entry, index: index), label: slide.label, marks: marks,
                                     slide: slide, layout: layout)
@@ -221,8 +222,12 @@ public final class PreviewModel {
 
         if let selected = selectedSlide, let group = groupIndex[selected.entry], !groups[group].slides.isEmpty {
             selectedSlide = PreviewSlide.ID(entry: selected.entry, index: min(selected.index, groups[group].slides.count - 1))
+        } else if let entry = selectedEntry, let first = firstSlide(of: entry) {
+            // The entry was selected before it had slides: now they are there to scroll to.
+            selectedSlide = first
+            scrollTarget = .group(entry)
         } else {
-            selectedSlide = selectedEntry.flatMap { firstSlide(of: $0) }
+            selectedSlide = nil
         }
         if selectedSlide == nil { showsLargeSlide = false }
     }

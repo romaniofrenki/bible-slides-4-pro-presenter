@@ -1,4 +1,4 @@
-import BibleSlidesUI
+@testable import BibleSlidesUI
 import Foundation
 import Observation
 import ProPresenterFixtures
@@ -162,6 +162,9 @@ final class Harness: @unchecked Sendable {
                 return translation
             },
             measurer: measurer,
+            // Planned with the fake measurer, drawn with real fonts: the model's tests count
+            // slides and marks, the renderer's tests check the drawing.
+            renderer: PreviewFixtures.renderer,
             themeFile: themeFile ?? self.themeFile,
             cacheFolder: cacheFolder,
             preferences: preferences,

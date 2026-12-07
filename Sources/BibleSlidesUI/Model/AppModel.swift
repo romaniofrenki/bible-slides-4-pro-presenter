@@ -32,6 +32,8 @@ public final class AppModel {
         /// Reads one translation whole; called off the main actor, once per ID.
         public var loadTranslation: @Sendable (String) throws -> any VerseSource
         public var measurer: any Measurer
+        /// Draws the preview's slides; the app's lays them out with the planner's own measurer.
+        var renderer: SlideRenderer
         /// The theme file read when none was chosen.
         public var themeFile: URL
         /// The app's own cache folder: the theme's copy goes in it.
@@ -45,13 +47,14 @@ public final class AppModel {
         public var readTheme: @Sendable (_ file: URL, _ copyFolder: URL) throws(ProThemeFileError) -> ProThemeFile
             = ProThemeFile.readCopy
 
-        public init(translations: [TranslationChoice],
-                    loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
-                    measurer: any Measurer, themeFile: URL, cacheFolder: URL, preferences: any SettingsStore,
-                    exportFolder: URL) {
+        init(translations: [TranslationChoice],
+             loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
+             measurer: any Measurer, renderer: SlideRenderer, themeFile: URL, cacheFolder: URL,
+             preferences: any SettingsStore, exportFolder: URL) {
             self.translations = translations
             self.loadTranslation = loadTranslation
             self.measurer = measurer
+            self.renderer = renderer
             self.themeFile = themeFile
             self.cacheFolder = cacheFolder
             self.preferences = preferences
@@ -65,12 +68,14 @@ public final class AppModel {
             let home = files.homeDirectoryForCurrentUser
             let caches = files.urls(for: .cachesDirectory, in: .userDomainMask).first
                 ?? home.appendingPathComponent("Library/Caches", isDirectory: true)
+            let measurer = TextKitMeasurer()
             return Dependencies(
                 translations: BundledTranslations.ids.map {
                     TranslationChoice(id: $0, name: BundledTranslations.names[$0] ?? $0)
                 },
                 loadTranslation: { try BundledTranslations.load($0) },
-                measurer: TextKitMeasurer(),
+                measurer: measurer,
+                renderer: SlideRenderer(measurer: measurer),
                 themeFile: home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme"),
                 cacheFolder: caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true),
                 preferences: UserDefaults.standard,
@@ -161,9 +166,7 @@ public final class AppModel {
         cacheFolder = dependencies.cacheFolder
         planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
         readTheme = dependencies.readTheme
-        // The preview lays slides out as the planner measures them.
-        preview = PreviewModel(preferences: preferences, renderer: SlideRenderer(
-            measurer: dependencies.measurer as? TextKitMeasurer ?? TextKitMeasurer()))
+        preview = PreviewModel(preferences: preferences, renderer: dependencies.renderer)
         preview.selectEntry = { [weak self] in self?.selection = $0 }
         startReadingTheme(themeFile, remember: false)
     }

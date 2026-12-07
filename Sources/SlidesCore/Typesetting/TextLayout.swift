@@ -19,7 +19,7 @@ public struct TextLayout: @unchecked Sendable {
 
     public let lines: [Line]
     public let fit: Fit
-    /// The styler's drawn string (`Styler.drawnString`).
+    /// The styler's drawn string (`Styler.drawnString`), as an immutable copy.
     public let string: NSAttributedString
 
     /// The glyphs as laid out, in runs of one font, color and kind, each run within one line.
@@ -73,7 +73,7 @@ extension TextLayout {
     init(empty string: NSAttributedString) {
         self.lines = []
         self.fit = Fit(height: 0, lines: 0, fits: true, tight: false)
-        self.string = string
+        self.string = NSAttributedString(attributedString: string)
         self.runs = []
         self.verseNumberRaise = 0
     }
@@ -109,7 +109,7 @@ extension TextLayout {
         }
         self.lines = lines
         self.fit = fit
-        self.string = string
+        self.string = NSAttributedString(attributedString: string)
         self.runs = runs
         self.verseNumberRaise = runs.contains(where: \.isVerseNumber) ? verseNumberRaise : 0
     }

@@ -13,7 +13,7 @@ struct PreviewModelTests {
     private let entries = (0..<3).map { _ in UUID() }
 
     private func model() -> PreviewModel {
-        PreviewModel(preferences: Preferences(store: settings), renderer: SlideRenderer())
+        PreviewModel(preferences: Preferences(store: settings), renderer: PreviewFixtures.renderer)
     }
 
     private static let verse = BasicThemeFixture.regularVerseID
@@ -24,8 +24,10 @@ struct PreviewModelTests {
 
     private static func slide(_ label: String, _ issues: [SlideIssue.Kind] = []) -> DeckSlide {
         let part = issues.contains(.split) ? BoxText.Segment.Part(index: 1, count: 2) : nil
+        // An overflowing verse holds enough words to overflow when it is laid out.
+        let words = issues.contains(.overflow) ? PreviewFixtures.lorem(5).segments[0].text : "lorem"
         return DeckSlide(label: label, boxes: [
-            verse: DeckBox(text: BoxText([BoxText.Segment(text: "lorem", part: part)]),
+            verse: DeckBox(text: BoxText([BoxText.Segment(text: words, part: part)]),
                            fit: Fit(height: 1000, lines: 10, fits: !issues.contains(.overflow), tight: issues.contains(.tight))),
             reference: DeckBox(text: BoxText(plain: label)),
         ], issues: issues.map { SlideIssue(kind: $0, boxID: verse) })
@@ -72,8 +74,12 @@ struct PreviewModelTests {
     @Test func eachSlideCarriesItsMarks() {
         let model = shown()
         let first = model.groups[0].slides[0]
-        #expect(first.marks == SlideMarks(slide: deck().groups[0].slides[0], layout: first.layout, slots: Self.slots))
-        #expect(first.marks.marks.map(\.label) == ["Verse box: overflow, 4 lines hidden", "Verse box: part 1 of 2"])
+        #expect(first.marks == SlideMarks(slide: deck().groups[0].slides[0], layout: first.layout, slots: Self.slots,
+                                          renderer: PreviewFixtures.renderer))
+        let hidden = PreviewFixtures.renderer.drawing(of: first.slide, layout: first.layout, size: CGSize(width: 192, height: 108))
+            .boxes.first { $0.box.id == Self.verse }?.hiddenLines.count ?? 0
+        #expect(hidden > 0)
+        #expect(first.marks.marks.map(\.label) == ["Verse box: overflow, \(hidden) lines hidden", "Verse box: part 1 of 2"])
     }
 
     @Test func marksAreCountedBySlidesPerKindForEachGroupAndEntry() {
@@ -303,6 +309,14 @@ struct PreviewModelTests {
         #expect(model.selectedSlide == nil)
         model.show(deck(), theme: PreviewFixtures.theme, slots: Self.slots)
         #expect(model.selectedSlide == id(1, 0))
+        #expect(model.scrollTarget == .group(entries[1]))
+    }
+
+    @Test func aNewPlanThatKeepsTheSelectedSlideDoesntScroll() {
+        let model = shown()
+        model.select(id(2, 1))
+        model.show(deck(), theme: PreviewFixtures.theme, slots: Self.slots)
+        #expect(model.scrollTarget == nil)
     }
 
     // MARK: - Pictures

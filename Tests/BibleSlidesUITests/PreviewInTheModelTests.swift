@@ -1,4 +1,4 @@
-import BibleSlidesUI
+@testable import BibleSlidesUI
 import Foundation
 import ProPresenterFormat
 import ProPresenterSchema
@@ -170,6 +170,12 @@ struct PreviewInTheModelTests {
         let color = written.cueGroups[1].group.color
         #expect([color.red, color.green, color.blue, color.alpha] == [0, 1, 0, 1])
         #expect(written.cueGroups[1].group.name == "Иоанна 4:2")
+    }
+
+    @Test func theAppDrawsWithThePlannersOwnMeasurer() throws {
+        let live = AppModel.Dependencies.live()
+        let measurer = try #require(live.measurer as? TextKitMeasurer)
+        #expect(live.renderer.measurer.model == measurer.model)
     }
 
     @Test func markCountsReachTheEntrysRow() async {

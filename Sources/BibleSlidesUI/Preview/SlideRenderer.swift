@@ -12,23 +12,23 @@ import SlidesCore
 ///
 /// Pure and safe to call from any thread: pictures are drawn off the main actor, and cached by
 /// all they depend on (the slide, the layout, the size in pixels).
-public final class SlideRenderer: @unchecked Sendable {
-    private let measurer: TextKitMeasurer
+final class SlideRenderer: @unchecked Sendable {
+    let measurer: TextKitMeasurer
     // `NSCache` is thread-safe; it is the only state.
     private let cache = NSCache<PictureKey, CGImage>()
 
     /// `measurer`: the planner's, so the picture is laid out as the fit was measured.
-    public init(measurer: TextKitMeasurer = TextKitMeasurer()) {
+    init(measurer: TextKitMeasurer) {
         self.measurer = measurer
         cache.totalCostLimit = 256 << 20
     }
 
     /// The slide drawn at `size` points of `scale` pixels each; the same image for equal input
     /// while it is cached. Nil only for an empty size.
-    public func picture(of slide: DeckSlide, layout: Layout, size: CGSize, scale: CGFloat) -> CGImage? {
+    func picture(of slide: DeckSlide, layout: Layout, size: CGSize, scale: CGFloat) -> CGImage? {
         let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         guard width > 0, height > 0 else { return nil }
-        let key = PictureKey(slide: slide, layout: layout, width: width, height: height)
+        let key = PictureKey(slide: slide, layout: layout, width: width, height: height, scale: scale)
         if let cached = cache.object(forKey: key) { return cached }
 
         guard let context = CGContext(
@@ -46,15 +46,17 @@ public final class SlideRenderer: @unchecked Sendable {
 
     /// What `picture` draws: each box with the measurer's layout of its text, at full size.
     func drawing(of slide: DeckSlide, layout: Layout, size: CGSize) -> SlideDrawing {
-        let overflowing = Set(slide.issues.filter { $0.kind == .overflow }.map(\.boxID))
-        let boxes = layout.boxes.compactMap { themeBox -> SlideDrawing.Box? in
-            guard let deckBox = slide.boxes[themeBox.id] else { return nil }
-            let box = themeBox.placed(deckBox)
-            // A font that isn't installed stops the build before there is a slide to draw.
-            guard let text = try? measurer.layout(deckBox.text, in: box) else { return nil }
-            return SlideDrawing.Box(box: box, text: text, overflows: overflowing.contains(box.id))
-        }
-        return SlideDrawing(canvas: layout.size, size: size, boxes: boxes)
+        SlideDrawing(canvas: layout.size, size: size, boxes: layout.boxes.compactMap { drawn($0, on: slide) })
+    }
+
+    /// One box of the layout as the slide draws it; nil when the slide has no text for it.
+    func drawn(_ themeBox: Box, on slide: DeckSlide) -> SlideDrawing.Box? {
+        guard let deckBox = slide.boxes[themeBox.id] else { return nil }
+        let box = themeBox.placed(deckBox)
+        // A font that isn't installed stops the build before there is a slide to draw.
+        guard let text = try? measurer.layout(deckBox.text, in: box) else { return nil }
+        let overflows = slide.issues.contains { $0.kind == .overflow && $0.boxID == box.id }
+        return SlideDrawing.Box(box: box, text: text, overflows: overflows)
     }
 }
 
@@ -66,7 +68,8 @@ struct SlideDrawing {
         let text: TextLayout
         let overflows: Bool
 
-        /// The lines that won't show whole, dimmed when drawn: only in a box that overflows.
+        /// The lines that won't show whole, dimmed when drawn and counted by the overflow's mark:
+        /// only in a box that overflows.
         var hiddenLines: [Int] {
             guard overflows else { return [] }
             return text.lines.indices.filter { !box.shows(lineFrom: text.lines[$0].rect.minY, to: text.lines[$0].rect.maxY) }
@@ -133,12 +136,15 @@ private final class PictureKey: NSObject {
     let layout: Layout
     let width: Int
     let height: Int
+    /// The same pixels at another scale differ: the outline is drawn in points.
+    let scale: CGFloat
 
-    init(slide: DeckSlide, layout: Layout, width: Int, height: Int) {
+    init(slide: DeckSlide, layout: Layout, width: Int, height: Int, scale: CGFloat) {
         self.slide = slide
         self.layout = layout
         self.width = width
         self.height = height
+        self.scale = scale
     }
 
     override var hash: Int {
@@ -146,6 +152,7 @@ private final class PictureKey: NSObject {
         hasher.combine(layout.id)
         hasher.combine(width)
         hasher.combine(height)
+        hasher.combine(scale)
         hasher.combine(slide.label)
         for id in slide.boxes.keys.sorted() {
             hasher.combine(id)
@@ -156,6 +163,7 @@ private final class PictureKey: NSObject {
 
     override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? PictureKey else { return false }
-        return width == other.width && height == other.height && slide == other.slide && layout == other.layout
+        return width == other.width && height == other.height && scale == other.scale
+            && slide == other.slide && layout == other.layout
     }
 }

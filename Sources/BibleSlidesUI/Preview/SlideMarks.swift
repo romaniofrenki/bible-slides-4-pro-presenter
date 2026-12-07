@@ -2,15 +2,15 @@ import CoreGraphics
 import SlidesCore
 
 /// What the preview marks on one slide (PRV-2): one mark per issue of the slide, each naming its
-/// box. Derived from the slide's issues and the fits the planner measured, never from a layout of
-/// its own, so the model can count them without drawing anything.
+/// box. Derived from the slide's issues; only an overflow lays its box's text out (through the
+/// renderer, the core's layout), so its count of hidden lines is the lines the picture dims.
 ///
 /// The renderer draws an overflow (a red outline, the hidden lines dimmed); the view places the
 /// other marks as small native overlays on `Mark.frame`, labelled with `Mark.label` for VoiceOver.
 public struct SlideMarks: Equatable, Sendable {
     public struct Mark: Equatable, Sendable {
         public enum Kind: Equatable, Sendable {
-            /// The text doesn't fit: `hiddenLines` of it won't show (at least one).
+            /// The text doesn't fit: `hiddenLines` of it won't show whole.
             case overflow(hiddenLines: Int)
             /// It fits only just: worth a look in ProPresenter.
             case tight
@@ -37,14 +37,15 @@ public struct SlideMarks: Equatable, Sendable {
     public var marks: [Mark]
 
     /// `slots`: each box's slot in the deck's preset (`Job.Resources.boxSlots`), to name it.
-    public init(slide: DeckSlide, layout: Layout, slots: [Box.ID: Slot]) {
+    /// `renderer`: lays out an overflowing box, to count the lines it dims.
+    init(slide: DeckSlide, layout: Layout, slots: [Box.ID: Slot], renderer: SlideRenderer) {
         let twoLanguages = slots.values.contains { $0.language == .second }
         marks = slide.issues.compactMap { issue in
             guard let themeBox = layout.box(id: issue.boxID) else { return nil }
             let deckBox = slide.boxes[issue.boxID]
             let box = themeBox.placed(deckBox)
             let kind: Mark.Kind = switch issue.kind {
-            case .overflow: .overflow(hiddenLines: deckBox?.fit.map { box.hiddenLines($0) } ?? 1)
+            case .overflow: .overflow(hiddenLines: renderer.drawn(themeBox, on: slide)?.hiddenLines.count ?? 0)
             case .tight: .tight
             case .split: .split(deckBox?.text.segments.lazy.compactMap(\.part).first)
             case .noCounterpart: .noCounterpart
@@ -100,24 +101,5 @@ extension Box {
     func shows(lineFrom top: Double, to bottom: Double) -> Bool {
         let slack = 0.5
         return top >= style.margins.top - slack && bottom <= frame.height - style.margins.bottom + slack
-    }
-
-    /// How many lines of a text with this fit don't show whole: its lines taken as equally tall
-    /// (the fit's height over its lines), placed by the box's vertical alignment as the measurer
-    /// places them. At least one, since the text overflows.
-    func hiddenLines(_ fit: Fit) -> Int {
-        guard fit.lines > 0 else { return 1 }
-        let height = fit.height / Double(fit.lines)
-        let available = frame.height - style.margins.top - style.margins.bottom
-        let share: Double = switch style.verticalAlignment {
-        case .top: 0
-        case .middle: 0.5
-        case .bottom: 1
-        }
-        let first = style.margins.top + (available - fit.height) * share
-        let hidden = (0..<fit.lines).count { line in
-            !shows(lineFrom: first + Double(line) * height, to: first + Double(line + 1) * height)
-        }
-        return max(hidden, 1)
     }
 }

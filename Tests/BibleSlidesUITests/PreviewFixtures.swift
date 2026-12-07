@@ -1,3 +1,4 @@
+@testable import BibleSlidesUI
 import CoreGraphics
 import ProPresenterFixtures
 import ProPresenterFormat
@@ -15,6 +16,8 @@ enum PreviewFixtures {
     }()
 
     static let measurer = TextKitMeasurer()
+    /// Draws with real fonts, also for a model that plans with the fake measurer.
+    static let renderer = SlideRenderer(measurer: measurer)
 
     private static let words = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor"
 

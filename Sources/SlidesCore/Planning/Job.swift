@@ -77,7 +77,7 @@ public struct Job: Equatable, Sendable {
         }
 
         /// The preset a build over these sources uses: the one for two languages when there are two.
-        public var preset: SlotPreset {
+        var preset: SlotPreset {
             sources.count > 1 ? presetForTwoLanguages : presetForOneLanguage
         }
 

@@ -8,7 +8,8 @@ import Testing
 /// Made-up words only.
 @Suite("Slide renderer")
 struct SlideRendererTests {
-    private let renderer = SlideRenderer()
+    // A renderer of its own: each test starts with an empty cache.
+    private let renderer = SlideRenderer(measurer: PreviewFixtures.measurer)
     private let measurer = PreviewFixtures.measurer
     private static let canvas = CGSize(width: 1920, height: 1080)
 
@@ -43,12 +44,17 @@ struct SlideRendererTests {
                 let drawing = renderer.drawing(of: slide, layout: layout, size: Self.size(scale))
                 #expect(drawing.boxes.count == slide.boxes.count)
                 for drawn in drawing.boxes {
+                    // The box in its frame (the deck's when it moved), worked out here.
                     let deckBox = try #require(slide.boxes[drawn.box.id])
-                    let box = try #require(layout.box(id: drawn.box.id)).placed(deckBox)
+                    var box = try #require(layout.box(id: drawn.box.id))
+                    box.frame = deckBox.frame ?? box.frame
                     #expect(drawn.box == box)
+                    // The measurer's own layout at full size, made apart from the renderer, and
+                    // the planner's fit.
                     let measured = try measurer.layout(deckBox.text, in: box)
                     #expect(drawn.text.lines.map(\.range) == measured.lines.map(\.range))
                     #expect(drawn.text.lines.count == deckBox.fit?.lines)
+                    #expect(measured.lines.count == deckBox.fit?.lines)
                 }
             }
         }
@@ -68,7 +74,7 @@ struct SlideRendererTests {
 
     @Test func theLinesThatWontShowAreTheMarksHiddenLines() throws {
         let (slide, layout) = try PreviewFixtures.regularSlide(PreviewFixtures.lorem(5))
-        let marks = SlideMarks(slide: slide, layout: layout, slots: [:])
+        let marks = SlideMarks(slide: slide, layout: layout, slots: [:], renderer: renderer)
         guard case .overflow(let hidden) = try #require(marks.marks.first).kind else {
             Issue.record("no overflow mark")
             return
@@ -167,6 +173,11 @@ struct SlideRendererTests {
         #expect(renderer.picture(of: changed, layout: layout, size: Self.size(0.1), scale: 2) !== first)
         #expect(renderer.picture(of: slide, layout: layout, size: Self.size(0.2), scale: 2) !== first)
         #expect(renderer.picture(of: slide, layout: layout, size: Self.size(0.1), scale: 1) !== first)
+        // As many pixels, at another scale: the outline is drawn in points, so it differs.
+        let wider = CGSize(width: Self.size(0.1).width * 2, height: Self.size(0.1).height * 2)
+        let atOne = renderer.picture(of: slide, layout: layout, size: wider, scale: 1)
+        #expect(atOne?.width == first.width)
+        #expect(atOne !== first)
         var moved = layout
         moved.boxes[0].frame.origin.y += 10
         #expect(renderer.picture(of: slide, layout: moved, size: Self.size(0.1), scale: 2) !== first)
