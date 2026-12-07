@@ -56,24 +56,26 @@ struct TwoLanguageTests {
         let result = sandbox.make(["--print-deck", "--mode", "verse"] + twoLanguages, measurer: measurer)
 
         #expect(result.exitCode == 0)
+        // The fake's 1-pt lines lift each reference box to its verse box's top (OUT-18), except
+        // on the slide where language 2 has no verse: an empty verse box moves nothing.
         #expect(result.stdout == """
             # list
             ## Псалом 50:1-3  #1E88E5
             - Псалом 50:1
                 bibleVerse_main (language 1): ⁽¹⁾Начальнику хора. Псалом Давида, (1 line)
-                reference_main (language 1): Псалом 50:1 (1 line)
+                reference_main (language 1): Псалом 50:1 (1 line) (moved up 437 pt)
                 bibleVerse_de (language 2): To the chief Musician, A Psalm of David, when Nathan the prophet came unto him, after he had gone in to Bath-sheba. (2 lines)
-                reference_de (language 2): Psalm 51 (1 line)
+                reference_de (language 2): Psalm 51 (1 line) (moved up 437 pt)
             - Псалом 50:2
                 bibleVerse_main (language 1): ⁽²⁾когда приходил к нему пророк Нафан, после того, как Давид вошел к Вирсавии. (1 line)
-                reference_main (language 1): Псалом 50:2 (1 line)
+                reference_main (language 1): Псалом 50:2 (1 line) (moved up 437 pt)
                 bibleVerse_de (language 2):  (0 lines) ! no counterpart
                 reference_de (language 2):  (0 lines)
             - Псалом 50:3
                 bibleVerse_main (language 1): ⁽³⁾Помилуй меня, Боже, по великой милости Твоей, и по множеству щедрот Твоих изгладь беззакония мои. (1 line)
-                reference_main (language 1): Псалом 50:3 (1 line)
+                reference_main (language 1): Псалом 50:3 (1 line) (moved up 437 pt)
                 bibleVerse_de (language 2): ⁽¹⁾Have mercy upon me, O God, according to thy lovingkindness: according unto the multitude of thy tender mercies blot out my transgressions. (2 lines)
-                reference_de (language 2): Psalm 51:1 (1 line)
+                reference_de (language 2): Psalm 51:1 (1 line) (moved up 437 pt)
 
             """)
     }

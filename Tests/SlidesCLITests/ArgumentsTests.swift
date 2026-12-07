@@ -9,7 +9,7 @@ struct ArgumentsTests {
             "list.txt", "-o", "out/Sunday.pro", "--theme", "theme/Theme", "--translation", "russyn",
             "--mode", "verse", "--reference", "passage", "--no-verse-numbers", "--name", "Sunday service",
             "--break", "2=3,5", "--break", "4=6:1", "--break", "2=7", "--color", "2=#3A7BD5", "--color", "1=#ff0000",
-            "--force",
+            "--fixed-reference", "--force",
         ])
         #expect(arguments.list == "list.txt")
         #expect(arguments.output == "out/Sunday.pro")
@@ -29,6 +29,7 @@ struct ArgumentsTests {
             MakeArguments.Color(entry: 2, color: RGBAColor(red: 0x3A / 255, green: 0x7B / 255, blue: 0xD5 / 255, alpha: 1)),
             MakeArguments.Color(entry: 1, color: RGBAColor(red: 1, green: 0, blue: 0, alpha: 1)),
         ])
+        #expect(!arguments.referenceFollowsText)
         #expect(arguments.force)
     }
 
@@ -44,6 +45,7 @@ struct ArgumentsTests {
         #expect(arguments.name == nil)
         #expect(arguments.breaks.isEmpty)
         #expect(arguments.colors.isEmpty)
+        #expect(arguments.referenceFollowsText)
         #expect(!arguments.force)
     }
 
@@ -68,6 +70,10 @@ struct ArgumentsTests {
 
     @Test func usageNamesTheTranslationOptions() {
         #expect(MakeArguments.usage.contains("[--translation <id>] [--translation2 <id>] [--typed-in <id>]"))
+    }
+
+    @Test func usageNamesTheFixedReferenceOption() {
+        #expect(MakeArguments.usage.contains("[--fixed-reference]"))
     }
 
     @Test func missingListIsAnError() {

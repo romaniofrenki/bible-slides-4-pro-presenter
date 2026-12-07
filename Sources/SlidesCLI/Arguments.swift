@@ -35,7 +35,7 @@ struct MakeArguments: Equatable {
         usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] \
         [--translation <id>] [--translation2 <id>] [--typed-in <id>] \
         [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>] \
-        [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--force]
+        [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
         """
 
     var list: String
@@ -58,6 +58,8 @@ struct MakeArguments: Equatable {
     var breaks: [Break] = []
     /// In the order given.
     var colors: [Color] = []
+    /// Off with `--fixed-reference`: every reference box keeps the layout's frame (OUT-18).
+    var referenceFollowsText = true
     var force = false
 
     /// `arguments`: what follows `make`.
@@ -104,6 +106,7 @@ struct MakeArguments: Equatable {
             case "--name": read.name = try value(of: argument)
             case "--break": read.breaks.append(try Self.break(try value(of: argument)))
             case "--color": read.colors.append(try Self.color(try value(of: argument)))
+            case "--fixed-reference": read.referenceFollowsText = false
             case "--force": read.force = true
             case _ where argument.hasPrefix("-") && argument != "-": throw ArgumentError("unknown option \(argument)")
             default: lists.append(argument)

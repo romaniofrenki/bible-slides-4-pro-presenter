@@ -1,10 +1,13 @@
 #!/bin/bash
-# Builds the two folders for the checks only the user can do (docs/system/cli.md):
+# Builds the folders for the checks only the user can do (docs/system/cli.md):
 #
 #   fit-check/  the Mac mini fit check (E01-T05): the slides-cli tool with its resource bundles,
 #               the oracle files, expected.txt (this Mac's own result) and a README.
 #   phase-1/    the phase 1 import check (E04-T05): a sample list, phase-1-ru.pro made from it
 #               over the church's real theme, the printed deck, the tool's report and a CHECKLIST.
+#   phase-2/    the two-language import check (E05-T06): the same, Synodal over KJV, as
+#               phase-2-ru-en.pro; its CHECKLIST also names the split verse and the slides
+#               with a moved reference box.
 #
 # Builds slides-cli in release mode from the checkout this script is in. Writes only under the
 # main checkout's gitignored local/out/for-user/, or under OUT=<dir> when given. The oracle
@@ -103,8 +106,9 @@ BIN="$(cd "$CHECKOUT" && swift build -c release --show-bin-path)"
 
 FIT="$OUT/fit-check"
 PHASE="$OUT/phase-1"
-rm -rf "$FIT" "$PHASE"
-mkdir -p "$FIT/oracle" "$PHASE"
+PHASE2="$OUT/phase-2"
+rm -rf "$FIT" "$PHASE" "$PHASE2"
+mkdir -p "$FIT/oracle" "$PHASE" "$PHASE2"
 
 # --- fit-check/ ---------------------------------------------------------------------------
 # The tool and every resource bundle beside it: the bundled Synodal and the book names live in
@@ -192,26 +196,37 @@ cat > "$PHASE/list.txt" <<'EOF'
 EOF
 MAKE_ARGS=(--break 3=5)
 
-# The church's real theme at its default path, only read: the tool copies it to a temporary folder.
-status=0
-(cd "$PHASE" && "$FIT/slides-cli" make list.txt -o phase-1-ru.pro --name "phase-1-ru" "${MAKE_ARGS[@]}" > report.txt) || status=$?
-if [ "$status" -ne 0 ]; then
-  echo "error: slides-cli make ended with $status:" >&2
-  cat "$PHASE/report.txt" >&2
-  exit 1
-fi
-if ! (cd "$PHASE" && "$FIT/slides-cli" make list.txt --print-deck --name "phase-1-ru" "${MAKE_ARGS[@]}" \
-        > deck.txt 2>/dev/null); then
-  echo "error: slides-cli make --print-deck failed" >&2
-  exit 1
-fi
+# Writes <name>.pro, report.txt and deck.txt into folder $1 from its list.txt with the copied
+# tool, over the church's real theme at its default path, only read: the tool copies it to a
+# temporary folder. Fails unless `make` ends with 0. The arguments after the name go to `make`.
+make_presentation() {
+  local folder="$1" name="$2" status=0
+  shift 2
+  (cd "$folder" && "$FIT/slides-cli" make list.txt -o "$name.pro" --name "$name" "$@" > report.txt) || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "error: slides-cli make ended with $status:" >&2
+    cat "$folder/report.txt" >&2
+    exit 1
+  fi
+  if ! (cd "$folder" && "$FIT/slides-cli" make list.txt --print-deck --name "$name" "$@" > deck.txt 2>/dev/null); then
+    echo "error: slides-cli make --print-deck failed" >&2
+    exit 1
+  fi
+}
 
-# From the report: `N. <entry> → <group>, k slides`, then `   slide i "<label>": <box> <issue>`.
-flagged="$(awk '
-  /^[0-9]+\. / { entry = $1; sub(/\.$/, "", entry); group = $0; sub(/^.* → /, "", group); sub(/, [0-9]+ slides?$/, "", group); next }
-  /^   slide / { slide = $0; sub(/^   /, "", slide); print "- [ ] " group " (entry " entry "), " slide }
-' "$PHASE/report.txt")"
-[ -n "$flagged" ] || flagged="(none: the tool flagged no slide)"
+# A report's flagged slides as checkboxes. The report has `N. <entry> → <group>, k slides[; …]`,
+# then `   slide i "<label>": <box> <issue>, …`.
+flagged_slides() {
+  local flagged
+  flagged="$(awk '
+    /^[0-9]+\. / { entry = $1; sub(/\.$/, "", entry); group = $0; sub(/^.* → /, "", group); sub(/, [0-9]+ slides?(;.*)?$/, "", group); next }
+    /^   slide / { slide = $0; sub(/^   /, "", slide); print "- [ ] " group " (entry " entry "), " slide }
+  ' "$1")"
+  echo "${flagged:-(none: the tool flagged no slide)}"
+}
+
+make_presentation "$PHASE" phase-1-ru "${MAKE_ARGS[@]}"
+flagged="$(flagged_slides "$PHASE/report.txt")"
 slides="$(grep -c '^- ' "$PHASE/deck.txt")"
 
 cat > "$PHASE/CHECKLIST.md" <<EOF
@@ -243,7 +258,90 @@ just fit.
 $flagged
 EOF
 
+# --- phase-2/ -----------------------------------------------------------------------------
+# Typed in the Synodal's numbering: a Psalm whose numbers differ (1: Psalm 23 in the KJV), a
+# verse too long for the two-language verse box, split into parts (2, Esther 8:9), short verses
+# whose reference boxes move up (3, 4) and a verse without a KJV counterpart (5: Psalm 50:2).
+cat > "$PHASE2/list.txt" <<'EOF'
+Пс 22:1-6
+Есф 8:9
+Ин 11:35
+1 Фес 5:16-18
+Пс 50:1-2
+EOF
+make_presentation "$PHASE2" phase-2-ru-en --translation russyn --translation2 kjv
+flagged2="$(flagged_slides "$PHASE2/report.txt")"
+slides2="$(grep -c '^- ' "$PHASE2/deck.txt")"
+# Each group with slides flagged `split`, and into how many parts: one slide each.
+split="$(awk '
+  /^[0-9]+\. / { group = $0; sub(/^.* → /, "", group); sub(/, [0-9]+ slides?(;.*)?$/, "", group); next }
+  /^   slide .* split/ { if (!(group in parts)) order[++n] = group; parts[group]++ }
+  END { for (i = 1; i <= n; i++) printf "%s`%s` in %d parts", (i > 1 ? ", " : ""), order[i], parts[order[i]] }
+' "$PHASE2/report.txt")"
+if [ -z "$split" ]; then
+  echo "error: no verse of phase-2/list.txt is split; the list needs a longer one" >&2
+  exit 1
+fi
+# Each moved box, from the printed deck: `## <group>  #RRGGBB`, `- <label>`, then
+# `    <box>: <text> (n lines) (moved up n pt)`.
+moved="$(awk '
+  /^## / { group = $0; sub(/^## /, "", group); sub(/  [#-][0-9A-F]*$/, "", group); slide = 0; next }
+  /^- / { slide++; label = substr($0, 3); next }
+  /\(moved (up|down) [0-9]+ pt\)/ {
+    box = $0; sub(/^    /, "", box); sub(/: .*$/, "", box)
+    match($0, /\(moved (up|down) [0-9]+ pt\)/); mark = substr($0, RSTART + 1, RLENGTH - 2)
+    print "- [ ] " group ", slide " slide " \"" label "\": " box ", " mark
+  }
+' "$PHASE2/deck.txt")"
+[ -n "$moved" ] || moved="(none: no reference box moves)"
+# From the report: `N. <entry> → <group>, k slides; numbering differs: <ref> / <ref>`.
+numbering="$(sed -n -E 's/^[0-9]+\. .*; numbering differs: (.*)$/- \1/p' "$PHASE2/report.txt")"
+[ -n "$numbering" ] || numbering="(none: the tool found no numbers that differ)"
+
+cat > "$PHASE2/CHECKLIST.md" <<EOF
+# The two-language import check (E05-T06)
+
+\`phase-2-ru-en.pro\` was written by \`slides-cli make\` from \`list.txt\` over the church's
+\`Basic theme\` (\`BibleVerses Double Lang\`), with the bundled Synodal over the bundled KJV
+(\`--translation russyn --translation2 kjv\`) and the list typed in the Synodal's numbering.
+\`deck.txt\` is the deck as text ($slides2 slides), \`report.txt\` the tool's report.
+
+The list: a Psalm whose numbers differ (entry 1), a verse too long for one slide (2), short
+verses whose reference boxes move up (3 and 4) and a verse with no KJV counterpart (5).
+
+- **The split verse:** $split.
+- **Numbers that differ** between the two translations, Synodal / KJV:
+
+$numbering
+
+## Steps
+
+- [ ] \`File ▸ Import ▸ File…\`, choose \`phase-2-ru-en.pro\` from this folder, a library, no playlist. It imports without a warning.
+- [ ] The slides look like \`BibleVerses Double Lang\`: Russian on top, English below, each with its own reference and its own verse numbers (\`Псалом 22:1\` over \`Psalm 23:1\`).
+- [ ] On slides with short text, each reference sits right under its verse text, and nothing overlaps (the slides listed below).
+- [ ] The split verse ($split) continues on the next slide in both languages.
+- [ ] No slide shows the yellow overflow rectangle, except the flagged ones below.
+- [ ] Delete the imported presentation afterwards.
+
+## The slides with a moved reference box
+
+The tool moved these reference boxes up by the lines their verse box leaves empty. Each should
+sit right under its verse text, as far below it as on a full slide. A reference box not listed
+here keeps the layout's place.
+
+$moved
+
+## The slides the tool flagged
+
+Look at each in ProPresenter: a \`split\` slide continues on the next one; \`no counterpart\`
+leaves that language's boxes empty, or shows only the verses that have one; an overflow should
+show the yellow rectangle; a tight slide should just fit.
+
+$flagged2
+EOF
+
 echo "wrote:"
-(cd "$OUT" && find fit-check phase-1 -maxdepth 1 -type f -print0 | xargs -0 ls -l | awk '{ print "  " $5 "\t" $9 }')
+(cd "$OUT" && find fit-check phase-1 phase-2 -maxdepth 1 -type f -print0 | xargs -0 ls -l | awk '{ print "  " $5 "\t" $9 }')
 echo "  fit-check/oracle: $(ls "$FIT/oracle" | tr '\n' ' ')"
 echo "sample list: $slides slides; flagged: $(grep -c '^   slide ' "$PHASE/report.txt" || true)"
+echo "two-language list: $slides2 slides; flagged: $(grep -c '^   slide ' "$PHASE2/report.txt" || true); split: $split"

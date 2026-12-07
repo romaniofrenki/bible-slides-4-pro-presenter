@@ -1,3 +1,4 @@
+import CoreGraphics
 import ProPresenterFormat
 import SlidesCore
 
@@ -38,8 +39,9 @@ enum DeckPrinter {
     }
 
     /// The deck as text: `# name`, then per group `## name  #RRGGBB` (`-` without a color), per
-    /// slide `- label`, and per box, in the layout's order, `    name: text (n lines)` with
-    /// `! issue, …` after it. Verse numbers are written as `⁽¹⁶⁾`.
+    /// slide `- label`, and per box, in the layout's order, `    name: text (n lines)`, then
+    /// `(moved up n pt)` when the slide moves the box from the layout's place (OUT-18), then
+    /// `! issue, …`. Verse numbers are written as `⁽¹⁶⁾`.
     static func deck(_ deck: Deck, theme: Theme, languages: [Box.ID: Slot.Language] = [:]) -> String {
         var lines = ["# \(deck.name)"]
         for group in deck.groups {
@@ -53,6 +55,7 @@ enum DeckPrinter {
                     let box = slide.boxes[id]!
                     var line = "    \(boxName(id, in: layout, languages: languages)): \(text(box.text)) ("
                         + (box.fit.map { counted($0.lines, "line") } ?? "not measured") + ")"
+                    if let frame = box.frame, let mark = moved(frame, from: layout?.box(id: id)?.frame) { line += " " + mark }
                     let issues = slide.issues.filter { $0.boxID == id }.map { words($0.kind) }
                     if !issues.isEmpty { line += " ! " + issues.joined(separator: ", ") }
                     lines.append(line)
@@ -168,6 +171,15 @@ enum DeckPrinter {
         case .differs(let version): "\(target); warning: the installed ProPresenter is \(version)"
         case .notInstalled: "\(target); no ProPresenter is installed on this Mac"
         }
+    }
+
+    /// `(moved up 323 pt)`: how far a box's frame on a slide is above (or below) its place in
+    /// the layout, in whole points; nil when it isn't moved up or down.
+    private static func moved(_ frame: CGRect, from layout: CGRect?) -> String? {
+        guard let layout else { return nil }
+        let rise = Int((layout.minY - frame.minY).rounded())
+        guard rise != 0 else { return nil }
+        return rise > 0 ? "(moved up \(rise) pt)" : "(moved down \(-rise) pt)"
     }
 
     /// `bibleVerse`, or `bibleVerse_de (language 2)` when the box's language is given.

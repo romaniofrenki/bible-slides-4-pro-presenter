@@ -54,6 +54,7 @@ enum MakeCommand {
         job.mode = arguments.mode
         job.referenceMode = arguments.referenceMode
         job.showVerseNumbers = arguments.showVerseNumbers
+        job.referenceFollowsText = arguments.referenceFollowsText
         for color in arguments.colors {
             let index = try entryIndex(color.entry, of: job, option: "--color \(color.entry)=\(DeckPrinter.hex(color.color))")
             job.entries[index].color = color.color
