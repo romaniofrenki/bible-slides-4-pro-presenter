@@ -56,7 +56,11 @@ struct NumberingTableTests {
                 if from.verses.count != to.verses.count { unequal.append("\(scheme) \(pair.from)") }
             }
         }
-        #expect(unequal == ["rsc PSA 89:0-1", "rsc PSA 141:0"])
+        // Two published (the Psalm titles of 90 and 142), the rest our corrections (see the notice).
+        #expect(unequal == [
+            "rsc LEV 14:55", "rsc PSA 89:0-1", "rsc PSA 141:0", "rsc ISA 3:19", "rsc ACT 19:40", "rsc 2CO 11:32",
+            "rsc 2CO 13:12", "eng PSA 51:0", "eng PSA 52:0", "eng PSA 54:0", "eng PSA 60:0",
+        ])
     }
 
     @Test func pairsAreInCanonOrder() throws {

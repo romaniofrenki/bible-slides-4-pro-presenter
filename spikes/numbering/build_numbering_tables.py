@@ -38,10 +38,52 @@ assert len(BOOKS) == 66
 
 # Our corrections to the published pairs, for the two bundled translations (the Synodal in `rsc`,
 # the KJV in `eng`), each decided by reading both bundled texts of the chapter:
-# (scheme, action, from, to, reason). `action` is "replace" (the pair with this `from` gets these
-# targets), "add" (a new pair) or "remove" (the pair with this `from` goes). `to` is a list of
-# targets, each `BOOK C:V` or `BOOK C:V-V` within one chapter; an empty list is "no counterpart".
-CORRECTIONS = []
+# (scheme, the published pair's `from` or None, the pairs that take its place, reason).
+# None adds the pairs; an empty list removes the published pair. A pair is (from, [targets]),
+# each `BOOK C:V` or `BOOK C:V-V` within one chapter; no targets means "no counterpart".
+# The reasons are locations only, never Bible text.
+CORRECTIONS = [
+    ("rsc", "LEV 14:55", [("LEV 14:55", ["LEV 14:55-56"])],
+     "The Synodal's 14:55 holds the KJV's 14:55 and 14:56; the table paired it with 14:56 only, which left the KJV's 14:55 unpaired."),
+    ("rsc", "NEH 7:67", [],
+     "The Synodal and the KJV number Nehemiah 7 alike, verse 68 included, but the two tables place verse 68 differently in the common numbering (`rsc` joins it to 67, `eng` keeps its number), which paired verses 67–69 wrongly. Both tables now leave the chapter as it is."),
+    ("rsc", "NEH 7:68", [], "As for NEH 7:67."),
+    ("rsc", "NEH 7:69-73", [], "As for NEH 7:67."),
+    ("eng", "NEH 7:69-73", [], "As for `rsc` NEH 7:67."),
+    ("rsc", "PSA 84:0-14", [("PSA 84:0", ["PSA 85:1"]), ("PSA 84:1-14", ["PSA 85:1-14"])],
+     "The bundled Synodal splits the title of its Psalm 84 over 84:0 and 84:1, and both are the KJV's title 85:0; the table paired 84:0 with nothing."),
+    ("rsc", "PSA 86:0-1", [("PSA 86:1", ["PSA 87:0"])],
+     "The Synodal's 86:1 is the title, the KJV's 87:0, which the table paired with nothing; the Synodal's 86:2 holds the KJV's 87:1 and 87:2, so 86:1 no longer shares 87:1."),
+    ("rsc", "PSA 115:0", [("PSA 115:0", [])],
+     "Title only in the Synodal; the table paired it with the KJV's 116:10, which is the Synodal's 115:1."),
+    ("rsc", "PSA 147:0", [("PSA 147:0", [])],
+     "Title only in the Synodal; the table paired it with the KJV's 147:12, which is the Synodal's 147:1."),
+    ("rsc", "ISA 3:19", [("ISA 3:19", ["ISA 3:19-20"])],
+     "The Synodal's 3:19 holds the KJV's 3:19 and 3:20; the table paired it with 3:20 only, which left the KJV's 3:19 unpaired."),
+    ("rsc", "ISA 63:19", [],
+     "The Synodal and the KJV number Isaiah 63:19 to 64:12 alike, but the two tables split the common 63:19 differently (`eng` keeps the KJV's 64:1 at 64:1), which paired the KJV's 64:1 and 64:2 with the Synodal's 64:2. Both tables now leave these chapters as they are."),
+    ("rsc", "ISA 64:1", [], "As for ISA 63:19."),
+    ("rsc", "ISA 64:2-12", [], "As for ISA 63:19."),
+    ("eng", "ISA 64:2-12", [], "As for `rsc` ISA 63:19."),
+    ("rsc", None, [("ACT 19:40", ["ACT 19:40-41"])],
+     "The Synodal's 19:40 holds the KJV's 19:40 and 19:41; the table didn't pair the KJV's 19:41."),
+    ("rsc", "2CO 11:32", [("2CO 11:32", ["2CO 11:32-33"])],
+     "The Synodal's 11:32 holds the KJV's 11:32 and 11:33; the table paired it with 11:33 only, which left the KJV's 11:32 unpaired."),
+    ("rsc", None, [("2CO 13:12", ["2CO 13:12-13"]), ("2CO 13:13", ["2CO 13:14"])],
+     "The Synodal's 13:12 holds the KJV's 13:12 and 13:13, and its 13:13 is the KJV's 13:14; the table paired the verses by number."),
+    ("eng", "1SA 20:42", [("1SA 20:42", ["1SA 20:42", "1SA 21:1"])],
+     "The KJV's 20:42 holds the common 20:42 and 21:1 (the Synodal's 20:42 and 20:43); the table paired it with 21:1 only, which left the Synodal's 20:42 unpaired."),
+    ("eng", "PSA 51:0", [("PSA 51:0", ["PSA 51:1-2"])],
+     "The KJV's title holds both verses of the common title, the Synodal's 50:1 and 50:2; the table paired it with the second only."),
+    ("eng", "PSA 52:0", [("PSA 52:0", ["PSA 52:1-2"])],
+     "The KJV's title holds both verses of the common title, the Synodal's 51:1 and 51:2; the table paired it with the second only."),
+    ("eng", "PSA 54:0", [("PSA 54:0", ["PSA 54:1-2"])],
+     "The KJV's title holds both verses of the common title, the Synodal's 53:1 and 53:2; the table paired it with the second only."),
+    ("eng", "PSA 60:0", [("PSA 60:0", ["PSA 60:1-2"])],
+     "The KJV's title holds both verses of the common title, the Synodal's 59:1 and 59:2; the table paired it with the second only."),
+    ("eng", None, [("PSA 66:0", ["PSA 66:1"])],
+     "The KJV's title 66:0 is the start of the common 66:1 (the Synodal's 65:1 holds the title and the KJV's 66:1); the table paired it with nothing."),
+]
 
 REFERENCE = re.compile(r"^([1-3A-Z]{3}) (\d+):(\d+)(?:-(\d+))?$")
 
@@ -77,29 +119,21 @@ def pairs_of(mapped):
 
 
 def correct(scheme, pairs):
-    """Applies the scheme's corrections; returns the notice's lines (before, after, reason)."""
+    """Applies the scheme's corrections; returns the notice's lines (scheme, before, after, reason)."""
     lines = []
-    for corrected_scheme, action, source, targets, reason in CORRECTIONS:
+    for corrected_scheme, source, replacements, reason in CORRECTIONS:
         if corrected_scheme != scheme:
             continue
-        for reference in [source] + targets:
-            parse(reference)
-        found = [index for index, pair in enumerate(pairs) if pair["from"] == source]
-        if action == "add":
-            assert not found, "an added pair's `from` is already in the table: " + source
-            pairs.append({"from": source, "to": list(targets)})
-            lines.append((scheme, None, (source, targets), reason))
-        elif action == "replace":
-            assert len(found) == 1, "a replaced pair isn't in the table: " + source
-            before = pairs[found[0]]
-            pairs[found[0]] = {"from": source, "to": list(targets)}
-            lines.append((scheme, (source, before["to"]), (source, targets), reason))
-        elif action == "remove":
-            assert len(found) == 1, "a removed pair isn't in the table: " + source
+        for new_source, targets in replacements:
+            for reference in [new_source] + targets:
+                parse(reference)
+        before = None
+        if source is not None:
+            found = [index for index, pair in enumerate(pairs) if pair["from"] == source]
+            assert len(found) == 1, "a corrected pair isn't in the table: " + source
             before = pairs.pop(found[0])
-            lines.append((scheme, (source, before["to"]), None, reason))
-        else:
-            raise ValueError("unknown action: " + action)
+        pairs.extend({"from": new_source, "to": list(targets)} for new_source, targets in replacements)
+        lines.append((scheme, before, replacements, reason))
     return lines
 
 
@@ -115,10 +149,12 @@ def table_text(scheme, pairs):
 
 
 def written(pair):
-    if pair is None:
-        return "none"
-    source, targets = pair
-    return "`" + source + "` → " + (", ".join("`" + t + "`" for t in targets) if targets else "nothing")
+    targets = pair["to"]
+    return "`" + pair["from"] + "` → " + (", ".join("`" + t + "`" for t in targets) if targets else "nothing")
+
+
+def written_all(pairs):
+    return "; ".join(written({"from": source, "to": targets}) for source, targets in pairs) if pairs else "removed"
 
 
 def notice_text(corrections):
@@ -151,7 +187,8 @@ def notice_text(corrections):
         lines.append("| Table | Before | After | Why |")
         lines.append("|---|---|---|---|")
         for scheme, before, after, reason in corrections:
-            lines.append("| `" + scheme + "` | " + written(before) + " | " + written(after) + " | " + reason + " |")
+            lines.append("| `" + scheme + "` | " + (written(before) if before else "none") + " | "
+                         + written_all(after) + " | " + reason + " |")
     return "\n".join(lines) + "\n"
 
 

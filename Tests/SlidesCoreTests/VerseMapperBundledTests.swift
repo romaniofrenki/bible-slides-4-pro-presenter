@@ -35,9 +35,11 @@ struct VerseMapperBundledTests {
     }
 
     @Test func psalm50() throws {
-        #expect(try toKJV(at("PSA", 50, 1)) == [])
+        // The Synodal's title is two verses, 50:1 and 50:2; the KJV's title 51:0 holds both. The
+        // published table paired 51:0 with 50:2 only; our `eng` table pairs it with both.
+        #expect(try toKJV(at("PSA", 50, 1)) == [at("PSA", 51, 0)])
         #expect(try toKJV(at("PSA", 50, 2)) == [at("PSA", 51, 0)])
-        #expect(try toSynodal(at("PSA", 51, 0)) == [at("PSA", 50, 2)])
+        #expect(try toSynodal(at("PSA", 51, 0)) == [at("PSA", 50, 1), at("PSA", 50, 2)])
         #expect(try toKJV(at("PSA", 50, 3)) == [at("PSA", 51, 1)])
         #expect(try toSynodal(at("PSA", 51, 1)) == [at("PSA", 50, 3)])
     }
