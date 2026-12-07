@@ -1,0 +1,44 @@
+/// How the planner splits a passage into slides by default (SPL-1, SPL-2).
+public enum SplitMode: String, Sendable, Codable, CaseIterable {
+    /// Each verse unit on its own slide (SPL-1).
+    case onePerVerse
+    /// The next unit joins the slide while everything still fits (SPL-2).
+    case joinIfFits
+}
+
+/// A break chosen by hand for one verse unit, on top of the mode (SPL-4).
+public enum BreakDecision: String, Sendable, Codable {
+    /// The unit starts a new slide.
+    case newSlide
+    /// The unit joins the slide before it, even when it doesn't fit (then flagged).
+    case joinPrevious
+    /// The unit has a slide of its own: nothing joins it, before or after.
+    case alone
+}
+
+/// Which verses the reference box names (OUT-8).
+public enum ReferenceMode: String, Sendable, Codable, CaseIterable {
+    /// The verses of its own slide (the default).
+    case slide
+    /// The whole passage, on every slide.
+    case passage
+}
+
+/// What the planner needs besides the passage and the boxes: one per entry of the list, so two
+/// entries with the same reference never share overrides.
+public struct SlidePlanInput: Equatable, Sendable {
+    public var mode: SplitMode
+    /// Keyed by verse unit ID; an ID the passage doesn't have is ignored.
+    public var overrides: [VerseUnitID: BreakDecision]
+    public var referenceMode: ReferenceMode
+    /// Verse numbers before each verse (OUT-10). A Psalm's title never has one.
+    public var showVerseNumbers: Bool
+
+    public init(mode: SplitMode = .joinIfFits, overrides: [VerseUnitID: BreakDecision] = [:],
+                referenceMode: ReferenceMode = .slide, showVerseNumbers: Bool = true) {
+        self.mode = mode
+        self.overrides = overrides
+        self.referenceMode = referenceMode
+        self.showVerseNumbers = showVerseNumbers
+    }
+}
