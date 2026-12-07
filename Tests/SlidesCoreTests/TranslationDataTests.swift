@@ -96,8 +96,8 @@ struct TranslationDataTests {
 }
 
 struct BundledTranslationsTests {
-    @Test func listsTheSynodal() {
-        #expect(BundledTranslations.ids == ["russyn"])
+    @Test func listsTheSynodalAndTheKJV() {
+        #expect(BundledTranslations.ids == ["russyn", "kjv"])
     }
 
     @Test func unknownIdThrows() {

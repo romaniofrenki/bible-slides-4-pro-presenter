@@ -15,7 +15,7 @@ public enum TranslationBuilder {
     }
 
     /// The cleaners a recipe can name, one per source.
-    public static let cleaners: [String: TextCleaner] = ["ebible-synodal": .ebibleSynodal]
+    public static let cleaners: [String: TextCleaner] = ["ebible-synodal": .ebibleSynodal, "ebible-kjv": .ebibleKJV]
 
     /// Errors: a `BuildError`, a `USFMError`, or a `TextCleaner.FixError` when a fix's text
     /// doesn't occur exactly once in its verse.

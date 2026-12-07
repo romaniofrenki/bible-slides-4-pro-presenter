@@ -70,7 +70,7 @@ struct ProblemWordsTests {
             (ProPresentationFileError.fontNotFound("F"), "the font \"F\" of the theme file \"Theme\" is not installed on this Mac"),
             (ProPresentationFileError.invalid([ProPresentationIssue(kind: .slideMatchesNoLayout, group: "G", slide: 2)]),
              "the presentation failed the format check:\n  group \"G\", slide 2: the slide is a copy of no layout of the theme"),
-            (BundledTranslations.LoadError.unknownID("kjv"), "no bundled translation \"kjv\"; the bundled ones: russyn"),
+            (BundledTranslations.LoadError.unknownID("nkjv"), "no bundled translation \"nkjv\"; the bundled ones: russyn, kjv"),
             (BundledTranslations.LoadError.missingFile("russyn"), "the bundled translation \"russyn\" is missing from the tool's resources"),
             (BundledTranslations.LoadError.noResourceBundle(name: "X.bundle", lookedIn: ["/a", "/b"]),
              "the tool's resources are missing: no X.bundle in /a or /b; keep the .bundle folders next to slides-cli"),

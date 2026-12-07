@@ -23,3 +23,18 @@ struct CommittedDataTests {
         #expect(rebuilt == committed, "rebuild with: swift run build-translation Translations/russyn.recipe.json <usfm-folder> \(committedFile.lastPathComponent)")
     }
 }
+
+/// Sources/SlidesCore/Resources/translations/kjv.json in this checkout.
+private let committedKJVFile = committedFile.deletingLastPathComponent().appendingPathComponent("kjv.json")
+
+@Suite(.enabled(if: kjvFolder != nil, "E05-T01: the eBible eng-kjv2006 USFM folder is not on this machine"))
+struct CommittedKJVDataTests {
+    @Test func rebuildGivesTheCommittedBytes() throws {
+        let recipe = try TranslationRecipe(decoding: Data(contentsOf: kjvRecipeFile))
+
+        let rebuilt = try TranslationBuilder.build(recipe: recipe, usfmFolder: kjvFolder!).encoded()
+
+        let committed = try Data(contentsOf: committedKJVFile)
+        #expect(rebuilt == committed, "rebuild with: swift run build-translation Translations/kjv.recipe.json <usfm-folder> \(committedKJVFile.lastPathComponent)")
+    }
+}

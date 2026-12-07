@@ -3,7 +3,8 @@ import SlidesCore
 
 /// One book as its USFM file holds it: `chapters[c - 1][v]` is chapter c, verse v, with the same
 /// indexing as `TranslationData.BookData` (index 0 is the text before verse 1, or nil; a nil after
-/// it is a gap). The text is raw: not cleaned, only its lines joined by one space.
+/// it is a gap). The text is raw: not cleaned, only its markup removed and its lines joined by
+/// one space; spaces inside a line stay as the source has them.
 public struct USFMBook: Equatable, Sendable {
     public var code: String
     public var chapters: [[String?]]
@@ -30,16 +31,55 @@ public enum USFMError: Error, Equatable {
     case chapterOutOfOrder(file: String, chapter: Int, line: Int)
     /// A chapter with no `\v` in it.
     case chapterWithoutVerses(file: String, chapter: Int)
+    /// A note (`\f`) that doesn't end on the line it starts on.
+    case unclosedNote(file: String, line: Int)
+    /// A character style's closing marker (`\add*`) where that style isn't the innermost open one.
+    case styleNotOpen(String, file: String, line: Int)
+    /// A character style (`\add`, on `line`) still open at the next verse, paragraph, heading or
+    /// chapter, at the file's end, or at the end of the note it was opened in.
+    case unclosedStyle(String, file: String, line: Int)
 }
 
-/// Reads the USFM files of eBible.org's Synodal: exactly the markers those files use, and an
-/// error for any other, so nothing unknown slips into the text or out of it.
+/// Reads the USFM files of eBible.org's Synodal and KJV: exactly the markers those files use,
+/// and an error for any other, so nothing unknown slips into the text or out of it.
 public enum USFMReader {
-    /// Before the first `\c`. Only `\id` is read (the book's code); the rest are titles.
-    static let headerMarkers: Set = [#"\id"#, #"\h"#, #"\toc1"#, #"\toc2"#, #"\toc3"#, #"\mt1"#]
-    /// After `\c`: each one's text, and the lines after it, join the current verse; before the
-    /// chapter's first `\v` they are the chapter's title (verse 0).
-    static let paragraphMarkers: Set = [#"\p"#, #"\m"#, #"\q1"#, #"\d"#]
+    /// What a marker does. `\id` (the first marker), `\c` and `\v` are the reader's own.
+    enum Marker {
+        /// Before the first `\c` only: the book's titles, skipped.
+        case header
+        /// After `\c`: its text, and the lines after it, join the current verse with a space;
+        /// before the chapter's first `\v` they are the chapter's title (verse 0). A blank line
+        /// (`\b`) has no text.
+        case paragraph
+        /// A heading inside the text: it gives nothing, nor do the lines after it, up to the next
+        /// paragraph, verse or chapter. The verse before it goes on after it.
+        case heading
+        /// A character style, opening or closing: its text stays as the source spaces it, with
+        /// nothing added at the marker; an opening marker's attributes (`|strong="H1"`) are dropped.
+        case character
+        /// A footnote, which gives nothing: `\f` starts it and `\f*` ends it on the same line.
+        case noteStart, noteEnd
+        /// The parts of a footnote, only inside one.
+        case noteText
+    }
+
+    /// Every marker the source files use, besides `\id`, `\c` and `\v`. Nested character
+    /// styles (`\+w` inside `\nd`) are listed as the files write them.
+    static let markers: [String: Marker] = [
+        #"\h"#: .header, #"\toc1"#: .header, #"\toc2"#: .header, #"\toc3"#: .header,
+        #"\mt1"#: .header, #"\mt2"#: .header,
+        #"\p"#: .paragraph, #"\m"#: .paragraph, #"\q1"#: .paragraph, #"\d"#: .paragraph, #"\b"#: .paragraph,
+        // Psalm 119's letters (with `\tl`) and the notes after Paul's letters.
+        #"\s1"#: .heading,
+        // A word with its dictionary number; added words; the divine name; words of Jesus; a
+        // transliterated word. All are typography in print; the slides show their words plain.
+        #"\w"#: .character, #"\w*"#: .character, #"\+w"#: .character, #"\+w*"#: .character,
+        #"\add"#: .character, #"\add*"#: .character, #"\+add"#: .character, #"\+add*"#: .character,
+        #"\nd"#: .character, #"\nd*"#: .character, #"\+nd"#: .character, #"\+nd*"#: .character,
+        #"\wj"#: .character, #"\wj*"#: .character,
+        #"\tl"#: .character, #"\tl*"#: .character,
+        #"\f"#: .noteStart, #"\f*"#: .noteEnd, #"\fr"#: .noteText, #"\ft"#: .noteText,
+    ]
 
     /// One book from one file's text. `file` only names the file in errors.
     public static func book(from text: String, file: String) throws(USFMError) -> USFMBook {
@@ -48,9 +88,7 @@ public enum USFMReader {
         if body.first == "\u{FEFF}" { body = body.dropFirst() }
         // Any line end: `\r\n` is one Character, so splitting on "\n" alone would miss it.
         for (index, line) in body.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
-            for piece in pieces(of: line) {
-                try book.take(piece, line: index + 1)
-            }
+            try book.read(pieces(of: line), line: index + 1)
         }
         return try book.finish()
     }
@@ -105,17 +143,34 @@ private struct BookBuilder {
     let file: String
     var code: String?
     var inHeader = true
-    /// chapter → verse → its pieces of text; verse 0 collects what comes before verse 1.
-    var text: [Int: [Int: [Substring]]] = [:]
+    /// chapter → verse → its stretches of text, one per line or paragraph; verse 0 collects
+    /// what comes before verse 1. Character styles add to the stretch they stand in.
+    var text: [Int: [Int: [String]]] = [:]
     var chapter = 0
     var verse = 0
+    var inHeading = false
+    var inNote = false
+    /// The character styles open now, innermost last, each with the line it opened on.
+    var styles: [(marker: String, line: Int)] = []
+    /// How many styles were open when the current note started: the note closes only its own.
+    var stylesAtNote = 0
+    /// No text of the current line is kept yet: the next text starts a new stretch.
+    var atLineStart = true
 
     init(file: String) { self.file = file }
 
-    mutating func take(_ piece: (marker: String?, text: Substring), line: Int) throws(USFMError) {
+    mutating func read(_ pieces: [(marker: String?, text: Substring)], line: Int) throws(USFMError) {
+        atLineStart = true
+        for piece in pieces {
+            try take(piece, line: line)
+        }
+        if inNote { throw .unclosedNote(file: file, line: line) }
+    }
+
+    private mutating func take(_ piece: (marker: String?, text: Substring), line: Int) throws(USFMError) {
         guard let marker = piece.marker else {
             if code == nil, !piece.text.allSatisfy(\.isWhitespace) { throw .missingBookID(file: file) }
-            if !inHeader { text[chapter, default: [:]][verse, default: []].append(piece.text) }
+            keep(piece.text, newStretch: true)
             return
         }
         guard code != nil else {
@@ -125,35 +180,97 @@ private struct BookBuilder {
             code = String(id)
             return
         }
-        switch marker {
-        case #"\c"#:
+        switch (marker, USFMReader.markers[marker]) {
+        case (#"\c"#, _) where !inNote:
+            try stylesAreClosed()
             let next = try number(marker, piece.text, line: line)
             guard next == chapter + 1 else { throw .chapterOutOfOrder(file: file, chapter: next, line: line) }
             chapter = next
             verse = 0
             inHeader = false
+            inHeading = false
             if text[chapter] == nil { text[chapter] = [:] }
-        case #"\v"# where inHeader:
+        case (#"\v"#, _) where inHeader:
             throw .verseOutsideChapter(file: file, line: line)
-        case #"\v"#:
+        case (#"\v"#, _) where !inNote:
+            try stylesAreClosed()
             let words = piece.text.drop(while: \.isWhitespace)
             let numberEnd = words.firstIndex(where: \.isWhitespace) ?? words.endIndex
             verse = try number(marker, words[..<numberEnd], line: line)
             guard text[chapter]?[verse] == nil else {
                 throw .duplicateVerse(file: file, chapter: chapter, verse: verse)
             }
-            text[chapter, default: [:]][verse] = [words[numberEnd...]]
-        case _ where inHeader && marker != #"\id"# && USFMReader.headerMarkers.contains(marker):
+            inHeading = false
+            text[chapter, default: [:]][verse] = []
+            keep(words[numberEnd...], newStretch: true)
+        case (_, .header?) where inHeader:
             break
-        case _ where !inHeader && USFMReader.paragraphMarkers.contains(marker):
-            text[chapter, default: [:]][verse, default: []].append(piece.text)
+        case (_, let kind?) where !inHeader:
+            try take(kind, marker, piece.text, line: line)
         default:
             throw .unknownMarker(marker, file: file, line: line)
         }
     }
 
+    /// A listed marker after the header.
+    private mutating func take(_ kind: USFMReader.Marker, _ marker: String, _ text: Substring, line: Int) throws(USFMError) {
+        switch kind {
+        case .paragraph where !inNote:
+            try stylesAreClosed()
+            inHeading = false
+            keep(text, newStretch: true)
+        case .heading where !inNote:
+            try stylesAreClosed()
+            inHeading = true
+        case .character where marker.hasSuffix("*"):
+            guard styles.last?.marker == String(marker.dropLast()), !inNote || styles.count > stylesAtNote else {
+                throw .styleNotOpen(marker, file: file, line: line)
+            }
+            styles.removeLast()
+            keep(text, newStretch: false)
+        case .character:
+            styles.append((marker, line))
+            // One space after an opening marker belongs to the marker; attributes end at the next marker.
+            let content = text.first?.isWhitespace == true ? text.dropFirst() : text
+            keep(content.prefix { $0 != "|" }, newStretch: false)
+        case .noteStart where !inNote:
+            inNote = true
+            stylesAtNote = styles.count
+        case .noteEnd where inNote:
+            try stylesAreClosed(downTo: stylesAtNote)
+            inNote = false
+            keep(text, newStretch: false)
+        case .noteText where inNote:
+            break
+        default:
+            throw .unknownMarker(marker, file: file, line: line)
+        }
+    }
+
+    /// A verse, paragraph, heading or chapter (or a note's end, for the styles opened in the
+    /// note) closes no style: one still open is an error naming where it opened.
+    private func stylesAreClosed(downTo depth: Int = 0) throws(USFMError) {
+        if styles.count > depth, let open = styles.last {
+            throw .unclosedStyle(open.marker, file: file, line: open.line)
+        }
+    }
+
+    /// Adds verse text to the current verse, unless it belongs to the header, a heading or a note.
+    private mutating func keep(_ piece: Substring, newStretch: Bool) {
+        guard !inHeader, !inHeading, !inNote else { return }
+        var stretches = text[chapter, default: [:]][verse, default: []]
+        if newStretch || atLineStart || stretches.isEmpty {
+            stretches.append(String(piece))
+        } else {
+            stretches[stretches.count - 1] += piece
+        }
+        text[chapter, default: [:]][verse] = stretches
+        atLineStart = false
+    }
+
     func finish() throws(USFMError) -> USFMBook {
         guard let code else { throw .missingBookID(file: file) }
+        try stylesAreClosed()
         // Chapters run 1, 2, 3… without a gap: `\c` checks each number against the one before.
         let chapters = try (0..<chapter).map { index throws(USFMError) -> [String?] in
             let verses = text[index + 1] ?? [:]
@@ -174,8 +291,8 @@ private struct BookBuilder {
         return value
     }
 
-    /// The pieces, each trimmed, the empty ones dropped, joined by one space.
-    private func joined(_ pieces: [Substring]) -> String {
+    /// The stretches, each trimmed, the empty ones dropped, joined by one space.
+    private func joined(_ pieces: [String]) -> String {
         pieces.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             .joined(separator: " ")
     }

@@ -13,7 +13,7 @@ public enum BundledTranslations {
     }
 
     /// The IDs of the bundled translations.
-    public static let ids = ["russyn"]
+    public static let ids = ["russyn", "kjv"]
 
     /// Reads one bundled translation whole (a few megabytes). The caller keeps it.
     public static func load(_ id: String) throws -> TranslationData {

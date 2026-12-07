@@ -59,6 +59,16 @@ struct TextCleanerTests {
         #expect(try clean(untouchable, rule) == untouchable)
     }
 
+    /// The KJV's paragraph mark, at a verse's start and in its middle: gone with the space after
+    /// it, leaving no leading or double space (review focus 5).
+    @Test func removeParagraphMark() throws {
+        let rule: [TextCleaner.Rule] = [.removeParagraphMark]
+        #expect(try clean("¶ And God said, Let there be light", rule) == "And God said, Let there be light")
+        #expect(try clean("unto them, ¶ Ye are the salt", rule) == "unto them, Ye are the salt")
+        #expect(try clean("unto them, ¶Ye are", rule) == "unto them, Ye are")
+        #expect(try clean("no mark here, “quoted”", rule) == "no mark here, “quoted”")
+    }
+
     @Test func noRulesChangeNothing() throws {
         #expect(try clean(" свет - день ", []) == " свет - день ")
     }
@@ -67,6 +77,16 @@ struct TextCleanerTests {
         let raw = "  Он сказал,-  “иди”  -  и что-нибудь  возьми, -  "
         let cleaned = try TextCleaner.ebibleSynodal.clean(raw, at: somewhere)
         #expect(cleaned == "Он сказал, — “иди” — и что-нибудь возьми, —")
+    }
+
+    @Test func ebibleKJVRemovesOnlyTheParagraphMarkAndSpaces() throws {
+        let kjv = TextCleaner.ebibleKJV
+        #expect(kjv.rules == [.removeParagraphMark, .collapseWhitespace])
+        #expect(kjv.fixes == [])
+        // A made-up sample in the form the reader gives: the paragraph mark, a double space like the
+        // source's after an opening `\wj` or `\add`, and line-end spaces. A hyphen and a dash stay.
+        #expect(try kjv.clean(" ¶ Ye are the salt  of the earth: Ru-hamah - sin—;  ", at: somewhere)
+            == "Ye are the salt of the earth: Ru-hamah - sin—;")
     }
 
     @Test func fixAppliesOnlyAtItsVerse() throws {
