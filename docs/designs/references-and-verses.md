@@ -55,9 +55,9 @@ The bundled Synodal and KJV are built: their data files, the cleaner and the too
 
 Built: the numbering tables, `VerseMapper` with the edition corrections, the audit ([numbering](../system/numbering.md)), and passages lined up by the typed-in verse, with `numbersDiffer` and empty, flagged sides ([bible](../system/bible.md#passagebuilder)). Still to come:
 
-- **Book names:** a reference can be typed with any loaded translation's book names, or with our own names and short forms (`BookNames.adding` is built; the job and the app adding the loaded translations' names come with E05-T03 and E06).
-- **The list's numbering (IN-9):** the list is typed in one translation's numbering, chosen per list and defaulting to language 1's translation. The core takes it (`Job.Resources.typedIn`); the command-line tool's option is E05-T03, the app's choice E06.
-- **Warnings (SRC-9):** the command-line tool's report and the review step show for each entry whether its translations number its verses differently (`passage.numbersDiffer`); a verse with no counterpart in the other translation is already flagged on its slide (`noCounterpart`). Showing it is E05-T03 and E06.
+- **Book names:** a reference can be typed with any loaded translation's book names, or with our own names and short forms. The command-line tool adds every translation it loads ([cli](../system/cli.md#slides-cli-make)); the app does the same with its translations (E06).
+- **The list's numbering (IN-9):** the list is typed in one translation's numbering, chosen per list and defaulting to language 1's translation. The core takes it (`Job.Resources.typedIn`) and the command-line tool's `--typed-in` sets it ([cli](../system/cli.md#slides-cli-make)); the app's choice is E06.
+- **Warnings (SRC-9):** the command-line tool's report marks each entry whose translations number its verses differently and lists a verse with no counterpart as an issue on its slide ([cli](../system/cli.md#the-report)). The review step shows the same (E06).
 - **Showing the references:** the slides already show each translation's own numbers (`Псалом 22:1` / `Psalm 23:1`).
 
 ## Decisions

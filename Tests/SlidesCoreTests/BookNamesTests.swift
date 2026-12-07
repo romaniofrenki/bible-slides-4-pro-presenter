@@ -217,6 +217,15 @@ struct BookNamesTests {
         #expect(names.match("Притчи Соломона") == .notFound)
     }
 
+    @Test func addedSourceNamesMatch() {
+        let info = TranslationInfo(id: "x", name: "x", shortName: "x", language: "ru",
+                                   numbering: Numbering(scheme: "rsc", corrections: []))
+        let source = TranslationData(info: info, books: [.init(code: "PRO", name: "Притчи Соломона", chapters: [[nil, "a"]])])
+        let added = names.adding(source)
+        #expect(added.match("Притчи Соломона") == .book(book("PRO")))
+        #expect(added.match("Быт") == .book(book("GEN")))
+    }
+
     @Test func addedNameNeverOverridesAnother() {
         #expect(names.adding([book("JHN"): "Быт"]).match("Быт") == .ambiguous([book("GEN"), book("JHN")]))
         // A fixed-table entry still decides: added names win no ties.

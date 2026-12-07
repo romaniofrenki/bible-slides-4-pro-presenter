@@ -125,7 +125,7 @@ ProPresenterVersion.check()       // .matches, .differs(installed:) or .notInsta
 - groups in order with names and colors, no color field without a color, same-named groups kept apart, slide order through `cue_identifiers`, the label on the cue's action, the cue's and the top level's exact field sets, the stamp of `ProPresenterVersion.target`;
 - the slide copy: equal to the layout except UUIDs, RTF and custom attributes; every UUID fresh, unique and uppercase; references between elements following the new UUIDs, a foreign reference unchanged; a mentioned box's RTF reads back to the written string; an unmentioned box keeps the theme's text; an empty box gets Cocoa's empty RTF and keeps the theme's attributes; a frame replaces the bounds;
 - errors: unknown layout, unknown box, missing font;
-- no unknown fields when decoded again, and `protoc --decode rv.data.Presentation` with the community schema in `spikes/` finds no field it doesn't know. That test needs `protoc` (Homebrew) and skips with a reason without it.
+- no unknown fields when decoded again, and `protoc --decode rv.data.Presentation` with the community schema in `spikes/` finds no field it doesn't know. That test needs `protoc` (Homebrew) and skips with a reason without it; `Protoc` (`TestSupport`) runs it and picks out the unknown fields, for this test and the command-line tool's two-language one.
 
 `Tests/ProPresenterFormatTests/ValidatorTests.swift`, decks written over the fixture and then damaged through the generated types:
 

@@ -277,6 +277,17 @@ struct JobTests {
         #expect(group.slides[0].boxes["id-reference_de"]?.text == BoxText(plain: "John 3:16"))
     }
 
+    /// Join if it fits, across both boxes: `¹⁶И 3:16 ¹⁷И 3:17` fits a verse box of two lines of 10,
+    /// alone or as language 1's; language 2's verse box of one line doesn't hold `¹⁶J 3:16 ¹⁷J 3:17`.
+    @Test func aVerseJoinsOnlyWhileBothLanguagesFit() throws {
+        let narrow = FakeMeasurer(charactersPerLine: 10, linesPerBox: 2, perBoxName: [
+            "reference_main": (100, 1), "reference_de": (100, 1), "bibleVerse_de": (10, 1),
+        ])
+        let job = job("Ин 3:16-17")
+        #expect(try runs(job.build(with: resources([one], measurer: narrow)).deck.groups[0]) == [[16, 17]])
+        #expect(try runs(job.build(with: resources([one, two], measurer: narrow)).deck.groups[0]) == [[16], [17]])
+    }
+
     @Test func listCanBeTypedInTheSecondTranslation() throws {
         let resources = Job.Resources(sources: [one, two], typedIn: two, theme: theme(), measurer: measurer)
         let job = job("Ин 3:40")

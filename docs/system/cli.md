@@ -17,8 +17,8 @@ Run it with `swift run slides-cli …`, or build it with `swift build -c release
 ## `slides-cli make`
 
 ```
-slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--translation <id>]
-  [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>]
+slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>]
+  [--translation <id>] [--translation2 <id>] [--typed-in <id>] [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>]
   [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--force]
 ```
 
@@ -28,7 +28,9 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--tr
 | `-o <file.pro>` | Write the presentation there | one of `-o` and `--print-deck` |
 | `--print-deck` | Print the deck as text instead of writing it | |
 | `--theme <file>` | The theme file (a theme's `Theme` file) | `~/Documents/ProPresenter/Themes/Basic theme/Theme` |
-| `--translation <id>` | A bundled translation | `russyn` |
+| `--translation <id>` | Language 1's translation, a bundled one (`russyn`, `kjv`) | `russyn` |
+| `--translation2 <id>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled one, also the same as `--translation` (two boxes with the same text) | none: one language |
+| `--typed-in <id>` | The translation whose numbering the list is typed in (IN-9): every reference, `--break` verse and check of a verse's existence is in its numbering. It need not be shown | `--translation`'s |
 | `--mode join\|verse` | Join verses while they fit (SPL-2), or one verse per slide (SPL-1) | `join` |
 | `--reference slide\|passage` | The reference box shows the slide's verses, or the whole passage (OUT-8) | `slide` |
 | `--no-verse-numbers` | Leave the verse numbers out (OUT-10) | numbers on |
@@ -37,15 +39,17 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--tr
 | `--color <entry>=#RRGGBB` | That entry's group color (OUT-6); repeatable | the palette's |
 | `--force` | Replace an existing output file | refused |
 
+Each translation option is given at most once; an unknown ID ends the run with `no bundled translation "<id>"; the bundled ones: russyn, kjv`, after `--translation2: ` or `--typed-in: ` when one of those names it.
+
 **Entries** are counted from 1 across the whole list, each `;` part being one, as the report numbers them. A `--break` or `--color` for an entry the list doesn't have is an error that names the option.
 
 **What it does, in order:**
 
 1. Reads the arguments; a mistake prints the error and the usage.
 2. Checks the output path with `OutputLocation.check` before anything else is read or made (below), and refuses an existing file without `--force`.
-3. Reads the list file and loads the translation.
+3. Reads the list file and loads each translation the options name, once each. The list is read with our book names and every loaded translation's own (`BookNames.adding(_ source:)`), the typed-in one's included: a translation's own spelling of a book that our table lacks can be typed too. Our table already has Russian, Ukrainian and English names (`Psalm 23` reads in a `russyn` run), so with the bundled translations this adds nothing yet.
 4. Copies the theme file into a new temporary folder and reads the copy, which is removed afterwards: the original is only ever read, by the copy. A file that isn't a theme, or a theme without the Bible layouts or boxes, is an error that names the theme file and says why.
-5. Builds the [job](planning.md#the-job), with each `--color` set on its entry.
+5. Builds the [job](planning.md#the-job) with the shown translations in language order and the typed-in one, with each `--color` set on its entry.
 6. With `--break`: each entry named must have been planned; each verse is turned into its verse unit with `passage.unitID(chapter:verse:)` and set to `newSlide` on that entry, and the job is built again. An entry that gives no slides, a verse the entry doesn't have, or a verse without its chapter in an entry that spans chapters, is an error that names the entry; nothing is written.
 7. Prints the report, writes the presentation with `ProPresentationFile.data` (validated by the format module, [format](format.md#writing-a-presentation-propresentationfile)) and writes it atomically.
 
@@ -64,8 +68,8 @@ wrote Sunday.pro: 2 groups, 3 slides; 1 entry left out
 ```
 
 - **The version line:** the target version (PL-3), then `installed: the same`, `warning: the installed ProPresenter is <version>`, or `no ProPresenter is installed on this Mac`.
-- **An entry:** `N. <entry> → <group name>, <k> slides`, or `→ not read: <reason>` (the parser's outcome: no book called "…", "…" could be A or B, there is text after the reference, …) or `→ failed: <reason>` (no chapter 32 in Притчи, no verse 40 in …, the verses run backwards, …).
-- **A flagged slide**, under its entry: `   slide <i> "<label>": <box name> overflow|tight|no counterpart|split, …`, the boxes named by the theme's layout ([issues](planning.md#fit-and-issues)).
+- **An entry:** `N. <entry> → <group name>, <k> slides`, followed by `; numbering differs: Псалом 22:1-6 / Psalm 23:1-6` (each shown translation's own reference for the whole entry) when its translations number its verses differently from the list's (`passage.numbersDiffer`, SRC-9); or `→ not read: <reason>` (the parser's outcome: no book called "…", "…" could be A or B, there is text after the reference, …) or `→ failed: <reason>` (no chapter 32 in Притчи, no verse 40 in …, the verses run backwards, …).
+- **A flagged slide**, under its entry: `   slide <i> "<label>": <box name> overflow|tight|no counterpart|split, …`, the boxes named by the theme's layout ([issues](planning.md#fit-and-issues)). With two languages each box is also named with its language, since the theme's names needn't say it (`Basic theme`'s `_de` boxes hold English with the KJV): `bibleVerse_de (language 2) no counterpart`, `bibleVerse_main (language 1) overflow`. With one language the lines are as they always were.
 - **Notes**, after the entries, for options that change nothing: `note: --color <n>=#RRGGBB: entry <n> "<entry>" gives no slides, so its color is unused`, and `note: --break <option>: verse <v> is the first verse of entry <n> "<entry>", which starts a slide anyway`. They don't change the exit code.
 - **Errors** end the run on standard error as `error: <message>`. Every typed error of the core and the format module has its own words (`DeckPrinter.problem`): a theme without a layout or box, a font that isn't installed, a theme without a box for a language, more than two languages, no translation, a deck the writer can't map, a file that fails the format check (its issues listed), an unknown or missing translation, missing resources; anything else is `something unexpected went wrong: <the system's description>`.
 - **The last line** with `-o`: `wrote <file>: <g> groups, <s> slides`, and `; <n> entries left out` when some gave no slides.
@@ -79,7 +83,7 @@ wrote Sunday.pro: 2 groups, 3 slides; 1 entry left out
     <box name>: <text, verse numbers as ⁽¹⁶⁾> (<n> lines) ! <issue>, …
 ```
 
-The boxes come in the layout's order. It holds nothing that differs between runs or Macs: no measured heights, IDs, dates or paths. Line counts are the measurer's, so a different wrap shows as a diff.
+The boxes come in the layout's order: with two languages, in `Basic theme`'s `BibleVerses Double Lang`, language 1's verse and reference box, then language 2's, each named with its language as in the report (`    bibleVerse_de (language 2): …`). A box with no text, such as language 2's boxes on a slide whose verse has no KJV counterpart, prints as `    <box name>:  (0 lines)`. It holds nothing that differs between runs or Macs: no measured heights, IDs, dates or paths. Line counts are the measurer's, so a different wrap shows as a diff.
 
 ### Exit codes
 

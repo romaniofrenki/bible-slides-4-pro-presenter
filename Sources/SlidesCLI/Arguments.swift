@@ -32,7 +32,8 @@ struct MakeArguments: Equatable {
     }
 
     static let usage = """
-        usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--translation <id>] \
+        usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] \
+        [--translation <id>] [--translation2 <id>] [--typed-in <id>] \
         [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>] \
         [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--force]
         """
@@ -42,7 +43,12 @@ struct MakeArguments: Equatable {
     var printDeck = false
     /// Nil takes the church's `Basic theme`.
     var theme: String?
+    /// Language 1's translation, a bundled ID.
     var translation = "russyn"
+    /// Language 2's translation; nil for one language.
+    var translation2: String?
+    /// The translation whose numbering the list is typed in; nil takes `translation`.
+    var typedIn: String?
     var mode = SplitMode.joinIfFits
     var referenceMode = ReferenceMode.slide
     var showVerseNumbers = true
@@ -60,10 +66,17 @@ struct MakeArguments: Equatable {
         var output: String?
         var rest = arguments[...]
         var read = MakeArguments(list: "")
+        var given: Set<String> = []
 
         func value(of option: String) throws(ArgumentError) -> String {
             guard let value = rest.popFirst() else { throw ArgumentError("\(option) needs a value") }
             return value
+        }
+        /// A translation option, which may be given once: a second one is more likely meant
+        /// for the other language than a change of mind.
+        func translation(_ option: String) throws(ArgumentError) -> String {
+            guard given.insert(option).inserted else { throw ArgumentError("\(option) is given more than once") }
+            return try value(of: option)
         }
 
         while let argument = rest.popFirst() {
@@ -71,7 +84,9 @@ struct MakeArguments: Equatable {
             case "-o": output = try value(of: argument)
             case "--print-deck": read.printDeck = true
             case "--theme": read.theme = try value(of: argument)
-            case "--translation": read.translation = try value(of: argument)
+            case "--translation": read.translation = try translation(argument)
+            case "--translation2": read.translation2 = try translation(argument)
+            case "--typed-in": read.typedIn = try translation(argument)
             case "--mode":
                 let mode = try value(of: argument)
                 switch mode {

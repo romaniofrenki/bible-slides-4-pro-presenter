@@ -4,13 +4,16 @@ import SlidesCore
 /// The tool's two texts about a build: the report (what became of each entry, which slides to
 /// look at) and the printed deck (`--print-deck`). Both hold nothing that differs between runs
 /// or Macs (no measured heights, IDs, dates or paths), so they can be diffed. Boxes are named
-/// by the theme's layout.
+/// by the theme's layout and, with two languages, by their language too: the theme's names
+/// needn't say which language a box holds (`bibleVerse_de` holds English with the KJV).
 enum DeckPrinter {
     /// One line per entry, in list order and numbered from 1 as `--break` and `--color` count
-    /// them, under one line about the ProPresenter version. A planned entry's slides with issues
-    /// follow it, one line each.
-    static func report(job: Job, output: Job.Output, theme: Theme, source: any VerseSource,
-                       installed: ProPresenterVersion.Check) -> String {
+    /// them, under one line about the ProPresenter version. A planned entry whose translations
+    /// number its verses differently says so on its line; its slides with issues follow it, one
+    /// line each.
+    /// `languages`: each box's language when the deck has two; empty for one.
+    static func report(job: Job, output: Job.Output, theme: Theme, languages: [Box.ID: Slot.Language] = [:],
+                       source: any VerseSource, installed: ProPresenterVersion.Check) -> String {
         var lines = [versionLine(installed)]
         for (index, entry) in job.entries.enumerated() {
             let head = "\(index + 1). \(entry.text) → "
@@ -18,10 +21,16 @@ enum DeckPrinter {
                 lines.append(head + (output.results[entry.id].flatMap { reason($0, source: source) } ?? "not built"))
                 continue
             }
-            lines.append(head + "\(group.name), \(counted(group.slides.count, "slide"))")
+            var line = head + "\(group.name), \(counted(group.slides.count, "slide"))"
+            if case .planned(let passage) = output.results[entry.id], passage.numbersDiffer {
+                // Each shown translation's own reference: what to compare with the list's.
+                line += "; numbering differs: " + passage.translations.indices.map { passage.referenceText(translation: $0) }
+                    .joined(separator: " / ")
+            }
+            lines.append(line)
             let layout = theme.layout(id: group.layoutID)
             for (number, slide) in zip(1..., group.slides) where !slide.issues.isEmpty {
-                let issues = slide.issues.map { "\(boxName($0.boxID, in: layout)) \(words($0.kind))" }
+                let issues = slide.issues.map { "\(boxName($0.boxID, in: layout, languages: languages)) \(words($0.kind))" }
                 lines.append("   slide \(number) \"\(slide.label)\": \(issues.joined(separator: ", "))")
             }
         }
@@ -31,7 +40,7 @@ enum DeckPrinter {
     /// The deck as text: `# name`, then per group `## name  #RRGGBB` (`-` without a color), per
     /// slide `- label`, and per box, in the layout's order, `    name: text (n lines)` with
     /// `! issue, …` after it. Verse numbers are written as `⁽¹⁶⁾`.
-    static func deck(_ deck: Deck, theme: Theme) -> String {
+    static func deck(_ deck: Deck, theme: Theme, languages: [Box.ID: Slot.Language] = [:]) -> String {
         var lines = ["# \(deck.name)"]
         for group in deck.groups {
             lines.append("## \(group.name)  \(group.color.map(hex) ?? "-")")
@@ -42,7 +51,7 @@ enum DeckPrinter {
                 let ids = order.filter { slide.boxes[$0] != nil } + slide.boxes.keys.filter { !order.contains($0) }.sorted()
                 for id in ids {
                     let box = slide.boxes[id]!
-                    var line = "    \(boxName(id, in: layout)): \(text(box.text)) ("
+                    var line = "    \(boxName(id, in: layout, languages: languages)): \(text(box.text)) ("
                         + (box.fit.map { counted($0.lines, "line") } ?? "not measured") + ")"
                     let issues = slide.issues.filter { $0.boxID == id }.map { words($0.kind) }
                     if !issues.isEmpty { line += " ! " + issues.joined(separator: ", ") }
@@ -161,8 +170,10 @@ enum DeckPrinter {
         }
     }
 
-    private static func boxName(_ id: Box.ID, in layout: Layout?) -> String {
-        layout?.box(id: id)?.name ?? id
+    /// `bibleVerse`, or `bibleVerse_de (language 2)` when the box's language is given.
+    private static func boxName(_ id: Box.ID, in layout: Layout?, languages: [Box.ID: Slot.Language]) -> String {
+        let name = layout?.box(id: id)?.name ?? id
+        return languages[id].map { "\(name) (language \($0.rawValue))" } ?? name
     }
 
     /// An issue's kind in plain words.

@@ -323,6 +323,75 @@ struct MakeCommandTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.outFolder.path).isEmpty)
     }
 
+    // MARK: - Two translations and the typed-in numbering
+
+    @Test func secondTranslationUsesTheTwoLanguageLayout() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["--print-deck", "--translation", "russyn", "--translation2", "kjv"])
+
+        #expect(result.exitCode == 0)
+        #expect(result.stdout == """
+            # list
+            ## Иоанна 11:35  #1E88E5
+            - Иоанна 11:35
+                bibleVerse_main (language 1): ⁽³⁵⁾Иисус прослезился. (1 line)
+                reference_main (language 1): Иоанна 11:35 (1 line)
+                bibleVerse_de (language 2): ⁽³⁵⁾Jesus wept. (1 line)
+                reference_de (language 2): John 11:35 (1 line)
+
+            """)
+    }
+
+    /// The same Bible twice is allowed: two boxes with the same text.
+    @Test func theSameTranslationTwiceShowsItTwice() throws {
+        let sandbox = try Sandbox(list: "John 11:35")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", "Sunday.pro", "--translation", "kjv", "--translation2", "kjv"])
+
+        #expect(result.exitCode == 0)
+        let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
+        #expect(presentation.cueGroups.map(\.group.name) == ["John 11:35"])
+        let printed = sandbox.make(["--print-deck", "--translation", "kjv", "--translation2", "kjv"]).stdout
+        #expect(printed.contains("    bibleVerse_main (language 1): ⁽³⁵⁾Jesus wept. (1 line)\n"))
+        #expect(printed.contains("    bibleVerse_de (language 2): ⁽³⁵⁾Jesus wept. (1 line)\n"))
+    }
+
+    /// Typed in the KJV's numbering, shown in the Synodal only: `Ps 23` is Synodal Psalm 22, and
+    /// `--break` counts the KJV's verses.
+    @Test func typedInATranslationThatIsNotShown() throws {
+        let sandbox = try Sandbox(list: "Ps 23:1-6")
+        defer { sandbox.remove() }
+        let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
+
+        let result = sandbox.make(["--print-deck", "--translation", "russyn", "--typed-in", "kjv", "--break", "1=3"],
+                                  measurer: wide)
+
+        #expect(result.exitCode == 0)
+        let lines = result.stdout.split(separator: "\n").map(String.init)
+        #expect(lines.filter { $0.hasPrefix("#") || $0.hasPrefix("-") }
+                == ["# list", "## Псалом 22:1-6  #1E88E5", "- Псалом 22:1-2", "- Псалом 22:3-6"])
+        #expect(lines.contains { $0.hasPrefix("    bibleVerse: ⁽¹⁾Господь — Пастырь мой;") })
+        #expect(!lines.contains { $0.contains("bibleVerse_de") })
+    }
+
+    @Test func unknownTranslationsNameTheirOption() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        #expect(sandbox.make(["-o", "a.pro", "--translation2", "nkjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+            error: --translation2: no bundled translation "nkjv"; the bundled ones: russyn, kjv
+
+            """))
+        #expect(sandbox.make(["-o", "a.pro", "--translation2", "kjv", "--typed-in", "x"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+            error: --typed-in: no bundled translation "x"; the bundled ones: russyn, kjv
+
+            """))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.outFolder.path).isEmpty)
+    }
+
     @Test func badArgumentsPrintTheUsage() throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
