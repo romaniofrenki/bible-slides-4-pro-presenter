@@ -14,7 +14,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 
 - **`Book`** and **`VerseLocation`** are built: [bible](../system/bible.md#books). A one-chapter book reads `Иуд 3` as verse 3.
 - **`Reference`** and **`ParsedEntry`** are built: [bible](../system/bible.md#references). A start or end of a span without a verse means the start or the end of the chapter, which only a translation can fill in (whole chapters, IN-3). The start of a chapter is its title where it has one, so `Пс 22` shows the title and `Пс 22:1-6` doesn't.
-- **`TranslationInfo`:** a translation's ID, name, short name, language and numbering. The numbering is a scheme such as `rsc` or `eng`, plus that edition's own corrections to it: a list of pairs in the numbering tables' notation, from the edition's verses to the scheme's verses, or to none (`PRO 13:15-26` → `PRO 13:14-25`; `JOS 24:34-36` → none).
+- **`TranslationInfo`** and its `Numbering` are built: [translations](../system/translations.md#verse-sources).
 - **`Passage`:** a reference fetched from one or two translations: the translations in order, and the `VerseUnit`s.
 - **`VerseUnit`:** one row of a passage. It holds, for each translation, the verses that belong to the row, each with its location and text: usually one, but none or several where the numbering differs. Its ID is the location of its first verse in the first translation that has one, so it stays the same when the mode, the theme or the other translation changes.
 
@@ -24,9 +24,9 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 |---|---|
 | `BookNames.match(_ text:)` | Built: [bible](../system/bible.md#booknames). A loaded translation's book names are added to it, so they can always be typed (IN-9). Later it also suggests near matches (IN-5) |
 | `ReferenceParser.parse(_ list:)` | Built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). IN-3 adds the other number forms |
-| `VerseSource` (protocol) | One translation's data: `translation` (its `TranslationInfo`); `bookName(_:)`, nil when it lacks the book; `verseCounts(in:)`, the last verse number of each chapter, empty when it lacks the book; `text(at:)`, nil when the verse doesn't exist (a gap inside a chapter is possible). Adapters: the bundled translations, an in-memory one for tests; later ProPresenter's installed Bibles (SRC-4) and a file you supply (SRC-5) |
+| `VerseSource` (protocol) | Built, with the bundled translations and an in-memory source for tests: [translations](../system/translations.md#verse-sources). Later adapters: ProPresenter's installed Bibles (SRC-4) and a file you supply (SRC-5) |
 | `PassageBuilder.passage(for: Reference, typedIn: VerseSource, from: [VerseSource])` | Reads the reference in the numbering of the translation it was typed in, checks that its chapters and verses exist there, fetches the text from each translation, and lines the verses up into units. Errors are typed and say what doesn't exist (`no chapter 32 in Притчи`); a range that ends past the chapter's last verse is an error too, never cut short. In the first version `typedIn` is the one translation; with two it also maps the numbering ([below](#numbering-src-9-src-10-in-9)) |
-| `TextCleaner` | Applies a named set of rules to a verse's text. A set belongs to one source: the tool that builds the bundled data uses the set for that source, and the later readers of ProPresenter's Bibles and of your own files bring theirs |
+| `TextCleaner` | Built, with the rule set for eBible's Synodal: [translations](../system/translations.md#the-cleaner-src-8). The later readers of ProPresenter's Bibles and of your own files bring their own sets |
 | `passage.referenceText(for: units, in: translation)` | The reference of any run of the passage's units, in that translation's book name and its own numbers. The group name, the slide labels and the reference boxes all come from it (SRC-7) |
 
 **The reference text**, for a run of units in one translation:
@@ -58,28 +58,13 @@ Whether the chapters and verses exist is not the parser's question. The passage 
 
 ### Verse text (SRC-1 to SRC-8)
 
-- **Bundled translations:** public-domain translations, one JSON file per translation in the core's resources ([0003](../decisions/0003-bundled-public-domain-translations.md)). A file holds the translation's info with its numbering, its own book names, and every verse by book, chapter and verse number, with gaps and Psalm titles (verse 0) where the translation has them. It is small enough to load whole (about 6 MB).
-  - Russian Synodal comes first (SRC-2), from eBible.org's `russyn` USFM files. eBible.org is a long-running site of free Bible texts with clear copyright pages.
-  - KJV as the English translation (SRC-3), from eBible.org's `eng-kjv2006`.
-- **The bundled Synodal is eBible's edition, not ProPresenter's.** The two differ in about a fifth of the verses: eBible's keeps the Septuagint additions and marks no added words; ProPresenter's drops the additions and puts added words in brackets. The app shows eBible's text as it is. What this means next to the church's ProPresenter text:
-  - about 1,600 verses have a few more words (`И стало так.` in Genesis 1:6), and no verse shows brackets;
-  - six chapters number their verses differently: `2 Кор 11:33`, `Песн 1:17` and `Ис 3:26` don't exist here (their text is in the verse before), and Proverbs 13:15–26 sit one number later than in ProPresenter;
-  - a Psalm's title that stands outside the numbered verses (`Псалом Давида.`) is shown with the whole Psalm (`Пс 22`), not with `Пс 22:1-6`; ProPresenter shows it inside verse 1;
-  - ProPresenter's own text is one choice away once its installed Bibles can be read (SRC-4).
-- **Building the data:** a tool target in the package, `TranslationTools` with the command `build-translation`, turns a folder of checked USFM files into the JSON file, which is committed. It is not part of the app.
-  - `USFMReader.read(folder:)` gives books, chapters and verses with their text. Every word between two verse markers belongs to the earlier verse, whatever paragraph markers lie between; every word between a chapter marker and its first verse is the chapter's title (verse 0). It reads the markers the Synodal files use and stops with an error that names any other marker, so a new source is taken in on purpose, marker by marker (the KJV's word, note and heading markers come with SRC-3).
-  - The build runs the verses through the cleaner set for that source and no other.
-  - Two checks guard the text. The reader's output holds the same words in the same order as the USFM files, where a word is a run of letters and digits. And the cleaned text differs from the reader's output only in punctuation, apart from the listed single-place corrections.
-  - The checked source files stay outside the repo (they are a download). The system doc records where they came from and their checksums. A test rebuilds the file from them and expects the committed bytes; it skips with a reason when the download isn't on the machine.
-- **Book names (SRC-7):** each translation's file carries its own short names (`Притчи`, `Proverbs`), from a names table per translation kept with the tool. eBible's own book titles are long (`Евангелие от Иоанна`) and are not used.
-- **Text as written (SRC-8):** no editorial changes. Words, brackets, Psalm titles and quotes stay as the translation has them. A cleaner set only converts file-format artifacts that aren't part of the printed text. For eBible's Synodal ([counts](../research/2026-12-07-synodal-data.md#file-format-artifacts-and-the-cleaner-rule-for-each)):
-  - a spaced hyphen that stands for a dash becomes a dash;
-  - a hyphen straight after a comma or semicolon that stands for a dash becomes a dash, and the comma or semicolon stays;
-  - slips of the file at single places (a Latin `ë` typed for `ё`, a word broken by a typesetting hyphen) are corrected from a short list keyed by verse.
+The bundled Synodal is built: its data file, the cleaner and the tool that builds it ([translations](../system/translations.md)). Still to come:
 
-  Its curly quotes and word hyphens stay.
+- **KJV** as the English translation (SRC-3), from eBible.org's `eng-kjv2006`, in the same file format and through the same tool and recipe. The reader takes in the KJV's word, note and heading markers on purpose, marker by marker, and the KJV gets a cleaner set of its own ([what the KJV needs](../research/2026-12-07-synodal-data.md#what-the-kjv-needs)).
+- **Book names (SRC-7):** each translation's file carries its own short names from its recipe; the KJV's are `Proverbs` and so on. eBible's own book titles are long and are not used.
+- **Text as written (SRC-8)** holds for every later source: words, brackets, Psalm titles and quotes stay as the translation has them, and each source brings a cleaner set that converts only its own file-format artifacts.
 - **Later sources:**
-  - ProPresenter's installed Bibles (SRC-4): copies of the older ZIP + SQLite format; the newer USX format comes after that.
+  - ProPresenter's installed Bibles (SRC-4): copies of the older ZIP + SQLite format; the newer USX format comes after that. They are cleaned when the app reads them, with a rule set for their artifacts ([counts](../research/2026-12-07-synodal-data.md#file-format-artifacts-and-the-cleaner-rule-for-each)).
   - A file you supply (SRC-5).
 
 ### Numbering (SRC-9, SRC-10, IN-9)
@@ -114,6 +99,6 @@ Translations number verses differently (Synodal Psalm 22 is KJV Psalm 23), and t
 
 ## Open questions
 
-- **Which Synodal edition the church wants:** eBible's is bundled for the reasons above, with the effects listed under [Verse text](#verse-text-src-1-to-src-8). The choice is yours: [E01-T06](../tickets/E01-spikes/T06-synodal-edition.md).
+- **Which Synodal edition the church wants:** eBible's is bundled for the reasons above, with the effects listed in [translations](../system/translations.md#the-bundled-synodal). The choice is yours: [E01-T06](../tickets/E01-spikes/T06-synodal-edition.md).
 - **The KJV's added words and paragraph marks:** the printed KJV sets added words in italics and starts paragraphs with `¶`. Slides can't show italics yet, so the choice is between brackets, as eBible's plain-text edition has them (20,887 places), and no mark. Decided when the KJV is bundled (SRC-3).
 - **Swapping language 1 for a translation with another numbering** changes the unit IDs, so manual breaks made before the swap don't carry over. Accepted for now; decided with SPL-4 if it matters.

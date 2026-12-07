@@ -7,4 +7,5 @@ How the built app works. The plan for the parts not built yet is in [designs](..
 | [model](model.md) | `SlidesCore`: the theme model, slots and slot presets, and how a preset resolves |
 | [format](format.md) | `ProPresenterFormat`: reading a theme file (`ProThemeFile`), what counts as not a theme, the test fixtures |
 | [bible](bible.md) | `SlidesCore/Bible`: the 66 books, verse locations, and `BookNames`, the table that finds a book by name (its normalizing, the fixed table, the data file and where it came from) |
+| [translations](translations.md) | `VerseSource`, the bundled translation files and their format, `TextCleaner`, the bundled Synodal (its source, checksums, numbering) and the tool that builds the files (`TranslationTools`, `build-translation`) |
 | [schema](schema.md) | `ProPresenterSchema`: the generated protobuf types, how to regenerate them, the `swift-protobuf` pin |
