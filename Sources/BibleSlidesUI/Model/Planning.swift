@@ -57,8 +57,9 @@ final class Planner: @unchecked Sendable {
         }
     }
 
-    /// An error in words. Until each error says its own sentence (E06-T01, task 2), its description.
-    private static func sentence(_ error: any Error) -> String {
-        String(describing: error)
+    /// An error or an entry's outcome in words. Until each says its own sentence (E06-T01,
+    /// task 2), its description: the one place the screens' words for them come from.
+    static func sentence(_ reason: Any) -> String {
+        String(describing: reason)
     }
 }

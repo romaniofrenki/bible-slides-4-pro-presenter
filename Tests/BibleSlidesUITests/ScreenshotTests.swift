@@ -1,0 +1,120 @@
+import BibleSlidesUI
+import Foundation
+import ProPresenterFixtures
+import Testing
+
+/// The pictures of the app's own screens: the built `BibleSlides` run with `--screenshots`, and
+/// what it wrote checked picture by picture. Also the check itself, on made-up pictures, so a
+/// blank pane or a picture of the wrong size can't pass.
+@Suite("screenshots")
+struct ScreenshotTests {
+    /// Each picture the walk writes, and the regions it must name, each holding drawn content.
+    static let pictures: [String: [String]] = [
+        "01-paste-empty": ["toolbar", "paste"],
+        "02-paste-text": ["toolbar", "paste"],
+        "03-workspace": ["toolbar", "review", "preview"],
+        "03-workspace-dark": ["toolbar", "review", "preview"],
+        "04-workspace-inspector": ["toolbar", "review", "preview", "inspector"],
+        "05-nothing-planned": ["toolbar", "review", "preview", "problem"],
+        "06-paste-no-theme": ["toolbar", "paste", "problem"],
+    ]
+
+    @Test(.timeLimit(.minutes(2)))
+    func theAppWritesAPictureOfEachScreenAndQuits() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BibleSlidesShots-" + UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let theme = folder.appendingPathComponent("theme/Basic theme/Theme")
+        try FileManager.default.createDirectory(at: theme.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try BasicThemeFixture.data().write(to: theme)
+        let shots = folder.appendingPathComponent("shots", isDirectory: true)
+
+        let status = try Self.run(["--screenshots", shots.path, "--theme", theme.path],
+                                  log: folder.appendingPathComponent("log.txt"), timeout: 60)
+        #expect(status == 0)
+
+        let written = Set(try FileManager.default.contentsOfDirectory(atPath: shots.path))
+        let expected = Set(Self.pictures.keys.flatMap { ["\($0).png", "\($0).regions.json"] })
+        #expect(written == expected, "the folder holds only the pictures and their regions")
+
+        for (name, regionNames) in Self.pictures.sorted(by: { $0.key < $1.key }) {
+            let regions = try JSONDecoder().decode(
+                RegionFile.self, from: Data(contentsOf: shots.appendingPathComponent("\(name).regions.json")))
+            let picture = try Picture(png: Data(contentsOf: shots.appendingPathComponent("\(name).png")))
+            #expect(regions.size == [1280, 800], "\(name): the window's default size")
+            #expect(regions.scale >= 1)
+            #expect(picture.width == Int(regions.size[0] * regions.scale), "\(name)")
+            #expect(picture.height == Int(regions.size[1] * regions.scale), "\(name)")
+            for region in regionNames {
+                let rect = try #require(regions.pixels(of: region), "\(name): no region \(region)")
+                #expect(rect.width >= 20 && rect.height >= 20, "\(name): \(region) is \(rect)")
+                #expect(!picture.isFlat(in: rect), "\(name): \(region) is one flat color")
+            }
+        }
+    }
+
+    // MARK: - The check itself
+
+    @Test func aFlatRegionIsFlatAndOneWithAMarkIsNot() {
+        let white: [UInt8] = [255, 255, 255, 255]
+        let picture = Picture(width: 100, height: 60, color: white, marks: [
+            (CGRect(x: 60, y: 10, width: 1, height: 8), [0, 0, 0, 255]),
+            (CGRect(x: 10, y: 40, width: 20, height: 10), [245, 245, 245, 255]),
+        ])
+        #expect(picture.isFlat(in: CGRect(x: 0, y: 0, width: 50, height: 30)))
+        #expect(!picture.isFlat(in: CGRect(x: 50, y: 0, width: 50, height: 30)), "a one-pixel line counts")
+        #expect(picture.isFlat(in: CGRect(x: 0, y: 30, width: 50, height: 30)), "a slight shade doesn't")
+        #expect(picture.isFlat(in: CGRect(x: 200, y: 200, width: 10, height: 10)), "outside the picture")
+    }
+
+    @Test func aRegionFileGivesItsRegionsInPixels() throws {
+        let json = #"{"size": [1280, 800], "scale": 2, "regions": {"review": [0, 52, 360, 748]}}"#
+        let file = try JSONDecoder().decode(RegionFile.self, from: Data(json.utf8))
+        #expect(file.pixels(of: "review") == CGRect(x: 0, y: 104, width: 720, height: 1496))
+        #expect(file.pixels(of: "preview") == nil)
+    }
+
+    // MARK: - Running the app
+
+    /// Runs the built app with `arguments`, its output going to `log` (a file: the system's own
+    /// messages can be more than a pipe holds), and returns its exit status; fails after
+    /// `timeout` seconds.
+    private static func run(_ arguments: [String], log: URL, timeout: TimeInterval) throws -> Int32 {
+        FileManager.default.createFile(atPath: log.path, contents: nil)
+        let output = try FileHandle(forWritingTo: log)
+        defer { try? output.close() }
+        let process = Process()
+        process.executableURL = try binary()
+        process.arguments = arguments
+        process.standardOutput = output
+        process.standardError = output
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
+        try process.run()
+        if ended.wait(timeout: .now() + timeout) == .timedOut {
+            process.terminate()
+            Issue.record("the app didn't quit within \(Int(timeout)) s")
+            return -1
+        }
+        if process.terminationStatus != 0 {
+            Issue.record("the app said: \((try? String(contentsOf: log, encoding: .utf8)) ?? "")")
+        }
+        return process.terminationStatus
+    }
+
+    /// `BibleSlides` next to this test bundle in the build's products folder: the test target
+    /// depends on it, so it is built first.
+    private static func binary() throws -> URL {
+        var info = Dl_info()
+        guard dladdr(#dsohandle, &info) != 0, let path = info.dli_fname else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        var folder = URL(fileURLWithPath: String(cString: path)).deletingLastPathComponent()
+        while folder.pathExtension != "xctest", folder.path != "/" {
+            folder = folder.deletingLastPathComponent()
+        }
+        let binary = folder.deletingLastPathComponent().appendingPathComponent("BibleSlides")
+        try #require(FileManager.default.isExecutableFile(atPath: binary.path), "no built BibleSlides at \(binary.path)")
+        return binary
+    }
+}
