@@ -33,12 +33,17 @@ public struct SlidePlanInput: Equatable, Sendable {
     public var referenceMode: ReferenceMode
     /// Verse numbers before each verse (OUT-10). A Psalm's title never has one.
     public var showVerseNumbers: Bool
+    /// Each reference box moves up by the lines its verse box leaves empty (OUT-18); off, every
+    /// box keeps the layout's frame.
+    public var referenceFollowsText: Bool
 
     public init(mode: SplitMode = .joinIfFits, overrides: [VerseUnitID: BreakDecision] = [:],
-                referenceMode: ReferenceMode = .slide, showVerseNumbers: Bool = true) {
+                referenceMode: ReferenceMode = .slide, showVerseNumbers: Bool = true,
+                referenceFollowsText: Bool = true) {
         self.mode = mode
         self.overrides = overrides
         self.referenceMode = referenceMode
         self.showVerseNumbers = showVerseNumbers
+        self.referenceFollowsText = referenceFollowsText
     }
 }

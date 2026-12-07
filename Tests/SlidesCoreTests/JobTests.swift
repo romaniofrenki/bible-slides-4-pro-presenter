@@ -96,6 +96,7 @@ struct JobTests {
         #expect(job.mode == .joinIfFits)
         #expect(job.referenceMode == .slide)
         #expect(job.showVerseNumbers)
+        #expect(job.referenceFollowsText)
     }
 
     // MARK: - Groups
@@ -147,6 +148,26 @@ struct JobTests {
         let slides = try job.build(with: resources()).deck.groups[0].slides
         #expect(slides.map { $0.boxes["id-Reference"]?.text } == Array(repeating: BoxText(plain: "Иоанна 3:16-18"), count: 3))
         #expect(slides.allSatisfy { $0.boxes["id-bibleVerse"]!.text.segments.allSatisfy { $0.verseNumber == nil } })
+    }
+
+    @Test func referenceFollowsTextReachesThePlanner() throws {
+        // A verse box 2 lines high (the fake's lines are 1 unit) with its reference right below:
+        // one line of `И 3:16` leaves one empty, so the reference moves up by 1.
+        func box(_ name: String, y: Double, height: Double) -> Box {
+            Box(id: "id-" + name, name: name, frame: CGRect(x: 0, y: y, width: 100, height: height),
+                style: BoxStyle(fontName: "Fake", fontSize: 10))
+        }
+        let theme = Theme(layouts: [
+            Layout(id: "regular", name: "BibleVerses Regular", size: CGSize(width: 1920, height: 1080),
+                   boxes: [box("bibleVerse", y: 10, height: 2), box("Reference", y: 12, height: 1)]),
+        ])
+        var job = job("Ин 3:16")
+        let moved = try job.build(with: resources(theme: theme)).deck.groups[0].slides
+        #expect(moved.map { $0.boxes["id-Reference"]?.frame } == [CGRect(x: 0, y: 11, width: 100, height: 1)])
+
+        job.referenceFollowsText = false
+        let kept = try job.build(with: resources(theme: theme)).deck.groups[0].slides
+        #expect(kept.map { $0.boxes["id-Reference"]?.frame } == [nil])
     }
 
     @Test func groupNameIsTheReferenceTextInLanguageOne() throws {
