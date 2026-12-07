@@ -19,8 +19,8 @@ public enum SlidePlannerError: ExplainedError, Equatable {
 
 /// Decides which verse units of a passage share a slide (SPL-1, SPL-2, SPL-4), cuts a unit too long
 /// for an empty verse box into parts on slides of their own (SPL-5), and gives each slide
-/// its texts (OUT-8, OUT-10), its label (OUT-7), a `Fit` per box and its issues. No state, no side
-/// effects: the same passage, input, boxes and measurer always give the same slides.
+/// its texts (OUT-8, OUT-9, OUT-10), its label (OUT-7), a `Fit` per box and its issues. No state,
+/// no side effects: the same passage, input, boxes and measurer always give the same slides.
 public enum SlidePlanner {
     /// - Parameters:
     ///   - boxes: the layout's box for each slot. Translation 1 fills the language-1 slots,
@@ -62,6 +62,8 @@ private struct Run {
     var units: Range<Int>
     /// The first unit's part: its verse box text in each language; nil for the whole unit.
     var firstPart: [BoxText]?
+    /// Whether a later part of the first unit follows on a slide of its own: a first or middle part.
+    var partsFollow = false
 }
 
 /// The slide being filled: the next unit may still join it.
@@ -103,7 +105,7 @@ private struct Planner {
                                                   showVerseNumbers: input.showVerseNumbers, measurer: measurer)
         else { return ([], OpenSlide(run: whole, slide: slide)) }
         let slides = try parts[0].indices.map { part in
-            let run = Run(units: whole.units, firstPart: parts.map { $0[part] })
+            let run = Run(units: whole.units, firstPart: parts.map { $0[part] }, partsFollow: part < parts[0].count - 1)
             return OpenSlide(run: run, slide: try self.slide(run))
         }
         return (slides.dropLast().map(\.slide), slides[slides.count - 1])
@@ -141,13 +143,14 @@ private struct Planner {
         }
     }
 
-    /// Whether the unit joins (SPL-2): every verse box fits, and no reference box that fits
-    /// without the unit stops fitting with it. Reference mode `passage` needs no case of its
-    /// own: its text is the same with and without the unit.
+    /// Whether the unit joins (SPL-2): every verse box fits, and, in reference mode `slide`, no
+    /// reference box that fits without the unit stops fitting with it. In the other modes the
+    /// reference text doesn't depend on the slide's units (the whole passage's, or empty), so it
+    /// never stops a join.
     private func fitting(_ candidate: DeckSlide, current: DeckSlide) -> Bool {
-        versesFit(on: candidate) && languages.allSatisfy { language in
+        versesFit(on: candidate) && (input.referenceMode != .slide || languages.allSatisfy { language in
             !fits(language.reference, on: current) || fits(language.reference, on: candidate)
-        }
+        })
     }
 
     private func versesFit(on slide: DeckSlide) -> Bool {
@@ -179,7 +182,8 @@ private struct Planner {
             })
             let missesAVerse = units.contains { $0.verses[language.index].isEmpty }
             let holdsAPart = verses.segments.contains { $0.part != nil }
-            for (box, text) in [(language.verse, verses), (language.reference, referenceText(run.units, language: language.index))] {
+            let reference = referenceText(run, language: language.index)
+            for (box, text) in [(language.verse, verses), (language.reference, reference)] {
                 let fit = try measurer.measure(text, in: box)
                 boxes[box.id] = DeckBox(text: text, fit: fit)
                 if !fit.fits { issues.append(SlideIssue(kind: .overflow, boxID: box.id)) }
@@ -188,8 +192,9 @@ private struct Planner {
                 if missesAVerse { issues.append(SlideIssue(kind: .noCounterpart, boxID: box.id)) }
                 if holdsAPart { issues.append(SlideIssue(kind: .split, boxID: box.id)) }
             }
-            // The reference box was measured in its own size: moving it changes no fit.
-            if input.referenceFollowsText, let fit = boxes[language.verse.id]?.fit {
+            // The reference box was measured in its own size: moving it changes no fit. An empty
+            // one stays.
+            if input.referenceFollowsText, reference != .empty, let fit = boxes[language.verse.id]?.fit {
                 boxes[language.reference.id]?.frame = referenceFrame(language, verseFit: fit)
             }
         }
@@ -224,10 +229,16 @@ private struct Planner {
             .first { !$0.isEmpty } ?? ""
     }
 
-    private func referenceText(_ run: Range<Int>, language index: Int) -> BoxText {
+    /// The reference box's text in a language (OUT-8, OUT-9): the slide's own verses, the whole
+    /// passage's, the whole passage's on the passage's last slide only, or none. In `last` the
+    /// last slide is the one with the last unit, or with its last part when it is cut.
+    private func referenceText(_ run: Run, language index: Int) -> BoxText {
+        let endsPassage = run.units.upperBound == passage.units.count && !run.partsFollow
         let text = switch input.referenceMode {
-        case .slide: passage.referenceText(forUnits: run, translation: index)
+        case .slide: passage.referenceText(forUnits: run.units, translation: index)
         case .passage: passage.referenceText(translation: index)
+        case .last: endsPassage ? passage.referenceText(translation: index) : ""
+        case .none: ""
         }
         return text.isEmpty ? .empty : BoxText(plain: text)
     }

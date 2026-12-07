@@ -78,6 +78,6 @@ struct DeckSlideTests {
         #expect(input.referenceMode == .slide)
         #expect(input.showVerseNumbers)
         #expect(SplitMode.allCases == [.onePerVerse, .joinIfFits])
-        #expect(ReferenceMode.allCases == [.slide, .passage])
+        #expect(ReferenceMode.allCases == [.slide, .passage, .last, .none])
     }
 }

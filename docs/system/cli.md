@@ -18,7 +18,7 @@ Run it with `swift run slides-cli …`, or build it with `swift build -c release
 
 ```
 slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>]
-  [--translation <id>] [--translation2 <id>] [--typed-in <id>] [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>]
+  [--translation <id>] [--translation2 <id>] [--typed-in <id>] [--mode join|verse] [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>]
   [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
 ```
 
@@ -32,7 +32,7 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>]
 | `--translation2 <id>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled one, also the same as `--translation` (two boxes with the same text) | none: one language |
 | `--typed-in <id>` | The translation whose numbering the list is typed in (IN-9): every reference, `--break` verse and check of a verse's existence is in its numbering. It need not be shown | `--translation`'s |
 | `--mode join\|verse` | Join verses while they fit (SPL-2), or one verse per slide (SPL-1) | `join` |
-| `--reference slide\|passage` | The reference box shows the slide's verses, or the whole passage (OUT-8) | `slide` |
+| `--reference slide\|passage\|last\|none` | The reference box shows the slide's verses, or the whole passage (OUT-8); or the whole passage on each group's last slide only, or nothing (OUT-9): the other reference boxes are empty ([planning](planning.md#what-a-slide-holds)). Another value ends the run with `--reference is slide, passage, last or none, not <value>` | `slide` |
 | `--no-verse-numbers` | Leave the verse numbers out (OUT-10) | numbers on |
 | `--name <text>` | The presentation's name | the list file's name without extension |
 | `--break <entry>=<verse>,…` | Start a new slide before these verses of that entry (SPL-4). A verse is `5`, or `6:1` with its chapter; repeatable | |
@@ -86,7 +86,7 @@ Every line about an outcome, an error, an issue or the version is the type's own
     <box name>: <text, verse numbers as ⁽¹⁶⁾> (<n> lines) (moved up <n> pt) ! <issue>, …
 ```
 
-The boxes come in the layout's order: with two languages, in `Basic theme`'s `BibleVerses Double Lang`, language 1's verse and reference box, then language 2's, each named with its language as in the report (`    bibleVerse_de (language 2): …`). A box with no text, such as language 2's boxes on a slide whose verse has no KJV counterpart, prints as `    <box name>:  (0 lines)`. **A moved box** ends its line with `(moved up <n> pt)`, before its issues: how far the slide puts the box above its place in the layout, in whole points (OUT-18; `reference_main (language 1): Иоанна 11:35 (1 line) (moved up 356 pt)`). A box in the layout's place prints as it always has, and with `--fixed-reference` no line has the mark.
+The boxes come in the layout's order: with two languages, in `Basic theme`'s `BibleVerses Double Lang`, language 1's verse and reference box, then language 2's, each named with its language as in the report (`    bibleVerse_de (language 2): …`). A box with no text, such as language 2's boxes on a slide whose verse has no KJV counterpart, or a reference box in `--reference last` (all but the last slide) or `none`, prints as `    <box name>:  (0 lines)`. **A moved box** ends its line with `(moved up <n> pt)`, before its issues: how far the slide puts the box above its place in the layout, in whole points (OUT-18; `reference_main (language 1): Иоанна 11:35 (1 line) (moved up 356 pt)`). A box in the layout's place prints as it always has, and with `--fixed-reference` no line has the mark.
 
 It holds nothing that differs between runs or Macs: no IDs, dates or paths, and no measured heights other than a moved box's distance, rounded to a point. Line counts are the measurer's, so a different wrap shows as a diff.
 

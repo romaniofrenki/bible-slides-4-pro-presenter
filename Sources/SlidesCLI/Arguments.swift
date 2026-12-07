@@ -34,7 +34,7 @@ struct MakeArguments: Equatable {
     static let usage = """
         usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] \
         [--translation <id>] [--translation2 <id>] [--typed-in <id>] \
-        [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>] \
+        [--mode join|verse] [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>] \
         [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
         """
 
@@ -99,7 +99,7 @@ struct MakeArguments: Equatable {
             case "--reference":
                 let mode = try value(of: argument)
                 guard let referenceMode = ReferenceMode(rawValue: mode) else {
-                    throw ArgumentError("--reference is slide or passage, not \(mode)")
+                    throw ArgumentError("--reference is slide, passage, last or none, not \(mode)")
                 }
                 read.referenceMode = referenceMode
             case "--no-verse-numbers": read.showVerseNumbers = false

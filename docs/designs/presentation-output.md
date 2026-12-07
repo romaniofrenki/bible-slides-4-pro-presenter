@@ -2,7 +2,7 @@
 
 This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator, the version check, the job, the two-language path (OUT-4) and the reference box that follows the text (OUT-18) are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile), [planning](../system/planning.md#the-job) and [the reference box](../system/planning.md#the-reference-box-follows-the-text-out-18). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
-Covers: OUT-6, OUT-9, OUT-12, OUT-13, TH-3, TH-4, PL-3.
+Covers: OUT-6, OUT-12, OUT-13, TH-3, TH-4, PL-3.
 
 ## Design
 
@@ -23,7 +23,7 @@ Reading a theme, the slots, `SlotPreset`, `SlotMapping` and the two `Basic theme
 
 Built: the theme model, the deck model (`Deck`, `BoxText`) and the styler ([model](../system/model.md)), the theme reader, the writer with its validator, and `ProPresenterVersion` ([format](../system/format.md)).
 
-The planner fills the deck's slides, a verse without a counterpart in one language leaving that box empty ([planning](../system/planning.md#the-slide-planner-sourcesslidescoreplanning)). Still to add: the two reference modes of OUT-9 ([below](#text-on-a-slide)).
+The planner fills the deck's slides, a verse without a counterpart in one language leaving that box empty ([planning](../system/planning.md#the-slide-planner-sourcesslidescoreplanning)).
 
 ### Writing the file
 
@@ -33,13 +33,8 @@ The writer is built ([format](../system/format.md#writing-a-presentation-propres
 
 ### Text on a slide
 
-Verse numbers (OUT-10), the reference modes `slide` and `passage` (OUT-8) and the label (OUT-7) are built: [planning](../system/planning.md#what-a-slide-holds). Still to build:
+Verse numbers (OUT-10), the reference modes `slide`, `passage` (OUT-8), `last` and `none` (OUT-9) and the label (OUT-7) are built: [planning](../system/planning.md#what-a-slide-holds). Still to build:
 
-- **Reference box (OUT-9):** two more values of `ReferenceMode`:
-  - `last`: the reference box of the group's last slide holds the whole passage's reference, each language in its own book names and numbers; every other slide's reference boxes are `BoxText.empty`;
-  - `none`: every reference box is empty.
-
-  An empty reference box never stops a join and is never flagged; the label and the group's name are what they were (OUT-7, OUT-5). In `last`, the last slide shows the whole reference in every language, also in one that has no verse on that slide, and that language's box stays in its place. In `last`, the join rule treats the last slide's reference like the mode `passage` does: its text doesn't depend on the slide's verses. A reference box that is empty doesn't move (OUT-18). The command-line tool's `--reference` takes `last` and `none`; the inspector's picker gets the two values.
 - **Later:** the translation name in the reference box (OUT-13).
 
 ### The job
