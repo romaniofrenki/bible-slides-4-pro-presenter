@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E02-T02]
+pr: 17
 ---
 
 # E04-T01: The measurer
