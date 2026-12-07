@@ -1,0 +1,44 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "local/quarantine/ebible-kjv/meta/details.html"
+        ],
+        "createdAt": "2026-12-07T05:44:27.713Z",
+        "reason": "orchestrator: third-party eBible.org page kept unmodified as download provenance in the gitignored quarantine; not this project's UI"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "local/quarantine/ebible-kjv/meta/copyright.htm"
+        ],
+        "createdAt": "2026-12-07T05:44:27.737Z",
+        "reason": "orchestrator: third-party eBible.org page kept unmodified as download provenance in the gitignored quarantine; not this project's UI"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "local/quarantine/ebible-russyn/meta/details.html"
+        ],
+        "createdAt": "2026-12-07T05:44:27.761Z",
+        "reason": "orchestrator: third-party eBible.org page kept unmodified as download provenance in the gitignored quarantine; not this project's UI"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "local/quarantine/ebible-russyn/meta/copyright.htm"
+        ],
+        "createdAt": "2026-12-07T05:44:27.781Z",
+        "reason": "orchestrator: third-party eBible.org page kept unmodified as download provenance in the gitignored quarantine; not this project's UI"
+      }
+    ]
+  }
+}
