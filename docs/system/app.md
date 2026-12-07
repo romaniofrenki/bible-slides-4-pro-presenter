@@ -104,7 +104,7 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 
 One `Window` scene titled `Bible Slides`: ⌘N never opens a second one, and closing it quits the app. Its default size is 1280 × 800 and its smallest 1000 × 700 (the content's smallest height is 648, the window less its 52 pt toolbar). The pane in view follows `screen`: Paste, or the workspace.
 
-**Toolbar.** On the left `New List` and `Add`; in the middle the attention count and `Next Issue`, shown only while `attentionCount` is above 0; on the right `Inspector` and `Export…`. Each button shows its name and its icon.
+**Toolbar.** At the leading edge `New List` and `Add` (`.navigation`), then the window's title; in the middle the attention count and `Next Issue` (`.principal`), shown only while `attentionCount` is above 0; at the trailing edge `Inspector` and `Export…` (`.automatic`, after a `Spacer` item, which becomes the toolbar's flexible space: without it they follow the middle items). The toolbar is attached over the inspector too, so the trailing items stay at the window's edge with the inspector open. Each button shows its name and its icon.
 
 **Menus.** Every action, with its shortcut. The items whose ticket isn't built are there with their shortcut, and off.
 

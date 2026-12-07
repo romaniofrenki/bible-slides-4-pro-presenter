@@ -14,13 +14,14 @@ struct RootView: View {
         }
         .frame(minWidth: 700)
         .navigationTitle("Bible Slides")
-        // Every toolbar button shows its name, not only an icon with a tooltip.
-        .toolbar { WindowToolbar() }
-        .labelStyle(.titleAndIcon)
         .inspector(isPresented: $model.inspectorIsOpen) {
             InspectorView()
                 .inspectorColumnWidth(min: 280, ideal: 300, max: 400)
         }
+        // Over the inspector too, so the trailing items sit at the window's trailing edge.
+        // Every toolbar button shows its name, not only an icon with a tooltip.
+        .toolbar { WindowToolbar() }
+        .labelStyle(.titleAndIcon)
         // The window's smallest size, the inspector open or not, is 1000 × 700; the content's
         // height is that less the toolbar's 52.
         .frame(minWidth: 1000, minHeight: 648)
@@ -54,7 +55,12 @@ private struct WindowToolbar: ToolbarContent {
                 .fixedSize()
             }
         }
-        ToolbarItemGroup(placement: .primaryAction) {
+        // A flexible space: the toolbar gets none of its own, and the trailing items would follow
+        // the others instead of sitting at the trailing edge.
+        ToolbarItem(placement: .automatic) {
+            Spacer()
+        }
+        ToolbarItemGroup(placement: .automatic) {
             Button("Inspector", systemImage: "sidebar.trailing") { model.inspectorIsOpen.toggle() }
                 .help("Show or hide the list's settings (⌥⌘I)")
             // E06-T06: the Export sheet.
