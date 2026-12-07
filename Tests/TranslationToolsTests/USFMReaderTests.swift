@@ -109,8 +109,8 @@ import TranslationTools
     }
 
     @Test(arguments: [
-        // A footnote inside a verse.
-        (#"\id GEN\n\c 1\n\v 1 Альфа \f + сноска\f*"#, "\\f", 3),
+        // A cross reference inside a verse (a note kind no source file uses).
+        (#"\id GEN\n\c 1\n\v 1 Альфа \x + ссылка\x*"#, "\\x", 3),
         // A header marker the files don't use.
         (#"\id GEN\n\ide UTF-8\n\c 1\n\v 1 Альфа."#, "\\ide", 2),
         // A header marker after the first chapter.
@@ -185,8 +185,8 @@ import TranslationTools
     }
 
     @Test func crlfErrorsGiveTheRightLine() {
-        #expect(throws: USFMError.unknownMarker(#"\f"#, file: "gen.usfm", line: 4)) {
-            try USFMReader.book(from: "\\id GEN\r\n\\c 1\r\n\\v 1 Альфа.\r\n\\f сноска\r\n", file: "gen.usfm")
+        #expect(throws: USFMError.unknownMarker(#"\x"#, file: "gen.usfm", line: 4)) {
+            try USFMReader.book(from: "\\id GEN\r\n\\c 1\r\n\\v 1 Альфа.\r\n\\x ссылка\r\n", file: "gen.usfm")
         }
     }
 
