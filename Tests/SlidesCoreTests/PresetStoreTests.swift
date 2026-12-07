@@ -349,6 +349,75 @@ struct PresetStoreTests {
         }
     }
 
+    @Test func aFileFromANewerVersionIsNeverChanged() throws {
+        try withStore { store, home in
+            let newer = #"{"formatVersion": 2, "presets": [{"something": "new"}]}"#
+            try write(newer, to: store)
+            let id = UUID()
+
+            #expect(throws: PresetStoreError.newerFormat) {
+                _ = try store.add(saved(), name: "New", themeFile: home.appendingPathComponent("T/Theme"), languages: 1)
+            }
+            #expect(throws: PresetStoreError.newerFormat) { try store.rename(id, to: "x") }
+            #expect(throws: PresetStoreError.newerFormat) { try store.replace(id, with: saved()) }
+            #expect(throws: PresetStoreError.newerFormat) { try store.delete(id) }
+            #expect(try String(contentsOf: store.folder.appendingPathComponent("presets.json"), encoding: .utf8) == newer)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: store.folder.path) == ["presets.json"])
+            #expect(store.load().presets == StoredPreset.builtIns)
+            #expect(store.load().problem != nil)
+            #expect(PresetStoreError.newerFormat.sentence(themeFile: "Theme")
+                == "the saved presets are from a newer version of the app, so they can't be changed here")
+        }
+    }
+
+    @Test func theFirstCopyOfAnUnreadableFileIsKept() throws {
+        try withStore { store, home in
+            try write("first breakage", to: store)
+            _ = try store.add(saved(), name: "One", themeFile: home.appendingPathComponent("T/Theme"), languages: 1)
+            try write("second breakage", to: store)
+
+            _ = try store.add(saved(), name: "Two", themeFile: home.appendingPathComponent("T/Theme"), languages: 1)
+
+            let kept = store.folder.appendingPathComponent("presets (unreadable).json")
+            #expect(try String(contentsOf: kept, encoding: .utf8) == "first breakage")
+        }
+    }
+
+    @Test(arguments: [0, 3])
+    func onlyOneOrTwoLanguagesCanBeAdded(languages: Int) throws {
+        try withStore { store, home in
+            #expect(throws: PresetStoreError.unsupportedLanguages(languages)) {
+                _ = try store.add(saved(), name: "x", themeFile: home.appendingPathComponent("T/Theme"), languages: languages)
+            }
+            #expect(!FileManager.default.fileExists(atPath: store.folder.path))
+        }
+        #expect(PresetStoreError.unsupportedLanguages(3).sentence(themeFile: "Theme") == "a preset serves 1 or 2 languages, not 3")
+    }
+
+    @Test func themeFilesAreComparedIgnoringLetterCase() throws {
+        try withStore { store, home in
+            let added = try store.add(saved(), name: "A one", themeFile: home.appendingPathComponent("Documents/Themes/A/Theme"), languages: 1)
+            let otherCase = home.appendingPathComponent("documents/THEMES/a/Theme")
+
+            #expect(store.presets(for: otherCase, languages: 1) == [added])
+            #expect(throws: PresetStoreError.nameInUse("a ONE")) {
+                _ = try store.add(saved(), name: "a ONE", themeFile: otherCase, languages: 1)
+            }
+        }
+    }
+
+    @Test func aFolderTurnedIntoALinkToProPresentersFolderIsRefusedOnWrite() throws {
+        try withStore { store, home in
+            let protected = home.appendingPathComponent("Library/Application Support/RenewedVision")
+            try FileManager.default.createSymbolicLink(at: store.folder, withDestinationURL: protected)
+
+            #expect(throws: PresetStoreError.self) {
+                _ = try store.add(saved(), name: "x", themeFile: home.appendingPathComponent("T/Theme"), languages: 1)
+            }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: protected.path).isEmpty)
+        }
+    }
+
     // MARK: - Never inside ProPresenter's folders (PL-2)
 
     @Test func aFolderInsideProPresentersFoldersIsRefusedAndNothingIsCreated() throws {

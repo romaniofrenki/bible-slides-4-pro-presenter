@@ -76,6 +76,36 @@ struct MappingCheckTests {
             == "the box for the reference of language 1 is in another layout: a mapping's boxes must all be in one layout")
     }
 
+    @Test func aBoxOfAnotherLayoutIsCaughtEvenWhenItsNameIsInTheMappingsLayout() {
+        let theme = Theme(layouts: [
+            T.layout("L1", "Regular", [T.box("V1", "Verse", y: 50, height: 700), T.box("R1", "Reference", y: 800, height: 150)]),
+            T.layout("L2", "Wide", [T.box("V2", "Verse", y: 50, height: 700), T.box("R2", "Reference", y: 800, height: 150)]),
+        ])
+        let mixed = preset(.init(name: "Regular", id: "L1"), [
+            verse1: .init(name: "Verse", id: "V1"), reference1: .init(name: "Reference", id: "R2"),
+        ])
+
+        #expect(mixed.check(in: theme, languages: 1).problems == [.otherLayout(reference1)])
+    }
+
+    @Test func anUnnamedBoxOfAnotherLayoutIsCaughtToo() {
+        let theme = Theme(layouts: [
+            T.layout("L1", "Old", [T.box("A", "", y: 50, height: 700)]),
+            T.layout("L2", "Older", [T.box("B", "", y: 800, height: 150)]),
+        ])
+        let mixed = preset(.init(name: "Old", id: "L1"), [verse1: .init(name: "", id: "B"), reference1: .init(name: "", id: "A")])
+
+        #expect(mixed.check(in: theme, languages: 1).problems == [.otherLayout(verse1)])
+    }
+
+    @Test func aStaleUUIDStillFallsBackToTheName() {
+        let stale = preset(.init(name: "Main", id: "L1"), [
+            verse1: .init(name: "Body", id: "GONE"), reference1: .init(name: "Cite", id: "R"),
+        ])
+
+        #expect(stale.check(in: pair(), languages: 1).isUsable)
+    }
+
     @Test func aLayoutTheThemeLacksIsTheResolvingError() throws {
         let check = preset(.init(name: "Gone", id: "L9"), [verse1: .init(name: "Body"), reference1: .init(name: "Cite")])
             .check(in: pair(), languages: 1)

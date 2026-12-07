@@ -65,7 +65,8 @@ extension SlotPreset {
     /// Checks the mapping for `languages` (1 or 2): a verse box and a reference box for each,
     /// all different boxes of one layout. Slots of other languages are ignored. Boxes are found
     /// as `resolve(in:)` finds them, by UUID and then by name, so a mapping that checks clean
-    /// resolves to the boxes it was checked with.
+    /// resolves to the boxes it was checked with; but a UUID that belongs to another layout's box
+    /// is `otherLayout`, never replaced by a box of the same name.
     public func check(in theme: Theme, languages: Int) -> MappingCheck {
         var problems: [MappingProblem] = []
         var found: [(slot: Slot, box: NamedBox)] = []
@@ -84,12 +85,18 @@ extension SlotPreset {
                 continue
             }
             guard let layout else { continue }
+            // A UUID of another layout's box is that box, even when a box of the same name is
+            // in this layout: it is never taken by its name instead.
+            if let id = item.id, layout.box(id: id) == nil,
+               theme.layouts.contains(where: { $0.id != layout.id && $0.box(id: id) != nil }) {
+                problems.append(.otherLayout(slot))
+                continue
+            }
             do {
                 let box = try resolvedBox(item, for: slot, in: layout)
                 found.append((slot, layout.textBoxes.first { $0.id == box.id }!))
             } catch {
-                let elsewhere = item.id.map { id in theme.layouts.contains { $0.id != layout.id && $0.box(id: id) != nil } } ?? false
-                problems.append(elsewhere ? .otherLayout(slot) : .unresolved(error))
+                problems.append(.unresolved(error))
             }
         }
 

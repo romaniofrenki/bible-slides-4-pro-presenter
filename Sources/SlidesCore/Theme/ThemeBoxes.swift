@@ -15,7 +15,9 @@ public struct NamedBox: Equatable, Sendable, Identifiable {
 
 extension Layout {
     /// The layout's text boxes in order, each named for choosing. A mapping made from the list
-    /// refers to its boxes by UUID, so unnamed and same-named boxes stay apart.
+    /// refers to its boxes by UUID, so unnamed and same-named boxes stay apart. A box literally
+    /// named `Text box N` can share its shown name with a numbered unnamed box; they are still
+    /// told apart by UUID.
     public var textBoxes: [NamedBox] {
         var counts: [String: Int] = [:]
         for box in boxes { counts[box.name, default: 0] += 1 }

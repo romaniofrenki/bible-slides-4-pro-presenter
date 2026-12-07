@@ -71,7 +71,7 @@ public enum OutputLocation {
 
     /// The absolute path's components with every symbolic link and `..` resolved: the deepest
     /// part that exists is resolved by the file system, the rest is appended by hand.
-    private static func resolved(_ url: URL) -> [String] {
+    static func resolved(_ url: URL) -> [String] {
         let components = url.absoluteURL.path.split(separator: "/").map(String.init)
         for count in stride(from: components.count, through: 0, by: -1) {
             let prefix = "/" + components.prefix(count).joined(separator: "/")
@@ -100,7 +100,7 @@ public enum OutputLocation {
         return result
     }
 
-    private static func isInside(_ path: [String], _ folder: [String]) -> Bool {
+    static func isInside(_ path: [String], _ folder: [String]) -> Bool {
         path.count >= folder.count
             && zip(path, folder).allSatisfy { $0.compare($1, options: .caseInsensitive) == .orderedSame }
     }

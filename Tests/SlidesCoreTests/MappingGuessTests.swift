@@ -264,4 +264,53 @@ struct MappingGuessTests {
         #expect(guess.preset.layout.id == "L-DOUBLE")
         #expect(guess.preset.boxes.mapValues(\.id) == [verse1: "B-VERSE-MAIN", reference1: "B-REF-MAIN"])
     }
+
+    // MARK: - Nearest in both directions
+
+    @Test func sideBySideVerseBoxesTakeTheReferenceBoxUnderEach() throws {
+        // Measured only downwards, the right reference box (higher by 10) is nearer to both verse
+        // boxes, and language 1 would take it.
+        let theme = Theme(layouts: [T.layout("L", "Side by side", [
+            T.box("V1", "a", x: 40, y: 50, width: 900, height: 800),
+            T.box("V2", "b", x: 980, y: 50, width: 900, height: 800),
+            T.box("R1", "c", x: 40, y: 880, width: 900, height: 100),
+            T.box("R2", "d", x: 980, y: 870, width: 900, height: 100),
+        ])])
+
+        let guess = try #require(theme.guessedMapping(languages: 2))
+
+        #expect(guess.preset.boxes.mapValues(\.id) == [verse1: "V1", reference1: "R1", verse2: "V2", reference2: "R2"])
+    }
+
+    // MARK: - Boxes without area
+
+    @Test func aBoxWithoutAreaIsNeverTheReferenceBox() throws {
+        let theme = Theme(layouts: [T.layout("L", "Line", [
+            T.box("V", "v", y: 50, height: 700),
+            T.box("LINE", "line", y: 760, height: 0),
+            T.box("R", "r", y: 850, height: 100),
+        ])])
+
+        let guess = try #require(theme.guessedMapping(languages: 1))
+
+        #expect(guess.preset.boxes.mapValues(\.id) == [verse1: "V", reference1: "R"])
+    }
+
+    @Test func aBoxWithoutAreaIsNeverTheVerseBox() throws {
+        let theme = Theme(layouts: [
+            T.layout("L1", "Lines", [T.box("A", "a", y: 50, width: 0, height: 700), T.box("B", "b", y: 800, height: 0)]),
+            T.layout("L2", "One box", [T.box("C", "c", y: 50, height: 700)]),
+        ])
+
+        let guess = try #require(theme.guessedMapping(languages: 1))
+
+        #expect(guess.preset.layout.id == "L2")
+        #expect(guess.preset.boxes.mapValues(\.id) == [verse1: "C"])
+    }
+
+    @Test func onlyBoxesWithoutAreaGiveNoGuess() {
+        let theme = Theme(layouts: [T.layout("L", "Lines", [T.box("A", "a", y: 50, height: 0)])])
+
+        #expect(theme.guessedMapping(languages: 1) == nil)
+    }
 }

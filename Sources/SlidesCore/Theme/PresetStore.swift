@@ -75,9 +75,18 @@ public enum PresetStoreError: ExplainedError, Equatable {
     case emptyName
     /// The file couldn't be written; the old one is as it was.
     case writeFailed(String)
+    /// The file was written by a newer version of the app; it is left as it is.
+    case newerFormat
+    /// A preset serves 1 or 2 languages.
+    case unsupportedLanguages(Int)
+    /// The folder now lies inside ProPresenter's folders (PL-2): the refusal's own sentence.
+    case refused(String)
 
     public func sentence(themeFile: String) -> String {
         switch self {
+        case .newerFormat: "the saved presets are from a newer version of the app, so they can't be changed here"
+        case .unsupportedLanguages(let count): "a preset serves 1 or 2 languages, not \(count)"
+        case .refused(let sentence): sentence
         case .builtIn(let name): "the preset \"\(name)\" is built in and can't be changed or removed"
         case .notFound: "the preset is no longer saved"
         case .nameInUse(let name): "a preset named \"\(name)\" already exists for this theme"
@@ -90,7 +99,9 @@ public enum PresetStoreError: ExplainedError, Equatable {
 /// The saved presets (TH-4): one JSON file, `presets.json`, in a folder it is given (the app's
 /// own; tests give a temporary one), never inside ProPresenter's folders. The two built-in
 /// presets come first and are never written. Every call reads the file afresh; every change
-/// writes it whole and atomically, so a failed write leaves the old file as it was.
+/// writes it whole and atomically, so a failed write leaves the old file as it was. A file from a
+/// newer version of the app is never changed. Changes aren't coordinated between instances: two
+/// stores changing the file at once lose one change, so a process keeps one store.
 public struct PresetStore: Sendable {
     public let folder: URL
     /// What `~` in a stored theme file means.
@@ -119,12 +130,12 @@ public struct PresetStore: Sendable {
     /// The presets made for `themeFile` (the same file, however the path is written) and
     /// `languages`, built-ins included.
     public func presets(for themeFile: URL, languages: Int) -> [StoredPreset] {
-        let wanted = canonical(themeFile)
-        return load().presets.filter { $0.languages == languages && canonical(expanded($0.themeFile)) == wanted }
+        load().presets.filter { $0.languages == languages && sameFile(expanded($0.themeFile), themeFile) }
     }
 
     public func add(_ preset: SlotPreset, name: String, themeFile: URL, languages: Int) throws(PresetStoreError) -> StoredPreset {
-        var saved = readFile()
+        guard languages == 1 || languages == 2 else { throw .unsupportedLanguages(languages) }
+        var saved = try readForChange()
         let stored = StoredPreset(
             id: UUID(), name: try checkedName(name, for: nil, among: saved.saved, themeFile: homeRelative(themeFile), languages: languages),
             themeFile: homeRelative(themeFile), languages: languages, preset: preset
@@ -135,7 +146,7 @@ public struct PresetStore: Sendable {
     }
 
     public func rename(_ id: UUID, to name: String) throws(PresetStoreError) {
-        var saved = readFile()
+        var saved = try readForChange()
         let index = try indexOfSaved(id, in: saved.saved)
         let current = saved.saved[index]
         saved.saved[index].name = try checkedName(
@@ -145,13 +156,13 @@ public struct PresetStore: Sendable {
     }
 
     public func replace(_ id: UUID, with preset: SlotPreset) throws(PresetStoreError) {
-        var saved = readFile()
+        var saved = try readForChange()
         saved.saved[try indexOfSaved(id, in: saved.saved)].preset = preset
         try write(saved)
     }
 
     public func delete(_ id: UUID) throws(PresetStoreError) {
-        var saved = readFile()
+        var saved = try readForChange()
         saved.saved.remove(at: try indexOfSaved(id, in: saved.saved))
         try write(saved)
     }
@@ -161,6 +172,8 @@ public struct PresetStore: Sendable {
     private struct Contents {
         var saved: [StoredPreset]
         var problem: String?
+        /// Written by a newer version of the app: never changed.
+        var isNewer = false
     }
 
     private struct FileShape: Codable {
@@ -194,7 +207,7 @@ public struct PresetStore: Sendable {
         }
         guard version.formatVersion <= Self.formatVersion else {
             return Contents(saved: [], problem: "the saved presets in \"\(file.lastPathComponent)\" are from a newer "
-                + "version of the app; only the built-in presets are offered")
+                + "version of the app; only the built-in presets are offered", isNewer: true)
         }
         guard let shape = try? JSONDecoder().decode(LenientShape.self, from: data) else {
             return Contents(saved: [], problem: unreadable)
@@ -215,15 +228,28 @@ public struct PresetStore: Sendable {
         return Contents(saved: saved, problem: problem)
     }
 
-    /// Writes the saved presets atomically. A file that couldn't be read wholly is first kept
-    /// aside, so nothing in it is lost by the write.
+    /// The file's presets, to be changed and written back; never a newer version's file.
+    private func readForChange() throws(PresetStoreError) -> Contents {
+        let contents = readFile()
+        if contents.isNewer { throw .newerFormat }
+        return contents
+    }
+
+    /// Writes the saved presets atomically, after checking the folder again (PL-2): it may have
+    /// become a link since the store was made. A file that couldn't be read wholly is first kept
+    /// aside, unless an earlier one already is, so the first breakage is never lost.
     private func write(_ contents: Contents) throws(PresetStoreError) {
+        do {
+            try OutputLocation.check(folder, home: home)
+        } catch {
+            throw .refused(error.sentence(file: file, home: home))
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
             let data = try encoder.encode(FileShape(formatVersion: Self.formatVersion, presets: contents.saved))
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            if contents.problem != nil {
+            if contents.problem != nil, !FileManager.default.fileExists(atPath: unreadableCopy.path) {
                 try Data(contentsOf: file).write(to: unreadableCopy, options: .atomic)
             }
             try data.write(to: file, options: .atomic)
@@ -247,32 +273,37 @@ public struct PresetStore: Sendable {
     ) throws(PresetStoreError) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw .emptyName }
-        let file = canonical(expanded(themeFile))
+        let file = expanded(themeFile)
         let clash = (StoredPreset.builtIns + saved).contains { other in
             other.id != id && other.languages == languages
                 && other.name.caseInsensitiveCompare(trimmed) == .orderedSame
-                && canonical(expanded(other.themeFile)) == file
+                && sameFile(expanded(other.themeFile), file)
         }
         if clash { throw .nameInUse(trimmed) }
         return trimmed
     }
 
-    /// `~/…` when the file is in the home folder (as written, or once links are resolved);
-    /// otherwise its path.
+    /// `~/…` when the file is in the home folder (as written, or resolved as `OutputLocation`
+    /// resolves paths); otherwise its path.
     private func homeRelative(_ url: URL) -> String {
-        for (path, homePath) in [(url.standardizedFileURL.path, home.standardizedFileURL.path), (canonical(url), canonical(home))] {
-            let prefix = homePath.hasSuffix("/") ? homePath : homePath + "/"
-            if path.hasPrefix(prefix) { return "~/" + path.dropFirst(prefix.count) }
+        let path = url.standardizedFileURL.path, homePath = home.standardizedFileURL.path
+        let prefix = homePath.hasSuffix("/") ? homePath : homePath + "/"
+        if path.hasPrefix(prefix) { return "~/" + path.dropFirst(prefix.count) }
+        let resolved = OutputLocation.resolved(url), resolvedHome = OutputLocation.resolved(home)
+        if resolved.count > resolvedHome.count, OutputLocation.isInside(resolved, resolvedHome) {
+            return "~/" + resolved.dropFirst(resolvedHome.count).joined(separator: "/")
         }
-        return url.standardizedFileURL.path
+        return path
     }
 
     private func expanded(_ path: String) -> URL {
         path.hasPrefix("~/") ? home.appendingPathComponent(String(path.dropFirst(2))) : URL(fileURLWithPath: path)
     }
 
-    /// The path with `.`, `..` and every symbolic link that exists resolved.
-    private func canonical(_ url: URL) -> String {
-        url.standardizedFileURL.resolvingSymlinksInPath().path
+    /// The same file as `OutputLocation` compares paths: `.`, `..` and links resolved, letter
+    /// case ignored (the Mac's file system ignores it).
+    private func sameFile(_ a: URL, _ b: URL) -> Bool {
+        let first = OutputLocation.resolved(a), second = OutputLocation.resolved(b)
+        return first.count == second.count && OutputLocation.isInside(first, second)
     }
 }
