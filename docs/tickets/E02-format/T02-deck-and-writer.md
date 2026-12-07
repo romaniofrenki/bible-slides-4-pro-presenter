@@ -11,7 +11,7 @@ Covers: OUT-1, OUT-2
 
 ## Acceptance
 
-- [ ] A `Deck` holds groups (name, color, layout) of slides (label, styled text per box, an optional frame per box, verse IDs and issues the writer ignores).
+- [ ] A `Deck` holds groups (name, color, layout) of slides (label, and per box a `BoxText` with an optional frame). `Styler` turns a `BoxText` and a `BoxStyle` into the attributed string that is written.
 - [ ] Each written slide is a deep copy of its layout's slide with fresh UUIDs for the slide and every element, the text of each mapped box as RTF, and no `custom_attributes`. Everything else in the element equals the theme's (OUT-2).
 - [ ] Each group is written with a new UUID, its name, its color and no `application_group_identifier`; groups and slides keep the deck's order; two groups with the same name stay separate groups.
 - [ ] Each slide's cue carries the label, and the top level has the field set S1 proved.
@@ -22,7 +22,7 @@ Covers: OUT-1, OUT-2
 
 ## Sub-tickets
 
-- [ ] The `Deck` types in `SlidesCore`.
+- [ ] The `Deck` types, `BoxText` and the `Styler` in `SlidesCore`.
 - [ ] The slide copy: layout → slide with fresh UUIDs, RTF and frames.
 - [ ] Groups, cues, labels, colors and the top-level fields.
 - [ ] The `system/` doc and the scope's `where` column.

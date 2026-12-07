@@ -34,11 +34,11 @@ Sources/
   ProPresenterSchema/   generated *.pb.swift from spikes/proto, pinned; no hand-written code
   SlidesCore/           never imports SwiftProtobuf
     Bible/              Canon, BookNames, ReferenceParser, VerseSource (+ bundled), TextCleaner, Versification
-    Theme/              Theme, Layout, Box, BoxStyle, Slot, SlotMapping, BasicThemePreset
-    Typesetting/        Styler, Measurer (protocol), TextKitMeasurer
+    Theme/              Theme, Layout, Box, BoxStyle, Slot, SlotPreset, SlotMapping
+    Typesetting/        BoxText, Styler, Measurer (protocol), TextKitMeasurer
     Planning/           SlidePlanner, SplitMode, BreakOverride, PlannedSlide
     Deck/               Deck, DeckGroup, DeckSlide, DeckComposer (plans → deck), Palette
-  ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), version stamp
+  ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), ProPresenterVersion
   slides-cli/           wiring: list in → .pro out; prints the Deck for regression diffs
   BibleSlidesApp/       wiring + screens; the preview draws the Deck
 ```
@@ -58,7 +58,7 @@ Everything else stays a concrete type until a second implementation exists. The 
 - **`PlannedSlide`:** the units on the slide (or part of one long verse), the text per box, the label, the fit result per box, and flags.
 - **`Deck`:** the presentation about to be written, made of `DeckGroup`s (each with a name, color, layout and slides). Each `DeckSlide` holds:
   - its label;
-  - the text per box: the same strings that were measured and are previewed;
+  - the text per box, as `BoxText` (runs of verse number or text). One styler turns it into the string that is measured, previewed and written ([output](presentation-output.md#model-and-interfaces));
   - its verse IDs and issues, which the writer ignores.
 - **`Job`:** the references, the translations, the mapping and the plans. It can be saved later.
 ### Screens (SwiftUI, Phase 2)
