@@ -10,7 +10,7 @@ enum MakeCommand {
         do {
             return try make(MakeArguments(arguments), in: environment)
         } catch let error as ArgumentError {
-            return .usageError(error.message)
+            return .usageError(error.message, usage: MakeArguments.usage)
         } catch let failure as Failure {
             return .failure(failure.message, stdout: failure.stdout)
         } catch {

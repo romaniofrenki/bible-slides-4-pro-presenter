@@ -61,12 +61,17 @@ public struct CommandEnvironment {
 
 /// `slides-cli`: picks the command named by the first argument.
 public enum SlidesTool {
+    /// Every command's usage, one per line.
+    static let usage = [MakeArguments.usage, FitCheckCommand.usage].joined(separator: "\n")
+
     /// `arguments`: the command line without the program's name.
     public static func run(_ arguments: [String], environment: CommandEnvironment) -> CommandResult {
-        switch arguments.first {
-        case "make": MakeCommand.run(arguments: Array(arguments.dropFirst()), environment: environment)
-        case nil: .usageError("no command given")
-        case let command?: .usageError("unknown command \(command)")
+        let rest = Array(arguments.dropFirst())
+        return switch arguments.first {
+        case "make": MakeCommand.run(arguments: rest, environment: environment)
+        case "fit-check": FitCheckCommand.run(arguments: rest, environment: environment)
+        case nil: .usageError("no command given", usage: usage)
+        case let command?: .usageError("unknown command \(command)", usage: usage)
         }
     }
 }
@@ -77,7 +82,8 @@ extension CommandResult {
         CommandResult(exitCode: 2, stdout: stdout, stderr: "error: \(message)\n")
     }
 
-    static func usageError(_ message: String) -> CommandResult {
-        failure("\(message)\n\(MakeArguments.usage)")
+    /// Nothing done: the message and the command's usage on standard error.
+    static func usageError(_ message: String, usage: String) -> CommandResult {
+        failure("\(message)\n\(usage)")
     }
 }
