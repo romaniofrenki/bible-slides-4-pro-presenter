@@ -21,7 +21,7 @@ let package = Package(
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
         // The app's own model. Never depends on SwiftProtobuf or ProPresenterSchema (decision 0005).
-        .target(name: "SlidesCore"),
+        .target(name: "SlidesCore", resources: [.copy("Resources")]),
         // The one module that knows ProPresenter's format.
         .target(
             name: "ProPresenterFormat",
