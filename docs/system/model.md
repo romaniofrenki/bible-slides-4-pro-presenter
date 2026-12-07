@@ -28,10 +28,14 @@ A presentation to write, as plain values (`Equatable`, `Sendable`) that tests co
 |---|---|
 | `Deck` | A `name` and its `groups`, in order |
 | `DeckGroup` | A `name`, an optional `color` (nil: a group without color), the `layoutID` every slide is copied from, and its `slides` in order. Two groups with the same name stay two groups |
-| `DeckSlide` | A `label` (the cue's label, OUT-7) and `boxes`: per `Box.ID` a `DeckBox` |
-| `DeckBox` | The box's `text` (`BoxText`) and an optional `frame` that replaces the layout's (OUT-18); nil keeps the layout's frame |
+| `DeckSlide` | A `label` (the cue's label, OUT-7), `boxes`: per `Box.ID` a `DeckBox`, and `issues` (default none): `SlideIssue`s, each a `kind` (`overflow`, `tight`, `noCounterpart`) and the `boxID` it names. `unitIDs` reads the slide's verse units from its segments |
+| `DeckBox` | The box's `text` (`BoxText`), an optional `frame` that replaces the layout's (OUT-18; nil keeps the layout's frame), and an optional `fit` (default nil), the box's `Fit` as the planner measured it |
 
 A box the slide doesn't mention keeps the theme's content, placeholder included. A box with `BoxText.empty` is an empty box. The two are different on purpose.
+
+The [planner](planning.md#the-slide-planner-sourcesslidescoreplanning) builds the slides, fits and issues included. The writer and the validator ignore `fit` and `issues`; their defaults keep every slide built without them as it was.
+
+**`unitIDs`** are the unit IDs of the slide's segments, each once, in passage order. It reads the boxes in `Box.ID` order; a unit that only a later box has (a verse without a counterpart in the other language) goes in before the next unit that box shares with the ones already read. The slide stores no second list of units.
 
 ## Box text and the styler (`Sources/SlidesCore/Typesetting/`)
 
@@ -97,3 +101,4 @@ In `Tests/SlidesCoreTests/`:
 - `SlotPresetTests`, on themes built from plain values: both built-in presets, UUID over name, a stale UUID, missing and ambiguous layouts and boxes, the error order, unnamed boxes, the slot order, and the JSON shape and round-trip.
 - `StylerTests`: the joined string and its superscripts, the RTF against the research note's example, right alignment, the empty string's RTF, segments without numbers, a line break and non-Latin text through an RTF round trip, the drawn number size, all caps, title and start case keeping the typed letters, an empty segment adding no space, kerning and line height in both strings, a missing font.
 - `BoxTextTests`: emptiness and `BoxText(plain:)`.
+- `DeckSlideTests`: `unitIDs` once each and in order when one language lacks a verse, a slide without verses, the defaults of `fit` and `issues`, the plan input's defaults.

@@ -2,50 +2,22 @@
 
 Decides which verses go on which slide, using a check of whether text fits in the layout's box that matches ProPresenter's line wrapping. This is what the app adds over ProPresenter: ProPresenter either cuts verses mid-sentence or gives every verse its own slide ([current workflow](../research/2026-12-07-current-workflow.md)).
 
-Covers: SPL-1, SPL-2, SPL-3, SPL-4, SPL-5, SPL-6, SPL-7.
+The measurer (SPL-6) and the planner with one per verse (SPL-1), join if it fits (SPL-2) and break overrides are built: [planning](../system/planning.md). This design keeps what is still open.
+
+Covers: SPL-3, SPL-4, SPL-5, SPL-7.
 
 ## Design
 
-### Model and interfaces
+### More modes in the planner
 
-Two modules of `SlidesCore` do the work ([modules](app.md#modules)): the measurer says whether a text fits a box, and the planner decides which verses share a slide.
+The planner takes each unit's default break from `SplitMode`, applies the overrides on top, builds and measures each slide and flags its issues ([planning](../system/planning.md#the-slide-planner-sourcesslidescoreplanning)). Still to add there:
 
-| Interface | What it does |
-|---|---|
-| `Measurer.measure(_ text: BoxText, in box: Box) throws(StylerError)` (protocol, built: [planning](../system/planning.md)) | The `Fit` of that text in that box: its height, its line count, whether it fits, and whether the fit is tight. Adapters: `TextKitMeasurer`, and `FakeMeasurer` for tests |
-| `SlidePlanner.plan(_ passage:, input:, boxes:, measurer:) throws` | The slides of one passage, as `DeckSlide`s: the text of every mapped box, the label, each box's `Fit`, and the slide's issues. It has no state and no side effects; it throws only what the measurer throws, or when the passage has a language that `boxes` has no slots for |
+- the mode `joinOneLiners` (SPL-3);
+- splitting a verse too long for an empty box (SPL-5); until then such a verse stays alone on its slide, flagged `overflow`.
 
-- **`boxes`** is the layout's box for each slot, from the resolved `SlotMapping`. The planner fills the verse slot and the reference slot of every language the passage has, so one language and two are the same code.
-- **`SlidePlanInput`:** the splitting mode, the break overrides keyed by verse unit ID, the reference mode, whether verse numbers are shown, and whether the reference box follows the text (OUT-18). It belongs to one entry of the list ([the job](presentation-output.md#the-job)), so two entries with the same reference never share overrides.
-- **The planner's result is the deck's own slide type.** A `DeckSlide` carries what the writer needs (label, text per box) and what the preview and manual splitting need (a `Fit` per box, issues). There is no separate planned-slide type to translate from.
-- **Which verses a slide holds** is read from its segments: every segment carries the ID of its verse unit, in every language (a language-2 segment carries the unit's ID, not its own verse's location), and the part it is when a verse is split (SPL-5). The slide stores no second list of units.
-- **Where they sit:** the `Fit` on each `DeckBox`, the issues on the `DeckSlide`. Both have empty defaults, so the writer and the validator, which ignore them, are untouched.
-- **Issues** are per slide and name the box: `overflow` (the text doesn't fit; ProPresenter would cut it off), `tight` (it fits only just), `noCounterpart` (a verse without a counterpart in the other language, SRC-9), `split` (the slide holds a part of a verse that was cut, SPL-5).
+### Manual breaks (SPL-4)
 
-### Planner
-
-`SlidePlanner.plan` works in four steps, every time:
-
-1. **Takes the default** break decision for each verse unit from the mode:
-   - `onePerVerse` (SPL-1);
-   - `joinIfFits` (SPL-2);
-   - `joinOneLiners` (SPL-3).
-2. **Applies `overrides`** on top. These are keyed by verse unit ID: `newSlide`, `joinPrevious` or `alone` (SPL-4).
-3. **Builds the slides** and measures every box on each one. A verse box gets one segment per verse, with its number when numbers are shown; a Psalm's title never gets a number. A reference box gets the passage's reference text for the slide's units or for the whole passage, by the reference mode. The label is the slide's reference text in language 1 (OUT-7).
-4. **Flags problems.** A forced join that overflows is kept and flagged `overflow`; it never fails silently. A single verse too long for an empty box is flagged the same way until SPL-5 splits it.
-
-So the manual mode is only another source of overrides. The command-line tool accepts breaks from Phase 1, so the path is tested long before the screen for it exists (PRV-3).
-
-### Join if it fits (SPL-2)
-
-The planner goes through the units in order and is greedy. The next unit joins the current slide when, with it added:
-
-- every verse box fits, in each language; and
-- no reference box that fits without it overflows with it. Reference boxes count only when their text changes with the slide (reference mode `slide`, OUT-8).
-
-Otherwise the unit starts a new slide. Verses are never cut, except by SPL-5.
-
-Two cases follow from the rule. A verse too long for its box stays alone on its slide, flagged `overflow`: nothing joins a verse box that already overflows. A reference too long for its box even with one verse is flagged `overflow` too, but doesn't stop joins, since joining can't make it fit: it never turns the mode into one verse per slide without saying so.
+The overrides (`newSlide`, `joinPrevious`, `alone`, keyed by verse unit ID) are built. The manual mode is only another source of them: the command-line tool accepts breaks from Phase 1, so the path is tested long before the screen for it exists (PRV-3). Still to build: the screen.
 
 ### One-line verses (SPL-3)
 
@@ -66,9 +38,7 @@ ProPresenter sets no precedent here: in two-language mode it never splits a vers
 
 ### Fit check (SPL-6)
 
-Built: the measurer and its model, checked against ProPresenter's own splits ([planning](../system/planning.md)). "Fits" means ProPresenter would show all of the text: the theme's boxes never shrink text (`Scaling: None`), so text taller than the box is cut off, hidden, and the box marked with a yellow warning rectangle. A slide fits when no box on it would overflow.
-
-Still to build here: the planner turns a box's `Fit` into the slide's issues, `overflow` when it doesn't fit and `tight` when it fits only just, so the preview flags the slide for a check in ProPresenter (PRV-2).
+Built: the measurer, its model and the planner's `overflow` and `tight` issues ([planning](../system/planning.md)).
 
 ### Per-reference mode (SPL-7)
 
@@ -76,11 +46,7 @@ Each entry of the list can carry its own splitting mode; if it has none, it uses
 
 ## Decisions
 
-| What | Why |
-|---|---|
-| Overrides keyed by verse, not by slide | They survive changes of mode, theme and translation |
-| A forced overflow is kept and flagged | You decide what to do; the app doesn't silently override your choice |
-| The planner returns deck slides, not a type of its own | A planned slide and a deck slide would hold the same things; one type means the preview shows exactly what is written |
+None open; the planner's are in [planning](../system/planning.md#decisions).
 
 ## Open questions
 
