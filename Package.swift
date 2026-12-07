@@ -40,7 +40,7 @@ let package = Package(
             ]
         ),
         // Helpers for tests: finding gitignored local data without writing paths into the repo.
-        .target(name: "TestSupport"),
+        .target(name: "TestSupport", dependencies: ["SlidesCore"]),
         // Builds a translation's data file from its source files. A tool: not part of the app.
         .target(name: "TranslationTools", dependencies: ["SlidesCore"]),
         // `swift run build-translation <recipe.json> <usfm-folder> <output.json>`
