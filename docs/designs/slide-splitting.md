@@ -21,7 +21,7 @@ A third `SplitMode`, `joinOneLiners`, next to `onePerVerse` and `joinIfFits`.
 
 `ListEntry.mode` is built and the job uses it over the list's ([the job](../system/planning.md#the-job)). Still to build are the two ways to set it:
 
-- **Command-line tool:** `--mode` takes the third mode's name, `lines`, and also an entry, `--mode 3=verse`; the entry form can be repeated, and an entry without one uses the list's.
+- **Command-line tool:** `--mode` takes the third mode's name, `lines`, and also an entry, `--mode 3=verse`; the entry form can be repeated, and an entry without one uses the list's. The report names the mode of an entry that has its own.
 - **App:** the entry's row menu, and the same choice in the inspector's section for the selected entry ([app](app.md#the-selected-entry-spl-7)).
 
 ### Breaks by hand (SPL-4)

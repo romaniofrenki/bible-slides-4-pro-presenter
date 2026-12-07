@@ -1,6 +1,6 @@
 ---
 status: todo
-depends_on: [E05-T05]
+depends_on: [E05-T05, E06-T03]
 ---
 
 # E07-T02: The one-line mode, and a mode per entry

@@ -17,7 +17,7 @@ Manual control over splitting, the list, book names, references and themes.
 | [E07-T07](T07-themes-and-presets.md) | Any theme in the core: its layouts and boxes, a guessed mapping, the checks, and saved presets | TH-4 | todo |
 | [E07-T08](T08-theme-sheet.md) | The theme sheet: choose a theme and map its boxes to the slots | TH-3 | todo |
 
-The order follows what each needs. T02, T06 and T07 change the core and the command-line tool first and don't touch each other, so they can be built side by side. T04 comes before T05: both change how the parser reads commas. T01, T03 and T08 are screens, built one after the other on the same window.
+The order follows what each needs. T06 and T07 change the core and the command-line tool first and can be built side by side with T02's core part; T02 and T06 both add to the inspector, so they are merged one after the other. T02 makes the `Entry` menu that T01 and T03 add to, so it comes before them. T04 comes before T05: both change how the parser reads commas. T01, T03 and T08 are screens, built one after the other on the same window.
 
 ## Exit gate
 
