@@ -48,6 +48,21 @@ public struct Passage: Equatable, Sendable {
     }
 }
 
+extension Passage {
+    /// The unit whose verse in the first translation is at this chapter and verse: how a verse
+    /// typed by hand (`--break 5`) becomes the ID a break is stored under. The chapter may be left
+    /// out only when the passage's first-translation verses are all in one chapter.
+    public func unitID(chapter: Int?, verse: Int) -> VerseUnitID? {
+        let located = units.flatMap { unit in unit.verses.first?.map { (location: $0.location, id: unit.id) } ?? [] }
+        let chapter = chapter ?? Set(located.map(\.location.chapter)).onlyElement
+        return located.first { $0.location.chapter == chapter && $0.location.verse == verse }?.id
+    }
+}
+
+private extension Set {
+    var onlyElement: Element? { count == 1 ? first : nil }
+}
+
 /// Why a reference gives no passage. Chapter and verse errors name the book in the typed-in
 /// translation's own name (`no chapter 32 in Притчи`).
 public enum PassageError: Error, Equatable {

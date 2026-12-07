@@ -12,7 +12,7 @@ Every requirement of the app, one per row. The columns and their values are expl
 | IN-4 | Book names must match exactly, but against our own table of names and short forms (RU, EN), not one translation's spelling | user | now | [bible](../system/bible.md#booknames) |
 | IN-5 | Tolerate typos and other spellings or styles | user | now | [refs](../designs/references-and-verses.md) |
 | IN-6 | A review step: each line shows how it was read (book, chapter, verses) and its status. You confirm or fix each line before generating | user | now | [app](../designs/app.md) |
-| IN-7 | Keep the list's order; a repeated reference gets its own group | observed | now | [output](../designs/presentation-output.md) |
+| IN-7 | Keep the list's order; a repeated reference gets its own group | observed | now | [planning](../system/planning.md#the-job) |
 | IN-8 | Reorder, delete and insert lines before generating | assumption | now | [app](../designs/app.md) |
 | IN-9 | Type references in any translation's book names and numbering; the list's numbering is chosen (default: language 1's translation) | user | now | [refs](../designs/references-and-verses.md#numbering-src-9-src-10-in-9) |
 | IN-10 | A builder for picking a reference (book → chapter → verses) from large, keyboard-friendly lists that stay open; used in the review step to fix or insert a line, next to the pasted list | user | now | [app](../designs/app.md) |
@@ -52,10 +52,10 @@ All splitting modes are optional settings.
 |---|---|---|---|---|
 | OUT-1 | One finished `.pro` presentation from the whole list, ready to import into ProPresenter | user | now | [format](../system/format.md#writing-a-presentation-propresentationfile) |
 | OUT-2 | Slides use the church's Bible theme layouts | user | now | [format](../system/format.md#writing-a-presentation-propresentationfile) |
-| OUT-3 | Single language: one verse box and one reference box | user | now | [output](../designs/presentation-output.md) |
+| OUT-3 | Single language: one verse box and one reference box | user | now | [planning](../system/planning.md#the-job) |
 | OUT-4 | Two languages: a verse box and a reference box per language | user | now | [output](../designs/presentation-output.md) |
-| OUT-5 | One group per reference, named after the reference in language 1 | user | now | [output](../designs/presentation-output.md) |
-| OUT-6 | Each group gets its own color, set in the app. Groups with the same name stay independent | user | now | [output](../designs/presentation-output.md) |
+| OUT-5 | One group per reference, named after the reference in language 1 | user | now | [planning](../system/planning.md#the-deck-it-builds) |
+| OUT-6 | Each group gets its own color, set in the app. Groups with the same name stay independent | user | now | [planning](../system/planning.md#the-deck-it-builds); the app's picker: [output](../designs/presentation-output.md#colors-out-6) |
 | OUT-7 | Each slide's label is the verses on that slide (`Притчи 9:1-2`) | observed | now | [planning](../system/planning.md) |
 | OUT-8 | Reference text on each slide: only that slide's verses (default), or the whole passage | user | now | [planning](../system/planning.md) |
 | OUT-9 | Reference text only on the last slide, or no reference | observed | now | [output](../designs/presentation-output.md) |

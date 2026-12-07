@@ -20,12 +20,17 @@ public struct DeckGroup: Equatable, Sendable {
     /// The layout every slide of the group is copied from.
     public var layoutID: Layout.ID
     public var slides: [DeckSlide]
+    /// The list entry the group was built from, so the preview knows which entry a click belongs
+    /// to; nil for a group built by hand. The writer ignores it.
+    public var entryID: ListEntry.ID?
 
-    public init(name: String, color: RGBAColor? = nil, layoutID: Layout.ID, slides: [DeckSlide]) {
+    public init(name: String, color: RGBAColor? = nil, layoutID: Layout.ID, slides: [DeckSlide],
+                entryID: ListEntry.ID? = nil) {
         self.name = name
         self.color = color
         self.layoutID = layoutID
         self.slides = slides
+        self.entryID = entryID
     }
 }
 

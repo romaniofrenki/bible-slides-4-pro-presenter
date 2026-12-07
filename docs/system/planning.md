@@ -1,6 +1,6 @@
 # Planning slides
 
-How `SlidesCore` decides what goes on each slide: the measurer says whether a box's text fits its box the way ProPresenter wraps it (SPL-6), and the planner decides which verses share a slide (SPL-1, SPL-2) and fills its boxes (OUT-7, OUT-8, OUT-10). The modes and pieces still to build (SPL-3, SPL-5, SPL-7, OUT-9, OUT-18) are in the [splitting](../designs/slide-splitting.md) and [output](../designs/presentation-output.md) designs.
+How `SlidesCore` decides what goes on each slide: the measurer says whether a box's text fits its box the way ProPresenter wraps it (SPL-6), the planner decides which verses share a slide (SPL-1, SPL-2) and fills its boxes (OUT-7, OUT-8, OUT-10), and the [job](#the-job) holds the list and turns it into a deck, one group per entry (IN-7, OUT-3, OUT-5, OUT-6). The modes and pieces still to build (SPL-3, SPL-5, SPL-7, OUT-9, OUT-18) are in the [splitting](../designs/slide-splitting.md) and [output](../designs/presentation-output.md) designs.
 
 ## Fit and the measurer (`Sources/SlidesCore/Typesetting/`)
 
@@ -89,6 +89,75 @@ Every box of every slide is measured, and its `Fit` stored on its `DeckBox`. The
 | `tight` | the box's fit is tight (`Fit.tight`), worth a look in ProPresenter (PRV-2) |
 | `noCounterpart` | on a language's verse box, once per slide, when a unit of the slide has no verse in that language (SRC-9); the other language's verse still counts for the fit |
 
+## The job
+
+`Job` (`Sources/SlidesCore/Planning/Job.swift`) is the list as the user works on it, and the one call that turns it into a deck. The command-line tool and the app both use it, so neither repeats the wiring of parser, passage builder, preset and planner. It is a plain value (`Equatable`, `Sendable`) and keeps no results: every build computes from scratch.
+
+### List entries
+
+A **`ListEntry`** is one entry of the list:
+
+| Field | What it is | Default |
+|---|---|---|
+| `id` | A `UUID` that never changes. Moving, removing or correcting an entry (IN-6, IN-8) keeps it, and with it everything below | a new one |
+| `text` | The entry as it would be typed on a line of its own | |
+| `mode` | Its own `SplitMode` (SPL-7) | nil: the list's |
+| `overrides` | Its breaks by hand, per `VerseUnitID` (SPL-4) | none |
+| `color` | Its group's color (OUT-6) | nil: the palette's |
+
+Everything that belongs to one entry hangs on its entry, never on its reference, so two entries with the same reference never share breaks or a color.
+
+**`Job`** holds the presentation's `name`, the `entries` in order, and the list's settings: `mode` (default `joinIfFits`), `referenceMode` (default `slide`) and `showVerseNumbers` (default on). `Job(name:list:names:)` parses pasted text and gives every entry of the list its own `ListEntry`, in order, with the parser's `standaloneText` as its text: an entry that took its book from the one before it on its line gets that book name in front (`Ин 3:16; 4:1` gives `Ин 3:16` and `Ин 4:1`), so each entry reads alone.
+
+### `job.build(with:)`
+
+`build(with: Job.Resources) throws -> Job.Output`. The resources are what the job needs from outside:
+
+| Field | What it is | Default |
+|---|---|---|
+| `sources` | One or two `VerseSource`s, in language order | |
+| `typedIn` | The source whose numbering the list is typed in | the first source (nil when there is none) |
+| `theme` | The `Theme` to write into | |
+| `presetForOneLanguage`, `presetForTwoLanguages` | The `SlotPreset`s | `.basicThemeSingle`, `.basicThemeDouble` |
+| `measurer` | Any `Measurer` | |
+| `palette` | The `Palette` | `.standard` |
+| `names` | The `BookNames` each entry is read with | `.standard` |
+
+The build:
+
+1. **Picks the preset** by the number of sources: one uses the preset for one language (with `Basic theme`, the verse box and reference box of `BibleVerses Regular`, OUT-3), two the preset for two. It resolves the preset in the theme once and takes the layout's `Box` for each slot.
+2. **Reads each entry alone** with `ReferenceParser`. Text that gives no entry is not read, as `.notAReference(.noNumbers, at: 0)`; text that gives more than one entry, or one that isn't a reference, is not read, with the first entry's outcome.
+3. **Builds its passage** with `PassageBuilder` from the sources, in the typed-in numbering. Two sources in different numberings fail every entry with `.numberingDiffers` until numberings are mapped (E05).
+4. **Plans it** with `SlidePlanner` over the slots' boxes, with the entry's own mode or else the list's, the entry's overrides and the list's reference mode and verse numbers.
+
+`Output` holds the `deck` and `results`: for every entry's ID an `EntryResult`:
+
+| Result | When |
+|---|---|
+| `.planned(Passage)` | The entry has a group in the deck, planned from this passage |
+| `.notRead(ParsedEntry.Outcome)` | Its text is not one reference: the parser's outcome |
+| `.failed(PassageError)` | A reference that gives no passage: an unknown chapter or verse, a book the translation lacks |
+
+An entry that isn't planned is left out of the deck and never stops the others. What fails the whole build is a problem of the resources, not of an entry, and it throws a typed error: `Job.BuildError.noTranslation` when there is no source, `SlotPresetError` when the theme lacks the preset's layout or a box, `StylerError.fontNotFound` when a box's font isn't installed (thrown as soon as a planned entry is measured), and `SlidePlannerError` when the preset has no box for a language of the sources.
+
+### The deck it builds
+
+The deck takes the job's name and has **one group per planned entry, in the list's order**, so a repeated reference gets a group of its own (IN-7). Each `DeckGroup` has:
+
+- **`name`:** the passage's reference text in language 1 (`passage.referenceText(translation: 0)`, OUT-5), in the translation's own book name: `Ин 3:16` is named `Иоанна 3:16`.
+- **`color`:** the entry's own color, or else the palette's next one (OUT-6). The palette counts only the planned entries without a color of their own, so an entry's own color doesn't use up a palette color, and neither does an entry that isn't planned. The colors cycle; an empty palette gives groups without color. A palette color follows the group's position: moving or removing an entry can change the palette color of the groups after it, never an entry's own color.
+- **`layoutID`:** the resolved preset's layout.
+- **`slides`:** the planner's.
+- **`entryID`:** the entry's ID, so the preview knows which entry a click belongs to. The writer ignores it ([model](model.md#deck-sourcesslidescoredeck)).
+
+### Setting a break by verse
+
+Breaks are stored by `VerseUnitID`, which exists only once the passage is built. `passage.unitID(chapter:verse:)` gives the unit whose verse in the passage's first translation is at that chapter and verse, or nil when the passage has no such verse. The chapter may be nil only when all of the passage's first-translation verses are in one chapter; across chapters a nil chapter gives nil. So the command-line tool builds once, turns its `--break` verses into unit IDs, and builds again.
+
+### The palette (`Sources/SlidesCore/Deck/Palette.swift`)
+
+`Palette` is a list of `RGBAColor`s; `color(at:)` cycles through them and gives nil when there are none. **`Palette.standard`** is the app's own palette of eight distinct colors, in this order: blue `#1E88E5`, orange `#FB8C00`, green `#43A047`, purple `#8E24AA`, red `#E53935`, teal `#00ACC1`, yellow `#FDD835`, pink `#D81B60`, all opaque. The ninth group takes blue again.
+
 ## Decisions
 
 | What | Why |
@@ -102,6 +171,12 @@ Every box of every slide is measured, and its `Fit` stored on its `DeckBox`. The
 | Overrides keyed by verse unit, not by slide | They survive changes of mode, theme and translation |
 | A forced overflow is kept and flagged | You decide what to do; the app doesn't silently override your choice |
 | A slide's units are read from its segments | Every segment carries its unit's ID in every language, so a second list could only drift from them |
+| Mode, breaks and color hang on the list entry's ID, not on its reference | Two entries with the same reference stay independent (IN-7), and an edited entry keeps what you set |
+| Each entry's text is read alone, as its standalone text | An entry can be corrected, moved or removed on its own without changing how any other entry reads |
+| The job keeps no results and no cache | One build after one change is fast enough; stored results could only go stale |
+| An entry's problem goes in its result; a theme's problem throws | A bad entry is the list's business and the rest still builds; a missing layout, box or font breaks every group alike |
+| A group's own color takes no palette slot | The other groups keep the colors they would have had |
+| A palette of our own, eight distinct colors | Adjacent groups must be told apart at a glance; ProPresenter's settings are never copied into the repo |
 
 ## Tests
 
@@ -113,5 +188,10 @@ In `Tests/SlidesCoreTests/`:
 - `DeckSlideTests`: see [model](model.md#tests).
 - `SlidePlannerTests`, with the fake measurer and passages built in the test from made-up texts (runs of one letter, never verse text): one per verse; join if it fits, greedy with exact runs; a verse too long for an empty box alone and flagged, and the next verse not joining it; a reference box that overflows alone flagged without stopping joins; a reference box that would start to overflow stopping a join, in either language; reference mode `passage` ignoring it; every override, `alone` over `joinPrevious`, a stale override, an override on the first unit; segments with numbers and unit IDs, numbers off, a title without a number; reference texts per mode; the label in language 1; the label from language 2 when language 1 has no verse on the slide; every box's `Fit` and the issues in the slots' order (`tight` through a test measurer that flags it); two languages both counting for the fit; a unit without a counterpart as an empty segment; two neighbouring units that each exist in one language only, in passage order; no candidate slide built when an override or `onePerVerse` decides (a counting measurer); missing slots and a third translation as typed errors; an empty passage; planning twice. Every plan in the file is also checked to hold each unit of its passage once, in order.
 - `SlidePlannerRealTests` (`Slide planner, real fonts`), with `TextKitMeasurer`: twelve made-up verses of about 80 characters in the fixture theme's 90 pt `bibleVerse` box (built in the test) fill each slide until the next verse wouldn't fit, at most 6 lines, never overflowing. Where the oracle folder is on the machine (it skips naming E04-T02 elsewhere), ProPresenter's `Break on New Verse`-off passages (single-language `bibleVerse` boxes at 90 pt, every slide labeled alike, split mid-verse) are rebuilt as whole verses, replanned with `joinIfFits` in a box of the same size, and checked: some slides hold more than one verse, none of those overflows, and no verse is lost or repeated. Today: 4 sequences, 54 verses, 27 slides, 18 of them with more than one verse, 1 single-verse slide that overflows. It prints counts only.
+
+- `PaletteTests`: cycling, an empty palette, the standard palette's eight distinct opaque colors in order, cycling after the eighth.
+- `PassageUnitIDTests`, on a made-up Matthew 5–6: a verse in one chapter with and without its chapter, a nil chapter across chapters, a verse the passage lacks.
+- `JobTests`, with the fake measurer, made-up translations (`И c:v`, never verse text) and a theme built in the test with the `Basic theme` layout and box names: entries from pasted text with their standalone text and own IDs; the list's defaults; one group per planned entry in order, with its entry's ID; a repeated reference as two groups; breaks on one of two equal references; an entry's mode over the list's; the list's reference mode and verse numbers reaching the planner; the group name in language 1; own color and palette cycling, with unplanned entries taking no color, and an empty palette; the resources' defaults; no source as `Job.BuildError.noTranslation`; unread entries (unknown book, empty text, two entries in one text, no numbers), failed passages and different numberings reported and left out while the others build; removing and moving an entry; the single- and two-language presets; a list typed in language 2; a missing layout, box or font and a preset without language 2 as typed errors; building twice.
+- `ListToFileTests` (`List to file`, in `Tests/ProPresenterFormatTests/`): five pasted references (one repeated, one unknown book) through the job over the bundled Synodal, the fixture theme and `TextKitMeasurer`, then the writer: four groups in list order named in the Synodal's book names, with their entry IDs and palette colors (the repeated reference's two differ); in each group every unit once and in order across its slides, no overflow, and a first label in the group's book and chapter; no validator issues, and the written file's group names, cue counts and labels match the deck. It pins no slide counts, which depend on the Mac's fonts. No verse text.
 
 `OracleBoxes` (`TestSupport`) gives both oracle tests the measuring `Box` of a ProPresenter box (`OracleBox.box`) and its boxes grouped into sequences per file, group and box name (`OracleBoxes.sequences(_:named:)`).

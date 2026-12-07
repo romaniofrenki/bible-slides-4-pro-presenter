@@ -27,7 +27,8 @@ A presentation to write, as plain values (`Equatable`, `Sendable`) that tests co
 | Type | What it is |
 |---|---|
 | `Deck` | A `name` and its `groups`, in order |
-| `DeckGroup` | A `name`, an optional `color` (nil: a group without color), the `layoutID` every slide is copied from, and its `slides` in order. Two groups with the same name stay two groups |
+| `DeckGroup` | A `name`, an optional `color` (nil: a group without color), the `layoutID` every slide is copied from, its `slides` in order, and an optional `entryID` (default nil): the list entry it was built from ([the job](planning.md#the-job)), which the writer ignores. Two groups with the same name stay two groups |
+| `Palette` | The colors groups take in turn; `Palette.standard` is the app's own eight ([the palette](planning.md#the-palette-sourcesslidescoredeckpaletteswift)) |
 | `DeckSlide` | A `label` (the cue's label, OUT-7), `boxes`: per `Box.ID` a `DeckBox`, and `issues` (default none): `SlideIssue`s, each a `kind` (`overflow`, `tight`, `noCounterpart`) and the `boxID` it names. `unitIDs` reads the slide's verse units from its segments |
 | `DeckBox` | The box's `text` (`BoxText`), an optional `frame` that replaces the layout's (OUT-18; nil keeps the layout's frame), and an optional `fit` (default nil), the box's `Fit` as the planner measured it |
 
