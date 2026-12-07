@@ -37,7 +37,7 @@ struct ScreenTextTests {
     @Test func aThemeProblemsNoticeNamesTheFileAndOffersAnother() async {
         let missing = harness.folder.appendingPathComponent("Nowhere/Theme")
         let model = await harness.model(themeFile: missing)
-        #expect(model.problemNotice == ProblemNotice(sentence: "Can't read the theme file \"Theme\"",
+        #expect(model.problemNotice == ProblemNotice(sentence: "Can't find the theme file \"Theme\"",
                                                      detail: "Looked for " + (missing.path as NSString).abbreviatingWithTildeInPath,
                                                      offersThemeChoice: true))
     }

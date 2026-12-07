@@ -11,6 +11,7 @@ struct FormatSentenceTests {
     @Test func aThemeErrorNamesTheThemeFile() {
         #expect(ProThemeFileError.notATheme("it has no theme slides").sentence(themeFile: "Theme")
             == "the theme file \"Theme\" can't be used: it has no theme slides")
+        #expect(ProThemeFileError.notFound.sentence(themeFile: "Theme") == "can't find the theme file \"Theme\"")
         #expect(ProThemeFileError.unreadable.sentence(themeFile: "Theme") == "can't read the theme file \"Theme\"")
         #expect(ProThemeFileError.notAllowed.sentence(themeFile: "Theme") == "not allowed to read the theme file \"Theme\"")
     }
@@ -63,9 +64,19 @@ struct ThemeCopyTests {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    @Test func aMissingFileIsUnreadable() throws {
-        #expect(throws: ProThemeFileError.unreadable) {
+    @Test func aMissingFileIsNotFound() throws {
+        #expect(throws: ProThemeFileError.notFound) {
             try ProThemeFile.readCopy(of: folder.appendingPathComponent("Nowhere/Theme"), into: folder.appendingPathComponent("Cache"))
+        }
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// A folder where the file should be: it is there, but it can't be read as a file.
+    @Test func aFolderIsUnreadable() throws {
+        let theme = folder.appendingPathComponent("Folder/Theme", isDirectory: true)
+        try FileManager.default.createDirectory(at: theme, withIntermediateDirectories: true)
+        #expect(throws: ProThemeFileError.unreadable) {
+            try ProThemeFile.readCopy(of: theme, into: folder.appendingPathComponent("Cache"))
         }
         try? FileManager.default.removeItem(at: folder)
     }
