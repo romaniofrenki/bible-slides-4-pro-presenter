@@ -13,7 +13,7 @@ Covers: — (the first screen of the app)
 
 - [ ] The screen is as the [design](../../designs/app.md#1-paste) says: the text area with the caret in it and its placeholder, the two translations (the second defaulting to none), the splitting mode, and `Read the List` (⌘↩), which is off while the text is empty.
 - [ ] The choice of which translation the list is typed in appears only when the two chosen translations number verses differently.
-- [ ] Reading the list opens the workspace with one entry per reference, in order. `New List` (⌘N) comes back to an empty Paste screen after asking, when the list has entries.
+- [ ] Nothing is planned while text is typed; reading the list opens the workspace with one entry per reference, in order. `New List` (⌘N) comes back to an empty Paste screen after asking, when the list has entries.
 - [ ] A text file dropped on the window fills the text area.
 - [ ] A theme that can't be found shows which file was looked for and `Choose Theme File…`, on the screen itself.
 - [ ] The screen's logic is in the state model and tested there; the screenshots option writes this screen empty, filled, and with the missing-theme state.
