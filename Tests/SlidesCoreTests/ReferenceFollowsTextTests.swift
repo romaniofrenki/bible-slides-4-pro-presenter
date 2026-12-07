@@ -152,8 +152,30 @@ struct ReferenceFollowsTextTests {
     }
 
     @Test func referenceNeverRisesAboveTheVerseBoxsTop() throws {
-        // The reference sits inside the verse box, at y 3: five empty lines would take it to −2.
-        let reference = box("r1", CGRect(x: 5, y: 3, width: 100, height: 1))
+        // The reference sits in the verse box's lower half (1–7, middle 4), at y 5: five empty
+        // lines would take it to 0.
+        let reference = box("r1", CGRect(x: 5, y: 5, width: 100, height: 1))
+        let slides = try plan(passage([words(lines: 1)]), boxes: boxes(reference1: reference))
+        #expect(frames(slides) == [CGRect(x: 5, y: 1, width: 100, height: 1)])
+    }
+
+    @Test func referenceBesideItsVerseBoxStays() throws {
+        // To the verse box's right, a line below its top.
+        let reference = box("r1", CGRect(x: 110, y: 2, width: 50, height: 1))
+        let slides = try plan(passage([words(lines: 1)]), boxes: boxes(reference1: reference))
+        #expect(frames(slides) == [nil])
+    }
+
+    @Test func referenceInItsVerseBoxsUpperHalfStays() throws {
+        // The verse box runs from 1 to 7: its middle is 4.
+        let reference = box("r1", CGRect(x: 5, y: 3.9, width: 100, height: 1))
+        let slides = try plan(passage([words(lines: 1)]), boxes: boxes(reference1: reference))
+        #expect(frames(slides) == [nil])
+    }
+
+    @Test func referenceAtItsVerseBoxsMiddleMoves() throws {
+        // At y 4, the middle: one line of six leaves five empty, clamped at the verse box's top.
+        let reference = box("r1", CGRect(x: 5, y: 4, width: 100, height: 1))
         let slides = try plan(passage([words(lines: 1)]), boxes: boxes(reference1: reference))
         #expect(frames(slides) == [CGRect(x: 5, y: 1, width: 100, height: 1)])
     }

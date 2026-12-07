@@ -74,7 +74,6 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 |---|---|
 | Presets store name and UUID, and resolve by UUID first | It is what ProPresenter's own mapping stores; names alone can't tell apart unnamed or same-named boxes, and changing a saved preset's shape later would break the saved ones |
 | A palette of our own, eight distinct colors | Adjacent groups must be told apart at a glance; ProPresenter's settings are never copied into the repo |
-| The reference box moves by whole empty lines | In the church's theme the two boxes overlap, so "text height plus the gap" would push the reference into the last line of a full slide; whole lines keep the layout's own distance |
 
 ## Open questions
 

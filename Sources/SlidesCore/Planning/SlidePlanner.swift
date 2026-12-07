@@ -193,10 +193,13 @@ private struct Planner {
     /// less its top and bottom margins over that, rounded down. The canvas's y axis grows
     /// downwards, so "up" is a smaller y. The box keeps its x and size, never moves below its
     /// place in the layout and never above the verse box's top. Nil, the layout's frame, when
-    /// nothing moves: the verse box is empty, not top-aligned, shrinks its text, or is full.
+    /// nothing moves: the reference box isn't under its verse box (its top above the verse box's
+    /// middle: beside it, above it or in its upper half), or the verse box is empty, not
+    /// top-aligned, shrinks its text, or is full.
     private func referenceFrame(_ language: Language, verseFit fit: Fit) -> CGRect? {
         let verse = language.verse, layout = language.reference.frame
-        guard fit.lines > 0, verse.style.verticalAlignment == .top, !verse.style.shrinksTextToFit else { return nil }
+        guard layout.minY >= verse.frame.midY, fit.lines > 0, verse.style.verticalAlignment == .top,
+              !verse.style.shrinksTextToFit else { return nil }
         let lineHeight = fit.height / Double(fit.lines)
         let room = verse.frame.height - verse.style.margins.top - verse.style.margins.bottom
         let emptyLines = max(0, (room / lineHeight).rounded(.down) - Double(fit.lines))

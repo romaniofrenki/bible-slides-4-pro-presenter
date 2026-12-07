@@ -228,6 +228,7 @@ flagged_slides() {
 make_presentation "$PHASE" phase-1-ru "${MAKE_ARGS[@]}"
 flagged="$(flagged_slides "$PHASE/report.txt")"
 slides="$(grep -c '^- ' "$PHASE/deck.txt")"
+moved1="$(grep -c '(moved up [0-9]* pt)' "$PHASE/deck.txt" || true)"
 
 cat > "$PHASE/CHECKLIST.md" <<EOF
 # The phase 1 import check (E04-T05)
@@ -245,6 +246,7 @@ The list: a repeated reference (entries 1 and 5), passages that join (2 and 3), 
 - [ ] Each group has its name and color; the two groups \`Иоанна 3:16\` stay two groups, and recoloring one leaves the other alone.
 - [ ] The slides look like \`BibleVerses Regular\`: the verse numbers small and raised, the reference right-aligned below; joined verses read as one paragraph.
 - [ ] \`Матфея 5:3-12\` has a new slide starting at verse 5 (the break by hand).
+- [ ] On slides with short text, the reference sits right under its verse text, with nothing overlapping: the lines of \`deck.txt\` marked \`(moved up N pt)\` ($moved1 boxes).
 - [ ] No slide shows the yellow overflow rectangle, except the flagged ones below.
 - [ ] Edit one slide's text, save, close and reopen the presentation: it opens as saved.
 - [ ] Drag the same file from Finder onto the library: it imports the same way.
@@ -261,7 +263,8 @@ EOF
 # --- phase-2/ -----------------------------------------------------------------------------
 # Typed in the Synodal's numbering: a Psalm whose numbers differ (1: Psalm 23 in the KJV), a
 # verse too long for the two-language verse box, split into parts (2, Esther 8:9), short verses
-# whose reference boxes move up (3, 4) and a verse without a KJV counterpart (5: Psalm 50:2).
+# whose reference boxes move up (3, 4) and a verse without a KJV counterpart (5: Psalm 50:2),
+# broken onto a slide of its own so that its English boxes are empty.
 cat > "$PHASE2/list.txt" <<'EOF'
 Пс 22:1-6
 Есф 8:9
@@ -269,7 +272,8 @@ cat > "$PHASE2/list.txt" <<'EOF'
 1 Фес 5:16-18
 Пс 50:1-2
 EOF
-make_presentation "$PHASE2" phase-2-ru-en --translation russyn --translation2 kjv
+MAKE_ARGS2=(--translation russyn --translation2 kjv --break 5=2)
+make_presentation "$PHASE2" phase-2-ru-en "${MAKE_ARGS2[@]}"
 flagged2="$(flagged_slides "$PHASE2/report.txt")"
 slides2="$(grep -c '^- ' "$PHASE2/deck.txt")"
 # Each group with slides flagged `split`, and into how many parts: one slide each.
@@ -287,13 +291,21 @@ fi
 moved="$(awk '
   /^## / { group = $0; sub(/^## /, "", group); sub(/  [#-][0-9A-F]*$/, "", group); slide = 0; next }
   /^- / { slide++; label = substr($0, 3); next }
-  /\(moved (up|down) [0-9]+ pt\)/ {
+  /\(moved up [0-9]+ pt\)/ {
     box = $0; sub(/^    /, "", box); sub(/: .*$/, "", box)
-    match($0, /\(moved (up|down) [0-9]+ pt\)/); mark = substr($0, RSTART + 1, RLENGTH - 2)
+    match($0, /\(moved up [0-9]+ pt\)/); mark = substr($0, RSTART + 1, RLENGTH - 2)
     print "- [ ] " group ", slide " slide " \"" label "\": " box ", " mark
   }
 ' "$PHASE2/deck.txt")"
 [ -n "$moved" ] || moved="(none: no reference box moves)"
+# Each slide with empty boxes (`    <box>:  (0 lines)`), from the printed deck.
+empty="$(awk '
+  /^## / { group = $0; sub(/^## /, "", group); sub(/  [#-][0-9A-F]*$/, "", group); slide = 0; next }
+  /^- / { if (boxes != "") print line boxes; slide++; label = substr($0, 3); line = "- [ ] " group ", slide " slide " \"" label "\": "; boxes = ""; next }
+  /^    .*:  \(0 lines\)/ { box = $0; sub(/^    /, "", box); sub(/:  \(0 lines\).*$/, "", box); boxes = boxes (boxes == "" ? "" : ", ") box }
+  END { if (boxes != "") print line boxes }
+' "$PHASE2/deck.txt")"
+[ -n "$empty" ] || empty="(none: every box has text)"
 # From the report: `N. <entry> → <group>, k slides; numbering differs: <ref> / <ref>`.
 numbering="$(sed -n -E 's/^[0-9]+\. .*; numbering differs: (.*)$/- \1/p' "$PHASE2/report.txt")"
 [ -n "$numbering" ] || numbering="(none: the tool found no numbers that differ)"
@@ -303,11 +315,12 @@ cat > "$PHASE2/CHECKLIST.md" <<EOF
 
 \`phase-2-ru-en.pro\` was written by \`slides-cli make\` from \`list.txt\` over the church's
 \`Basic theme\` (\`BibleVerses Double Lang\`), with the bundled Synodal over the bundled KJV
-(\`--translation russyn --translation2 kjv\`) and the list typed in the Synodal's numbering.
+(\`${MAKE_ARGS2[*]}\`) and the list typed in the Synodal's numbering.
 \`deck.txt\` is the deck as text ($slides2 slides), \`report.txt\` the tool's report.
 
 The list: a Psalm whose numbers differ (entry 1), a verse too long for one slide (2), short
-verses whose reference boxes move up (3 and 4) and a verse with no KJV counterpart (5).
+verses whose reference boxes move up (3 and 4) and a verse with no KJV counterpart (5), which
+the break by hand puts on a slide of its own, so that its English side is empty.
 
 - **The split verse:** $split.
 - **Numbers that differ** between the two translations, Synodal / KJV:
@@ -330,6 +343,14 @@ sit right under its verse text, as far below it as on a full slide. A reference 
 here keeps the layout's place.
 
 $moved
+
+## The slides with empty boxes
+
+These boxes are empty: the language has no verse on the slide. The slide is flagged
+\`no counterpart\` below, and an empty verse box leaves its reference box where the layout has
+it: it is not in the list above.
+
+$empty
 
 ## The slides the tool flagged
 

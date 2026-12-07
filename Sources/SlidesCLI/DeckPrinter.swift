@@ -173,13 +173,12 @@ enum DeckPrinter {
         }
     }
 
-    /// `(moved up 323 pt)`: how far a box's frame on a slide is above (or below) its place in
-    /// the layout, in whole points; nil when it isn't moved up or down.
+    /// `(moved up 323 pt)`: how far a box's frame on a slide is above its place in the layout,
+    /// in whole points; nil when it isn't moved up (the planner never moves a box down).
     private static func moved(_ frame: CGRect, from layout: CGRect?) -> String? {
         guard let layout else { return nil }
         let rise = Int((layout.minY - frame.minY).rounded())
-        guard rise != 0 else { return nil }
-        return rise > 0 ? "(moved up \(rise) pt)" : "(moved down \(-rise) pt)"
+        return rise > 0 ? "(moved up \(rise) pt)" : nil
     }
 
     /// `bibleVerse`, or `bibleVerse_de (language 2)` when the box's language is given.

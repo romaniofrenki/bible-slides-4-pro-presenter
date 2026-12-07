@@ -28,9 +28,10 @@ Covers: OUT-18
 
 ## Notes
 
-- **The user's list** (`phase-2/list.txt`, typed in the Synodal's numbering): `Пс 22:1-6` (KJV Psalm 23:1-6), `Есф 8:9` (split into 3 parts in both languages), `Ин 11:35` and `1 Фес 5:16-18` (short: their reference boxes move up 356 and 178 pt), `Пс 50:1-2` (verse 2 has no KJV counterpart). The script was run once into a scratch folder; the real `local/out/for-user/phase-2/` is rebuilt from `main` after the merge.
+- **The user's list** (`phase-2/list.txt`, typed in the Synodal's numbering): `Пс 22:1-6` (KJV Psalm 23:1-6), `Есф 8:9` (split into 3 parts in both languages), `Ин 11:35` and `1 Фес 5:16-18` (short: their reference boxes move up 356 and 178 pt), `Пс 50:1-2` with `--break 5=2` (verse 2 has no KJV counterpart: alone on its slide, its English boxes are empty and its English reference box stays in place). The script was run once into a scratch folder; the real `local/out/for-user/phase-2/` is rebuilt from `main` after the merge.
 - **Measured with the fixture theme:** a line is 107.5 pt at 90 pt (`BibleVerses Regular`, 6 lines held) and 89.1 pt at 75 pt (`BibleVerses Double Lang`, 5 lines held).
 - **The layout's own gap is negative:** even a full verse box's last line reaches 4.2 pt (Regular) and 8.4 pt (Double Lang) below the top of its reference box's frame. The reference text is centred vertically in that frame, and a moved box keeps the same gap, so the tests check "no closer than the layout's own gap" rather than "no overlap of frames".
 - **The printed deck's mark** is the one measured distance in it, rounded to whole points; the literal deck tests with the fake measurer (1-pt lines in the fixture's real boxes) show their reference boxes lifted to the verse box's top.
-- **The default is on,** so `phase-1/`, rebuilt from `main`, also has moved reference boxes, which its checklist (E04-T05) doesn't name.
+- **The default is on,** so `phase-1/`, rebuilt from `main`, also has moved reference boxes; its checklist has a step for them.
+- **Only a reference box under its verse box moves** (its top at or below the verse box's middle): one beside or above it stays where the layout has it.
 - **Only ProPresenter can show** whether the moved box looks right on screen, in both languages and on the split verse's slides: [E05-T06](T06-import-check.md).
