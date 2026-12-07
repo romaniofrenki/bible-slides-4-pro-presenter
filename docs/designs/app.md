@@ -58,8 +58,8 @@ Everything else stays a concrete type until a second implementation exists. The 
 - **`PlannedSlide`:** the units on the slide (or part of one long verse), the text per box, the label, the fit result per box, and flags.
 - **`Deck`:** the presentation about to be written, made of `DeckGroup`s (each with a name, color, layout and slides). Each `DeckSlide` holds:
   - its label;
-  - the text per box, as `BoxText` (runs of verse number or text). One styler turns it into the string that is measured, previewed and written ([output](presentation-output.md#model-and-interfaces));
-  - its verse IDs and issues, which the writer ignores.
+  - the text per box, as `BoxText` (one segment per verse on the slide). One styler turns it into the string that is written, and the string that is measured and previewed ([output](presentation-output.md#model-and-interfaces));
+  - the fit result and the issues of each box, which the writer ignores (they join when the planner is built).
 - **`Job`:** the references, the translations, the mapping and the plans. It can be saved later.
 ### Screens (SwiftUI, Phase 2)
 
