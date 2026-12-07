@@ -42,11 +42,15 @@ enum MakeCommand {
         guard let list = try? String(contentsOf: listFile, encoding: .utf8) else {
             throw Failure(message: "can't read the list file \"\(listFile.lastPathComponent)\"")
         }
+        let presetFile = try arguments.preset.map { path throws(Failure) in try PresetFile(contentsOf: environment.url(for: path)) }
         let themePath = arguments.theme.map(environment.url(for:))
             ?? environment.home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme")
         let themeName = themePath.lastPathComponent
         let translations = try loadTranslations(arguments, themeName: themeName)
         let themeFile = try readCopy(of: themePath, in: environment)
+        // The saved mapping replaces the built-in preset for the run's language count.
+        let languageCount = arguments.translation2 == nil ? 1 : 2
+        let presetNotes = try presetFile?.notes(languages: languageCount, theme: themeFile.theme, themeName: themeName) ?? []
 
         var job = Job(name: arguments.name ?? listFile.deletingPathExtension().lastPathComponent, list: list,
                       names: translations.names)
@@ -59,11 +63,14 @@ enum MakeCommand {
             job.entries[index].color = color.color
         }
 
-        let resources = Job.Resources(sources: translations.shown, typedIn: translations.typedIn, theme: themeFile.theme,
+        var resources = Job.Resources(sources: translations.shown, typedIn: translations.typedIn, theme: themeFile.theme,
                                       measurer: environment.measurer, names: translations.names)
+        if let preset = presetFile?.preset {
+            if languageCount == 1 { resources.presetForOneLanguage = preset } else { resources.presetForTwoLanguages = preset }
+        }
         var built = try build(job, with: resources, themeName: themeName)
         // Options that change nothing say so, one line each, after the report.
-        var notes: [String] = []
+        var notes = presetNotes
         for color in arguments.colors where !isPlanned(job.entries[color.entry - 1], in: built) {
             let entry = job.entries[color.entry - 1]
             notes.append("note: --color \(color.entry)=\(DeckPrinter.hex(color.color)): entry \(color.entry) \"\(entry.text)\" "
