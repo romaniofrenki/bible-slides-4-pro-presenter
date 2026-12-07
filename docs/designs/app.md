@@ -2,7 +2,7 @@
 
 The app has a core library with no UI, a command-line tool and a SwiftUI app. The modules, the data flow and the screens are below. Platform: [0001](../decisions/0001-native-macos-app-in-swift.md).
 
-Covers: IN-6, IN-8, IN-10, PRV-1, PRV-2, PRV-3, PL-2.
+Covers: IN-6, IN-8, IN-10, PRV-3, PL-2.
 
 ## Design
 
@@ -123,12 +123,7 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 #### 4. Preview (PRV-1, PRV-2), the right side of the workspace
 
-- **Job:** see every slide as ProPresenter will show it, and spot the ones that need a decision.
-- **Groups in list order.** A group's header carries its color (a color well: the palette's colors first, then the system picker), its name, and its slide count. Under it its slides flow in rows, each a thumbnail at the slide's real proportions with its label below and the group's color under the label, as in ProPresenter's own grid.
-- **A slide is drawn from the deck:** each box in its frame (the `DeckBox`'s frame where the planner moved a reference box, OUT-18, else the layout's), on the black that ProPresenter shows behind a transparent slide. The text is laid out once, at full size, by the same code and in the same container the measurer uses, and that layout is what is drawn, scaled down. So the lines break in the preview exactly where the fit check says they break; laying the text out again at thumbnail size could break them elsewhere. Verse numbers are drawn raised, as ProPresenter shows them, without changing the layout.
-- **Issues are on the slide,** each naming its box: text that overflows is outlined in red, with the lines that won't show dimmed; a tight fit has a small caution label (not an outline, so it can't be taken for ProPresenter's own yellow overflow rectangle); a part of a split verse shows which part it is (`2/3`); a missing counterpart marks the empty language. The same marks, counted, are in the group's header and on the entry's row.
-- **Size:** a slider and ⌘+ / ⌘− change the thumbnails' size; Space shows the selected slide as large as the pane allows, and ← → move on from there.
-- **Later:** in the large view of a slide, click between two verses to break there, and on the gap between two slides to join them (PRV-3 → SPL-4).
+Built: the groups in list order with their color well, the slides drawn from the deck with the core's own layout, the marks, the sizes and the slide shown large ([app, the preview](../system/app.md#the-preview)). The issues are marked beside the slide, not on it: only an overflow is drawn on the picture (a red outline, the lines that won't show dimmed); a slide's other marks are on the line under its thumbnail, in words under the slide shown large, and counted in the group's header and on the entry's row. Left to build: breaks by hand in the large view ([below](#breaks-by-hand-in-the-preview-prv-3)).
 
 #### 5. Export, a sheet over the workspace
 
