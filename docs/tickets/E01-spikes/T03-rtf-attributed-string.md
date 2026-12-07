@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E01-T01]
+pr: 5
 ---
 
 # E01-T03: S4, RTF through `NSAttributedString`
