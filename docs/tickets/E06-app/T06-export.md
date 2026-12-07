@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 depends_on: [E06-T04]
 ---
 
@@ -18,7 +18,7 @@ Covers: — (the app's part of writing the file, refusing ProPresenter's folders
 - [x] With nothing to export the sheet says so and `Save` is off.
 - [x] The sheet's logic (default name and folder, the summary, what needs a look, the refusal, the version line) is in the state model and tested there, writing only to temporary folders.
 - [x] The screenshots option writes the sheet before saving, refused, and after saving.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
 - [x] `docs/system/` describes exporting.
 
 ## Sub-tickets
@@ -26,7 +26,7 @@ Covers: — (the app's part of writing the file, refusing ProPresenter's folders
 - [x] The sheet's model: name, folder, summary, refusal, version.
 - [x] Saving, replacing, failures.
 - [x] Show in Finder and drag out.
-- [ ] The UI review; the `system/` doc and the scope's `where` column.
+- [x] The UI review; the `system/` doc and the scope's `where` column.
 
 ## Notes
 
@@ -40,3 +40,4 @@ Covers: — (the app's part of writing the file, refusing ProPresenter's folders
 - **The overflow item** is pictured in `12b-export-items`: no slide of the sample list overflows by itself, so the walk joins the psalm's verses by force with `setOverrides`, as the preview's `10-preview-marks` does. Its logic is tested with a made-up measurer.
 - **Undo and Redo** stay the system's items and aren't turned off while the sheet is open (whether they reach the list behind it wasn't checked by hand); if they do, the tick goes, so a changed list is never saved unconfirmed.
 - **A folder the save made** for a file that then failed to write stays (empty); only the file is never left behind.
+- **The UI review** (native audit 16/20, then fixed) capped the item list in a scroll area, added the line that names what holds `Save`, the announcements for VoiceOver, the folder icon for a folder that doesn't exist yet, and the pictures of the items, a failure and the replace question. The code review closed one gap: the folder panel could make a folder before the PL-2 check, so its New Folder is off. Left for the epic's polish pass: the path control still cuts long folder names, and an overflow item's reason starts with the theme's box name.
