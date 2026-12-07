@@ -72,6 +72,11 @@ public struct BookNames: Sendable {
         return result
     }
 
+    /// Every book name of a loaded translation, added as `adding(_ names:)` adds them.
+    public func adding(_ source: any VerseSource) -> BookNames {
+        adding(Dictionary(uniqueKeysWithValues: Book.all.compactMap { book in source.bookName(book).map { (book, $0) } }))
+    }
+
     private mutating func insert(_ name: String, for book: Book) {
         let key = Self.normalize(name)
         guard !key.isEmpty else { return }

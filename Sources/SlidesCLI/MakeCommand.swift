@@ -46,15 +46,11 @@ enum MakeCommand {
         let themePath = arguments.theme.map(environment.url(for:))
             ?? environment.home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme")
         let themeName = themePath.lastPathComponent
-        let source: TranslationData
-        do {
-            source = try BundledTranslations.load(arguments.translation)
-        } catch {
-            throw Failure(message: DeckPrinter.problem(error, themeName: themeName))
-        }
+        let translations = try loadTranslations(arguments, themeName: themeName)
         let themeFile = try readCopy(of: themePath, in: environment)
 
-        var job = Job(name: arguments.name ?? listFile.deletingPathExtension().lastPathComponent, list: list)
+        var job = Job(name: arguments.name ?? listFile.deletingPathExtension().lastPathComponent, list: list,
+                      names: translations.names)
         job.mode = arguments.mode
         job.referenceMode = arguments.referenceMode
         job.showVerseNumbers = arguments.showVerseNumbers
@@ -63,7 +59,8 @@ enum MakeCommand {
             job.entries[index].color = color.color
         }
 
-        let resources = Job.Resources(sources: [source], theme: themeFile.theme, measurer: environment.measurer)
+        let resources = Job.Resources(sources: translations.shown, typedIn: translations.typedIn, theme: themeFile.theme,
+                                      measurer: environment.measurer, names: translations.names)
         var built = try build(job, with: resources, themeName: themeName)
         // Options that change nothing say so, one line each, after the report.
         var notes: [String] = []
@@ -79,7 +76,7 @@ enum MakeCommand {
             built = try build(job, with: resources, themeName: themeName)
         }
 
-        let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, source: source,
+        let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, source: translations.typedIn,
                                         installed: environment.installedVersion())
             + notes.map { $0 + "\n" }.joined()
         let deck = built.deck
@@ -111,6 +108,38 @@ enum MakeCommand {
             + DeckPrinter.counted(slides, "slide")
         if leftOut > 0 { summary += "; \(DeckPrinter.counted(leftOut, "entry", plural: "entries")) left out" }
         return CommandResult(exitCode: exitCode, stdout: report + summary + "\n", stderr: "")
+    }
+
+    /// The translations of a run: the shown ones in language order, the one the list is typed in,
+    /// and the book names the list is read with (ours and every loaded translation's own).
+    private struct Translations {
+        var shown: [TranslationData]
+        var typedIn: TranslationData
+        var names: BookNames
+    }
+
+    /// Loads each translation the options name once. An unknown one ends the run; a new option
+    /// names itself in the error (`--translation`'s words are as they were before there were two).
+    private static func loadTranslations(_ arguments: MakeArguments, themeName: String) throws -> Translations {
+        let options: [(option: String, id: String?)] = [
+            ("--translation", arguments.translation), ("--translation2", arguments.translation2), ("--typed-in", arguments.typedIn),
+        ]
+        var loaded: [String: TranslationData] = [:]
+        var order: [String] = []
+        for case let (option, id?) in options where loaded[id] == nil {
+            do {
+                loaded[id] = try BundledTranslations.load(id)
+                order.append(id)
+            } catch {
+                let problem = DeckPrinter.problem(error, themeName: themeName)
+                throw Failure(message: option == "--translation" ? problem : "\(option): \(problem)")
+            }
+        }
+        // Only now: the standard names need the resources a load has just found.
+        let names = order.reduce(BookNames.standard) { $0.adding(loaded[$1]!) }
+        let shown = [arguments.translation] + (arguments.translation2.map { [$0] } ?? [])
+        return Translations(shown: shown.map { loaded[$0]! }, typedIn: loaded[arguments.typedIn ?? arguments.translation]!,
+                            names: names)
     }
 
     /// The theme read from a copy in a new temporary folder, which is removed afterwards: the

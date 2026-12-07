@@ -47,6 +47,29 @@ struct ArgumentsTests {
         #expect(!arguments.force)
     }
 
+    @Test func readsTheTranslationOptions() throws {
+        let both = try MakeArguments(["list.txt", "--print-deck", "--translation", "russyn", "--translation2", "kjv", "--typed-in", "kjv"])
+        #expect(both.translation == "russyn")
+        #expect(both.translation2 == "kjv")
+        #expect(both.typedIn == "kjv")
+        // Without them: one language, typed in language 1's numbering.
+        let none = try MakeArguments(["list.txt", "--print-deck"])
+        #expect(none.translation2 == nil)
+        #expect(none.typedIn == nil)
+    }
+
+    @Test func translationOptionsNeedAValueAndAreGivenOnce() {
+        expectError(["list.txt", "--print-deck", "--translation2"], "--translation2 needs a value")
+        expectError(["list.txt", "--print-deck", "--typed-in"], "--typed-in needs a value")
+        for option in ["--translation", "--translation2", "--typed-in"] {
+            expectError(["list.txt", "--print-deck", option, "kjv", option, "russyn"], "\(option) is given more than once")
+        }
+    }
+
+    @Test func usageNamesTheTranslationOptions() {
+        #expect(MakeArguments.usage.contains("[--translation <id>] [--translation2 <id>] [--typed-in <id>]"))
+    }
+
     @Test func missingListIsAnError() {
         expectError(["-o", "a.pro"], "no list file given")
         expectError([], "no list file given")
