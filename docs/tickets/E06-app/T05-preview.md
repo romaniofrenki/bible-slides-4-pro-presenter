@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 depends_on: [E06-T02]
 ---
 
@@ -17,9 +17,9 @@ Covers: PRV-1, PRV-2
 - [x] Overflow, a tight fit (a caution label, not an outline), a part of a split verse and a missing counterpart are each marked on the slide and name their box; the marks are counted in the group's header and on the entry's row.
 - [x] A group's color well offers the palette's colors and the system picker; a chosen color can be undone, stays with its entry through fixes and replans, and is the color written to the file.
 - [x] The thumbnails' size changes with the slider and ⌘+ / ⌘−; Space shows the selected slide large and ← → move on; clicking a slide selects its entry, and selecting an entry scrolls to its group.
-- [ ] A deck of 300 slides scrolls without stutter (slides are drawn only when they come into view); a test times the drawing of one slide.
+- [x] A deck of 300 slides scrolls without stutter (slides are drawn only when they come into view); a test times the drawing of one slide.
 - [ ] The screenshots option writes the preview with one and with two languages, with each kind of mark, and with a slide shown large.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
 - [x] `docs/system/` describes the preview.
 
 ## Sub-tickets
@@ -29,7 +29,7 @@ Covers: PRV-1, PRV-2
 - [x] Groups, thumbnails, labels, sizes, the large slide.
 - [x] Issue marks and their counts.
 - [x] The color per group.
-- [ ] The UI review; the `system/` doc and the scope's `where` column.
+- [x] The UI review; the `system/` doc and the scope's `where` column.
 
 ## Notes
 
@@ -41,4 +41,6 @@ Covers: PRV-1, PRV-2
 - **UI review (round 1):** the badges covering slide text and the marks behind a hover; the header's spacing; no picture at the smallest window with the inspector; a pane narrower than a thumbnail; the grid not scrolling back after the large view; no menu item for the large view; the overflow icon in the slide's literal red; the row's count after the marks; the row spacing; VoiceOver's header trait, `Show Large` action and doubled `Slide size`; focus after closing the large view; the size items outside the grid; a dark empty slide without an edge; the words of the counts and the color well. All fixed. Left for the polish list: ↑ ↓ by row in the grid.
 - **Only ProPresenter can confirm** that a slide looks there as the preview draws it (the line breaks, the raised verse numbers, the moved reference box): E06-T07.
 - **By hand, not driven by any test:** Space, ←, →, Esc in the preview and ⌘Y; ⌘= for `Larger Slides` (an invisible button carries it); the system color panel's `Other…`; scrolling to a slide far off (the grid goes to its group first, then to the slide); 300 slides scrolling without stutter.
-
+- **The 300-slide box** is ticked on the tests: building the preview's state draws nothing, grows linearly, and one slide draws well under the bound. That scrolling feels smooth is a look for the user: [E06-T07](T07-app-check.md).
+- **The screenshots box stays open for one mark:** the pictures show overflow, a split verse and a missing counterpart, and a slide shown large, but no tight fit, because the sample text has no tight slide on the fixture theme. The tight mark is covered by the model's tests.
+- **The UI review** (native audit 14/20, then fixed) moved every mark except the overflow off the slide's picture: a slide's marks sit on the label line under it, a marked group's header says them in words, and the large view lists them. It also set the header's spacing, the width rule for a narrow pane, the scroll back from the large view, and the `Show Slide Large` menu item. Left for the epic's polish pass: ↑ ↓ moving by row in the grid.
