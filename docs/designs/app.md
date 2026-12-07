@@ -141,8 +141,8 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 #### The inspector: the list's settings
 
-- **Built:** the same controls as on the Paste screen, and the reference text, verse numbers and whether the reference box follows the text; a change replans the whole list at once ([app, the window](../system/app.md#the-window)).
-- **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4), the reference on the last slide only or none (OUT-9), the translation's name on the slide (OUT-13), and more translations (SRC-4, SRC-5).
+- **Built:** the same controls as on the Paste screen, and the reference text (`This Slide's Verses`, `Whole Passage`, `Last Slide Only`, `None`: OUT-8, OUT-9), verse numbers and whether the reference box follows the text; a change replans the whole list at once ([app, the window](../system/app.md#the-window)).
+- **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4), the translation's name on the slide (OUT-13), and more translations (SRC-4, SRC-5).
 
 #### Breaks by hand in the preview (PRV-3)
 

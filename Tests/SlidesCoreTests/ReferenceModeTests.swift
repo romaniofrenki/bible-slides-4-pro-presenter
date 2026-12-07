@@ -37,10 +37,12 @@ private func boxes(lines: Double) -> [Slot: Box] {
 }
 
 /// Verse boxes of `lines` lines of 10 characters; reference boxes of `reference` (anything, by default).
-private func plan(_ passage: Passage, _ mode: ReferenceMode, split: SplitMode = .joinIfFits, lines: Int = 1,
+private func plan(_ passage: Passage, _ mode: ReferenceMode, split: SplitMode = .joinIfFits,
+                  overrides: [VerseUnitID: BreakDecision] = [:], lines: Int = 1,
                   reference: FakeMeasurer.Limits = (100, 1)) throws -> [DeckSlide] {
     let measurer = FakeMeasurer(charactersPerLine: 10, linesPerBox: lines, perBoxName: ["r1": reference, "r2": reference])
-    let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: split, referenceMode: mode),
+    let input = SlidePlanInput(mode: split, overrides: overrides, referenceMode: mode)
+    let slides = try SlidePlanner.plan(passage, input: input,
                                        boxes: boxes(lines: Double(lines)), measurer: measurer)
     #expect(unitsInOrder(slides) == passage.units.map(\.id), "units lost, repeated or out of order")
     return slides
@@ -94,6 +96,21 @@ struct ReferenceModeTests {
         let slides = try plan(passage([long, "ff"]), .last)
         #expect(runs(slides) == [[1], [1], [1, 2]])
         #expect(references(slides) == [.empty, .empty, BoxText(plain: "Пр 9:1-2")])
+    }
+
+    @Test func lastWithTheLastVerseAloneIsOnItsSlideOnly() throws {
+        let passage = try passage(["aa", "bb", "cc"])
+        let slides = try plan(passage, .last, overrides: [passage.units[2].id: .alone])
+        #expect(runs(slides) == [[1, 2], [3]])
+        #expect(references(slides) == [.empty, BoxText(plain: "Пр 9:1-3")])
+    }
+
+    @Test func lastWithJoinPreviousOntoACutLastVerseIsOnItsLastPartOnly() throws {
+        // A forced join of a unit that would be cut alone cuts it instead: its parts start a slide.
+        let passage = try passage(["aa", long])
+        let slides = try plan(passage, .last, overrides: [passage.units[1].id: .joinPrevious])
+        #expect(runs(slides) == [[1], [2], [2], [2]])
+        #expect(references(slides) == [.empty, .empty, .empty, BoxText(plain: "Пр 9:1-2")])
     }
 
     @Test func lastShowsEachLanguagesOwnReferenceAlsoWithoutAVerseOnTheLastSlide() throws {
