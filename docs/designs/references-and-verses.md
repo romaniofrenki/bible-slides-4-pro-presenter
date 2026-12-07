@@ -20,7 +20,7 @@ Covers: IN-1, IN-2, IN-3, IN-4, IN-5, IN-9, SRC-1, SRC-3, SRC-4, SRC-5, SRC-6, S
 - **`VerseSource` protocol:** `verses(book, chapter, range) -> [VerseText]`, plus each translation's book names (SRC-7).
 - **First backend:** bundled public-domain translations as JSON in the app's resources ([0003](../decisions/0003-bundled-public-domain-translations.md)).
   - Russian Synodal comes first (SRC-2), from eBible.org's `russyn` files. eBible.org is a long-running site of free Bible texts with clear copyright pages. Spike S5 checks the text against ProPresenter's copy.
-  - One English translation for testing, KJV or WEB (SRC-3).
+  - KJV as the English translation (SRC-3).
 - **Text as written (SRC-8):** no editorial changes. Words, brackets, Psalm headings and quotes stay as the translation has them. The cleaner only converts file-format artifacts that aren't part of the printed text: ASCII stand-ins such as `--` for a dash, markup such as `^^`, and stray whitespace. Exactly which artifacts exist depends on the dataset, and spike S5 lists them.
 - **Later backends:**
   - ProPresenter's installed Bibles (SRC-4): copies of the older ZIP + SQLite format; the newer USX format comes after that.

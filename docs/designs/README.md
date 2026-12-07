@@ -56,9 +56,12 @@ Paste a list into a text file, get a `.pro` file, and import it.
 
 ### Phase 4: extras
 
-- **Delivery:** OUT-14 and OUT-15, after a spike shows that ProPresenter safely picks up a file written into a throwaway library ([delivery](presentation-output.md#delivery-to-propresenter)).
-- **Also:** OUT-12, OUT-13, SRC-4, SRC-5, and anything you move up from the [backlog](../backlog.md).
+SRC-4 (reading ProPresenter's installed Bibles, the route to the New Russian Translation), SRC-5 (translations from a file), OUT-13 (translation name on the slide).
 
-## Can it all be built at once?
+## Building it in one run
 
-Not in one go. Phase 0 depends on two checks only you can run in ProPresenter, S1 and S2. If either fails, the design of the writer or of the fit check changes, and everything built on top would be redone. Phases 0 and 1 together make one solid stretch of work. After that, each phase is one or two sessions, and you test the result in ProPresenter in between.
+The whole scope is `now`, and the goal is to build it in one autonomous run. The phases above are that run's order: each phase ends at a gate (tests, the fit check against ProPresenter's own splits, the `.pro` validator), and a later phase starts only after the earlier gate passes.
+
+What stays manual:
+- **Before the run:** the remaining S2 reference passages, which need 75 pt, English and Psalm 118 points.
+- **After the run:** importing the results into ProPresenter, a visual check, and the Mac mini check.
