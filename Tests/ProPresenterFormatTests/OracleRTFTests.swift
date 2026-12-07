@@ -6,20 +6,20 @@ import SlidesCore
 import TestSupport
 import Testing
 
-/// The writer against ProPresenter's own boxes: the oracle files (`OracleBoxes`) hold the RTF
+/// The writer against ProPresenter's own boxes: the oracle files (`OracleFiles`, read with `FitOracle`) hold the RTF
 /// ProPresenter's Bible panel wrote. They hold copyrighted text: nothing from them is printed
 /// but counts, group names and box names.
 @Suite("Oracle RTF")
 struct OracleRTFTests {
     /// E02-T02: runs only where the oracle folder exists; skips with this reason elsewhere.
-    @Test(.enabled(if: OracleBoxes.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E02-T02)"))
+    @Test(.enabled(if: OracleFiles.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E02-T02)"))
     func rebuildsProPresentersOwnBoxesByteForByte() throws {
-        let folder = try #require(OracleBoxes.folder)
+        let folder = try #require(OracleFiles.folder)
 
         var seen = Set<String>()
         var checked = 0
         var differing: [String] = []
-        for box in try OracleBoxes.load(folder: folder) where !OracleBoxes.ownGroups.contains(box.group) {
+        for box in try FitOracle.load(folder: folder) where !FitOracle.ownGroups.contains(box.group) {
             // A later save repeats some groups: count each box once.
             guard seen.insert("\(box.group)|\(box.cue ?? -1)|\(box.name)|\(box.rtf)").inserted else { continue }
             checked += 1

@@ -76,13 +76,13 @@ struct SlidePlannerRealTests {
     }
 
     /// E04-T02: runs only where the oracle folder exists; skips with this reason elsewhere.
-    @Test(.enabled(if: OracleBoxes.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E04-T02)"))
+    @Test(.enabled(if: OracleFiles.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E04-T02)"))
     func replannedOracleVersesAlwaysFit() throws {
-        let folder = try #require(OracleBoxes.folder)
-        let roundOne = try OracleBoxes.roundOneFile.map(OracleBoxes.load(file:)) ?? []
+        let folder = try #require(OracleFiles.folder)
+        let roundOne = try OracleFiles.roundOneFile.map(FitOracle.load(file:)) ?? []
         // `Break on New Verse` off: ProPresenter fills the box and splits mid-verse, and labels
         // every slide with the whole passage. Single-language 90 pt boxes only.
-        let sequences = OracleBoxes.sequences(try OracleBoxes.load(folder: folder) + roundOne, named: ["bibleVerse"])
+        let sequences = FitOracle.sequences(try FitOracle.load(folder: folder) + roundOne, named: ["bibleVerse"])
             .filter { boxes in
                 boxes.count > 1 && boxes.allSatisfy { $0.fontSize == 90 && $0.label == boxes[0].label }
                     && boxes.dropFirst().contains { $0.text.segments.first?.verseNumber == nil }

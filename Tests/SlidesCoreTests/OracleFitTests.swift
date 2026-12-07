@@ -4,39 +4,27 @@ import SlidesCore
 import TestSupport
 import Testing
 
-/// The measurer against ProPresenter's own splits (SPL-6): the oracle files (`OracleBoxes`) and
-/// round 1's committed boxes hold the slides ProPresenter's Bible panel made. Where slide n+1
-/// starts mid-verse, ProPresenter moved that word on, so slide n must fit and slide n with that
-/// word must not. Evidence and numbers: docs/research/2026-12-07-fit-oracle-round-2.md. The
-/// files hold copyrighted text: failures name files, groups, slides and boxes, never words.
+/// The measurer against ProPresenter's own splits (SPL-6): the oracle files (`OracleFiles`, read
+/// with `FitOracle`) and round 1's committed boxes hold the slides ProPresenter's Bible panel
+/// made. Where slide n+1 starts mid-verse, ProPresenter moved that word on, so slide n must fit
+/// and slide n with that word must not. Evidence and numbers:
+/// docs/research/2026-12-07-fit-oracle-round-2.md. The files hold copyrighted text: failures
+/// name files, groups, slides and boxes, never words.
 @Suite("Oracle fit")
 struct OracleFitTests {
-    private static let verseBoxes: Set<String> = ["bibleVerse", "bibleVerse_main", "bibleVerse_de"]
-
     /// The one verse ProPresenter itself lets overflow: in the two-language layout it doesn't
     /// split a verse (round 2, "One verse too long for the two-language layout").
     private static let overflowingGroup = "Esther 8:9"
 
-    /// One box name's slides in one group of one file, in slide order.
-    private struct Sequence {
-        var boxes: [OracleBox]
-        var key: String { "\(boxes[0].file) | \(boxes[0].group) | \(boxes[0].name)" }
-        var tally: String {
-            let size = boxes.map(\.fontSize).max() ?? 0
-            let cyrillic = boxes.contains { $0.rtf.contains(#"\u10"#) }
-            return "\(Int(size)) pt \(cyrillic ? "RU" : "EN")"
-        }
-    }
-
     /// E04-T01: runs only where the oracle folder exists; skips with this reason elsewhere.
-    @Test(.enabled(if: OracleBoxes.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E04-T01)"))
+    @Test(.enabled(if: OracleFiles.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E04-T01)"))
     func matchesEveryProPresenterSplitPoint() throws {
-        let folder = try #require(OracleBoxes.folder)
+        let folder = try #require(OracleFiles.folder)
         // Round 1's split point (`Числа 7:12-14`, the 19th) lives only in the committed
         // spikes/fit/boxes.json: without that file the oracle folder gives 18.
-        let roundOne = try OracleBoxes.roundOneFile.map(OracleBoxes.load(file:)) ?? []
+        let roundOne = try OracleFiles.roundOneFile.map(FitOracle.load(file:)) ?? []
         let expectedPoints = roundOne.isEmpty ? 18 : 19
-        let sequences = Self.sequences(try OracleBoxes.load(folder: folder) + roundOne)
+        let sequences = FitOracle.sequences(try FitOracle.load(folder: folder) + roundOne, named: FitOracle.verseBoxNames)
         let measurer = TextKitMeasurer()
 
         var points: [String: Int] = [:]
@@ -46,10 +34,11 @@ struct OracleFitTests {
         var tight: [String] = []
         var overflowingBoxes = 0
         var checked = 0
-        for sequence in sequences {
-            let fits = try sequence.boxes.map { try measurer.measure($0.text, in: $0.box) }
-            for (index, (box, fit)) in zip(sequence.boxes, fits).enumerated() {
-                let location = "\(sequence.key) | slide \(box.slideIndex + 1)"
+        for boxes in sequences {
+            let key = "\(boxes[0].file) | \(boxes[0].group) | \(boxes[0].name)"
+            for box in boxes {
+                let fit = try measurer.measure(box.text, in: box.box)
+                let location = "\(key) | slide \(box.slideIndex + 1)"
                 checked += 1
                 if fit.tight { tight.append(location) }
                 if box.group == Self.overflowingGroup {
@@ -58,20 +47,15 @@ struct OracleFitTests {
                 } else if !fit.fits {
                     falseOverflows.append("\(location): \(fit.lines) lines, \(Int(fit.height)) pt")
                 }
-
-                guard index + 1 < sequence.boxes.count,
-                      let first = sequence.boxes[index + 1].text.segments.first, first.verseNumber == nil
-                else { continue }
-                // Slide n+1 starts mid-verse: a split point.
-                points[sequence.tally, default: 0] += 1
-                guard let word = Self.firstWord(first.text) else {
-                    noFirstWord.append(location)
-                    continue
-                }
-                let withWord = try measurer.measure(Self.appending(word, to: box.text), in: box.box)
-                if !fit.fits {
-                    mismatches.append("\(location): overflows, ProPresenter kept it (safe side)")
-                } else if withWord.fits {
+            }
+            for point in try FitOracle.splitPoints(in: boxes, measurer: measurer) {
+                points[Self.tally(boxes), default: 0] += 1
+                let location = "\(key) | slide \(point.slideIndex + 1)"
+                switch point.problem {
+                case nil: break
+                case .noNextWord: noFirstWord.append(location)
+                case .overflows: mismatches.append("\(location): overflows, ProPresenter kept it (safe side)")
+                case .fitsWithTheNextWord:
                     mismatches.append("\(location): fits with the next word, ProPresenter moved it on (unsafe side)")
                 }
             }
@@ -93,23 +77,10 @@ struct OracleFitTests {
         #expect(tight == ["test-copy | Psalms 119:100-120 | bibleVerse | slide 3"], "\(summary)")
     }
 
-    /// The verse boxes grouped into sequences (`OracleBoxes.sequences`).
-    private static func sequences(_ boxes: [OracleBox]) -> [Sequence] {
-        OracleBoxes.sequences(boxes, named: verseBoxes).map(Sequence.init(boxes:))
-    }
-
-    /// The first word of a text, leading whitespace skipped; nil when it has none.
-    private static func firstWord(_ text: String) -> String? {
-        let word = String(text.drop { $0.isWhitespace }.prefix { !$0.isWhitespace })
-        return word.isEmpty ? nil : word
-    }
-
-    /// The slide with `word` after its last segment and one space, as if ProPresenter had kept it.
-    private static func appending(_ word: String, to text: BoxText) -> BoxText {
-        var text = text
-        guard let last = text.segments.indices.last else { return BoxText(plain: word) }
-        while text.segments[last].text.last?.isWhitespace == true { text.segments[last].text.removeLast() }
-        text.segments[last].text += " " + word
-        return text
+    /// `90 pt RU`: a sequence's font size and language, for the summary.
+    private static func tally(_ boxes: [OracleBox]) -> String {
+        let size = boxes.map(\.fontSize).max() ?? 0
+        let cyrillic = boxes.contains { $0.rtf.contains(#"\u10"#) }
+        return "\(Int(size)) pt \(cyrillic ? "RU" : "EN")"
     }
 }

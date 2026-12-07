@@ -1,0 +1,82 @@
+import SlidesCore
+@testable import SlidesCLI
+import Testing
+
+@Suite("make's arguments")
+struct ArgumentsTests {
+    @Test func readsEveryOption() throws {
+        let arguments = try MakeArguments([
+            "list.txt", "-o", "out/Sunday.pro", "--theme", "theme/Theme", "--translation", "russyn",
+            "--mode", "verse", "--reference", "passage", "--no-verse-numbers", "--name", "Sunday service",
+            "--break", "2=3,5", "--break", "4=6:1", "--break", "2=7", "--color", "2=#3A7BD5", "--color", "1=#ff0000",
+            "--force",
+        ])
+        #expect(arguments.list == "list.txt")
+        #expect(arguments.output == "out/Sunday.pro")
+        #expect(arguments.printDeck == false)
+        #expect(arguments.theme == "theme/Theme")
+        #expect(arguments.translation == "russyn")
+        #expect(arguments.mode == .onePerVerse)
+        #expect(arguments.referenceMode == .passage)
+        #expect(arguments.showVerseNumbers == false)
+        #expect(arguments.name == "Sunday service")
+        #expect(arguments.breaks == [
+            MakeArguments.Break(entry: 2, verses: [.init(chapter: nil, verse: 3), .init(chapter: nil, verse: 5)]),
+            MakeArguments.Break(entry: 4, verses: [.init(chapter: 6, verse: 1)]),
+            MakeArguments.Break(entry: 2, verses: [.init(chapter: nil, verse: 7)]),
+        ])
+        #expect(arguments.colors == [
+            MakeArguments.Color(entry: 2, color: RGBAColor(red: 0x3A / 255, green: 0x7B / 255, blue: 0xD5 / 255, alpha: 1)),
+            MakeArguments.Color(entry: 1, color: RGBAColor(red: 1, green: 0, blue: 0, alpha: 1)),
+        ])
+        #expect(arguments.force)
+    }
+
+    @Test func defaults() throws {
+        let arguments = try MakeArguments(["list.txt", "--print-deck"])
+        #expect(arguments.output == nil)
+        #expect(arguments.printDeck)
+        #expect(arguments.theme == nil)
+        #expect(arguments.translation == "russyn")
+        #expect(arguments.mode == .joinIfFits)
+        #expect(arguments.referenceMode == .slide)
+        #expect(arguments.showVerseNumbers)
+        #expect(arguments.name == nil)
+        #expect(arguments.breaks.isEmpty)
+        #expect(arguments.colors.isEmpty)
+        #expect(!arguments.force)
+    }
+
+    @Test func missingListIsAnError() {
+        expectError(["-o", "a.pro"], "no list file given")
+        expectError([], "no list file given")
+    }
+
+    @Test func needsExactlyOneOfOutputAndPrintDeck() {
+        expectError(["list.txt"], "give either -o <file.pro> or --print-deck")
+        expectError(["list.txt", "-o", "a.pro", "--print-deck"], "give either -o <file.pro> or --print-deck, not both")
+    }
+
+    @Test func unknownOptionIsAnError() {
+        expectError(["list.txt", "--print-deck", "--colour", "1=#000000"], "unknown option --colour")
+        expectError(["list.txt", "other.txt", "--print-deck"], "more than one list file: list.txt, other.txt")
+        expectError(["list.txt", "-o"], "-o needs a value")
+        expectError(["list.txt", "--print-deck", "--mode", "fast"], "--mode is join or verse, not fast")
+        expectError(["list.txt", "--print-deck", "--reference", "x"], "--reference is slide or passage, not x")
+    }
+
+    @Test func badColorAndBadBreakAreErrors() {
+        for bad in ["2=3A7BD5", "2=#3A7BD", "2=#3A7BDZ", "x=#3A7BD5", "0=#3A7BD5", "#3A7BD5"] {
+            expectError(["list.txt", "--print-deck", "--color", bad],
+                        "--color \(bad): write it as <entry>=#RRGGBB, entries counted from 1")
+        }
+        for bad in ["2", "2=", "=3", "0=3", "2=3,", "2=a", "2=3:", "2=:4", "2=0", "2=1:2:3"] {
+            expectError(["list.txt", "--print-deck", "--break", bad],
+                        "--break \(bad): write it as <entry>=<verse>[,<verse>…], a verse as 5 or 6:1, counted from 1")
+        }
+    }
+
+    private func expectError(_ arguments: [String], _ message: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(throws: ArgumentError(message), sourceLocation: sourceLocation) { try MakeArguments(arguments) }
+    }
+}

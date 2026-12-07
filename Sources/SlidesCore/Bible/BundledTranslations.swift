@@ -7,6 +7,9 @@ public enum BundledTranslations {
         case unknownID(String)
         /// The ID is listed but its file isn't in the resources: a broken build.
         case missingFile(String)
+        /// No place holds the core's resource bundle (`name`), for example a tool copied
+        /// without the bundle that sits next to it; `lookedIn` are the folders tried.
+        case noResourceBundle(name: String, lookedIn: [String])
     }
 
     /// The IDs of the bundled translations.
@@ -15,9 +18,12 @@ public enum BundledTranslations {
     /// Reads one bundled translation whole (a few megabytes). The caller keeps it.
     public static func load(_ id: String) throws -> TranslationData {
         guard ids.contains(id) else { throw LoadError.unknownID(id) }
-        guard let url = Bundle.module.url(
-            forResource: id, withExtension: "json", subdirectory: "Resources/translations"
-        ) else { throw LoadError.missingFile(id) }
+        guard let bundle = ResourceBundle.bundle else {
+            throw LoadError.noResourceBundle(name: ResourceBundle.name, lookedIn: ResourceBundle.places.map(\.path))
+        }
+        guard let url = bundle.url(forResource: id, withExtension: "json", subdirectory: "Resources/translations") else {
+            throw LoadError.missingFile(id)
+        }
         return try TranslationData(decoding: Data(contentsOf: url))
     }
 }

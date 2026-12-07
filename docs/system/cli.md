@@ -1,0 +1,139 @@
+# Command-line tool
+
+`slides-cli` turns a list file into a `.pro` presentation, prints a deck as text for regression diffs, and checks the app's measurer against ProPresenter's own splits on another Mac. It never writes into ProPresenter's folders (PL-2). The app (Phase 2) will use the same core; what is still to build for it is in the [app design](../designs/app.md).
+
+## Where it lives
+
+| Target | What it holds |
+|---|---|
+| `SlidesCLI` (`Sources/SlidesCLI/`) | Everything testable: reading the arguments by hand (no parser package), the commands as functions that take the arguments and a `CommandEnvironment` and return a `CommandResult` (exit code, standard output, standard error), `DeckPrinter` (the report and the printed deck) |
+| `slides-cli` (`Sources/slides-cli/main.swift`) | Only calls `SlidesTool.run(_:environment: .live)`, prints the result and exits with its code |
+| `OutputLocation` (`Sources/SlidesCore/Safety/`) | The PL-2 check, in the core so that the app asks the same one |
+
+`CommandEnvironment` is everything a command takes from the Mac: the home folder (where ProPresenter's folders and the default theme are), the current folder (relative paths start there), a maker of temporary folders, the installed-version check (PL-3) and the measurer. `.live` is this Mac with `TextKitMeasurer`; tests pass a made-up home folder, their own temporary folders and the fake measurer.
+
+Run it with `swift run slides-cli …`, or build it with `swift build -c release --product slides-cli`. The binary needs the resource bundles the build puts next to it (`BibleVersesForProPresenter_SlidesCore.bundle` holds the bundled Synodal and the book names); copy them with it. Without them `make` ends with `the tool's resources are missing: no BibleVersesForProPresenter_SlidesCore.bundle in <the folders it tried>; keep the .bundle folders next to slides-cli` (exit 2) instead of crashing: it loads the translation, which reports the missing bundle, before anything reads the book names ([translations](translations.md)).
+
+## `slides-cli make`
+
+```
+slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--translation <id>]
+  [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>]
+  [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--force]
+```
+
+| Option | What it does | Default |
+|---|---|---|
+| `<list.txt>` | The list, one reference per line or separated by `;` (UTF-8) | required |
+| `-o <file.pro>` | Write the presentation there | one of `-o` and `--print-deck` |
+| `--print-deck` | Print the deck as text instead of writing it | |
+| `--theme <file>` | The theme file (a theme's `Theme` file) | `~/Documents/ProPresenter/Themes/Basic theme/Theme` |
+| `--translation <id>` | A bundled translation | `russyn` |
+| `--mode join\|verse` | Join verses while they fit (SPL-2), or one verse per slide (SPL-1) | `join` |
+| `--reference slide\|passage` | The reference box shows the slide's verses, or the whole passage (OUT-8) | `slide` |
+| `--no-verse-numbers` | Leave the verse numbers out (OUT-10) | numbers on |
+| `--name <text>` | The presentation's name | the list file's name without extension |
+| `--break <entry>=<verse>,…` | Start a new slide before these verses of that entry (SPL-4). A verse is `5`, or `6:1` with its chapter; repeatable | |
+| `--color <entry>=#RRGGBB` | That entry's group color (OUT-6); repeatable | the palette's |
+| `--force` | Replace an existing output file | refused |
+
+**Entries** are counted from 1 across the whole list, each `;` part being one, as the report numbers them. A `--break` or `--color` for an entry the list doesn't have is an error that names the option.
+
+**What it does, in order:**
+
+1. Reads the arguments; a mistake prints the error and the usage.
+2. Checks the output path with `OutputLocation.check` before anything else is read or made (below), and refuses an existing file without `--force`.
+3. Reads the list file and loads the translation.
+4. Copies the theme file into a new temporary folder and reads the copy, which is removed afterwards: the original is only ever read, by the copy. A file that isn't a theme, or a theme without the Bible layouts or boxes, is an error that names the theme file and says why.
+5. Builds the [job](planning.md#the-job), with each `--color` set on its entry.
+6. With `--break`: each entry named must have been planned; each verse is turned into its verse unit with `passage.unitID(chapter:verse:)` and set to `newSlide` on that entry, and the job is built again. An entry that gives no slides, a verse the entry doesn't have, or a verse without its chapter in an entry that spans chapters, is an error that names the entry; nothing is written.
+7. Prints the report, writes the presentation with `ProPresentationFile.data` (validated by the format module, [format](format.md#writing-a-presentation-propresentationfile)) and writes it atomically.
+
+### The report
+
+On standard output (with `--print-deck`, on standard error), one line each:
+
+```
+writes for ProPresenter 21.2; installed: the same
+1. Ин 3:16 → Иоанна 3:16, 1 slide
+2. Нечто 1:1 → not read: no book called "Нечто"
+3. Есф 8:9 → Есфирь 8:9, 1 slide
+   slide 1 "Есфирь 8:9": bibleVerse overflow
+wrote Sunday.pro: 2 groups, 2 slides; 1 entry left out
+```
+
+- **The version line:** the target version (PL-3), then `installed: the same`, `warning: the installed ProPresenter is <version>`, or `no ProPresenter is installed on this Mac`.
+- **An entry:** `N. <entry> → <group name>, <k> slides`, or `→ not read: <reason>` (the parser's outcome: no book called "…", "…" could be A or B, there is text after the reference, …) or `→ failed: <reason>` (no chapter 32 in Притчи, no verse 40 in …, the verses run backwards, …).
+- **A flagged slide**, under its entry: `   slide <i> "<label>": <box name> overflow|tight|no counterpart, …`, the boxes named by the theme's layout ([issues](planning.md#fit-and-issues)).
+- **Notes**, after the entries, for options that change nothing: `note: --color <n>=#RRGGBB: entry <n> "<entry>" gives no slides, so its color is unused`, and `note: --break <option>: verse <v> is the first verse of entry <n> "<entry>", which starts a slide anyway`. They don't change the exit code.
+- **Errors** end the run on standard error as `error: <message>`. Every typed error of the core and the format module has its own words (`DeckPrinter.problem`): a theme without a layout or box, a font that isn't installed, a theme without a box for a language, more than two languages, no translation, a deck the writer can't map, a file that fails the format check (its issues listed), an unknown or missing translation, missing resources; anything else is `something unexpected went wrong: <the system's description>`.
+- **The last line** with `-o`: `wrote <file>: <g> groups, <s> slides`, and `; <n> entries left out` when some gave no slides.
+
+### The printed deck (`--print-deck`)
+
+```
+# <presentation name>
+## <group name>  <#RRGGBB or ->
+- <slide label>
+    <box name>: <text, verse numbers as ⁽¹⁶⁾> (<n> lines) ! <issue>, …
+```
+
+The boxes come in the layout's order. It holds nothing that differs between runs or Macs: no measured heights, IDs, dates or paths. Line counts are the measurer's, so a different wrap shows as a diff.
+
+### Exit codes
+
+| Code | When |
+|---|---|
+| 0 | Every entry planned, and the file written (or the deck printed) |
+| 1 | Written (or printed), but some entries gave no slides; the report says which and why |
+| 2 | Nothing written: bad arguments, a refused or existing output path, an unreadable list or theme, an unknown translation, a `--break` error, every entry failed, or the file failed the format check |
+
+## Safety (PL-2)
+
+`OutputLocation.check(_:home:)` refuses a path that is, or is inside, `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision` (`OutputLocation.protectedFolders(home:)`), with `Refusal.insideProPresenter(folder:)`. It refuses by two tests, either one enough:
+
+- **By path:** it resolves the deepest part of the path that exists with the file system (so symbolic links are followed), applies `.` and `..` to the rest, and compares the components without regard to letter case, as the Mac's file system does. Each protected folder is compared both as written and resolved. This covers a protected folder that doesn't exist yet.
+- **By identity:** a path string can't catch every alias: `/System/Volumes/Data/Users/<name>/Documents/ProPresenter` is the user's ProPresenter folder (a firmlink, which `realpath` keeps as written). So every folder that exists on the way from the path's deepest existing folder up to `/` is compared, by volume and file number (`stat`'s device and inode), with each protected folder that exists.
+
+It only reads the file system.
+
+`make` asks it first, before it reads the list or copies the theme, and prints `refused: <file> would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)`. The theme is read from a copy (step 4 above), so the tool opens nothing in ProPresenter's folders for writing. Tests run with a made-up home folder.
+
+The app's side of PL-2 (its own theme copies, the output folder it asks for) comes with the app, Phase 2.
+
+## `slides-cli fit-check`
+
+```
+slides-cli fit-check <oracle.slides.json>…
+```
+
+The app's measurer (SPL-6, [the TextKit model](planning.md#the-textkit-model)) against ProPresenter's own slides, on the Mac it runs on: the check for the Mac mini ([E01-T05](../tickets/E01-spikes/T05-mac-mini-fit-check.md)).
+
+**The oracle files** and how they are read, grouped and checked are the core's [`FitOracle`](planning.md#the-fit-oracle-fitoracle); the command only prints. They hold copyrighted text, so they live in the gitignored `local/oracle/`.
+
+**What it checks.** The verse boxes (`bibleVerse`, `bibleVerse_main`, `bibleVerse_de`), per group and box name, in the file's order; our own generator's two groups are left out, and a group repeated from an earlier file on the command line (same group, box name and RTF; a later save repeats groups) is counted once. A **split point** is a slide whose next slide starts mid-verse (no verse number first): ProPresenter moved that word on, so the slide must fit and the slide with that word added must not. A mismatch is a slide that overflows (`ProPresenter kept it`: the safe side) or that fits with the next word (`ProPresenter moved it on`: the unsafe side), or a next slide that starts with no word.
+
+**Output** (names and numbers only, never the slides' text):
+
+```
+test.slides.json: 10 split points, 0 mismatches
+   Екклесиаст 3:1-22 | bibleVerse | slide 1: 6 lines (645.1 pt), with the next word 7 lines (752.6 pt), room 676.3 pt: ok
+test-copy.slides.json: 6 split points, 0 mismatches; 3 groups repeat an earlier file's, skipped
+…
+19 split points, 0 mismatches
+```
+
+A mismatch ends its line with `MISMATCH, overflows, but ProPresenter kept it` or `MISMATCH, fits with the next word, which ProPresenter moved on`. **Exit codes:** 0 when there is at least one split point and no mismatch; 1 otherwise; 2 for bad arguments or a file that can't be read.
+
+On the MacBook the three oracle files and round 1's give **19 split points, 0 mismatches** (18 without round 1's file); a test runs this wherever `local/oracle/` (or `ORACLE_DIR`) exists.
+
+## The folders for the user's checks
+
+`Scripts/make-user-folders.sh` builds `slides-cli` in release mode from the checkout it is in and writes two folders under the main checkout's gitignored `local/out/for-user/` (or under `OUT=<dir>`; the oracle files come from `local/oracle/` or `ORACLE_DIR=<dir>`). Before it creates or builds anything, it refuses an `OUT` inside ProPresenter's folders: the path resolved as far as it exists, also with a `/System/Volumes/Data` prefix taken off, compared without regard to letter case. Nothing it writes is committed.
+
+| Folder | What it holds |
+|---|---|
+| `fit-check/` (E01-T05) | `slides-cli` and its resource bundles; `oracle/` with the oracle files and round 1's boxes (`round-1.slides.json`); `expected.txt`, the copied tool's own `fit-check` output on this Mac; `README.md` with the exact steps for the Mac mini (the tool needs macOS 14 or later; copy the folder; let Gatekeeper open the tool with `xattr -dr com.apple.quarantine .` or System Settings ▸ Privacy & Security ▸ "Open Anyway"; run `./slides-cli fit-check oracle/*.slides.json` and show its own exit code; check that the exit code is 0 and the last line is `expected.txt`'s, and send the output back, since small differences in heights are worth seeing; note the versions; delete the folder: it holds copyrighted text) |
+| `phase-1/` (E04-T05) | `list.txt` (a repeated reference, passages that join, a break by hand, one verse too long for a slide); `phase-1-ru.pro`, written by the copied tool over the church's real `Basic theme` at its default path (only read, through the tool's copy) with `--break 3=5`; `deck.txt` (`--print-deck`); `report.txt`; `CHECKLIST.md`, the steps of E04-T05 as checkboxes and every slide the report flags |
+
+The script fails when the copied tool's `fit-check` has a mismatch or when `make` doesn't end with 0, so a finished run also shows that the copied tool runs from its own folder.

@@ -1,0 +1,156 @@
+import SlidesCore
+
+/// A command line that can't be read; the message says why, in words for the user.
+struct ArgumentError: Error, Equatable {
+    var message: String
+
+    init(_ message: String) {
+        self.message = message
+    }
+}
+
+/// What `slides-cli make` was asked to do, read by hand from its arguments (no parser package).
+/// Values are only read here; whether a file exists or an entry has a verse is the command's job.
+struct MakeArguments: Equatable {
+    /// One `--break`: new slides before these verses of the entry.
+    struct Break: Equatable {
+        struct Verse: Equatable {
+            /// Nil when written without one (`5`).
+            var chapter: Int?
+            var verse: Int
+        }
+
+        /// From 1, across the whole list.
+        var entry: Int
+        var verses: [Verse]
+    }
+
+    /// One `--color`.
+    struct Color: Equatable {
+        var entry: Int
+        var color: RGBAColor
+    }
+
+    static let usage = """
+        usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--translation <id>] \
+        [--mode join|verse] [--reference slide|passage] [--no-verse-numbers] [--name <text>] \
+        [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--force]
+        """
+
+    var list: String
+    var output: String?
+    var printDeck = false
+    /// Nil takes the church's `Basic theme`.
+    var theme: String?
+    var translation = "russyn"
+    var mode = SplitMode.joinIfFits
+    var referenceMode = ReferenceMode.slide
+    var showVerseNumbers = true
+    /// Nil takes the list file's name.
+    var name: String?
+    /// In the order given.
+    var breaks: [Break] = []
+    /// In the order given.
+    var colors: [Color] = []
+    var force = false
+
+    /// `arguments`: what follows `make`.
+    init(_ arguments: [String]) throws(ArgumentError) {
+        var lists: [String] = []
+        var output: String?
+        var rest = arguments[...]
+        var read = MakeArguments(list: "")
+
+        func value(of option: String) throws(ArgumentError) -> String {
+            guard let value = rest.popFirst() else { throw ArgumentError("\(option) needs a value") }
+            return value
+        }
+
+        while let argument = rest.popFirst() {
+            switch argument {
+            case "-o": output = try value(of: argument)
+            case "--print-deck": read.printDeck = true
+            case "--theme": read.theme = try value(of: argument)
+            case "--translation": read.translation = try value(of: argument)
+            case "--mode":
+                let mode = try value(of: argument)
+                switch mode {
+                case "join": read.mode = .joinIfFits
+                case "verse": read.mode = .onePerVerse
+                default: throw ArgumentError("--mode is join or verse, not \(mode)")
+                }
+            case "--reference":
+                let mode = try value(of: argument)
+                guard let referenceMode = ReferenceMode(rawValue: mode) else {
+                    throw ArgumentError("--reference is slide or passage, not \(mode)")
+                }
+                read.referenceMode = referenceMode
+            case "--no-verse-numbers": read.showVerseNumbers = false
+            case "--name": read.name = try value(of: argument)
+            case "--break": read.breaks.append(try Self.break(try value(of: argument)))
+            case "--color": read.colors.append(try Self.color(try value(of: argument)))
+            case "--force": read.force = true
+            case _ where argument.hasPrefix("-") && argument != "-": throw ArgumentError("unknown option \(argument)")
+            default: lists.append(argument)
+            }
+        }
+
+        guard !lists.isEmpty else { throw ArgumentError("no list file given") }
+        guard lists.count == 1 else { throw ArgumentError("more than one list file: \(lists.joined(separator: ", "))") }
+        switch (output, read.printDeck) {
+        case (nil, false): throw ArgumentError("give either -o <file.pro> or --print-deck")
+        case (.some, true): throw ArgumentError("give either -o <file.pro> or --print-deck, not both")
+        default: break
+        }
+        read.list = lists[0]
+        read.output = output
+        self = read
+    }
+
+    private init(list: String) {
+        self.list = list
+    }
+
+    /// `2=3,5` or `4=6:1`.
+    private static func `break`(_ text: String) throws(ArgumentError) -> Break {
+        let error = ArgumentError("--break \(text): write it as <entry>=<verse>[,<verse>…], a verse as 5 or 6:1, counted from 1")
+        guard let (entry, list) = entryAndValue(text) else { throw error }
+        var verses: [Break.Verse] = []
+        for item in list.split(separator: ",", omittingEmptySubsequences: false) {
+            let numbers = item.split(separator: ":", omittingEmptySubsequences: false).map { positive($0) }
+            switch numbers.count {
+            case 1:
+                guard let verse = numbers[0] else { throw error }
+                verses.append(Break.Verse(chapter: nil, verse: verse))
+            case 2:
+                guard let chapter = numbers[0], let verse = numbers[1] else { throw error }
+                verses.append(Break.Verse(chapter: chapter, verse: verse))
+            default: throw error
+            }
+        }
+        return Break(entry: entry, verses: verses)
+    }
+
+    /// `2=#3A7BD5`.
+    private static func color(_ text: String) throws(ArgumentError) -> Color {
+        let error = ArgumentError("--color \(text): write it as <entry>=#RRGGBB, entries counted from 1")
+        guard let (entry, hex) = entryAndValue(text), hex.count == 7, hex.hasPrefix("#"),
+              hex.dropFirst().allSatisfy(\.isHexDigit), let value = Int(hex.dropFirst(), radix: 16)
+        else { throw error }
+        func channel(_ shift: Int) -> Double { Double((value >> shift) & 0xFF) / 255 }
+        return Color(entry: entry, color: RGBAColor(red: channel(16), green: channel(8), blue: channel(0), alpha: 1))
+    }
+
+    /// `<entry>=<value>`, the entry from 1.
+    private static func entryAndValue(_ text: String) -> (Int, Substring)? {
+        let parts = text.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2, let entry = positive(parts[0]) else { return nil }
+        return (entry, parts[1])
+    }
+
+    /// A whole number from 1, digits only.
+    private static func positive(_ text: Substring) -> Int? {
+        guard !text.isEmpty, text.allSatisfy({ $0.isASCII && $0.isNumber }), let number = Int(text), number >= 1 else { return nil }
+        return number
+    }
+}
