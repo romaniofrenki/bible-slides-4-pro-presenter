@@ -1,0 +1,64 @@
+import Foundation
+import SlidesCore
+
+/// The work of one plan, done off the main actor: the workspace's translations, loaded once each
+/// and kept for later plans, and its job built over them and the theme. Safe to call from several
+/// plans at once; it never throws: what stops the build is the plan's `problem`.
+final class Planner: @unchecked Sendable {
+    /// What one plan gives.
+    struct Plan: Sendable {
+        /// The job's output; nil when nothing could be planned.
+        var output: Job.Output?
+        /// Why nothing could be planned, in one sentence.
+        var problem: String?
+        /// The workspace's translations, those that could be loaded, in language order.
+        var translations: [TranslationInfo] = []
+    }
+
+    private let loadTranslation: @Sendable (String) throws -> any VerseSource
+    private let measurer: any Measurer
+    /// Guards `loaded`; held while a translation loads, so each loads once.
+    private let lock = NSLock()
+    private var loaded: [String: any VerseSource] = [:]
+
+    init(loadTranslation: @escaping @Sendable (String) throws -> any VerseSource, measurer: any Measurer) {
+        self.loadTranslation = loadTranslation
+        self.measurer = measurer
+    }
+
+    func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>) -> Plan {
+        let sources: [any VerseSource]
+        do {
+            sources = try workspace.translationIDs.map(source)
+        } catch {
+            return Plan(problem: Self.sentence(error))
+        }
+        let translations = sources.map(\.translation)
+        let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }
+        switch theme {
+        case .failure(let problem):
+            return Plan(problem: problem.sentence, translations: translations)
+        case .success(let theme):
+            let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme, measurer: measurer)
+            do {
+                return Plan(output: try workspace.job.build(with: resources), translations: translations)
+            } catch {
+                return Plan(problem: Self.sentence(error), translations: translations)
+            }
+        }
+    }
+
+    private func source(_ id: String) throws -> any VerseSource {
+        try lock.withLock {
+            if let source = loaded[id] { return source }
+            let source = try loadTranslation(id)
+            loaded[id] = source
+            return source
+        }
+    }
+
+    /// An error in words. Until each error says its own sentence (E06-T01, task 2), its description.
+    private static func sentence(_ error: any Error) -> String {
+        String(describing: error)
+    }
+}

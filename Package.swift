@@ -49,6 +49,10 @@ let package = Package(
         .target(name: "SlidesCLI", dependencies: ["SlidesCore", "ProPresenterFormat"]),
         // `swift run slides-cli make <list.txt> -o <file.pro>`: only calls SlidesCLI.
         .executableTarget(name: "slides-cli", dependencies: ["SlidesCLI"]),
+        // The app's state model and its views. No SwiftProtobuf and no schema types (decision 0005).
+        .target(name: "BibleSlidesUI", dependencies: ["SlidesCore", "ProPresenterFormat"]),
+        // The app: `@main` only, which starts BibleSlidesUI's app. Wrapped into `Bible Slides.app` by a script.
+        .executableTarget(name: "BibleSlides", dependencies: ["BibleSlidesUI"]),
         .testTarget(
             name: "ProPresenterSchemaTests",
             dependencies: [
@@ -76,6 +80,20 @@ let package = Package(
                 "SlidesCLI",
                 // Built before the tests, so one test can run the binary end to end.
                 "slides-cli",
+                "SlidesCore",
+                "ProPresenterFormat",
+                "ProPresenterFixtures",
+                "ProPresenterSchema",
+                "TestSupport",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
+        .testTarget(
+            name: "BibleSlidesUITests",
+            dependencies: [
+                "BibleSlidesUI",
+                // Built before the tests, so the screenshot test can run the app's binary.
+                "BibleSlides",
                 "SlidesCore",
                 "ProPresenterFormat",
                 "ProPresenterFixtures",

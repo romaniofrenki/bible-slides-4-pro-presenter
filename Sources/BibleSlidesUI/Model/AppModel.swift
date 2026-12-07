@@ -1,0 +1,291 @@
+import Foundation
+import Observation
+import ProPresenterFormat
+import SlidesCore
+
+/// The app's state: one model every screen reads and sends its actions to. No view computes
+/// anything; whatever a screen shows that needs a rule is a property here.
+///
+/// Every change of the workspace registers an undo step, is remembered in the preferences (the
+/// settings, never the list) and replans. Planning runs off the main actor; plans may overlap,
+/// and only the newest change's plan is ever shown.
+@MainActor @Observable
+public final class AppModel {
+    /// What the model needs from outside; `live()` for the app, made-up ones in tests. Read once,
+    /// on the main actor, by `init`; only `loadTranslation` and `measurer` are used off it, and
+    /// both are `Sendable` (`UserDefaults` isn't, so the whole isn't).
+    public struct Dependencies {
+        /// The translations that can be chosen; the first is language 1 by default.
+        public var translationIDs: [String]
+        /// Reads one translation whole; called off the main actor, once per ID.
+        public var loadTranslation: @Sendable (String) throws -> any VerseSource
+        public var measurer: any Measurer
+        /// The theme file read when none was chosen.
+        public var themeFile: URL
+        /// The app's own cache folder: the theme's copy goes in it.
+        public var cacheFolder: URL
+        /// Where the settings are remembered.
+        public var preferences: UserDefaults
+        /// The export folder when none was chosen.
+        public var exportFolder: URL
+
+        public init(translationIDs: [String], loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
+                    measurer: any Measurer, themeFile: URL, cacheFolder: URL, preferences: UserDefaults,
+                    exportFolder: URL) {
+            self.translationIDs = translationIDs
+            self.loadTranslation = loadTranslation
+            self.measurer = measurer
+            self.themeFile = themeFile
+            self.cacheFolder = cacheFolder
+            self.preferences = preferences
+            self.exportFolder = exportFolder
+        }
+
+        /// The bundled translations, TextKit, the church theme's place under the home folder (only
+        /// read), the user's cache folder and preferences, and `~/Documents/BibleSlides/`.
+        public static func live() -> Dependencies {
+            let files = FileManager.default
+            let home = files.homeDirectoryForCurrentUser
+            let caches = files.urls(for: .cachesDirectory, in: .userDomainMask).first
+                ?? home.appendingPathComponent("Library/Caches", isDirectory: true)
+            return Dependencies(
+                translationIDs: BundledTranslations.ids,
+                loadTranslation: { try BundledTranslations.load($0) },
+                measurer: TextKitMeasurer(),
+                themeFile: home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme"),
+                cacheFolder: caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true),
+                preferences: .standard,
+                exportFolder: home.appendingPathComponent("Documents/BibleSlides", isDirectory: true))
+        }
+    }
+
+    public enum Screen: Equatable, Sendable {
+        case paste, workspace
+    }
+
+    public private(set) var screen: Screen = .paste
+    /// The Paste screen's text; never stored, never undone.
+    public var pasteText = ""
+    public private(set) var workspace: Workspace
+    /// The newest plan's output; nil before the first and while nothing can be planned.
+    public private(set) var output: Job.Output?
+    /// A plan of the newest change is still running.
+    public private(set) var isPlanning = false
+    /// Why nothing can be planned, in one sentence; nil when the newest plan worked.
+    public private(set) var problem: String?
+    /// The chosen translations as the newest plan loaded them, in language order.
+    public private(set) var translations: [TranslationInfo] = []
+    /// The theme file in use: the chosen one, else the default.
+    public private(set) var themeFile: URL
+    /// Where files are exported to (E06-T06); remembered.
+    public private(set) var exportFolder: URL
+    /// The entry the operator is on; not undone.
+    public var selection: ListEntry.ID?
+    /// Not undone.
+    public var inspectorIsOpen = false
+
+    /// The theme read from the copy of `themeFile`, or why it can't be.
+    private var themeRead: Result<ProThemeFile, ThemeProblem>
+    private var undoStack: [Workspace] = []
+    private var redoStack: [Workspace] = []
+    @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored private let cacheFolder: URL
+    @ObservationIgnored private let planner: Planner
+    /// The newest change's number; a plan of an older one is dropped when it ends.
+    @ObservationIgnored private var generation = 0
+    /// The plans still running, by their change's number.
+    @ObservationIgnored private var plans: [Int: Task<Void, Never>] = [:]
+
+    /// Starts on Paste with an empty list and the remembered settings, reads the theme and plans
+    /// the empty list, which loads the translations.
+    public init(_ dependencies: Dependencies) {
+        preferences = Preferences(store: dependencies.preferences)
+        workspace = preferences.workspace(named: "Bible Slides", known: dependencies.translationIDs)
+        exportFolder = preferences.exportFolder ?? dependencies.exportFolder
+        let themeFile = preferences.themeFile ?? dependencies.themeFile
+        self.themeFile = themeFile
+        cacheFolder = dependencies.cacheFolder
+        planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
+        themeRead = ThemeStore.load(themeFile, cacheFolder: dependencies.cacheFolder)
+        replan()
+    }
+
+    // MARK: - What the screens show
+
+    /// The theme read from the copy of `themeFile`; nil when it can't be read.
+    public var theme: ProThemeFile? { try? themeRead.get() }
+
+    /// Which file was looked for and why it can't be used; nil when the theme was read.
+    public var themeProblem: ThemeProblem? {
+        guard case .failure(let problem) = themeRead else { return nil }
+        return problem
+    }
+
+    public var canUndo: Bool { !undoStack.isEmpty }
+    public var canRedo: Bool { !redoStack.isEmpty }
+
+    /// The entries the newest plan couldn't read or find: they need fixing, removing or leaving out.
+    public var attentionCount: Int {
+        guard let results = output?.results else { return 0 }
+        return workspace.job.entries.count { entry in
+            switch results[entry.id] {
+            case .notRead, .failed: true
+            case .planned, nil: false
+            }
+        }
+    }
+
+    /// The two chosen translations number verses differently, so which one the list is typed in
+    /// matters (IN-9): only then do the screens offer the choice.
+    public var translationsNumberDifferently: Bool {
+        translations.count == 2 && translations[0].numbering != translations[1].numbering
+    }
+
+    // MARK: - Actions
+
+    /// The pasted text becomes the list, one entry per entry of the text, and the workspace opens.
+    /// The list's settings stay; undo starts afresh.
+    public func readList() {
+        var next = workspace
+        next.job.entries = Job(name: next.job.name, list: pasteText).entries
+        startAfresh(on: .workspace, with: next)
+    }
+
+    /// Back to an empty Paste screen; undo starts afresh.
+    public func newList() {
+        pasteText = ""
+        var next = workspace
+        next.job.entries = []
+        startAfresh(on: .paste, with: next)
+    }
+
+    /// One or two translations; `typedIn` counts only when it is one of them and not language 1.
+    public func setTranslations(_ ids: [String], typedIn: String?) {
+        change {
+            $0.translationIDs = ids
+            $0.typedInID = typedIn.flatMap { ids.dropFirst().contains($0) ? $0 : nil }
+        }
+    }
+
+    public func setMode(_ mode: SplitMode) {
+        change { $0.job.mode = mode }
+    }
+
+    public func setReferenceMode(_ mode: ReferenceMode) {
+        change { $0.job.referenceMode = mode }
+    }
+
+    public func setShowVerseNumbers(_ on: Bool) {
+        change { $0.job.showVerseNumbers = on }
+    }
+
+    /// The entry's new text; its ID, and all that hangs on it, stay.
+    public func fix(_ entry: ListEntry.ID, text: String) {
+        change { workspace in
+            guard let index = workspace.job.entries.firstIndex(where: { $0.id == entry }) else { return }
+            workspace.job.entries[index].text = text
+        }
+    }
+
+    /// The entries of `text` (several lines add several entries), after `entry`, or at the end.
+    public func add(_ text: String, after entry: ListEntry.ID?) {
+        change { workspace in
+            let added = Job(name: workspace.job.name, list: text).entries
+            let entries = workspace.job.entries
+            let index = entry.flatMap { id in entries.firstIndex { $0.id == id } }.map { $0 + 1 } ?? entries.count
+            workspace.job.entries.insert(contentsOf: added, at: index)
+        }
+    }
+
+    public func remove(_ entry: ListEntry.ID) {
+        change { $0.job.entries.removeAll { $0.id == entry } }
+        if selection == entry { selection = nil }
+    }
+
+    /// The entry's group's own color; nil takes the palette's.
+    public func setColor(_ color: RGBAColor?, for entry: ListEntry.ID) {
+        change { workspace in
+            guard let index = workspace.job.entries.firstIndex(where: { $0.id == entry }) else { return }
+            workspace.job.entries[index].color = color
+        }
+    }
+
+    /// Reads `file` instead of the theme in use, and remembers it when it can be read. Not undone.
+    public func chooseThemeFile(_ file: URL) {
+        themeFile = file
+        themeRead = ThemeStore.load(file, cacheFolder: cacheFolder)
+        if theme != nil { preferences.themeFile = file }
+        replan()
+    }
+
+    /// Remembers the folder files are exported to. Not undone.
+    public func setExportFolder(_ folder: URL) {
+        exportFolder = folder
+        preferences.exportFolder = folder
+    }
+
+    public func undo() {
+        guard let previous = undoStack.popLast() else { return }
+        redoStack.append(workspace)
+        show(previous)
+    }
+
+    public func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(workspace)
+        show(next)
+    }
+
+    /// Returns once no plan is running, whichever change it is of. For tests and the screenshot walk.
+    public func settled() async {
+        while let plan = plans.values.first {
+            await plan.value
+        }
+    }
+
+    // MARK: - Changing the workspace
+
+    /// Changes the workspace as one undo step; a change to the same value is none.
+    private func change(_ edit: (inout Workspace) -> Void) {
+        var next = workspace
+        edit(&next)
+        guard next != workspace else { return }
+        undoStack.append(workspace)
+        redoStack.removeAll()
+        show(next)
+    }
+
+    private func startAfresh(on screen: Screen, with next: Workspace) {
+        self.screen = screen
+        selection = nil
+        undoStack.removeAll()
+        redoStack.removeAll()
+        show(next)
+    }
+
+    private func show(_ next: Workspace) {
+        workspace = next
+        preferences.remember(next)
+        replan()
+    }
+
+    /// Plans the workspace as it is now, off the main actor. Plans of older changes keep running
+    /// (a build can't be interrupted), but their results are dropped: only the newest is shown.
+    private func replan() {
+        generation += 1
+        let number = generation
+        let workspace = workspace
+        let theme = themeRead.map(\.theme)
+        let planner = planner
+        isPlanning = true
+        plans[number] = Task {
+            let plan = await Task.detached { planner.plan(workspace, theme: theme) }.value
+            plans[number] = nil
+            guard number == generation else { return }
+            output = plan.output
+            problem = plan.problem
+            translations = plan.translations
+            isPlanning = false
+        }
+    }
+}

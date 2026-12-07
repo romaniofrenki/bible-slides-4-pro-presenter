@@ -1,0 +1,73 @@
+import Foundation
+import SlidesCore
+
+/// The settings remembered between launches, in a preferences store: the translations, the
+/// typed-in translation, the list's settings, the export folder and the chosen theme file. Never
+/// the list. A value that is missing, of the wrong type or unknown (an older or broken store)
+/// gives its default instead of failing.
+struct Preferences {
+    let store: UserDefaults
+
+    /// The keys in the store.
+    enum Key {
+        static let translationIDs = "translationIDs"
+        static let typedInID = "typedInTranslationID"
+        static let mode = "splitMode"
+        static let referenceMode = "referenceMode"
+        static let showVerseNumbers = "showVerseNumbers"
+        static let exportFolder = "exportFolder"
+        static let themeFile = "themeFile"
+    }
+
+    /// The workspace to start with: an empty list with the remembered settings. Translations are
+    /// remembered only as a whole: one or two distinct IDs of `known`, else language 1 is the
+    /// first of `known`.
+    func workspace(named name: String, known: [String]) -> Workspace {
+        var job = Job(name: name, entries: [])
+        let defaults = job
+        job.mode = text(Key.mode).flatMap(SplitMode.init(rawValue:)) ?? defaults.mode
+        job.referenceMode = text(Key.referenceMode).flatMap(ReferenceMode.init(rawValue:))
+            ?? defaults.referenceMode
+        job.showVerseNumbers = store.object(forKey: Key.showVerseNumbers) as? Bool ?? defaults.showVerseNumbers
+
+        var ids = Array(known.prefix(1))
+        if let stored = store.object(forKey: Key.translationIDs) as? [String], (1...2).contains(stored.count),
+           Set(stored).count == stored.count, stored.allSatisfy(known.contains) {
+            ids = stored
+        }
+        let typedIn = text(Key.typedInID).flatMap { ids.contains($0) ? $0 : nil }
+        return Workspace(job: job, translationIDs: ids, typedInID: typedIn)
+    }
+
+    /// Stores the workspace's settings; its entries are never stored.
+    func remember(_ workspace: Workspace) {
+        store.set(workspace.translationIDs, forKey: Key.translationIDs)
+        store.set(workspace.typedInID, forKey: Key.typedInID)
+        store.set(workspace.job.mode.rawValue, forKey: Key.mode)
+        store.set(workspace.job.referenceMode.rawValue, forKey: Key.referenceMode)
+        store.set(workspace.job.showVerseNumbers, forKey: Key.showVerseNumbers)
+    }
+
+    /// The folder files are exported to; nil when none was chosen.
+    var exportFolder: URL? {
+        get { location(Key.exportFolder, isDirectory: true) }
+        nonmutating set { store.set(newValue?.path, forKey: Key.exportFolder) }
+    }
+
+    /// The theme file chosen instead of the default one; nil when none was chosen.
+    var themeFile: URL? {
+        get { location(Key.themeFile, isDirectory: false) }
+        nonmutating set { store.set(newValue?.path, forKey: Key.themeFile) }
+    }
+
+    /// A stored string; nil for any other type (`string(forKey:)` would turn a number into text).
+    private func text(_ key: String) -> String? {
+        store.object(forKey: key) as? String
+    }
+
+    /// An absolute path stored as text; anything else counts as none.
+    private func location(_ key: String, isDirectory: Bool) -> URL? {
+        guard let path = text(key), path.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: isDirectory)
+    }
+}

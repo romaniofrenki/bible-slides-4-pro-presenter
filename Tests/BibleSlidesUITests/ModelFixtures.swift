@@ -1,0 +1,166 @@
+import BibleSlidesUI
+import Foundation
+import Observation
+import ProPresenterFixtures
+import ProPresenterSchema
+import SlidesCore
+import SwiftProtobuf
+import TestSupport
+
+// Made-up texts only: verse v of chapter c is `И c:v` (or `J c:v`), never Bible text.
+
+private let rsc = Numbering(scheme: "rsc", corrections: [])
+
+/// A made-up chapter of `last` verses, `"<tag> c:v"` each, no title.
+private func chapter(_ tag: String, _ number: Int, last: Int) -> [String?] {
+    [nil] + (1...last).map { "\(tag) \(number):\($0)" }
+}
+
+/// A made-up translation: John 1–4 (20 verses each) and Proverbs 1–9 (18 verses each).
+func madeUpTranslation(_ id: String, john: String, proverbs: String, tag: String,
+                       numbering: Numbering = rsc) -> TranslationData {
+    TranslationData(
+        info: TranslationInfo(id: id, name: id, shortName: id, language: "ru", numbering: numbering),
+        books: [
+            .init(code: "PRO", name: proverbs, chapters: (1...9).map { chapter(tag + "п", $0, last: 18) }),
+            .init(code: "JHN", name: john, chapters: (1...4).map { chapter(tag, $0, last: 20) }),
+        ])
+}
+
+/// The translations every test model knows: `one` (the default, listed first), `two` in the
+/// same numbering, `other` in another numbering, and `broken`, which fails to load.
+let testTranslations: [String: TranslationData] = [
+    "one": madeUpTranslation("one", john: "Иоанна", proverbs: "Притчи", tag: "И"),
+    "two": madeUpTranslation("two", john: "John", proverbs: "Proverbs", tag: "J"),
+    "other": madeUpTranslation("other", john: "Jn", proverbs: "Pr", tag: "O",
+                               numbering: Numbering(scheme: "made-up", corrections: [])),
+]
+let testTranslationIDs = ["one", "two", "other", "broken"]
+
+struct NoSuchTranslation: Error {}
+
+/// Verse boxes of 2 lines of 10 characters: `И 3:16` with its number is 8, so two verses share a
+/// slide (8 + 1 + 8) and three don't. Reference boxes hold anything.
+let fakeMeasurer = FakeMeasurer(charactersPerLine: 10, linesPerBox: 2, perBoxName: [
+    "Reference": (100, 1), "reference_main": (100, 1), "reference_de": (100, 1),
+])
+
+/// A measurer that blocks every measurement of a text containing `marker` until `open()`.
+final class GateMeasurer: Measurer, @unchecked Sendable {
+    private let marker: String
+    private let condition = NSCondition()
+    private var isOpen = false
+
+    init(blockingOn marker: String) {
+        self.marker = marker
+    }
+
+    func open() {
+        condition.lock()
+        isOpen = true
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
+        if text.segments.contains(where: { $0.text.contains(marker) }) {
+            condition.lock()
+            while !isOpen { condition.wait() }
+            condition.unlock()
+        }
+        return try fakeMeasurer.measure(text, in: box)
+    }
+}
+
+/// A temporary folder and a preferences store of their own, both removed when the harness goes.
+/// Holds the fixture theme as `Basic theme/Theme`, and makes models over them.
+final class Harness: @unchecked Sendable {
+    let folder: URL
+    let suiteName = "BibleSlidesUITests." + UUID().uuidString
+    let preferences: UserDefaults
+
+    init() throws {
+        folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BibleSlidesUITests-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        preferences = UserDefaults(suiteName: suiteName)!
+        try write(BasicThemeFixture.data(), as: "Basic theme/Theme")
+    }
+
+    deinit {
+        preferences.removePersistentDomain(forName: suiteName)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    var themeFile: URL { folder.appendingPathComponent("Basic theme/Theme") }
+    var cacheFolder: URL { folder.appendingPathComponent("Cache", isDirectory: true) }
+    var exportFolder: URL { folder.appendingPathComponent("Export", isDirectory: true) }
+
+    /// Writes `data` at `path` under the folder and returns its URL.
+    @discardableResult
+    func write(_ data: Data, as path: String) throws -> URL {
+        let url = folder.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+        return url
+    }
+
+    /// The fixture theme changed by `change`, written at `path`.
+    func writeTheme(as path: String, _ change: (inout RVData_Template.Document) -> Void) throws -> URL {
+        var document = BasicThemeFixture.document()
+        change(&document)
+        return try write(document.serializedData(), as: path)
+    }
+
+    func dependencies(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil) -> AppModel.Dependencies {
+        AppModel.Dependencies(
+            translationIDs: testTranslationIDs,
+            loadTranslation: { id in
+                guard let translation = testTranslations[id] else { throw NoSuchTranslation() }
+                return translation
+            },
+            measurer: measurer,
+            themeFile: themeFile ?? self.themeFile,
+            cacheFolder: cacheFolder,
+            preferences: preferences,
+            exportFolder: exportFolder)
+    }
+
+    /// A new model over this harness, once its first plan is applied.
+    @MainActor
+    func model(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil) async -> AppModel {
+        let model = AppModel(dependencies(measurer: measurer, themeFile: themeFile))
+        await model.settled()
+        return model
+    }
+}
+
+extension AppModel {
+    /// Pastes `text`, reads it and waits for its plan.
+    func read(_ text: String) async {
+        pasteText = text
+        readList()
+        await settled()
+    }
+
+    var entries: [ListEntry] { workspace.job.entries }
+    var groups: [DeckGroup] { output?.deck.groups ?? [] }
+
+    /// The verse numbers on each slide of each group.
+    var runs: [[[Int]]] {
+        groups.map { $0.slides.map { $0.unitIDs.map(\.verse) } }
+    }
+}
+
+/// Returns once `condition` holds, waking on every change of what it reads (no polling, no timing).
+@MainActor
+func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
+    while !condition() {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            withObservationTracking { _ = condition() } onChange: { continuation.resume() }
+        }
+    }
+}
+
+let red = RGBAColor(red: 1, green: 0, blue: 0, alpha: 1)
+let green = RGBAColor(red: 0, green: 1, blue: 0, alpha: 1)
