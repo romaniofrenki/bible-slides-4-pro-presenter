@@ -120,6 +120,25 @@ struct StylerTests {
         #expect(written.string == "1Hello there. 2Пример")
     }
 
+    /// Title and start case raise the first letter of each word and leave the rest as typed:
+    /// lowering "LORD" would draw text narrower than ProPresenter does, and the fit check
+    /// would then pass text that overflows.
+    @Test(arguments: [BoxStyle.Capitalization.titleCase, .startCase])
+    func titleCaseRaisesFirstLettersOnly(_ capitalization: BoxStyle.Capitalization) throws {
+        let text = BoxText(plain: "the LORD is my shepherd")
+
+        let drawn = try Styler.drawnString(for: text, style: verseStyle(capitalization: capitalization))
+
+        #expect(drawn.string == "The LORD Is My Shepherd")
+    }
+
+    @Test func emptySegmentWithoutNumberAddsNoSpace() throws {
+        let text = BoxText([Segment(text: "a"), Segment(text: ""), Segment(text: "b")])
+
+        #expect(try Styler.writtenString(for: text, style: verseStyle()).string == "a b")
+        #expect(try Styler.drawnString(for: text, style: verseStyle()).string == "a b")
+    }
+
     /// Kerning and line spacing are written into RTF by ProPresenter when a box sets them
     /// (RTF note, §What the RTF carries), so both strings carry them.
     @Test func kerningAndLineHeightReachBothStrings() throws {

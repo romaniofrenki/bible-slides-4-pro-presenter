@@ -37,7 +37,7 @@ A box the slide doesn't mention keeps the theme's content, placeholder included.
 
 **`BoxText`** is what is in one box, as `segments`. A `Segment` is one verse, or one part of a verse: its `text`, an optional `verseNumber` to show (OUT-10) and an optional `unitID` (`VerseUnitID`: translation, book, chapter, verse), which the writer ignores and manual splitting will use to find verse boundaries. A reference is one segment without number or ID: `BoxText(plain:)`. `BoxText.empty` has no segments; `isEmpty` is true when there are no segments or only empty texts without numbers. How the text looks comes from the box's `BoxStyle`.
 
-**`Styler`** is the one place that turns a `BoxText` and a `BoxStyle` into attributed strings. Both results join the segments into one paragraph (OUT-11): each segment's number directly before its text, one space between segments, the space ending the earlier segment's run. An empty `BoxText` gives the empty string.
+**`Styler`** is the one place that turns a `BoxText` and a `BoxStyle` into attributed strings. Both results join the segments into one paragraph (OUT-11): each segment's number directly before its text, one space between segments, the space ending the earlier segment's run. A segment with neither text nor number adds nothing, not even a space. An empty `BoxText` gives the empty string.
 
 | | `writtenString(for:style:)` | `drawnString(for:style:)` |
 |---|---|---|
@@ -47,7 +47,7 @@ A box the slide doesn't mention keeps the theme's content, placeholder included.
 
 - **Base attributes (both):** the box's font, its color as sRGB, and a paragraph style with the box's alignment (`.left` for left), no tab stops, the box's default tab interval and tightening factor 0. That is the recipe that reproduces ProPresenter's RTF byte for byte ([RTF](../research/2026-12-07-rtf-through-nsattributedstring.md#the-recipe)).
 - **Only when the box sets them (both):** kerning (≠ 0), line height multiple (≠ 1), line spacing and paragraph spacing before and after (≠ 0). The `Basic theme` Bible boxes set none, so their RTF is the recipe's.
-- **Capitalization (drawn only):** all caps is exact. Small caps are drawn as full-size capitals, and title case and start case both use Foundation's `capitalized`. Both approximations make text wider, so a fit check errs on the safe side.
+- **Capitalization (drawn only):** all caps is exact. Small caps are drawn as full-size capitals. Title case and start case both raise the first letter of every word, small words too, and leave the other letters as typed (`the LORD is` → `The LORD Is`). These approximations never make text narrower than ProPresenter draws it, so a fit check errs on the safe side.
 - **A font that isn't installed** throws `StylerError.fontNotFound(name)` from both. There is no fallback font: the fit would be measured with the wrong one.
 
 ## Slot presets (TH-1)
@@ -93,5 +93,5 @@ A slot listed twice is a decoding error.
 In `Tests/SlidesCoreTests/`:
 
 - `SlotPresetTests`, on themes built from plain values: both built-in presets, UUID over name, a stale UUID, missing and ambiguous layouts and boxes, the error order, unnamed boxes, the slot order, and the JSON shape and round-trip.
-- `StylerTests`: the joined string and its superscripts, the RTF against the research note's example, right alignment, the empty string's RTF, segments without numbers, a line break and non-Latin text through an RTF round trip, the drawn number size, capitalization, kerning and line height in both strings, a missing font.
+- `StylerTests`: the joined string and its superscripts, the RTF against the research note's example, right alignment, the empty string's RTF, segments without numbers, a line break and non-Latin text through an RTF round trip, the drawn number size, all caps, title and start case keeping the typed letters, an empty segment adding no space, kerning and line height in both strings, a missing font.
 - `BoxTextTests`: emptiness and `BoxText(plain:)`.

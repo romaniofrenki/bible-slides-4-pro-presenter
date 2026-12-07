@@ -37,12 +37,13 @@ public enum Styler {
         _ text: BoxText, base: Attributes, number: Attributes, letters: (String) -> String
     ) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        guard !text.isEmpty else { return result }
-        for (index, segment) in text.segments.enumerated() {
+        // A segment with neither text nor number adds nothing, not even a space.
+        let segments = text.segments.filter { !$0.text.isEmpty || $0.verseNumber != nil }
+        for (index, segment) in segments.enumerated() {
             if let verseNumber = segment.verseNumber {
                 result.append(NSAttributedString(string: String(verseNumber), attributes: number))
             }
-            let isLast = index == text.segments.count - 1
+            let isLast = index == segments.count - 1
             result.append(NSAttributedString(string: letters(segment.text) + (isLast ? "" : " "), attributes: base))
         }
         return result
@@ -88,14 +89,28 @@ public enum Styler {
     }
 
     /// All caps is exact. Small caps are approximated as full-size capitals, and title case as
-    /// start case (every word capitalized, small words too); both err towards wider text,
-    /// which makes the fit check cautious rather than optimistic.
+    /// start case (the first letter of every word raised, small words too, the other letters as
+    /// typed); both err towards wider text, which makes the fit check cautious rather than optimistic.
     private static func capitalize(_ capitalization: BoxStyle.Capitalization) -> (String) -> String {
         switch capitalization {
         case .none: { $0 }
         case .allCaps, .smallCaps: { $0.uppercased() }
-        case .titleCase, .startCase: { $0.capitalized }
+        case .titleCase, .startCase: raisingFirstLetters
         }
+    }
+
+    /// Raises the first letter of each word and leaves every other letter as typed. Foundation's
+    /// `capitalized` would lower the rest ("LORD" → "Lord") and draw the text narrower.
+    private static func raisingFirstLetters(_ text: String) -> String {
+        var wordStarts = Set<String.Index>()
+        text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, range, _, _ in
+            wordStarts.insert(range.lowerBound)
+        }
+        var result = ""
+        for index in text.indices {
+            result += wordStarts.contains(index) ? text[index].uppercased() : String(text[index])
+        }
+        return result
     }
 }
 
