@@ -79,6 +79,8 @@ struct MakeCommandTests {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
+        // The verse doesn't fit the 10-character verse box: it is split, and its second word
+        // alone is still too wide.
         let tiny = FakeMeasurer(charactersPerLine: 10, linesPerBox: 1)
         let result = sandbox.make(["--print-deck", "--no-verse-numbers"], measurer: tiny)
 
@@ -87,7 +89,10 @@ struct MakeCommandTests {
             ## Иоанна 11:35  #1E88E5
             - Иоанна 11:35
                 Reference: Иоанна 11:35 (2 lines) ! overflow
-                bibleVerse: Иисус прослезился. (2 lines) ! overflow
+                bibleVerse: Иисус (1 line) ! split
+            - Иоанна 11:35
+                Reference: Иоанна 11:35 (2 lines) ! overflow
+                bibleVerse: прослезился. (2 lines) ! overflow, split
 
             """)
     }
@@ -98,14 +103,15 @@ struct MakeCommandTests {
 
         let result = sandbox.make(["-o", sandbox.outFile.path])
 
-        // Verse 34 is longer than the verse box's 40 characters.
+        // Verse 34 is longer than the verse box's 40 characters: it is split in two.
         #expect(result.stdout == """
             writes for ProPresenter \(target); installed: the same
-            1. Ин 11:34-35 → Иоанна 11:34-35, 2 slides
-               slide 1 "Иоанна 11:34": bibleVerse overflow
+            1. Ин 11:34-35 → Иоанна 11:34-35, 3 slides
+               slide 1 "Иоанна 11:34": bibleVerse split
+               slide 2 "Иоанна 11:34": bibleVerse split
             2. Нечто 1:1 → not read: no book called "Нечто"
             3. Ин 99:1 → failed: no chapter 99 in Иоанна
-            wrote Sunday.pro: 1 group, 2 slides; 2 entries left out
+            wrote Sunday.pro: 1 group, 3 slides; 2 entries left out
 
             """)
     }

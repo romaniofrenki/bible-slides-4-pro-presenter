@@ -51,12 +51,13 @@ public struct DeckSlide: Equatable, Sendable {
     /// The verse units on the slide, read from its segments: each once, in order. A verse box
     /// lists every unit of its slide, a unit without a verse in its language as an empty
     /// segment, so they are read from one box: the one with the most segments that carry an ID
-    /// (on a tie, the smaller box ID).
+    /// (on a tie, the smaller box ID). A verse unit cut into parts (SPL-5) is on each of its
+    /// part slides, so over a group's slides it repeats on consecutive slides.
     public var unitIDs: [VerseUnitID] {
         // `max(by:)` keeps the first of equal elements: with the boxes in ID order, the smaller ID.
         let lists = boxes.sorted { $0.key < $1.key }.map { $0.value.text.segments.compactMap(\.unitID) }
         var result: [VerseUnitID] = []
-        // A split verse's parts (SPL-5) carry one ID.
+        // A unit's segments (two verses of a unit, or the parts of a split one) carry one ID.
         for unitID in lists.max(by: { $0.count < $1.count }) ?? [] where !result.contains(unitID) {
             result.append(unitID)
         }
