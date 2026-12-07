@@ -7,8 +7,9 @@ import SlidesCore
 /// by the theme's layout.
 enum DeckPrinter {
     /// One line per entry, in list order and numbered from 1 as `--break` and `--color` count
-    /// them, under one line about the ProPresenter version. A planned entry's slides with issues
-    /// follow it, one line each.
+    /// them, under one line about the ProPresenter version. A planned entry whose translations
+    /// number its verses differently says so on its line; its slides with issues follow it, one
+    /// line each.
     static func report(job: Job, output: Job.Output, theme: Theme, source: any VerseSource,
                        installed: ProPresenterVersion.Check) -> String {
         var lines = [versionLine(installed)]
@@ -18,7 +19,13 @@ enum DeckPrinter {
                 lines.append(head + (output.results[entry.id].flatMap { reason($0, source: source) } ?? "not built"))
                 continue
             }
-            lines.append(head + "\(group.name), \(counted(group.slides.count, "slide"))")
+            var line = head + "\(group.name), \(counted(group.slides.count, "slide"))"
+            if case .planned(let passage) = output.results[entry.id], passage.numbersDiffer {
+                // Each shown translation's own reference: what to compare with the list's.
+                line += "; numbering differs: " + passage.translations.indices.map { passage.referenceText(translation: $0) }
+                    .joined(separator: " / ")
+            }
+            lines.append(line)
             let layout = theme.layout(id: group.layoutID)
             for (number, slide) in zip(1..., group.slides) where !slide.issues.isEmpty {
                 let issues = slide.issues.map { "\(boxName($0.boxID, in: layout)) \(words($0.kind))" }
