@@ -78,29 +78,45 @@ public struct BookNames: Sendable {
     /// Combining stress marks (grave, acute and their tone-mark twins); `й` and `ї` keep theirs.
     private static let stressMarks: Set<Unicode.Scalar> = ["\u{300}", "\u{301}", "\u{340}", "\u{341}"]
     private static let apostrophes: Set<Character> = ["\u{2019}", "\u{2BC}", "\u{2018}", "`", "\u{2B9}"]
-    private static let romanOrdinals = ["i": "1", "ii": "2", "iii": "3", "iv": "4"]
+    /// `1-е `, `1я `, `1st `, `II `, `І ` (Cyrillic): a number or a Roman numeral, any ending, then a space.
+    nonisolated(unsafe) private static let spacedOrdinal =
+        #/^(\d+|[iі]{1,3}|[iі]v)(?:-?(?:ое|ая|ой|ше|ге|тє|е|я|й|а|st|nd|rd|th))?\s+/#.ignoresCase()
+    /// `1-яЦарств`, `1яЦарств`, `1stJohn`: an ending glued to a capitalized name. Only a lower-case
+    /// ending before a capital counts, so the `Е` of `1Ездры` and the `th` of `1thess` stay letters.
+    nonisolated(unsafe) private static let gluedOrdinal = #/^(\d+)-?(?:ое|ая|ой|ше|ге|тє|е|я|й|а|st|nd|rd|th)(?=\p{Lu})/#
+    /// `1-Кор`: a hyphen straight after the number.
+    nonisolated(unsafe) private static let hyphenedNumber = #/^(\d+)-(?=\p{L})/#
 
     /// The same for table entries and for input, so they meet in one dictionary key.
     static func normalize(_ text: String) -> String {
         var scalars = String.UnicodeScalarView()
-        for scalar in text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars
+        for scalar in text.decomposedStringWithCanonicalMapping.unicodeScalars
         where !stressMarks.contains(scalar) {
             scalars.append(scalar)
         }
         var result = String(String(scalars).precomposedStringWithCanonicalMapping.compactMap { character -> Character? in
             switch character {
             case "ё": "е"
+            case "Ё": "Е"
             case ".": nil
             case _ where apostrophes.contains(character): "'"
             default: character
             }
         })
         result = result.trimmingCharacters(in: .whitespacesAndNewlines)
-        // A leading ordinal before a space becomes its number: `1-е `, `1я `, `1st `, `II `.
-        if let ordinal = result.prefixMatch(of: #/(\d+|iv|i{1,3})(?:-?(?:ое|ая|ой|ше|ге|тє|е|я|й|а|st|nd|rd|th))?\s+/#) {
-            let number = String(ordinal.output.1)
-            result = (romanOrdinals[number] ?? number) + result[ordinal.range.upperBound...]
+        // A leading ordinal becomes its number. Case still matters here (see `gluedOrdinal`).
+        for pattern in [spacedOrdinal, gluedOrdinal, hyphenedNumber] {
+            if let ordinal = result.prefixMatch(of: pattern) {
+                result = number(String(ordinal.output.1)) + result[ordinal.range.upperBound...]
+                break
+            }
         }
-        return String(result.filter { !$0.isWhitespace })
+        return String(result.lowercased().filter { !$0.isWhitespace })
+    }
+
+    /// `12` stays; a Roman numeral, in Latin or Cyrillic letters, becomes its digit.
+    private static func number(_ text: String) -> String {
+        let latin = text.lowercased().replacingOccurrences(of: "і", with: "i")
+        return ["i": "1", "ii": "2", "iii": "3", "iv": "4"][latin] ?? text
     }
 }

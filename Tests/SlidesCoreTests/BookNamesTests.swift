@@ -1,5 +1,6 @@
+import Foundation
 import Testing
-import SlidesCore
+@testable import SlidesCore
 
 private func book(_ code: String) -> Book { Book(code: code)! }
 
@@ -106,6 +107,51 @@ struct BookNamesTests {
     ])
     func normalizingNeverChangesTheResult(text: String, code: String) {
         #expect(names.match(text) == .book(book(code)))
+    }
+
+    @Test(arguments: [
+        ("1-Кор", "1CO"), ("1-кор", "1CO"), ("1-Езд", "EZR"), ("2-Тим", "2TI"),
+        ("1-яЦарств", "1SA"), ("1яЦарств", "1SA"), ("3-яЦарств", "1KI"), ("1stJohn", "1JN"),
+        ("1Thess", "1TH"), ("1thess", "1TH"), ("1Езд", "EZR"), ("1езд", "EZR"),
+        ("І Кор", "1CO"), ("ІІ Тим", "2TI"), ("ІІІ Ин", "3JN"), ("і кор", "1CO"), ("І Нав", "JOS"),
+    ])
+    func ordinalsWithoutTheUsualSpace(text: String, code: String) {
+        #expect(names.match(text) == .book(book(code)))
+    }
+
+    @Test(arguments: [
+        ("Песня Песней", "SNG"), ("Песня песней", "SNG"), ("Псалтырь", "PSA"),
+        ("Исайя", "ISA"), ("Исайи", "ISA"), ("Откровение Иоанна Богослова", "REV"),
+        ("Иоанн", "JHN"), ("1 Иоанн", "1JN"), ("2 Иоанн", "2JN"), ("3 Иоанн", "3JN"),
+        ("Екклесиаста", "ECC"), ("Притчей", "PRO"), ("Матфей", "MAT"), ("Матф", "MAT"), ("Иаков", "JAS"),
+        ("Плач Иер", "LAM"), ("Лук", "LUK"), ("1 Петр", "1PE"), ("2 Петр", "2PE"),
+        ("1 Тимофей", "1TI"), ("2 Тимофей", "2TI"), ("Деяния Апостолов", "ACT"),
+        ("1 Послание к Коринфянам", "1CO"), ("2 Послание к Коринфянам", "2CO"),
+        ("1 Послание к Фессалоникийцам", "1TH"), ("2 Фесс", "2TH"), ("1 Послание к Тимофею", "1TI"),
+        ("Бытия", "GEN"), ("Чисел", "NUM"), ("Второзакония", "DEU"), ("Есфири", "EST"),
+        ("Марк", "MRK"), ("Марка", "MRK"), ("Лука", "LUK"), ("Луки", "LUK"), ("Тит", "TIT"), ("Титу", "TIT"),
+        ("Иуда", "JUD"), ("Иуды", "JUD"), ("К Евреям", "HEB"), ("Послание к Римлянам", "ROM"),
+    ])
+    func commonRussianForms(text: String, code: String) {
+        #expect(names.match(text) == .book(book(code)))
+    }
+
+    /// The only names several books share are the ones the fixed table decides and the
+    /// English short forms the source lists for several books on purpose.
+    @Test func onlyKnownNamesAreSharedByBooks() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/SlidesCore/Resources/book-names.json")
+        struct File: Decodable { var books: [String: [String]]; var preferred: [String: String] }
+        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
+        var owners: [String: Set<String>] = [:]
+        for (code, aliases) in file.books {
+            for alias in aliases { owners[BookNames.normalize(alias), default: []].insert(code) }
+        }
+        let shared = Set(owners.filter { $0.value.count > 1 }.keys)
+        let decided = Set(file.preferred.keys.map(BookNames.normalize)).intersection(shared)
+        #expect(decided == ["1цар", "2цар"])
+        #expect(shared.subtracting(decided) == ["ez", "ha", "hb", "jd", "jo", "ju", "jud", "ma", "ph", "ze"])
     }
 
     @Test func yoAndYeAreTheSame() {
