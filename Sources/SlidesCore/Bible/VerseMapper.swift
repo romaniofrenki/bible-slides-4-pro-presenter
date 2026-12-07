@@ -1,3 +1,5 @@
+import Foundation
+
 /// Why two numberings can't be mapped.
 public enum NumberingError: Error, Equatable {
     /// The schemes differ and this one has no table.
@@ -27,9 +29,10 @@ public struct VerseMapper: Sendable {
     private let steps: [Step]
 
     /// With the bundled tables. Equal numberings need no table (every verse maps to itself);
-    /// equal schemes with different corrections need none either.
+    /// equal schemes with different corrections need none either. A mapper built for a pair of
+    /// numberings is kept for the life of the process and reused; an error is never kept.
     public init(from: Numbering, to: Numbering) throws(NumberingError) {
-        try self.init(from: from, to: to, tables: [from.scheme, to.scheme].compactMap(NumberingTable.bundled))
+        self = try BundledMappers.shared.mapper(from: from, to: to)
     }
 
     /// For tests and later sources: the tables to use.
@@ -55,6 +58,58 @@ public struct VerseMapper: Sendable {
     public func map(_ location: VerseLocation) -> [VerseLocation] {
         let mapped = steps.reduce([location]) { locations, step in locations.flatMap { step($0) } }
         return Set(mapped).sorted()
+    }
+}
+
+extension VerseMapper {
+    /// How many times a mapper with the bundled tables was built for this pair (0 or 1).
+    static func bundledBuilds(from: Numbering, to: Numbering) -> Int {
+        BundledMappers.shared.counts(from: from, to: to).builds
+    }
+
+    /// How many times building a mapper with the bundled tables failed for this pair.
+    static func bundledFailures(from: Numbering, to: Numbering) -> Int {
+        BundledMappers.shared.counts(from: from, to: to).failures
+    }
+}
+
+/// The mappers built with the bundled tables, by pair of numberings: safe to use from several
+/// threads at once. A pair is built once, under the lock; a failure is not kept.
+private final class BundledMappers: @unchecked Sendable {
+    static let shared = BundledMappers()
+
+    private struct Key: Hashable {
+        var from: Numbering
+        var to: Numbering
+    }
+
+    private let lock = NSLock()
+    private var mappers: [Key: VerseMapper] = [:]
+    private var builds: [Key: Int] = [:]
+    private var failures: [Key: Int] = [:]
+
+    func mapper(from: Numbering, to: Numbering) throws(NumberingError) -> VerseMapper {
+        let key = Key(from: from, to: to)
+        lock.lock()
+        defer { lock.unlock() }
+        if let mapper = mappers[key] { return mapper }
+        do {
+            let mapper = try VerseMapper(from: from, to: to,
+                                         tables: [from.scheme, to.scheme].compactMap(NumberingTable.bundled))
+            mappers[key] = mapper
+            builds[key, default: 0] += 1
+            return mapper
+        } catch {
+            failures[key, default: 0] += 1
+            throw error
+        }
+    }
+
+    func counts(from: Numbering, to: Numbering) -> (builds: Int, failures: Int) {
+        let key = Key(from: from, to: to)
+        lock.lock()
+        defer { lock.unlock() }
+        return (builds[key] ?? 0, failures[key] ?? 0)
     }
 }
 

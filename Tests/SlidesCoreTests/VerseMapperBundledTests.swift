@@ -1,5 +1,5 @@
 import Testing
-import SlidesCore
+@testable import SlidesCore
 
 private func at(_ code: String, _ chapter: Int, _ verse: Int) -> VerseLocation {
     VerseLocation(book: Book(code: code)!, chapter: chapter, verse: verse)
@@ -75,5 +75,44 @@ struct VerseMapperBundledTests {
         #expect(try toKJV(at("REV", 13, 1)) == [at("REV", 13, 1)])
         #expect(try toSynodal(at("REV", 12, 17)) == [at("REV", 12, 17)])
         #expect(try toKJV(at("REV", 12, 17)) == [at("REV", 12, 17)])
+    }
+}
+
+/// Mappers built with the bundled tables are kept for the life of the process. Each test uses
+/// numberings with a correction no other test uses, so its counts are its own.
+struct VerseMapperCacheTests {
+    private func numbering(_ scheme: String, _ marker: String) -> Numbering {
+        Numbering(scheme: scheme, corrections: [.init(from: marker, to: nil)])
+    }
+
+    @Test func theSamePairIsBuiltOnce() throws {
+        let (from, to) = (numbering("rsc", "OBA 1:20"), numbering("eng", "OBA 1:21"))
+        let first = try VerseMapper(from: from, to: to)
+        let second = try VerseMapper(from: from, to: to)
+        #expect(VerseMapper.bundledBuilds(from: from, to: to) == 1)
+        let psalm = VerseLocation(book: Book(code: "PSA")!, chapter: 22, verse: 1)
+        #expect(first.map(psalm) == second.map(psalm))
+        #expect(second.map(psalm) == [VerseLocation(book: Book(code: "PSA")!, chapter: 23, verse: 1)])
+    }
+
+    @Test func manyTasksAtOnce() async throws {
+        let (from, to) = (numbering("rsc", "OBA 1:19"), numbering("eng", "OBA 1:18"))
+        let psalm = VerseLocation(book: Book(code: "PSA")!, chapter: 22, verse: 3)
+        let results = try await withThrowingTaskGroup(of: [VerseLocation].self) { group in
+            for _ in 0..<64 { group.addTask { try VerseMapper(from: from, to: to).map(psalm) } }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(results.count == 64)
+        #expect(Set(results) == [[VerseLocation(book: Book(code: "PSA")!, chapter: 23, verse: 3)]])
+        #expect(VerseMapper.bundledBuilds(from: from, to: to) == 1)
+    }
+
+    @Test func errorsAreNotCached() {
+        let (from, to) = (numbering("rsc", "OBA 1:17"), Numbering(scheme: "nope", corrections: []))
+        for _ in 0..<2 {
+            #expect(throws: NumberingError.noTable(scheme: "nope")) { try VerseMapper(from: from, to: to) }
+        }
+        #expect(VerseMapper.bundledBuilds(from: from, to: to) == 0)
+        #expect(VerseMapper.bundledFailures(from: from, to: to) == 2)
     }
 }

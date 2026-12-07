@@ -22,7 +22,7 @@ One file per scheme in `Sources/SlidesCore/Resources/numbering/`: `rsc.json` (th
 
 - Equal numberings map every verse to itself, without a table. Equal schemes with different corrections need no table either: only the corrections apply.
 - **Errors** (`NumberingError`), at `init`: `.noTable(scheme:)` when the schemes differ and one has no table; `.badEntry(text)` when a table's pair or an edition's correction can't be read (a range across a chapter end, an unknown book, a backwards range).
-- **The path:** the first edition's corrections *out* (edition → scheme), its scheme's table *out* (scheme → common), the other scheme's table *back* (common → scheme), the other edition's corrections *back* (scheme → edition). Each step fans out over all results. `init` reads every pair once into dictionaries; `map` is two to four lookups per verse (about 11 ms to build a Synodal-to-KJV mapper in a debug build).
+- **The path:** the first edition's corrections *out* (edition → scheme), its scheme's table *out* (scheme → common), the other scheme's table *back* (common → scheme), the other edition's corrections *back* (scheme → edition). Each step fans out over all results. `init` reads every pair once into dictionaries; `map` is two to four lookups per verse. Building a Synodal-to-KJV mapper takes about 3 ms in a release build (11 ms in debug), so `init(from:to:)` keeps every mapper it builds with the bundled tables for the life of the process, by pair of numberings, and reuses it; it is safe from several threads at once, and an error is never kept. `init(from:to:tables:)` always builds.
 
 **The rule, one for all four steps.** A list of pairs between a listed side and a plain side gives two functions:
 

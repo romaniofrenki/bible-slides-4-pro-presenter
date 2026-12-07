@@ -59,6 +59,7 @@ struct NumberingAuditTests {
         #expect(listed.allSatisfy { !$0.reason.isEmpty }, "every line says why")
     }
 
+    // Holds by construction of the pairing; it guards only against a future change that fills the two directions apart.
     @Test func bothDirectionsAgree() throws {
         let (russyn, kjv) = (try synodal.get(), try kjv.get())
         let there = Set(try pairs(from: russyn, to: kjv).flatMap { from, targets in targets.map { "\(written(from)) ↔ \(written($0))" } })
