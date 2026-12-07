@@ -199,6 +199,77 @@ struct PasteTests {
         #expect(model.pasteNotice == "Can't read the file \"gone.txt\"")
         model.dropFile(harness.folder)
         #expect(model.pasteNotice == "Can't read the file \"\(harness.folder.lastPathComponent)\"", "a folder")
+        let dangling = harness.folder.appendingPathComponent("dangling.txt")
+        try? FileManager.default.createSymbolicLink(at: dangling, withDestinationURL: harness.folder.appendingPathComponent("gone.txt"))
+        model.dropFile(dangling)
+        #expect(model.pasteNotice == "Can't read the file \"dangling.txt\"", "a link to nothing")
+    }
+
+    static let notPlainText = "That file isn't plain text. Paste the list instead."
+
+    /// A document of a word processor or a PDF: its markup would fill the text area.
+    @Test(arguments: ["notes.rtf", "NOTES.RTF", "letter.doc", "letter.docx", "scan.pdf"])
+    func aDocumentLeavesTheTextAndSaysItIsntPlainText(name: String) async throws {
+        let model = await harness.model()
+        let file = try harness.write(Data("{\\rtf1\\ansi Ин 3:16}".utf8), as: name)
+        model.pasteText = "kept"
+        model.dropFile(file)
+        #expect(model.pasteText == "kept")
+        #expect(model.pasteNotice == Self.notPlainText)
+    }
+
+    @Test func rtfIsKnownByItsFirstBytesWhateverItsName() async throws {
+        let model = await harness.model()
+        let file = try harness.write(Data([0xEF, 0xBB, 0xBF]) + Data("{\\rtf1\\ansi Ин 3:16}".utf8), as: "list.txt")
+        model.pasteText = "kept"
+        model.dropFile(file)
+        #expect(model.pasteText == "kept")
+        #expect(model.pasteNotice == Self.notPlainText)
+    }
+
+    /// TextEdit's document with pictures: a folder.
+    @Test func anRTFDPackageIsntPlainText() async throws {
+        let model = await harness.model()
+        let file = try harness.write(Data("{\\rtf1 Ин 3:16}".utf8), as: "notes.rtfd/TXT.rtf").deletingLastPathComponent()
+        model.dropFile(file)
+        #expect(model.pasteNotice == Self.notPlainText)
+    }
+
+    @Test func aLinkToATextFileIsFollowed() async throws {
+        let model = await harness.model()
+        let target = try harness.write(Data("Ин 3:16".utf8), as: "real/list.txt")
+        let link = harness.folder.appendingPathComponent("link.txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        model.dropFile(link)
+        #expect(model.pasteText == "Ин 3:16")
+        #expect(model.pasteNotice == nil)
+    }
+
+    /// A link from a web page dropped on the window: not a file, so nothing happens.
+    @Test func aWebLinkIsIgnoredWithoutANotice() async throws {
+        let model = await harness.model()
+        model.pasteText = "kept"
+        model.dropFile(try #require(URL(string: "https://example.com/list.txt")))
+        #expect(model.pasteText == "kept")
+        #expect(model.pasteNotice == nil)
+    }
+
+    /// `Open List…` (⌘O) feeds the chosen file to `dropFile`, the dropped file's own path; both
+    /// are for Paste only.
+    @Test func aListIsOpenedOnlyOnPaste() async throws {
+        let model = await harness.model()
+        #expect(model.canOpenList)
+        let file = try harness.write(Data("Ин 4:1".utf8), as: "list.txt")
+        await model.read("Ин 3:16")
+        #expect(!model.canOpenList)
+        model.dropFile(file)
+        #expect(model.pasteText == "Ин 3:16", "the workspace's list isn't read again")
+        #expect(model.pasteNotice == nil)
+
+        model.newList()
+        #expect(model.canOpenList)
+        model.dropFile(file)
+        #expect(model.pasteText == "Ин 4:1")
     }
 
     @Test func theNoticeGoesWithTheNextEditOrDrop() async throws {

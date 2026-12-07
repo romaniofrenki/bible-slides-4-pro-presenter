@@ -44,7 +44,7 @@ The model starts on `screen == .paste` with an empty list and the remembered set
 | `add(_:after:)` | the entries of the text (several lines add several) after the given entry, or at the end | a step |
 | `remove(_:)` | the entry goes, and the selection with it if it was selected | a step |
 | `setColor(_:for:)` | the entry's group color; nil takes the palette's | a step |
-| `dropFile(_:)` | a file dropped on Paste: its text replaces `pasteText`, or `pasteNotice` says why not and the text stays (see below) | not a model step |
+| `dropFile(_:)` | a file dropped on Paste, or chosen with `Open List…`: its text replaces `pasteText`, or `pasteNotice` says why not and the text stays (see below). Nothing while `canOpenList` is false (the workspace), nor for a link that isn't to a file (a web page's link dropped on the window) | not a model step |
 | `chooseThemeFile(_:)` | reads that file instead (see below) | not undone |
 | `setExportFolder(_:)` | remembers the folder (used by the Export sheet, E06-T06) | not undone |
 | `undo()`, `redo()` | restore the previous or next workspace | |
@@ -74,11 +74,12 @@ Opened from Finder, the app asks for itself whether it may read `~/Documents`: m
 
 ### A dropped file
 
-`dropFile(_:)` reads the file at once (`DroppedFile.text(of:)`, on the main actor: it is at most 1 MB). Taken: UTF-8 with or without its byte order mark, and UTF-16 with its mark; `\r\n` and `\r` become `\n`. Refused, with the text left as it was:
+`dropFile(_:)` reads the file at once (`DroppedFile.text(of:)`, on the main actor: it is at most 1 MB). A link (a symbolic link) is followed to its file; the sentences name the file as dropped. Taken: UTF-8 with or without its byte order mark, and UTF-16 with its mark; `\r\n` and `\r` become `\n`. Refused, with the text left as it was:
 
 | The file | `pasteNotice` |
 |---|---|
-| missing, a folder, not a `file:` URL, or unreadable | `Can't read the file "list.txt"` |
+| a word processor's document or a PDF: `.rtf`, `.rtfd`, `.doc`, `.docx` or `.pdf` by its name, or text that starts with `{\rtf` whatever its name | `That file isn't plain text. Paste the list instead.` |
+| missing, a folder, a link to nothing, or unreadable | `Can't read the file "list.txt"` |
 | larger than 1 MB (1 048 576 bytes) | `The file "list.txt" is larger than 1 MB: too large for a list` |
 | holds a NUL byte, or is neither UTF-8 nor marked UTF-16 | `The file "list.txt" isn't text` |
 
@@ -114,6 +115,7 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 | `pendingNewList` | the window asks before a new list clears the entries |
 | `inspectorMenuTitle` | `Show Inspector` or `Hide Inspector` |
 | `canReadList` | on Paste, with text that isn't blank, once the theme has been read |
+| `canOpenList` | on Paste: `Open List…` is on, and `dropFile` takes a file |
 | `pasteNotice` | why the file dropped on Paste wasn't taken, in one sentence; cleared by the next edit of `pasteText` or the next drop |
 | `isReadingTheme`, `themeReadingText` | the theme is being read; `Reading the theme file "Theme"…`, nil once read |
 

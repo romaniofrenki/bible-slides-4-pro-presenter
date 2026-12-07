@@ -4,16 +4,20 @@ import Foundation
 /// else is refused with the reason, before the text area is touched.
 ///
 /// Read are files of at most 1 MB in UTF-8 (with or without its byte order mark) or in UTF-16 with
-/// its byte order mark; Windows and old Mac line ends become `\n`. A file holding a NUL byte, or
-/// one that is neither, isn't text.
+/// its byte order mark; Windows and old Mac line ends become `\n`. A link is followed to its file.
+/// A file holding a NUL byte, or one that is neither, isn't text; a word processor's document or a
+/// PDF (by its name's extension, or RTF by its first characters) isn't plain text.
 enum DroppedFile {
     /// The largest file taken: 1 MB.
     static let largest = 1 << 20
+    /// The documents whose text is wrapped in markup or isn't text at all.
+    static let documentExtensions: Set<String> = ["rtf", "rtfd", "doc", "docx", "pdf"]
 
     enum Refusal: Error, Equatable {
         case unreadable(name: String)
         case tooLarge(name: String)
         case notText(name: String)
+        case notPlainText
 
         /// The one sentence the Paste screen shows.
         var sentence: String {
@@ -21,21 +25,25 @@ enum DroppedFile {
             case .unreadable(let name): "Can't read the file \"\(name)\""
             case .tooLarge(let name): "The file \"\(name)\" is larger than 1 MB: too large for a list"
             case .notText(let name): "The file \"\(name)\" isn't text"
+            case .notPlainText: "That file isn't plain text. Paste the list instead."
             }
         }
     }
 
-    /// The file's text, or why it isn't taken.
+    /// The text of the file at `file` (a `file:` URL), or why it isn't taken.
     static func text(of file: URL) throws(Refusal) -> String {
         let name = file.lastPathComponent
-        let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        guard file.isFileURL, values?.isRegularFile == true, let size = values?.fileSize else {
+        let target = file.resolvingSymlinksInPath()
+        guard !documentExtensions.contains(target.pathExtension.lowercased()) else { throw .notPlainText }
+        let values = try? target.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard target.isFileURL, values?.isRegularFile == true, let size = values?.fileSize else {
             throw .unreadable(name: name)
         }
         guard size <= largest else { throw .tooLarge(name: name) }
-        guard let data = try? Data(contentsOf: file) else { throw .unreadable(name: name) }
+        guard let data = try? Data(contentsOf: target) else { throw .unreadable(name: name) }
         guard data.count <= largest else { throw .tooLarge(name: name) }
         guard let text = decoded(data), !text.contains("\u{0}" as Character) else { throw .notText(name: name) }
+        guard !text.hasPrefix("{\\rtf") else { throw .notPlainText }
         return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
 

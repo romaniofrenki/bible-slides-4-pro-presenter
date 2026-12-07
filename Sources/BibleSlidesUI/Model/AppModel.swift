@@ -296,9 +296,12 @@ public final class AppModel {
         }
     }
 
-    /// A file dropped on Paste: its text replaces the Paste screen's, or `pasteNotice` says why it
-    /// can't (not text, larger than 1 MB, unreadable) and the text stays as it was.
+    /// A file dropped on Paste, or opened with `Open List…`: its text replaces the Paste screen's,
+    /// or `pasteNotice` says why it can't (not text, not plain text, larger than 1 MB, unreadable)
+    /// and the text stays as it was. Nothing while `canOpenList` is false, nor for a link that
+    /// isn't to a file (a web page's).
     public func dropFile(_ file: URL) {
+        guard canOpenList, file.isFileURL else { return }
         do throws(DroppedFile.Refusal) {
             pasteText = try DroppedFile.text(of: file)
         } catch {
