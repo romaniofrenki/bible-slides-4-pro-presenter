@@ -1,6 +1,6 @@
 # Bible
 
-The books of the Bible and the table that finds a book by its name (IN-4). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The rest of the plan (references, verse sources, passages) is in the [references design](../designs/references-and-verses.md).
+The books of the Bible, the table that finds a book by its name (IN-4), and the parser that reads the pasted list into references (IN-1, IN-2). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The rest of the plan (the other reference forms, verse sources, passages) is in the [references design](../designs/references-and-verses.md).
 
 ## Books
 
@@ -64,3 +64,40 @@ Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` 
 
   The file has 601 Russian, 1,371 Ukrainian and 3,637 English names (5,415 different names in all). The English names include the misspellings openbibleinfo lists on purpose (`Geneeses`).
 - **Editing:** the file is ours now. Edit it by hand: add a name to its book's list, or an entry to `preferred` for a short form that should not be ambiguous. Tests in `BookNamesTests` cover each book by a Russian and an English name, the numbered books, the fixed table and the ambiguous forms.
+
+## References
+
+| Type | What it is |
+|---|---|
+| `Reference` | What one entry of the list asks for: a `book` and one or more `spans`, in the order written. `Reference.verses(book, 3, 16)` is `3:16`; `verses(book, 3, 16, 18)` is `3:16-18` |
+| `Reference.Span` | From a `start` to an `end` point, both included. It may cross chapters |
+| `Reference.Point` | A `chapter` and a `verse`. A point without a verse is the start of the chapter when it starts a span (its title, where it has one) and the end of the chapter when it ends one: only a translation can fill that in |
+| `ParsedEntry` | One entry of the list as read: `raw` (the entry as typed, trimmed), `line` (1-based) and the `outcome` |
+
+The parser reads only one-span references within a chapter today. The model already holds what IN-3 will read: spans across chapters, whole chapters (points without a verse) and verse lists (several spans), so IN-3 needs no model change.
+
+## ReferenceParser
+
+`ReferenceParser(names:).parse(_ list:)` turns the pasted text into one `ParsedEntry` per entry, in order. `names` defaults to `BookNames.standard`. No entry is ever dropped, and the parser never asks whether a chapter or verse exists: that is the passage builder's question, so `Ин 99:99` is a reference.
+
+1. **The list** is split into lines on any line break (`\n`, `\r\n`, `\r`, U+2028), and each line into entries on `;`. Entries are trimmed of spaces, tabs and no-break spaces; empty lines and empty entries (`Ин 3:16;;`, a trailing `;`) are skipped.
+2. **Dashes and spaces are evened out:** every dash (`-`, `‐`, `‒`, `–`, `—`, `―`, `−` and the small and fullwidth forms) becomes `-`, every space (tab, no-break space) a plain space. This is one character for one, so offsets point into `raw`. Everything else about spelling is `BookNames`' job.
+3. **Name and numbers:** the numbers start at the first digit that comes after a letter, and the name is the text before it, trimmed. So `1 Кор 13:4-7` has the name `1 Кор`, `2-е Коринфянам 1:3` the name `2-е Коринфянам`, `Ин3:16` the name `Ин`. A dash inside the name (`1-е`, `1–е`) is part of the name. An entry with no letter at all (`4:1`) is numbers only.
+4. **The numbers** read today are `CH:V` and `CH:V-V`, with spaces allowed around `:` and `-` (`3 : 16 - 18`). Numbers are ASCII digits.
+5. **The book** is looked up with `BookNames.match`, with the name as typed (dashes and spaces evened out).
+6. **An entry without a name** takes the book of the entry before it on the same line, even when that entry's numbers were not read; if that entry's book was not found or ambiguous, this one gets the same outcome. A book is never carried to the next line.
+
+**Outcomes**, the first that applies:
+
+| Outcome | When | Example |
+|---|---|---|
+| `.notAReference(.noNumbers, at:)` | A name with no digit after it; `at` is the end of the entry. The name is not looked up | `Ин` → at 2 |
+| `.notAReference(.noBook, at: 0)` | Numbers only, and no entry before it on the line | `4:1` as the first entry of a line |
+| `.bookNotFound(name:)` | `BookNames` knows no such name; `name` is as typed | `Иоан 3:16` → `Иоан` |
+| `.bookAmbiguous(name:candidates:)` | The name is several books' and the fixed table doesn't decide it; candidates in canon order | `Jo 3:16` → Joshua, Job, Joel, Jonah, John |
+| `.notAReference(.malformedNumbers, at:)` | The numbers are no reference form (`3:`, `3:16-`, `3:16:2`, `3-4:2`), or hold a zero, a number too long for an `Int`, or a backwards range; `at` is the offending number or separator | `Ин 3:18-16` → at 8 (the `16`) |
+| `.notAReference(.unsupportedForm, at:)` | A form IN-3 will read: a whole chapter `3`, a chapter range `3-4`, a cross-chapter range `3:16-4:2`, a verse list `3:16,18`; `at` is where the numbers start | `Ин 3:16,18` → at 3 |
+| `.notAReference(.trailingText, at:)` | A readable form followed by other text; `at` is the first character of that text, after the spaces | `Ин 3:16 (чтение)` → at 8 (the bracket) |
+| `.reference(_)` | Everything read | `Притчи 9:1-6` → `PRO`, 9:1 to 9:6 |
+
+A backwards range (`3:18-16`) is never swapped. Leading list numbering pasted from a document is not stripped: `2) Пс 22:1` comes out as book not found (`2) Пс`), but `1. Ин 3:16` reads as 1 John 3:16, because `BookNames` drops the dot and `1 Ин` is 1 John's short form. Reading such lists is left to IN-5.

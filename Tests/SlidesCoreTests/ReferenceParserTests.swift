@@ -142,6 +142,8 @@ struct ReferenceParserTests {
     @Test func nameWithoutNumbers() {
         #expect(outcome("Ин") == .notAReference(.noNumbers, at: 2))
         #expect(outcome("Песня Песней") == .notAReference(.noNumbers, at: 12))
+        // Numbers first, then text: no digit comes after a letter, so this too has no numbers.
+        #expect(outcomes("Ин 3:16; 4:1 (чтение)")[1] == .notAReference(.noNumbers, at: 12))
     }
 
     /// Pasted from a numbered list: the number stays part of the name. `2) Пс` matches nothing,
