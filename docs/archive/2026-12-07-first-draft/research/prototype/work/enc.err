@@ -1,0 +1,7 @@
+all.proto:4:1: warning: Import presentation.proto is unused.
+all.proto:6:1: warning: Import groups.proto is unused.
+all.proto:9:1: warning: Import proworkspace.proto is unused.
+all.proto:5:1: warning: Import template.proto is unused.
+all.proto:7:1: warning: Import library.proto is unused.
+all.proto:8:1: warning: Import playlist.proto is unused.
+all.proto:3:1: warning: Import propresenter.proto is unused.

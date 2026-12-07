@@ -1,0 +1,93 @@
+# App
+
+The app has a core library with no UI, a command-line tool and a SwiftUI app. The modules, the data flow and the screens are below. Platform: [0001](../decisions/0001-native-macos-app-in-swift.md).
+
+Covers: IN-6, IN-8, IN-10, PRV-1, PRV-2, PRV-3, PL-2.
+
+## Design
+
+### Data flow
+
+```mermaid
+flowchart LR
+  L[Pasted list] --> P[Parser] --> R[Review]
+  R --> V[Verse source] --> A[Passage, aligned per translation]
+  T[Theme file copy] --> M[Layout + slot mapping]
+  A --> S[Styler]
+  M --> S
+  S --> F[Fit measurer]
+  F --> PL[Slide planner]
+  PL --> PV[Preview]
+  PL --> W[.pro writer]
+  W --> C[Validator]
+  C --> O[.pro file]
+```
+
+The styler builds one attributed string per text box. The measurer, the preview and the RTF writer all use that same string, so a slide always looks the way it was measured.
+
+### Modules
+
+The format lives in one module ([0005](../decisions/0005-domain-model-and-one-format-module.md)). The package is built with SwiftPM, and dependencies run in one direction: the executables → `ProPresenterFormat` → `SlidesCore`.
+
+```
+Sources/
+  ProPresenterSchema/   generated *.pb.swift from spikes/proto, pinned; no hand-written code
+  SlidesCore/           never imports SwiftProtobuf
+    Bible/              Canon, BookNames, ReferenceParser, VerseSource (+ bundled), TextCleaner, Versification
+    Theme/              Theme, Layout, Box, BoxStyle, Slot, SlotMapping, BasicThemePreset
+    Typesetting/        Styler, Measurer (protocol), TextKitMeasurer
+    Planning/           SlidePlanner, SplitMode, BreakOverride, PlannedSlide
+    Deck/               Deck, DeckGroup, DeckSlide, DeckComposer (plans → deck), Palette
+  ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), version stamp
+  slides-cli/           wiring: list in → .pro out; prints the Deck for regression diffs
+  BibleSlidesApp/       wiring + screens; the preview draws the Deck
+```
+
+Seams that already have two adapters:
+- **`Measurer`:** TextKit, plus a fake for tests.
+- **`VerseSource`:** bundled data, plus an in-memory source for tests.
+
+Everything else stays a concrete type until a second implementation exists. The splitting modes are one `enum` handled in the planner.
+
+### Data model
+
+- **`Reference`:** one pasted line after review. Holds the raw text, the verse spans and the parse status (`ok`, `ambiguous` with candidates, or `notFound`).
+- **`VerseUnit`:** one verse row of a passage. Holds the text in language 1 and in language 2 (0–2 verses, since the numbering can differ), plus warnings. Its `id` is stable within the passage, and splitting decisions are keyed by it.
+- **`Passage`:** a reference plus its units, plus the reference text shown on slides in each translation.
+- **`SlidePlanInput`:** the mode, `overrides: [unitID: BreakDecision]`, the reference mode and the verse-number switch.
+- **`PlannedSlide`:** the units on the slide (or part of one long verse), the text per box, the label, the fit result per box, and flags.
+- **`Deck`:** the presentation about to be written, made of `DeckGroup`s (each with a name, color, layout and slides). Each `DeckSlide` holds:
+  - its label;
+  - the text per box: the same strings that were measured and are previewed;
+  - its verse IDs and issues, which the writer ignores.
+- **`Job`:** the references, the translations, the mapping and the plans. It can be saved later.
+### Screens (SwiftUI, Phase 2)
+
+1. **Paste:** a text area, the translation for language 1 and language 2, and the splitting mode.
+2. **Review (IN-6):** one row per line, showing how it was read and its status. A line is fixed, or a new one inserted, with the builder (IN-10): book → chapter → verses picked from large lists that filter as you type and stay open; only valid chapters and verses are offered. Later: drag to reorder and delete (IN-8).
+3. **Preview (PRV-1, PRV-2):** the slides at their real proportions, grouped by reference, with a color picker per group. Overflowing and split verses are marked. Later: click between two verses to break or join them (PRV-3 → SPL-4).
+4. **Export:** save the `.pro` file, show it in Finder, or drag it straight into ProPresenter.
+
+### Safety (PL-2)
+
+- **Read-only toward ProPresenter.** The app never writes under `~/Documents/ProPresenter` or `~/Library/Application Support/RenewedVision`.
+- **Themes are copies.** A theme is read from a copy in the app's cache.
+- **Output folder.** Output goes to a folder you choose.
+
+### Build and packaging
+
+- **Toolchain:** Xcode 27.2 is installed but not selected. Run with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+- **Tests:** Swift Testing.
+- **The `.app`:** a small script wraps the SwiftUI target into a `.app` and signs it ad hoc. It is copied to the Mac mini, where Gatekeeper may ask once whether to open it.
+
+## Decisions
+
+| What | Why |
+|---|---|
+| A command-line tool before the app | It proves the risky path (parse → fit → write → import) without any UI work, and stays useful for regression runs |
+| One styler output for measuring, preview and RTF | A preview that differs from the export is the worst possible bug here |
+| Logic only in `SlidesCore` | Tests need no UI, and a later web page (backlog) could reuse the core |
+
+## Open questions
+
+- **Deployment target:** which macOS version does the Mac mini run? The app's minimum macOS version follows from it (`@Observable` needs macOS 14).

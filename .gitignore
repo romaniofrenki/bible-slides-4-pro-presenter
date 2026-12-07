@@ -1,0 +1,14 @@
+.DS_Store
+*.mov
+dbw-tree.txt
+.build/
+.swiftpm/
+/local/
+resources/*.pro
+__pycache__/
+# copies of the user's ProPresenter files (contain KJ21 text, copyrighted)
+docs/archive/2026-12-07-first-draft/research/prototype/work/roundtrip.*
+# compiled spike binaries
+docs/archive/2026-12-07-first-draft/research/prototype/work/fit/measure
+docs/archive/2026-12-07-first-draft/research/prototype/work/fit/measure2
+docs/archive/2026-12-07-first-draft/research/prototype/work/fit/measure3

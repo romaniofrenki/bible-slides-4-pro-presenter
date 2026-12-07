@@ -1,0 +1,10 @@
+syntax = "proto3";
+package rvall;
+import "propresenter.proto";
+import "presentation.proto";
+import "template.proto";
+import "groups.proto";
+import "library.proto";
+import "playlist.proto";
+import "proworkspace.proto";
+message Dummy {}
