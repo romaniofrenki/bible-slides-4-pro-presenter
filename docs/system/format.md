@@ -1,6 +1,6 @@
 # Format
 
-`ProPresenterFormat` is the one module that knows ProPresenter's file format ([0005](../decisions/0005-domain-model-and-one-format-module.md)). It uses the generated types of [schema](schema.md) directly and gives the rest of the app the model of [model](model.md). Today it reads themes.
+`ProPresenterFormat` is the one module that knows ProPresenter's file format ([0005](../decisions/0005-domain-model-and-one-format-module.md)). It uses the generated types of [schema](schema.md) directly and gives the rest of the app the model of [model](model.md). It reads themes and writes presentations.
 
 ## Reading a theme (`ProThemeFile`)
 
@@ -18,7 +18,7 @@ file.theme                                      // a SlidesCore Theme
   - vertical alignment, margins and scale behavior from the text itself.
 - **Shrinking:** `shrinksTextToFit` is true for `SCALE_FONT_DOWN` and `SCALE_FONT_UP_DOWN` only ([model](model.md#theme-sourcesslidescoretheme)).
 - **Mapping choices:** `ALIGNMENT_NATURAL` reads as left (both write the same RTF). A text fill that isn't solid (gradient, cut-out, media) reads as white, ProPresenter's default text color. An enum value the schema doesn't know reads as the default (left, top, no capitalization).
-- **The decoded file is kept** inside the module, because the writer copies the theme's layout slides from it.
+- **The decoded file is kept** inside the module, because the writer copies the theme's layout slides from it ([writing](#writing-a-presentation-propresentationfile)).
 
 ### Not a theme
 
@@ -32,11 +32,45 @@ Unknown fields don't make a file "not a theme": a theme saved by a newer ProPres
 
 `ProThemeFile(contentsOf:)` passes on the file system's error when the file can't be read.
 
+## Writing a presentation (`ProPresentationFile`)
+
+```swift
+let bytes = try ProPresentationFile.data(for: deck, themeFile: file)   // .pro bytes (rv.data.Presentation)
+```
+
+It writes the file the way ProPresenter's Bible panel builds its own slides: it copies the theme's layout and changes only what it must (OUT-1, OUT-2). It returns bytes and writes nothing to disk. `makeUUID:` (default `UUID()`) gives every new UUID; tests pass a counter.
+
+- **Top level:** exactly `application_info`, `uuid`, `name` (the deck's), `background` (color with alpha 1), `chord_chart` (platform macOS), `cue_groups`, `cues`, `ccli` (empty) and `timeline` (duration 300): the field set of the file ProPresenter imported in spike S1.
+- **Groups:** one cue group per `DeckGroup`, in deck order: a new UUID, the name, the color only when the deck gives one, an empty hot key, and **no `application_group_identifier`**, so two groups with the same name stay independent. Its `cue_identifiers` list its slides' cues in order.
+- **Cues:** one per slide, in deck order, with the fields of a cue ProPresenter's Bible panel makes: a UUID, completion action `LAST`, an empty hot key, enabled, and one enabled `PRESENTATION_SLIDE` action with its own UUID and the slide's label. The action holds the slide and a chord chart with platform macOS.
+- **The slide** is a deep copy of the layout's base slide from the theme file. The slide and every element get a fresh UUID (uppercase), and references between a slide's elements follow: the slide's build order, each element's builds, and its data links to another element (alternate text, alternate fill, visibility conditions) point at the new UUIDs. A reference to anything that isn't an element of the same slide stays as it is. For each box the `DeckSlide` mentions:
+  - `rtf_data` is the RTF of `Styler.writtenString` with the box's style, written by Cocoa with no document attributes. That reproduces ProPresenter's bytes ([RTF](../research/2026-12-07-rtf-through-nsattributedstring.md)); an empty `BoxText` gives Cocoa's empty-string RTF, which is what ProPresenter writes for an empty slot;
+  - `custom_attributes` are dropped, as ProPresenter drops them;
+  - the bounds become the `DeckBox`'s frame when it sets one (OUT-18).
+
+  Everything else, in mentioned and unmentioned elements alike, is the theme's: fonts, attributes, fill, stroke, shadows, margins, the placeholder text of boxes the slide doesn't mention.
+- **Version stamp:** `application_info` says ProPresenter 21.2, build `352452646`, on macOS at the version the app runs on. The numbers live in one internal place, `TargetVersion`.
+
+### Errors
+
+`data(for:themeFile:)` throws `ProPresentationFileError`:
+
+- `unknownLayout(id)`: a group names a layout the theme doesn't have;
+- `unknownBox(id, layout:)`: a slide names a box its layout doesn't have (box IDs are checked in sorted order, so the same deck always names the same box);
+- `fontNotFound(name)`: a mentioned box's font is not installed (from the styler). A box the slide doesn't mention is copied, not styled, so its font isn't needed.
 ## Fixtures (`ProPresenterFixtures`)
 
 `BasicThemeFixture` builds a look-alike of the church's `Basic theme` in code: the layouts `BibleVerses Regular` and `BibleVerses Double Lang` with the frames, font sizes and alignments of the real theme (the box table in the [format note](../research/2026-12-07-pro-file-format.md#text-boxes-in-basic-themetheme-212-16-theme-slides)), `HelveticaNeue`, white, margins 0, scale behavior none, line height multiple 1, default tab interval 84. Each box carries placeholder RTF and an original-font custom attribute, as the real boxes do. The ids are made up and the placeholder words are our own: nothing is copied from the user's file, so tests run anywhere. Only tests depend on this target.
 
 `TestSupport` (no dependencies, used by every test target) has `LocalFiles.url(env:default:)`: tests find gitignored local data through an environment variable or a path relative to the main checkout, also when they run in a worktree, so no machine's absolute path goes into the repo.
+
+## Decisions
+
+| What | Why |
+|---|---|
+| Copy the layout rather than build slides from scratch | It matches ProPresenter's own Bible slides field for field, and keeps any styling the theme has |
+| No `application_group_identifier` on groups | ProPresenter's global groups link by that field; leaving it out keeps same-named groups independent |
+| `ProThemeFile` keeps the decoded theme; `Theme` carries no format data | The writer must copy layout slides field for field, and the core must not hold bytes it can't read ([0005](../decisions/0005-domain-model-and-one-format-module.md)) |
 
 ## Tests
 
@@ -45,3 +79,12 @@ Unknown fields don't make a file "not a theme": a theme saved by a newer ProPres
 - on the fixture: layouts, box geometry and style, paragraph spacing, kerning, capitalization and margins, both built-in presets, elements without text, unnamed boxes, every scale behavior, an unknown top-level field (still a theme), reading from disk;
 - rejected input: empty data, random bytes, a slide without a UUID, and a presentation built in code (also one whose name decodes as a theme slide);
 - the real `Basic theme` file, read-only, from `THEME_FILE` or `~/Documents/ProPresenter/Themes/Basic theme/Theme`. It checks both presets and the `bibleVerse` box, and skips with a reason when the file isn't there.
+
+`Tests/ProPresenterFormatTests/ProPresentationFileTests.swift`, decks over the fixture, the output decoded with the generated types:
+
+- groups in order with names and colors, no color field without a color, same-named groups kept apart, slide order through `cue_identifiers`, the label on the cue's action, the cue's and the top level's exact field sets, the version stamp;
+- the slide copy: equal to the layout except UUIDs, RTF and custom attributes; every UUID fresh, unique and uppercase; references between elements following the new UUIDs, a foreign reference unchanged; a mentioned box's RTF reads back to the written string; an unmentioned box keeps the theme's text; an empty box gets Cocoa's empty RTF and keeps the theme's attributes; a frame replaces the bounds;
+- errors: unknown layout, unknown box, missing font;
+- no unknown fields when decoded again, and `protoc --decode rv.data.Presentation` with the community schema in `spikes/` finds no field it doesn't know. That test needs `protoc` (Homebrew) and skips with a reason without it.
+
+`Tests/ProPresenterFormatTests/OracleRTFTests.swift` rebuilds every box ProPresenter's Bible panel wrote in the user's reference presentations (the oracle files, `ORACLE_DIR` or `local/oracle/*.slides.json`, gitignored) through `BoxText`, the styler and the writer, and expects ProPresenter's RTF byte for byte: 254 boxes, all identical; fewer than 254 boxes found fails the test. It cuts each box into segments at the superscript runs and takes the size and alignment from the box. It prints only counts, group names and box names, and skips with a reason when the folder is missing.
