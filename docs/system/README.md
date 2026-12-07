@@ -5,7 +5,7 @@ How the built app works. The plan for the parts not built yet is in [designs](..
 | Doc | What it covers |
 |---|---|
 | [model](model.md) | `SlidesCore`: the theme model, slots and slot presets, and how a preset resolves |
-| [planning](planning.md) | `SlidesCore/Typesetting`: `Fit`, the `Measurer` seam, `TextKitMeasurer` and its fit model (SPL-6), the fake measurer, the oracle fit test |
+| [planning](planning.md) | `SlidesCore/Typesetting` and `SlidesCore/Planning`: `Fit`, the `Measurer` seam, `TextKitMeasurer` and its fit model (SPL-6), the fake measurer, the oracle fit test; the slide planner, its input, rules and issues (SPL-1, SPL-2, OUT-7, OUT-8, OUT-10) |
 | [format](format.md) | `ProPresenterFormat`: reading a theme file (`ProThemeFile`), what counts as not a theme, the test fixtures |
 | [bible](bible.md) | `SlidesCore/Bible`: the 66 books, verse locations, and `BookNames`, the table that finds a book by name (its normalizing, the fixed table, the data file and where it came from) |
 | [translations](translations.md) | `VerseSource`, the bundled translation files and their format, `TextCleaner`, the bundled Synodal (its source, checksums, numbering) and the tool that builds the files (`TranslationTools`, `build-translation`) |

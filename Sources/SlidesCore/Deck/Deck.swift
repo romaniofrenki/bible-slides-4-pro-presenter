@@ -34,10 +34,48 @@ public struct DeckSlide: Equatable, Sendable {
     /// The label on the slide's cue (OUT-7).
     public var label: String
     public var boxes: [Box.ID: DeckBox]
+    /// What the preview flags on this slide, each naming its box. The writer ignores them.
+    public var issues: [SlideIssue]
 
-    public init(label: String, boxes: [Box.ID: DeckBox]) {
+    public init(label: String, boxes: [Box.ID: DeckBox], issues: [SlideIssue] = []) {
         self.label = label
         self.boxes = boxes
+        self.issues = issues
+    }
+
+    /// The verse units on the slide, read from its segments: each once, in order. A verse box
+    /// lists every unit of its slide, a unit without a verse in its language as an empty
+    /// segment, so they are read from one box: the one with the most segments that carry an ID
+    /// (on a tie, the smaller box ID).
+    public var unitIDs: [VerseUnitID] {
+        // `max(by:)` keeps the first of equal elements: with the boxes in ID order, the smaller ID.
+        let lists = boxes.sorted { $0.key < $1.key }.map { $0.value.text.segments.compactMap(\.unitID) }
+        var result: [VerseUnitID] = []
+        // A split verse's parts (SPL-5) carry one ID.
+        for unitID in lists.max(by: { $0.count < $1.count }) ?? [] where !result.contains(unitID) {
+            result.append(unitID)
+        }
+        return result
+    }
+}
+
+/// Something on a slide worth a look, in the box it names.
+public struct SlideIssue: Equatable, Sendable {
+    public enum Kind: String, Sendable {
+        /// The text doesn't fit: ProPresenter would cut it off.
+        case overflow
+        /// It fits only just (`Fit.tight`).
+        case tight
+        /// A verse unit of the slide has no verse in this box's language (SRC-9).
+        case noCounterpart
+    }
+
+    public var kind: Kind
+    public var boxID: Box.ID
+
+    public init(kind: Kind, boxID: Box.ID) {
+        self.kind = kind
+        self.boxID = boxID
     }
 }
 
@@ -46,9 +84,13 @@ public struct DeckBox: Equatable, Sendable {
     public var text: BoxText
     /// Replaces the layout's frame for this box (OUT-18); nil keeps the layout's frame.
     public var frame: CGRect?
+    /// How the text sits in the box, as the planner measured it; nil when not measured.
+    /// The writer ignores it.
+    public var fit: Fit?
 
-    public init(text: BoxText, frame: CGRect? = nil) {
+    public init(text: BoxText, frame: CGRect? = nil, fit: Fit? = nil) {
         self.text = text
         self.frame = frame
+        self.fit = fit
     }
 }

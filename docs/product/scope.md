@@ -38,8 +38,8 @@ All splitting modes are optional settings.
 
 | ID | Requirement | From | Scope | Where |
 |---|---|---|---|---|
-| SPL-1 | One verse per slide, in one or two languages | user | now | [splitting](../designs/slide-splitting.md) |
-| SPL-2 | Join if it fits: the next verse joins the current slide only if all of it fits in the box. With two languages, it must fit in both | user | now | [splitting](../designs/slide-splitting.md) |
+| SPL-1 | One verse per slide, in one or two languages | user | now | [planning](../system/planning.md) |
+| SPL-2 | Join if it fits: the next verse joins the current slide only if all of it fits in the box. With two languages, it must fit in both | user | now | [planning](../system/planning.md) |
 | SPL-3 | Join only verses that each fit on one line (in both languages) | user | now | [splitting](../designs/slide-splitting.md) |
 | SPL-4 | Manual: for each verse, choose a new slide, join the previous slide, or a slide of its own | user | now | [splitting](../designs/slide-splitting.md) |
 | SPL-5 | A verse too long for an empty box is split at the last word that fits and continues on the next slide | user | now | [splitting](../designs/slide-splitting.md) |
@@ -56,10 +56,10 @@ All splitting modes are optional settings.
 | OUT-4 | Two languages: a verse box and a reference box per language | user | now | [output](../designs/presentation-output.md) |
 | OUT-5 | One group per reference, named after the reference in language 1 | user | now | [output](../designs/presentation-output.md) |
 | OUT-6 | Each group gets its own color, set in the app. Groups with the same name stay independent | user | now | [output](../designs/presentation-output.md) |
-| OUT-7 | Each slide's label is the verses on that slide (`Притчи 9:1-2`) | observed | now | [output](../designs/presentation-output.md) |
-| OUT-8 | Reference text on each slide: only that slide's verses (default), or the whole passage | user | now | [output](../designs/presentation-output.md) |
+| OUT-7 | Each slide's label is the verses on that slide (`Притчи 9:1-2`) | observed | now | [planning](../system/planning.md) |
+| OUT-8 | Reference text on each slide: only that slide's verses (default), or the whole passage | user | now | [planning](../system/planning.md) |
 | OUT-9 | Reference text only on the last slide, or no reference | observed | now | [output](../designs/presentation-output.md) |
-| OUT-10 | The verse number is a raised superscript at the start of each verse, and can be turned off | user | now | [output](../designs/presentation-output.md) |
+| OUT-10 | The verse number is a raised superscript at the start of each verse, and can be turned off | user | now | [planning](../system/planning.md) |
 | OUT-11 | Joined verses form one paragraph, separated by a space | observed | now | [model](../system/model.md#box-text-and-the-styler-sourcesslidescoretypesetting) |
 | OUT-12 | Optional blank slide at the start | user | never | [output](../designs/presentation-output.md) |
 | OUT-13 | Optional translation name on the slide | observed | now | [output](../designs/presentation-output.md) |

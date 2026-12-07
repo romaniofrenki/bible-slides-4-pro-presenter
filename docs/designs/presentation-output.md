@@ -2,7 +2,7 @@
 
 This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator and the version check are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
-Covers: IN-7, OUT-3 to OUT-10, OUT-12, OUT-13, OUT-18, TH-3, TH-4, PL-3.
+Covers: IN-7, OUT-3 to OUT-6, OUT-9, OUT-12, OUT-13, OUT-18, TH-3, TH-4, PL-3.
 
 ## Design
 
@@ -18,7 +18,7 @@ Reading a theme, the slots and the two `Basic theme` presets (TH-1, TH-2) are bu
 
 Built: the theme model, the deck model (`Deck`, `BoxText`) and the styler ([model](../system/model.md)), the theme reader, the writer with its validator, and `ProPresenterVersion` ([format](../system/format.md)).
 
-The planner fills the deck's slides: it puts each text in its box, and leaves a box empty with `BoxText.empty` for `last` and `none` (OUT-9) and for a verse without a counterpart in language 2.
+The planner fills the deck's slides, a verse without a counterpart in one language leaving that box empty ([planning](../system/planning.md#the-slide-planner-sourcesslidescoreplanning)). Still to add: it leaves the reference box empty with `BoxText.empty` for `last` and `none` (OUT-9).
 
 ### Writing the file
 
@@ -29,15 +29,12 @@ The writer is built ([format](../system/format.md#writing-a-presentation-propres
 
 ### Text on a slide
 
-- **Verse numbers (OUT-10):** each verse starts with its number as a raised superscript, just as ProPresenter shows them. A setting turns them off. A slide that holds a second part of a split verse does not repeat the number.
-- **Reference box (OUT-8, OUT-9):** offers four modes:
-  - `slide` (default): only the verses on this slide (`Притчи 9:1-2`);
-  - `passage`: the whole reference on every slide; ProPresenter's `Passage Each`;
-  - later: `last`, the whole reference on the last slide only;
-  - later: `none`.
+Verse numbers (OUT-10), the reference modes `slide` and `passage` (OUT-8) and the label (OUT-7) are built: [planning](../system/planning.md#what-a-slide-holds). Still to build:
 
-  Each language uses its own book names (SRC-7).
-- **Label (OUT-7):** the verses on the slide, in language 1 (`Притчи 9:1-2`).
+- **Reference box (OUT-9):** two more reference modes, each language in its own book names (SRC-7):
+  - `last`: the whole reference on the last slide only;
+  - `none`.
+- **Split verses:** a slide that holds a second part of a split verse does not repeat the number (SPL-5).
 - **Later:** the translation name in the reference box (OUT-13).
 
 ### Reference box follows the text (OUT-18)
@@ -92,7 +89,6 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 
 | What | Why |
 |---|---|
-| Default reference mode `slide` | A joined slide shows exactly the verses on it |
 | Presets store name and UUID, and resolve by UUID first | It is what ProPresenter's own mapping stores; names alone can't tell apart unnamed or same-named boxes, and changing a saved preset's shape later would break the saved ones |
 | The reference box moves by whole empty lines | In the church's theme the two boxes overlap, so "text height plus the gap" would push the reference into the last line of a full slide; whole lines keep the layout's own distance |
 
