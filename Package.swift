@@ -39,14 +39,17 @@ let package = Package(
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
+        // Helpers for tests: finding gitignored local data without writing paths into the repo.
+        .target(name: "TestSupport"),
         .testTarget(
             name: "ProPresenterSchemaTests",
             dependencies: [
                 "ProPresenterSchema",
+                "TestSupport",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
-        .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore"]),
+        .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore", "TestSupport"]),
         .testTarget(
             name: "ProPresenterFormatTests",
             dependencies: [
@@ -54,6 +57,7 @@ let package = Package(
                 "ProPresenterFixtures",
                 "ProPresenterSchema",
                 "SlidesCore",
+                "TestSupport",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),

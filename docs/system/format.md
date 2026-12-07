@@ -36,6 +36,8 @@ Unknown fields don't make a file "not a theme": a theme saved by a newer ProPres
 
 `BasicThemeFixture` builds a look-alike of the church's `Basic theme` in code: the layouts `BibleVerses Regular` and `BibleVerses Double Lang` with the frames, font sizes and alignments of the real theme (the box table in the [format note](../research/2026-12-07-pro-file-format.md#text-boxes-in-basic-themetheme-212-16-theme-slides)), `HelveticaNeue`, white, margins 0, scale behavior none, line height multiple 1, default tab interval 84. Each box carries placeholder RTF and an original-font custom attribute, as the real boxes do. The ids are made up and the placeholder words are our own: nothing is copied from the user's file, so tests run anywhere. Only tests depend on this target.
 
+`TestSupport` (no dependencies, used by every test target) has `LocalFiles.url(env:default:)`: tests find gitignored local data through an environment variable or a path relative to the main checkout, also when they run in a worktree, so no machine's absolute path goes into the repo.
+
 ## Tests
 
 `Tests/ProPresenterFormatTests/ProThemeFileTests.swift`:
