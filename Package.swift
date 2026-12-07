@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "ProPresenterSchema", targets: ["ProPresenterSchema"]),
+        .library(name: "SlidesCore", targets: ["SlidesCore"]),
     ],
     dependencies: [
         // Safety-checked at 1.42.1 (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b). No build plugin:
@@ -18,6 +19,8 @@ let package = Package(
             name: "ProPresenterSchema",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
+        // The app's own model. Never depends on SwiftProtobuf or ProPresenterSchema (decision 0005).
+        .target(name: "SlidesCore"),
         .testTarget(
             name: "ProPresenterSchemaTests",
             dependencies: [
@@ -25,5 +28,6 @@ let package = Package(
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
+        .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore"]),
     ]
 )
