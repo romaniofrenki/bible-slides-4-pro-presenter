@@ -13,7 +13,7 @@ Covers: SPL-3, SPL-4, SPL-7.
 A third `SplitMode`, `joinOneLiners`, next to `onePerVerse` and `joinIfFits`.
 
 - **A one-line unit** measures as one line, alone, in the verse box of every language that has a verse for it (its number counted, as on the slide). A language with no verse for the unit doesn't count against it.
-- **The rule:** a unit joins the slide before it exactly when it is a one-line unit, every unit already on that slide is one, and the join rule of `joinIfFits` holds for the slide with it. Any other unit starts a new slide, and the unit after it starts a new slide too. So short verses gather, and a longer verse always stands alone.
+- **The rule:** a unit joins the slide before it exactly when it is a one-line unit, every unit already on that slide is one, and the join rule of `joinIfFits` holds for the slide with it. So a unit that isn't one-line starts a new slide, and so does the unit after it; a one-line unit that only fails the fit starts a new slide that the next one-line units may join. Short verses gather, and a longer verse always stands alone. The last part of a verse cut into parts is not a one-line slide: nothing joins it in this mode.
 - **Everything else is the planner's as built:** overrides apply on top (a forced join joins whatever the lines say), a verse too long for an empty box is still cut into parts, and the issues are the same.
 - **Cost:** one more measurement per unit and language, made only in this mode.
 
@@ -21,17 +21,21 @@ A third `SplitMode`, `joinOneLiners`, next to `onePerVerse` and `joinIfFits`.
 
 `ListEntry.mode` is built and the job uses it over the list's ([the job](../system/planning.md#the-job)). Still to build are the two ways to set it:
 
-- **Command-line tool:** `--mode` also takes an entry, `--mode 3=verse`, and the third mode's name, `lines`; an entry without one uses the list's.
+- **Command-line tool:** `--mode` takes the third mode's name, `lines`, and also an entry, `--mode 3=verse`; the entry form can be repeated, and an entry without one uses the list's.
 - **App:** the entry's row menu, and the same choice in the inspector's section for the selected entry ([app](app.md#the-selected-entry-spl-7)).
 
 ### Breaks by hand (SPL-4)
 
 The overrides (`newSlide`, `joinPrevious`, `alone`, keyed by verse unit ID) are built, and the command-line tool sets `newSlide` with `--break`. Still to build:
 
-- **In the model:** setting and clearing one unit's decision on an entry, and clearing all of an entry's, each one undoable step. An entry knows whether it has decisions of its own; a slide knows which of its units carry one, so the screen can mark them.
+- **In the model:** setting and clearing one unit's decision on an entry, and clearing all of an entry's, each one undoable step. Setting a decision replaces the one the unit had. The deck doesn't change: the preview finds a slide's entry by `entryID` and its units by `unitIDs`, and marks those the entry has a decision for.
 - **The screen** is the preview ([app](app.md#breaks-by-hand-in-the-preview-prv-3)).
 - **Command-line tool:** `--join <entry>=<verse>,…` and `--alone <entry>=<verse>,…`, read like `--break`.
 - **What a break can't do:** cut inside a verse. A verse cut into parts by the planner (SPL-5) keeps its parts; a decision on it applies to the whole unit, as built.
+
+### Fit check (SPL-6)
+
+Built: the measurer, its model and the planner's `overflow` and `tight` issues ([planning](../system/planning.md)).
 
 ## Decisions
 

@@ -8,14 +8,16 @@ Manual control over splitting, the list, book names, references and themes.
 
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
-| E07-T01 | Manual splitting in the preview: click between two verses to break or join them, or give a verse its own slide | SPL-4, PRV-3 | todo |
-| E07-T02 | The one-line mode, and a splitting mode per reference that overrides the list's default | SPL-3, SPL-7 | todo |
-| E07-T03 | Editing the list in the review step: reorder, delete and insert lines | IN-8 | todo |
-| E07-T04 | The parser reads cross-chapter ranges, whole chapters, verse lists and both kinds of dash | IN-3 | todo |
-| E07-T05 | Typos and other spellings: fuzzy matching that only suggests books in the review step | IN-5 | todo |
-| E07-T06 | The reference text modes `last` and `none` | OUT-9 | todo |
-| E07-T07 | Any theme: import a theme file, list its layouts and text boxes, and map them to the slots in a screen | TH-3 | todo |
-| E07-T08 | Slot mappings saved as named presets | TH-4 | todo |
+| [E07-T01](T01-breaks-by-hand.md) | Breaks by hand in the preview: a new slide at a verse, a join with the slide before, a slide of its own | SPL-4, PRV-3 | todo |
+| [E07-T02](T02-one-line-mode.md) | The one-line mode, and a splitting mode per entry that overrides the list's | SPL-3, SPL-7 | todo |
+| [E07-T03](T03-moving-entries.md) | Moving entries in the list (removing and inserting are built with the Review list) | IN-8 | todo |
+| [E07-T04](T04-reference-forms.md) | The parser reads whole chapters, chapter ranges, ranges across chapters and verse lists | IN-3 | todo |
+| [E07-T05](T05-suggestions.md) | Other spellings: suggested books for a name that isn't known, and several references on one line | IN-5 | todo |
+| [E07-T06](T06-reference-modes.md) | The reference on the last slide only, or none | OUT-9 | todo |
+| [E07-T07](T07-themes-and-presets.md) | Any theme in the core: its layouts and boxes, a guessed mapping, the checks, and saved presets | TH-4 | todo |
+| [E07-T08](T08-theme-sheet.md) | The theme sheet: choose a theme and map its boxes to the slots | TH-3 | todo |
+
+The order follows what each needs. T02, T06 and T07 change the core and the command-line tool first and don't touch each other, so they can be built side by side. T04 comes before T05: both change how the parser reads commas. T01, T03 and T08 are screens, built one after the other on the same window.
 
 ## Exit gate
 
