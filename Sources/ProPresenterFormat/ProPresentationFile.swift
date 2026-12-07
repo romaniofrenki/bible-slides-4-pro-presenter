@@ -18,7 +18,7 @@ public enum ProPresentationFile {
         for deck: Deck, themeFile: ProThemeFile, makeUUID: () -> UUID = { UUID() }
     ) throws -> Data {
         var presentation = RVData_Presentation()
-        presentation.applicationInfo = TargetVersion.applicationInfo
+        presentation.applicationInfo = .stamp
         presentation.uuid = RVData_UUID(makeUUID())
         presentation.name = deck.name
         presentation.background.color.alpha = 1

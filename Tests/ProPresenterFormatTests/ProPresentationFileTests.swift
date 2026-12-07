@@ -109,16 +109,18 @@ struct ProPresentationFileTests {
         #expect(presentation.timeline.duration == 300)
     }
 
-    @Test func stampsTheTargetVersion() throws {
+    @Test func writerStampsTheTarget() throws {
         let deck = Deck(name: "Sunday", groups: [regularGroup("A", slides: [verseSlide("A 1")])])
+        let target = ProPresenterVersion.target
 
         let info = try write(deck).applicationInfo
 
         #expect(info.platform == .macos)
         #expect(info.application == .propresenter)
-        #expect(info.applicationVersion.majorVersion == 21)
-        #expect(info.applicationVersion.minorVersion == 2)
-        #expect(info.applicationVersion.build == "352452646")
+        #expect(info.applicationVersion.majorVersion == UInt32(target.major))
+        #expect(info.applicationVersion.minorVersion == UInt32(target.minor))
+        #expect(info.applicationVersion.patchVersion == UInt32(target.patch))
+        #expect(info.applicationVersion.build == target.build)
         let os = ProcessInfo.processInfo.operatingSystemVersion
         #expect(info.platformVersion.majorVersion == UInt32(os.majorVersion))
         #expect(info.platformVersion.minorVersion == UInt32(os.minorVersion))

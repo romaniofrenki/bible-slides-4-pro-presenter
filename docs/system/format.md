@@ -49,7 +49,7 @@ It writes the file the way ProPresenter's Bible panel builds its own slides: it 
   - the bounds become the `DeckBox`'s frame when it sets one (OUT-18).
 
   Everything else, in mentioned and unmentioned elements alike, is the theme's: fonts, attributes, fill, stroke, shadows, margins, the placeholder text of boxes the slide doesn't mention.
-- **Version stamp:** `application_info` says ProPresenter 21.2, build `352452646`, on macOS at the version the app runs on. The numbers live in one internal place, `TargetVersion`.
+- **Version stamp:** `application_info` says ProPresenter at the [target version](#the-propresenter-version-propresenterversion) (21.2, build `352452646`), on macOS at the version the app runs on.
 
 ### Errors
 
@@ -80,6 +80,18 @@ The writer runs it on its own output; it runs the same way on any bytes. Each `P
 **The reference shape** (`BibleCueShape`, internal) is a list of 17 field paths, names only, no values: `uuid`, `completion_action_type`, `hot_key`, `isEnabled`, and the action's `uuid`, `label.text`, `isEnabled`, `type` and `slide.presentation` with `base_slide` and `chord_chart.platform` (each with its parent paths). A label color (`actions.label.color` and its channels) is allowed but not needed: ProPresenter lets the user color a label. Field paths come from the message's text form (`FieldPaths`): a repeated field gives one path, an unknown field shows as its number.
 
 **Normalizing** lives in `SlideCopier.normalized`, next to the copy, and uses the same list of places where elements refer to each other as the relinking, so the two can't drift apart.
+## The ProPresenter version (`ProPresenterVersion`)
+
+```swift
+ProPresenterVersion.target        // 21.2, build 352452646: what files are stamped with
+ProPresenterVersion.installed()   // the newest ProPresenter on this Mac, or nil
+ProPresenterVersion.check()       // .matches, .differs(installed:) or .notInstalled
+```
+
+- **Target (PL-3):** the version installed on the development Mac. `target` is the one place the number lives; the writer's `application_info` reads it, and the executables read it to show it. `description` is `21.2` (with a patch, `21.2.1`); the build is left out.
+- **Installed:** `installed(in:)` looks at the `*.app` bundles directly in the folders given (default `applicationFolders`: `/Applications` and `~/Applications`), and keeps those whose `CFBundleIdentifier` is `com.renewedvision.propresenter`. The folder name says nothing: 21.2 installs as `ProPresenter 14.20.03.app`. The version is `CFBundleShortVersionString` (`21.2` reads as 21.2.0), the build `CFBundleVersion`. A bundle whose `Info.plist` or version can't be read is skipped. Of several, the highest version wins (major, minor, patch, then the build compared as a number). It only reads.
+- **Check:** compares major, minor and patch with the target; another build of 21.2 matches. A different version and no ProPresenter at all are values, never errors: the app shows them as a warning (the app epic).
+
 ## Fixtures (`ProPresenterFixtures`)
 
 `BasicThemeFixture` builds a look-alike of the church's `Basic theme` in code: the layouts `BibleVerses Regular` and `BibleVerses Double Lang` with the frames, font sizes and alignments of the real theme (the box table in the [format note](../research/2026-12-07-pro-file-format.md#text-boxes-in-basic-themetheme-212-16-theme-slides)), `HelveticaNeue`, white, margins 0, scale behavior none, line height multiple 1, default tab interval 84. Each box carries placeholder RTF and an original-font custom attribute, as the real boxes do. The ids are made up and the placeholder words are our own: nothing is copied from the user's file, so tests run anywhere. Only tests depend on this target.
@@ -104,7 +116,7 @@ The writer runs it on its own output; it runs the same way on any bytes. Each `P
 
 `Tests/ProPresenterFormatTests/ProPresentationFileTests.swift`, decks over the fixture, the output decoded with the generated types:
 
-- groups in order with names and colors, no color field without a color, same-named groups kept apart, slide order through `cue_identifiers`, the label on the cue's action, the cue's and the top level's exact field sets, the version stamp;
+- groups in order with names and colors, no color field without a color, same-named groups kept apart, slide order through `cue_identifiers`, the label on the cue's action, the cue's and the top level's exact field sets, the stamp of `ProPresenterVersion.target`;
 - the slide copy: equal to the layout except UUIDs, RTF and custom attributes; every UUID fresh, unique and uppercase; references between elements following the new UUIDs, a foreign reference unchanged; a mentioned box's RTF reads back to the written string; an unmentioned box keeps the theme's text; an empty box gets Cocoa's empty RTF and keeps the theme's attributes; a frame replaces the bounds;
 - errors: unknown layout, unknown box, missing font;
 - no unknown fields when decoded again, and `protoc --decode rv.data.Presentation` with the community schema in `spikes/` finds no field it doesn't know. That test needs `protoc` (Homebrew) and skips with a reason without it.
@@ -115,5 +127,7 @@ The writer runs it on its own output; it runs the same way on any bytes. Each `P
 - garbage bytes (one `undecodable`), unknown fields in a cue, its label and at the top level, a missing label, an extra cue name, a changed font size, a duplicate element UUID and broken RTF, each with its group and slide;
 - the writer throws `invalid` for a theme whose layout holds RTF that doesn't parse;
 - a written cue has the reference shape; and the shape is ProPresenter's own: all 55 cues of the Bible-panel groups (`Екклесиаст …`) in the user's presentation (`ORACLE_SOURCE` or `resources/Generated Bible Test.pro`, gitignored) have it. That test prints field paths only, and skips with a reason when the file is missing.
+
+`Tests/ProPresenterFormatTests/VersionTests.swift`, made-up app bundles in a temporary folder: the target is 21.2; found by bundle identifier under a misleading folder name; other apps, a non-`.app` folder, an unreadable plist and an unreadable version skipped; the newest of several installs across folders wins; versions order as numbers (21.10 after 21.2); no app and a missing folder give `nil` and `.notInstalled`; 22.1 differs; another build of 21.2 matches; the default folders. One test reads the real install, read-only, and skips with a reason when no ProPresenter app is in the Mac's application folders.
 
 `Tests/ProPresenterFormatTests/OracleRTFTests.swift` rebuilds every box ProPresenter's Bible panel wrote in the user's reference presentations (the oracle files, `ORACLE_DIR` or `local/oracle/*.slides.json`, gitignored) through `BoxText`, the styler and the writer, and expects ProPresenter's RTF byte for byte: 254 boxes, all identical; fewer than 254 boxes found fails the test. It cuts each box into segments at the superscript runs and takes the size and alignment from the box. It prints only counts, group names and box names, and skips with a reason when the folder is missing.
