@@ -39,7 +39,7 @@ The format module has three entry points, and the core gives it two models to wo
 
 - **`Styler.writtenString(for:style:)`:** the string as ProPresenter stores it: verse numbers as full-size superscripts, the text in its own case. The writer turns it into RTF.
 - **`Styler.drawnString(for:style:)`:** the same string as ProPresenter draws it. The measurer measures this one and the preview draws it, so a slide looks the way it was measured. It applies every rule that exists only at drawing time, and each rule lives here and nowhere else:
-  - verse numbers are drawn at 0.74 × the font size ([fit check](slide-splitting.md#fit-check-spl-6));
+  - verse numbers are drawn at 0.58 × the font size, without the raised baseline ([fit check](slide-splitting.md#fit-check-spl-6));
   - the box's capitalization (for example all caps) changes the letters drawn, never the letters stored.
 
 **The format module** (`ProPresenterFormat`):
@@ -52,7 +52,9 @@ The format module has three entry points, and the core gives it two models to wo
 
 `ProThemeFile(data:)` does the same from bytes. `ProPresenterVersion.installed(in:)` finds ProPresenter by its bundle identifier, because the app's folder name says nothing (it is still `ProPresenter 14.20.03.app`); it takes the folders to search, so tests point it at made-up bundles.
 
-A deck refers to layouts and boxes only by ID, so the writer needs no slot mapping: the composer has already put each text in its box. A box the slide doesn't mention is copied as the theme has it, placeholder text included. A box with an empty `BoxText` is written as an empty text that keeps the box's font and paragraph style, so that text typed into it later in ProPresenter looks right; this is how `last` and `none` (OUT-9) and a verse without a counterpart in language 2 leave a box empty.
+A deck refers to layouts and boxes only by ID, so the writer needs no slot mapping: the composer has already put each text in its box. A box the slide doesn't mention is copied as the theme has it, placeholder text included. A box with an empty `BoxText` is written the way ProPresenter writes an empty slot: the RTF of an empty string. The box keeps its font and paragraph style, because those also sit in the element's own attributes, which are copied from the theme ([RTF](../research/2026-12-07-rtf-through-nsattributedstring.md)). This is how `last` and `none` (OUT-9) and a verse without a counterpart in language 2 leave a box empty.
+
+The written string follows the recipe that reproduced ProPresenter's own RTF byte for byte on every box it wrote in the reference files (same note): the box's font and color, a paragraph style with the box's alignment, and verse numbers as superscripts at full size.
 
 ### Writing the file
 
