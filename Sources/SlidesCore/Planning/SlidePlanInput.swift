@@ -16,12 +16,16 @@ public enum BreakDecision: String, Sendable, Codable {
     case alone
 }
 
-/// Which verses the reference box names (OUT-8).
+/// Which verses the reference box names (OUT-8, OUT-9).
 public enum ReferenceMode: String, Sendable, Codable, CaseIterable {
     /// The verses of its own slide (the default).
     case slide
     /// The whole passage, on every slide.
     case passage
+    /// The whole passage, on the passage's last slide only; every other reference box is empty.
+    case last
+    /// No reference: every reference box is empty.
+    case none
 }
 
 /// What the planner needs besides the passage and the boxes: one per entry of the list, so two
