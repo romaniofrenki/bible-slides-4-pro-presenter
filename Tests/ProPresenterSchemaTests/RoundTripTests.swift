@@ -31,6 +31,39 @@ struct RoundTripTests {
         #expect(reencoded == bytes)
     }
 
+    @Test func unknownFieldNestedInSlideSurvives() throws {
+        // Field 9, varint 7: Slide uses numbers 1–8 only. This is what copying theme slides relies on.
+        let unknown = varint(UInt64(9 << 3)) + varint(7)
+        var presentation = makePresentation()
+        let slide = presentation.cues[0].actions[0].slide.presentation.baseSlide
+        let slideBytes: Data = try slide.serializedData()
+        presentation.cues[0].actions[0].slide.presentation.baseSlide =
+            try RVData_Slide(serializedBytes: slideBytes + unknown)
+        let bytes: Data = try presentation.serializedData()
+
+        let decoded = try RVData_Presentation(serializedBytes: bytes)
+        let reencoded: Data = try decoded.serializedData()
+
+        #expect(decoded.unknownFields.data.isEmpty)
+        #expect(decoded.cues[0].actions[0].slide.presentation.baseSlide.unknownFields.data == unknown)
+        #expect(reencoded == bytes)
+    }
+
+    @Test func lowNumberedUnknownFieldMovesAfterKnownFields() throws {
+        let known: Data = try makePresentation().serializedData()
+        // Field 16, varint 5: Presentation skips 16 (15 and 17 are used). Placed first, before field 2.
+        let unknown = varint(UInt64(16 << 3)) + varint(5)
+        let bytes = unknown + known
+
+        let decoded = try RVData_Presentation(serializedBytes: bytes)
+        let reencoded: Data = try decoded.serializedData()
+
+        // The value survives, but swift-protobuf writes unknown fields after all known ones.
+        #expect(decoded.unknownFields.data == unknown)
+        #expect(reencoded == known + unknown)
+        #expect(reencoded != bytes)
+    }
+
     @Test func templateDocumentRoundTrips() throws {
         var slide = RVData_Template.Slide()
         slide.name = "BibleVerses Regular"

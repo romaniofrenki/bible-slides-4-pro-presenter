@@ -6,7 +6,7 @@
 
 - The Swift types for `rv.data.Presentation` (a `.pro` file) and `rv.data.Template.Document` (a theme's `Theme` file), and every message they import: 34 `*.pb.swift` files in `Sources/ProPresenterSchema/`.
 - The `.proto` files set `swift_prefix = "RVData_"`, so the types are named `RVData_Presentation`, `RVData_Template.Document`, `RVData_Cue`, `RVData_Slide.Element` and so on.
-- The types are `public`. Unknown fields survive a decode and re-encode, so bytes from a newer ProPresenter are kept as they are.
+- The types are `public`. Unknown fields (for example, fields from a newer ProPresenter) keep their values through a decode and re-encode, at any depth. Their position may change: `swift-protobuf` writes a message's unknown fields after all its known fields, so an unknown field numbered below a known one moves, and the bytes differ.
 - The schema is the 22.1 one ([0006](../decisions/0006-schema-from-22-1-protos.md)); the version is in `spikes/proto/version.txt`.
 
 ## Who may import it
@@ -31,7 +31,7 @@ Scripts/generate-schema.sh
 
 ## Tests
 
-`Tests/ProPresenterSchemaTests/RoundTripTests.swift` builds a presentation and a theme document in code and checks that each decodes to an equal value and re-encodes to the same bytes, and that an unknown field survives. The round-trip on the user's real files is a spike, not a test ([research](../research/2026-12-07-swift-protobuf-round-trip.md)).
+`Tests/ProPresenterSchemaTests/RoundTripTests.swift` builds a presentation and a theme document in code and checks that each decodes to an equal value and re-encodes to the same bytes. Three more tests cover unknown fields: one at the top level, one nested in a slide, and one numbered below known fields, which keeps its value but moves to the end. The round-trip on the user's real files is a spike, not a test ([research](../research/2026-12-07-swift-protobuf-round-trip.md)).
 
 ## Credits
 

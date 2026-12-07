@@ -13,7 +13,7 @@ Whether the generated Swift types ([schema](../system/schema.md)) decode the use
 - **Tool:** [spikes/roundtrip/](../../spikes/roundtrip/), a small package that depends on the root package. `roundtrip <presentation|theme> <in> <out>` decodes `<in>` as `RVData_Presentation` or `RVData_Template.Document` and writes the re-encoded bytes to `<out>`.
 - **Unknown fields:** the tool decodes a second time with `discardUnknownFields`. If that copy re-encodes to the input's bytes, the file holds no unknown field at any depth.
 - **Comparison:** `cmp` of input and output. On a difference, `run.sh` would diff the `protoc --decode` text of both; no file needed it.
-- **Inputs:** read in place, never written. Outputs only in `local/scratch/s3/` of the main checkout.
+- **Inputs and copies:** the originals were read in place, read-only, and never written. Every output (the re-encoded copies, and any decoded text) went to `local/scratch/s3/` of the main checkout; the comparisons ran on those copies.
 
 ## Results
 
@@ -27,13 +27,18 @@ Whether the generated Swift types ([schema](../system/schema.md)) decode the use
 
 All `confirmed`.
 
-- `swift-protobuf` writes fields in field-number order, packed repeated scalars and no default values, as ProPresenter does. No difference in field order, packing, defaults or map order showed up in these files.
-- This matches the earlier `protoc` 29.3 result ([format](2026-12-07-pro-file-format.md)): the Swift runtime and the C++ one agree on these files.
+| Finding | Confidence |
+|---|---|
+| `swift-protobuf` writes known fields in field-number order, packs repeated scalars and omits default values. ProPresenter wrote these five files the same way: no difference in field order, packing, defaults or map order. | `confirmed` for these files |
+| The Swift runtime and the C++ one (`protoc` 29.3, [format](2026-12-07-pro-file-format.md)) agree on these files. | `confirmed` |
+| An unknown field nested in a slide (`Slide` field 9) keeps its value and bytes through a whole-presentation round-trip. | `confirmed` (unit test `unknownFieldNestedInSlideSurvives`) |
+| `swift-protobuf` writes a message's unknown fields after all its known fields. An unknown field numbered below a known one (`Presentation` field 16, placed first) keeps its value but moves to the end of the message, so the bytes differ. A file from a newer ProPresenter with such a field would not come back byte-identical, only value-identical. | `confirmed` (unit test `lowNumberedUnknownFieldMovesAfterKnownFields`) |
+| Whether ProPresenter cares about that order change. | `unverified` (protobuf readers accept fields in any order, so `likely` harmless) |
 
 ## Package numbers
 
-- **Generated:** 34 `*.pb.swift` files, about 1.24 MB, 29,447 lines (the import closure of `presentation.proto` and `template.proto`).
-- **Clean build** (the `swift-protobuf` runtime plus the schema, debug, on the development Mac): about 23 s wall time; SwiftPM reports 13.5 s. No compiler warnings.
+- **Generated:** 34 `*.pb.swift` files, about 1.24 MB, 29,447 lines (the import closure of `presentation.proto` and `template.proto`). `confirmed`
+- **Clean build** (the `swift-protobuf` runtime plus the schema, debug, on the development Mac): about 23 s wall time; SwiftPM reports 13.5 s. No compiler warnings. `confirmed` (one measurement)
 
 ## Rerun
 
@@ -46,5 +51,5 @@ It reads `Test.pro`, `Basic theme/Theme` and every `resources/*.pro` of the main
 ## Consequences for the writer
 
 - **Deep-copying theme slides keeps their bytes.** A theme slide's `base_slide` decoded and re-encoded by the Swift types is the same bytes ProPresenter wrote. The writer can copy it as a value and change only the text and UUIDs. `likely` (true for the whole file here; not tested slide by slide)
-- **Hand-patching bytes is not needed.** The fallback in [0005](../decisions/0005-domain-model-and-one-format-module.md) stays unused.
-- **Fields from a newer ProPresenter survive** as unknown fields (a unit test shows it), so a theme saved by a later version can still be copied whole. `confirmed` for one injected field; not seen in a real file.
+- **Hand-patching bytes is not needed.** The fallback in [0005](../decisions/0005-domain-model-and-one-format-module.md) stays unused. `likely`
+- **Fields from a newer ProPresenter survive** as unknown fields, also nested inside a slide, so a theme saved by a later version can still be copied whole. Their values survive; their position inside a message may not. `confirmed` for injected fields (unit tests); `unverified` on a real file, since none of the five has unknown fields.
