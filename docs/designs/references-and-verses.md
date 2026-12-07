@@ -12,8 +12,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 
 **The model:**
 
-- **`Book`:** one of the 66 books, identified by its number (1–66, Protestant order) and its standard three-letter code (`GEN` … `REV`). It knows whether it has only one chapter (`Иуд 3` is then verse 3). Display names are never part of it: they belong to a translation.
-- **`VerseLocation`:** a book, a chapter and a verse, in one translation's numbering. Verse 0 is a Psalm's title, where the translation keeps the title outside the numbered verses; the numbering tables use the same convention.
+- **`Book`** and **`VerseLocation`** are built: [bible](../system/bible.md#books). A one-chapter book reads `Иуд 3` as verse 3.
 - **`Reference`:** what one entry of the list asks for: a book and one or more verse spans. A span runs from a start to an end and may cross chapters. A start or end without a verse means the start or the end of the chapter, which only a translation can fill in (whole chapters, IN-3). The start of a chapter is its title where it has one, so `Пс 22` shows the title and `Пс 22:1-6` doesn't.
 - **`ParsedEntry`:** one entry of the list as read: its raw text, the line it came from, and the outcome. The outcome is a `Reference`, or one of: book not found, book ambiguous (with the candidates), or not a reference (with the place the reading stopped). An entry is never dropped.
 - **`TranslationInfo`:** a translation's ID, name, short name, language and numbering. The numbering is a scheme such as `rsc` or `eng`, plus that edition's own corrections to it: a list of pairs in the numbering tables' notation, from the edition's verses to the scheme's verses, or to none (`PRO 13:15-26` → `PRO 13:14-25`; `JOS 24:34-36` → none).
@@ -24,7 +23,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 
 | Interface | What it does |
 |---|---|
-| `BookNames.match(_ text:)` | Finds the book for a name or short form: one book, several candidates, or none. All normalizing happens inside: case, `ё`→`е`, stress marks, dots, ordinals (`1-е`→`1`), optional spaces. The table holds our own names (RU, UK, EN) and takes in the book names of every loaded translation, so a translation's exact names can always be typed (IN-9). Later it also suggests near matches (IN-5) |
+| `BookNames.match(_ text:)` | Built: [bible](../system/bible.md#booknames). A loaded translation's book names are added to it, so they can always be typed (IN-9). Later it also suggests near matches (IN-5) |
 | `ReferenceParser.parse(_ list:)` | The pasted text in, one `ParsedEntry` per reference out, in order |
 | `VerseSource` (protocol) | One translation's data: `translation` (its `TranslationInfo`); `bookName(_:)`, nil when it lacks the book; `verseCounts(in:)`, the last verse number of each chapter, empty when it lacks the book; `text(at:)`, nil when the verse doesn't exist (a gap inside a chapter is possible). Adapters: the bundled translations, an in-memory one for tests; later ProPresenter's installed Bibles (SRC-4) and a file you supply (SRC-5) |
 | `PassageBuilder.passage(for: Reference, typedIn: VerseSource, from: [VerseSource])` | Reads the reference in the numbering of the translation it was typed in, checks that its chapters and verses exist there, fetches the text from each translation, and lines the verses up into units. Errors are typed and say what doesn't exist (`no chapter 32 in Притчи`); a range that ends past the chapter's last verse is an error too, never cut short. In the first version `typedIn` is the one translation; with two it also maps the numbering ([below](#numbering-src-9-src-10-in-9)) |
@@ -55,13 +54,11 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 2. **Normalize the dashes:** every kind of dash becomes `-`. Everything else about spelling is `BookNames`' job.
 3. **Split an entry into name and numbers.** The numbers start at the first digit that comes after a letter; the book name is everything before it. So `1 Кор 13:4-7` has the name `1 Кор`, `2-е Коринфянам 1:3` the name `2-е Коринфянам`, and `Ин3:16` the name `Ин`. An entry with no such digit has no numbers.
 4. **Read the numbers** as `CH[:V[-[CH:]V]][,V…]`. The first version accepts only `CH:V` and `CH:V-V` (IN-2); the other forms come with IN-3. A form it doesn't read is "not a reference", and so is anything left after the numbers (`Ин 3:16 (чтение)`): nothing is ignored silently, and the outcome says where the reading stopped.
-5. **Look up the book** with `BookNames`. A match must be exact (IN-4). Short forms that could mean two books (`Ин`/`Иона`, `Флп`/`Флм`, `Иак`/`Иуд`) are resolved by a fixed table of the usual meaning; any name that's still unclear comes out ambiguous, with its candidates.
+5. **Look up the book** with `BookNames` ([built](../system/bible.md#booknames)): one book, an ambiguous name with its candidates, or none.
 6. **An entry without a book name** (`Ин 3:16; 4:1`) takes the book of the entry before it on the same line. If there is none, it is "not a reference".
 7. **Fuzzy matching (IN-5)** is a later step. It only suggests books in the review step and never picks one on its own.
 
 Whether the chapters and verses exist is not the parser's question. The passage builder checks that against the translation, so an entry can be read correctly and still fail there.
-
-**The table of names** is a data file in the repo: Russian, Ukrainian and English full names and short forms for the 66 books. It is built once from openbibleinfo's MIT-licensed data and is then ours to edit.
 
 ### Verse text (SRC-1 to SRC-8)
 
