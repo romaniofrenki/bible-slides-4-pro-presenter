@@ -127,9 +127,7 @@ Built: the groups in list order with their color well, the slides drawn from the
 
 #### 5. Export, a sheet over the workspace
 
-Built: the name, the folder and its refusal (PL-2), what will be written, "Before you save" with its tick (IN-6), the version line (PL-3), saving, replacing, the failures, and the saved file with `Show in Finder` and its drag ([app, exporting](../system/app.md#exporting-the-export-sheet)). Still to build:
-
-- **A slide's item goes to its slide:** today it selects the slide's entry; selecting the slide itself comes with the preview (E06-T05), which reads the slide the sheet keeps.
+Built: the name, the folder and its refusal (PL-2), what will be written, "Before you save" with its tick (IN-6), the version line (PL-3), saving, replacing, the failures, and the saved file with `Show in Finder` and its drag ([app, exporting](../system/app.md#exporting-the-export-sheet)). A slide's item selects that slide in the preview. Nothing of it is left to build.
 
 #### The inspector: the list's settings
 

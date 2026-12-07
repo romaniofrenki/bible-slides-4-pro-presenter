@@ -139,10 +139,11 @@ public final class ScreenshotWalk {
 
     /// The Export sheet over the workspace (E06-T06), its folder `Exports` in the walk's temporary
     /// folder: with nothing held (the two entries that need attention removed, then put back by
-    /// undo); the entries left out with the tick; a failure (a folder that is a file); the replace
-    /// question; a folder inside ProPresenter's (the system-wide one, only checked: nothing is
-    /// written or created there); after saving; and many entries left out at the smallest window.
-    /// Closed at the end, the list as it was.
+    /// undo); the entries left out and an overflowing slide (the psalm's verses joined by force
+    /// from here on), with the tick; a failure (a folder that is a file); the replace question; a
+    /// folder inside ProPresenter's (the system-wide one, only checked: nothing is written or
+    /// created there); after saving; and many entries left out at the smallest window. Closed at
+    /// the end.
     private func shootExport(_ window: NSWindow) async throws {
         let exports = cacheFolder.appendingPathComponent("Exports", isDirectory: true)
         let attention = model.reviewRows.filter(\.needsAttention).map(\.id)
@@ -153,6 +154,14 @@ public final class ScreenshotWalk {
         for _ in attention { model.undo() }
         await model.settled()
 
+        // An overflow, as `10-preview-marks` forces one: every verse of the psalm joins the one
+        // before, until breaks can be set by hand (PRV-3).
+        if let psalm = model.output?.deck.groups.dropFirst().first, let entry = psalm.entryID {
+            let units = psalm.slides.flatMap(\.unitIDs)
+            model.setOverrides(Dictionary(units.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
+                               for: entry)
+            await model.settled()
+        }
         sheet = try openExport(in: exports)
         sheet.leaveOutConfirmed = true
         try await shoot("12b-export-items", window)

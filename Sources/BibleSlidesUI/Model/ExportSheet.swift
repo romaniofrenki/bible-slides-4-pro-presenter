@@ -42,7 +42,8 @@ public final class ExportSheet {
         /// The entry as typed, or the slide's label.
         public var text: String
         /// Why it needs a look: the entry's review sentence, or the core's sentence for the
-        /// slide's overflow (`SlideIssue.sentence(in:)`, naming the box as the theme does).
+        /// slide's overflow (`SlideIssue.sentence(in:languages:)`: the box as the theme names it,
+        /// with its language when there are two), capitalized.
         public var sentence: String
         public var place: Place
 
@@ -157,9 +158,10 @@ public final class ExportSheet {
         let slides = (model?.output?.deck.groups ?? []).flatMap { group -> [Item] in
             guard let entry = group.entryID else { return [] }
             let layout = model?.theme?.theme.layout(id: group.layoutID)
+            let languages = model?.boxLanguages ?? [:]
             return group.slides.enumerated().compactMap { index, slide in
                 guard let overflow = slide.issues.first(where: { $0.kind == .overflow }) else { return nil }
-                return Item(text: slide.label, sentence: overflow.sentence(in: layout),
+                return Item(text: slide.label, sentence: overflow.sentence(in: layout, languages: languages).capitalizedSentence,
                             place: .slide(entry: entry, index: index))
             }
         }
@@ -361,11 +363,9 @@ extension AppModel {
         switch item.place {
         case .entry(let entry):
             selection = entry
-        case .slide(let entry, _):
-            selection = entry
-            // E06-T05: hand the slide to the preview instead:
-            // preview.select(PreviewSlide.ID(entry: entry, index: index))
-            pendingSlide = item.place
+        case .slide(let entry, let index):
+            // Selects its entry too.
+            preview.select(PreviewSlide.ID(entry: entry, index: index))
         }
     }
 }

@@ -191,11 +191,12 @@ struct ExportSheetTests {
         let slides = sheet.needsALook.filter { if case .slide = $0.place { true } else { false } }
         #expect(slides.map(\.place) == [.slide(entry: entry, index: 0), .slide(entry: entry, index: 1)])
         #expect(slides.map(\.text) == labels)
-        // The core's own sentence for the issue, naming the box as the theme does.
+        // The core's own sentence for the issue, naming the box as the theme does, capitalized as
+        // the app shows the core's sentences.
         let theme = try #require(model.theme?.theme)
         let layout = theme.layout(id: model.groups[0].layoutID)
         let issues = model.groups[0].slides.map { try! #require($0.issues.first { $0.kind == .overflow }) }
-        #expect(slides.map(\.sentence) == issues.map { $0.sentence(in: layout) })
+        #expect(slides.map(\.sentence) == issues.map { Self.capitalized($0.sentence(in: layout)) })
         #expect(slides.allSatisfy { $0.help == "Show this slide in the preview" })
         #expect(sheet.needsALook.first?.help == "Show this entry in the list")
         // Overflowing slides don't stop saving: only the entry left out asks for the tick.
@@ -222,7 +223,25 @@ struct ExportSheetTests {
         model.goTo(item)
         #expect(model.exportSheet == nil)
         #expect(model.selection == model.entries[0].id)
-        #expect(model.pendingSlide == .slide(entry: model.entries[0].id, index: 1))
+        #expect(model.preview.selectedSlide == PreviewSlide.ID(entry: model.entries[0].id, index: 1))
+    }
+
+    /// With two languages the core's sentence names the box's language.
+    @Test func anOverflowWithTwoLanguagesNamesTheBoxsLanguage() async throws {
+        let tiny = FakeMeasurer(charactersPerLine: 10, linesPerBox: 2, perBoxName: [
+            "Reference": (3, 1), "reference_main": (3, 1), "reference_de": (3, 1),
+        ])
+        let model = await model(measurer: tiny)
+        model.setTranslations(["one", "two"], typedIn: nil)
+        await model.read("Ин 3:16")
+        let sheet = try openSheet(model)
+        let item = try #require(sheet.needsALook.first)
+        #expect(item.sentence.contains("(language 1) overflow"))
+    }
+
+    /// `A sentence`: the app's capitalization of the core's sentences.
+    static func capitalized(_ sentence: String) -> String {
+        sentence.prefix(1).uppercased() + sentence.dropFirst()
     }
 
     // MARK: - Saving

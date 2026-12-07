@@ -126,6 +126,8 @@ public final class AppModel {
     /// The translation the list is typed in, as the newest plan loaded it: its book names name an
     /// ambiguous book's candidates.
     @ObservationIgnored private(set) var typedInTranslation: (any VerseSource)?
+    /// Each box's language in the newest plan, with two translations: an issue's sentence names it.
+    private(set) var boxLanguages: [Box.ID: Slot.Language] = [:]
     /// The theme file in use: the chosen one, else the default.
     public private(set) var themeFile: URL
     /// Where files are exported to (E06-T06); remembered.
@@ -143,8 +145,6 @@ public final class AppModel {
     public private(set) var pendingNewList = false
     /// The Export sheet, while it is open (`openExport`, `closeExport`).
     public internal(set) var exportSheet: ExportSheet?
-    /// The slide an Export sheet item went to (`goTo`), for the preview to select.
-    public internal(set) var pendingSlide: ExportSheet.Place?
     /// The window's undo manager, from the view's environment: each step of the model is
     /// registered with it, so the standard Undo and Redo reach the model wherever no text field
     /// has the focus. Nil in tests that don't need it.
@@ -500,6 +500,7 @@ public final class AppModel {
             problemIsTheMapping = plan.failedOnMapping
             translations = plan.translations
             typedInTranslation = plan.typedIn
+            boxLanguages = plan.boxLanguages
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,
                          ownColors: workspace.job.entries.reduce(into: [:]) { $0[$1.id] = $1.color })
             isPlanning = false
