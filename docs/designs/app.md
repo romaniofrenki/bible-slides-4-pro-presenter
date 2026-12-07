@@ -90,12 +90,7 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 #### 1. Paste
 
-- **Job:** get the list in, with as little as one paste and one key.
-- **What is on it:** a large text area with the caret in it and a line of placeholder text that shows the forms it reads (`Ин 3:16; Притчи 9:1-6`); under it the translation for language 1, the translation for language 2 (default: none), and the splitting mode; the button `Read the List` (⌘↩). A text file dropped on the window fills the text area.
-- **When the two translations number verses differently,** one more choice appears: which of them the list is typed in (IN-9). Otherwise it isn't shown.
-- **Nothing is planned while you type here;** the list is read when you press the button.
-- **States:** empty (the button is off); text typed; a theme that can't be found or read. That last one is not an error dialog: the screen says which file it looked for and offers `Choose Theme File…`, since nothing can be measured without the theme.
-- **It remembers** the translations, the mode and the options from last time. It never remembers the list.
+Built: the text area, the translations and the typed-in choice (IN-9, `List numbered as`), `Verses per slide`, `Read the List`, `Open List…`, the dropped file and the missing-theme state ([app, the window](../system/app.md#the-window)). Nothing of it is left to build.
 
 #### 2. Review (IN-6), the left side of the workspace
 
@@ -146,8 +141,7 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 #### The inspector: the list's settings
 
-- **What is in it:** the same controls as on the Paste screen, and more: the translation for language 1 and for language 2; which of them the list is typed in, when they number verses differently; the splitting mode; the reference text (this slide's verses, or the whole passage); verse numbers on or off; whether the reference box follows the text.
-- **A change replans the whole list at once.**
+- **Built:** the same controls as on the Paste screen, and the reference text, verse numbers and whether the reference box follows the text; a change replans the whole list at once ([app, the window](../system/app.md#the-window)).
 - **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4), the reference on the last slide only or none (OUT-9), the translation's name on the slide (OUT-13), and more translations (SRC-4, SRC-5).
 
 #### Breaks by hand in the preview (PRV-3)
@@ -163,9 +157,9 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 #### The selected entry (SPL-7)
 
-- **In the inspector,** under the list's settings, a section for the selected entry: its splitting mode (`List Default`, then the three modes), its color, `Clear Breaks`. With no entry selected the section isn't shown.
+- **In the inspector,** under the list's settings, a section for the selected entry: its `Verses per slide` (`List Default`, then the three modes), its color, `Clear Breaks`. With no entry selected the section isn't shown.
 - **The same choices** are in the row's context menu and in the `Entry` menu of the menu bar.
-- A row whose mode differs from the list's says so in its secondary line (`one verse per slide`).
+- A row whose mode differs from the list's says so in its secondary line (`Verses per slide: One`).
 
 #### Moving entries (IN-8)
 

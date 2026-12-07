@@ -34,8 +34,8 @@ struct SentenceTests {
 
     @Test func aMissingThemeFileIsSaidInItsSentence() async {
         let model = await harness.model(themeFile: harness.folder.appendingPathComponent("Nowhere/Theme"))
-        #expect(model.themeProblem?.sentence == "Can't read the theme file \"Theme\"")
-        #expect(model.problem == "Can't read the theme file \"Theme\"")
+        #expect(model.themeProblem?.sentence == "Can't find the theme file \"Theme\"")
+        #expect(model.problem == "Can't find the theme file \"Theme\"")
     }
 
     @Test func aThemeWithoutTheBibleLayoutsIsSaidInItsSentence() async throws {

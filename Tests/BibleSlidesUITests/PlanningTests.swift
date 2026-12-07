@@ -72,12 +72,14 @@ struct PlanningTests {
         #expect(model.output == nil)
     }
 
+    /// A translation is loaded when it is first chosen, once (`broken` is tried once), and kept for
+    /// every later plan; one never chosen (`other`) is never loaded: the pickers' names don't need it.
     @Test func translationsAreLoadedOnceAndKept() async {
-        let loads = Counter()
+        let loads = Tally()
         var dependencies = harness.dependencies()
         let load = dependencies.loadTranslation
         dependencies.loadTranslation = { id in
-            loads.increment()
+            loads.add(id)
             return try load(id)
         }
         let model = AppModel(dependencies)
@@ -86,14 +88,19 @@ struct PlanningTests {
         model.setMode(.onePerVerse)
         model.setTranslations(["one", "two"], typedIn: nil)
         model.setTranslations(["one"], typedIn: nil)
+        model.setTranslations(["broken"], typedIn: nil)
         await model.settled()
-        #expect(loads.value == 2)
+        model.setTranslations(["two", "broken"], typedIn: nil)
+        await model.settled()
+        #expect(loads.counts == ["one": 1, "two": 1, "broken": 1])
     }
 }
 
-final class Counter: @unchecked Sendable {
+/// How often each ID was seen.
+final class Tally: @unchecked Sendable {
     private let lock = NSLock()
-    private var count = 0
-    var value: Int { lock.withLock { count } }
-    func increment() { lock.withLock { count += 1 } }
+    private var seen: [String: Int] = [:]
+    var counts: [String: Int] { lock.withLock { seen } }
+    func add(_ id: String) { lock.withLock { seen[id, default: 0] += 1 } }
 }
+

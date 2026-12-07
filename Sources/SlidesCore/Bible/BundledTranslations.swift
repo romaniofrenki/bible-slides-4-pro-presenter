@@ -26,6 +26,10 @@ public enum BundledTranslations {
     /// The IDs of the bundled translations.
     public static let ids = ["russyn", "kjv"]
 
+    /// Each bundled translation's name, by ID: the file's own (a test checks), known without
+    /// loading the file.
+    public static let names = ["russyn": "Синодальный перевод", "kjv": "King James Version"]
+
     /// Reads one bundled translation whole (a few megabytes). The caller keeps it.
     public static func load(_ id: String) throws -> TranslationData {
         guard ids.contains(id) else { throw LoadError.unknownID(id) }

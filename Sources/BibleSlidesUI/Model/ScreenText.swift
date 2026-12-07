@@ -59,6 +59,9 @@ extension AppModel {
         screen == .paste && !isReadingTheme && !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// `Open List…` (⌘O) is on on Paste: like a dropped file, the chosen file goes to `dropFile`.
+    public var canOpenList: Bool { screen == .paste }
+
     /// The one line Paste shows while the theme is read (macOS may be asking whether the app may
     /// read the Documents folder); nil once it is read.
     public var themeReadingText: String? {

@@ -48,6 +48,8 @@ struct PreferencesTests {
 
     @Test func anUndoneSettingIsRememberedAsUndone() async {
         let model = await harness.model()
+        // In the workspace: on Paste a setting is no undo step.
+        await model.read("Ин 3:16")
         model.setMode(.onePerVerse)
         model.undo()
         let next = await harness.model()

@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// Paste: the list goes in, with as little as one paste and one key. The translation and mode
-/// controls come with E06-T02.
+/// Paste: the list goes in, with as little as one paste and one key. The text area takes the
+/// space; under it the list's settings and, at the trailing edge, `Read the List` with its key
+/// (⌘↩, from the List menu). A text file dropped anywhere on it fills the text area.
 struct PasteView: View {
     @Environment(AppModel.self) private var model
-    @FocusState private var textHasFocus: Bool
+    /// A file is over the text area, or over the rest of the screen.
+    @State private var fileOverText = false
+    @State private var fileOverScreen = false
 
     var body: some View {
         @Bindable var model = model
@@ -15,40 +18,81 @@ struct PasteView: View {
             }
             Text("Paste the list of references")
                 .font(.headline)
-            TextEditor(text: $model.pasteText)
-                .font(.body)
-                .focused($textHasFocus)
-                .accessibilityLabel("List of references")
+            PasteTextArea(text: $model.pasteText, isTargeted: $fileOverText) { model.dropFile($0) }
                 .overlay(alignment: .topLeading) {
                     if model.pasteText.isEmpty {
-                        Text(verbatim: "Ин 3:16; Притчи 9:1-6")
+                        // In line with the text: the text view's inset and its line's padding.
+                        Text(verbatim: PasteTextArea.example)
+                            .font(Font(PasteTextArea.font))
                             .foregroundStyle(.secondary)
-                            .padding(.leading, 5)
+                            .padding(.leading, PasteTextArea.inset.width + 5)
+                            .padding(.top, PasteTextArea.inset.height)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
                 }
-                .padding(6)
                 .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
-            HStack(spacing: 8) {
+                .clipShape(.rect(cornerRadius: 6))
+                .overlay {
+                    // The drop highlight: the system's focus ring color around the area.
+                    if fileOverText || fileOverScreen {
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
+                    } else {
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(.separator)
+                    }
+                }
+                .screenRegion("paste.text")
+            if let notice = model.pasteNotice {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    WarningMark(label: "File not taken")
+                    Text(notice)
+                }
+                .screenRegion("paste.notice")
+            }
+            // One row when it fits; in a narrow window, or beside the inspector, the settings wrap.
+            HStack(alignment: .lastTextBaseline, spacing: 20) {
+                FlowLayout {
+                    ListSettingsControls(rows: [.translations, .mode])
+                }
+                .screenRegion("paste.settings")
+                Spacer(minLength: 0)
                 // macOS may be asking whether the app may read the Documents folder meanwhile.
                 if let reading = model.themeReadingText {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(reading)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(reading)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                Spacer()
-                Button("Read the List") { model.readList() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(!model.canReadList)
-                    .help("Read the list (⌘↩)")
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    // The one key, in view: the menu and the tooltip are where it would otherwise hide.
+                    Text(verbatim: "⌘↩")
+                        .foregroundStyle(model.canReadList ? .secondary : .tertiary)
+                        .accessibilityHidden(true)
+                    // The window takes ⌘↩ before the List menu's item, which has it too: the text
+                    // view doesn't, so it works with the caret in the text area.
+                    Button("Read the List") { model.readList() }
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(!model.canReadList)
+                        .help("Read the list (⌘↩)")
+                        .screenRegion("paste.read")
+                }
             }
         }
         .padding(20)
+        // VoiceOver says why a dropped file wasn't taken, each time, the same sentence again
+        // included: the sentence appears away from the drop.
+        .onChange(of: model.refusalCount) {
+            if let notice = model.pasteNotice { AccessibilityNotification.Announcement(notice).post() }
+        }
+        .dropDestination(for: URL.self) { files, _ in
+            guard let file = files.first else { return false }
+            model.dropFile(file)
+            return true
+        } isTargeted: { fileOverScreen = $0 }
         .screenRegion("paste")
-        .onAppear { textHasFocus = true }
     }
 }

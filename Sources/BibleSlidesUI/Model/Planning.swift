@@ -1,8 +1,8 @@
 import Foundation
 import SlidesCore
 
-/// The work of one plan, done off the main actor: the workspace's translations, loaded once each
-/// and kept for later plans, and its job built over them and the theme. Safe to call from several
+/// The work of one plan, done off the main actor: the workspace's translations, loaded when first
+/// chosen and kept for later plans, and its job built over them and the theme. Safe to call from several
 /// plans at once; it never throws: what stops the build is the plan's `problem`.
 final class Planner: @unchecked Sendable {
     /// What one plan gives.
@@ -21,7 +21,9 @@ final class Planner: @unchecked Sendable {
     private let measurer: any Measurer
     /// Guards `loaded`; held while a translation loads, so each loads once.
     private let lock = NSLock()
-    private var loaded: [String: any VerseSource] = [:]
+    /// Each translation tried, or why it couldn't be loaded: it isn't tried again. A loaded one
+    /// stays in memory (the KJV is 4.6 MB) on purpose: choosing it again replans at once.
+    private var loaded: [String: Result<any VerseSource, any Error>] = [:]
 
     init(loadTranslation: @escaping @Sendable (String) throws -> any VerseSource, measurer: any Measurer) {
         self.loadTranslation = loadTranslation
@@ -58,10 +60,10 @@ final class Planner: @unchecked Sendable {
 
     private func source(_ id: String) throws -> any VerseSource {
         try lock.withLock {
-            if let source = loaded[id] { return source }
-            let source = try loadTranslation(id)
-            loaded[id] = source
-            return source
+            if let result = loaded[id] { return try result.get() }
+            let result = Result { try loadTranslation(id) }
+            loaded[id] = result
+            return try result.get()
         }
     }
 }

@@ -46,7 +46,8 @@ public struct ProThemeFile: Sendable {
             try files.createDirectory(at: folder, withIntermediateDirectories: true)
             try files.copyItem(at: file, to: copy)
         } catch {
-            throw isRefusal(error) ? .notAllowed : .unreadable
+            if isRefusal(error) { throw .notAllowed }
+            throw isMissing(error) ? .notFound : .unreadable
         }
         guard let data = try? Data(contentsOf: copy) else { throw .unreadable }
         return try ProThemeFile(data: data)
@@ -60,12 +61,23 @@ public struct ProThemeFile: Sendable {
         let posix = error.domain == NSPOSIXErrorDomain ? error : error.userInfo[NSUnderlyingErrorKey] as? NSError
         return posix?.domain == NSPOSIXErrorDomain && [Int(EPERM), Int(EACCES)].contains(posix?.code ?? 0)
     }
+
+    /// Nothing is at the file's path.
+    private static func isMissing(_ error: any Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain,
+           [CocoaError.fileNoSuchFile.rawValue, CocoaError.fileReadNoSuchFile.rawValue].contains(error.code) { return true }
+        let posix = error.domain == NSPOSIXErrorDomain ? error : error.userInfo[NSUnderlyingErrorKey] as? NSError
+        return posix?.domain == NSPOSIXErrorDomain && posix?.code == Int(ENOENT)
+    }
 }
 
 public enum ProThemeFileError: ExplainedError, Equatable {
     /// The string says why, in words for the user.
     case notATheme(String)
-    /// The file isn't there, or can't be read (`readCopy`).
+    /// Nothing is at the file's path (`readCopy`).
+    case notFound
+    /// The file is there but can't be read (`readCopy`).
     case unreadable
     /// The file system refused to read the file or its folder (`readCopy`).
     case notAllowed
@@ -74,6 +86,7 @@ public enum ProThemeFileError: ExplainedError, Equatable {
         let theme = Explanation.themeFile(themeFile)
         return switch self {
         case .notATheme(let why): "\(theme) can't be used: \(why)"
+        case .notFound: "can't find \(theme)"
         case .unreadable: "can't read \(theme)"
         case .notAllowed: "not allowed to read \(theme)"
         }

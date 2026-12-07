@@ -13,11 +13,13 @@ struct RootView: View {
             case .workspace: WorkspaceView()
             }
         }
-        .frame(minWidth: 700)
+        // With the inspector's 360, the window's smallest width: there the inspector's longest row
+        // (`List numbered as` and a translation's full name) fits.
+        .frame(minWidth: 640)
         .navigationTitle("Bible Slides")
         .inspector(isPresented: $model.inspectorIsOpen) {
             InspectorView()
-                .inspectorColumnWidth(min: 280, ideal: 300, max: 400)
+                .inspectorColumnWidth(min: 360, ideal: 360, max: 420)
         }
         // Over the inspector too, so the trailing items sit at the window's trailing edge.
         .toolbar { WindowToolbar() }

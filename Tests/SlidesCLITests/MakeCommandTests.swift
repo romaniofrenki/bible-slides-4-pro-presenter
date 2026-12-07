@@ -374,10 +374,10 @@ struct MakeCommandTests {
 
         let noTheme = SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro", "--theme", "nowhere/Theme"],
                                      environment: sandbox.environment())
-        #expect(noTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the theme file \"Theme\"\n"))
+        #expect(noTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't find the theme file \"Theme\"\n"))
         // Without --theme, the church's theme in the (made-up) home folder, which isn't there.
         let defaultTheme = SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro"], environment: sandbox.environment())
-        #expect(defaultTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the theme file \"Theme\"\n"))
+        #expect(defaultTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't find the theme file \"Theme\"\n"))
         let noList = SlidesTool.run(["make", "missing.txt", "-o", "a.pro", "--theme", sandbox.themeFile.path],
                                     environment: sandbox.environment())
         #expect(noList == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the list file \"missing.txt\"\n"))
