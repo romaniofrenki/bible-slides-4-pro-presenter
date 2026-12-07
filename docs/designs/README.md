@@ -66,3 +66,5 @@ What stays manual:
 - **After the run:** importing the results into ProPresenter, a visual check, the Mac mini check, and the choice of Synodal edition. Each is a `needs-user` ticket on the [board](../tickets/README.md).
 
 Phase 0 is closed ([results](../tickets/E01-spikes/README.md#gate-result)). S2 closed on its fallback, and S5 on a decision: the bundled Synodal is eBible's edition, which differs from the one ProPresenter shows.
+
+Phase 1 is closed ([results](../tickets/E04-slides-cli/README.md#gate-result)). Of phase 2, the two languages, the long verses and the reference box under the text are built ([results](../tickets/E05-two-languages/README.md#gate-result)); the app is being built.
