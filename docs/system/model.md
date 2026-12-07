@@ -35,7 +35,7 @@ A box the slide doesn't mention keeps the theme's content, placeholder included.
 
 The [planner](planning.md#the-slide-planner-sourcesslidescoreplanning) builds the slides, fits and issues included. The writer and the validator ignore `fit` and `issues`; their defaults keep every slide built without them as it was.
 
-**`unitIDs`** are the unit IDs of the slide's segments, each once, in passage order. It reads the boxes in `Box.ID` order; a unit that only a later box has (a verse without a counterpart in the other language) goes in before the next unit that box shares with the ones already read. The slide stores no second list of units.
+**`unitIDs`** are the unit IDs of the slide's segments, each once, in order. The planner gives every verse box a segment for every unit of the slide (an empty one where the language has no verse), so they are read from one box: the one with the most segments that carry an ID, on a tie the smaller `Box.ID`. The slide stores no second list of units.
 
 ## Box text and the styler (`Sources/SlidesCore/Typesetting/`)
 
@@ -101,4 +101,4 @@ In `Tests/SlidesCoreTests/`:
 - `SlotPresetTests`, on themes built from plain values: both built-in presets, UUID over name, a stale UUID, missing and ambiguous layouts and boxes, the error order, unnamed boxes, the slot order, and the JSON shape and round-trip.
 - `StylerTests`: the joined string and its superscripts, the RTF against the research note's example, right alignment, the empty string's RTF, segments without numbers, a line break and non-Latin text through an RTF round trip, the drawn number size, all caps, title and start case keeping the typed letters, an empty segment adding no space, kerning and line height in both strings, a missing font.
 - `BoxTextTests`: emptiness and `BoxText(plain:)`.
-- `DeckSlideTests`: `unitIDs` once each and in order when one language lacks a verse, a slide without verses, the defaults of `fit` and `issues`, the plan input's defaults.
+- `DeckSlideTests`: `unitIDs` once each, from the box with the most units (ties to the smaller ID), a slide without verses, the defaults of `fit` and `issues`, the plan input's defaults.

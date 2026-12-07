@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import SlidesCore
 import TestSupport
 import Testing
@@ -19,14 +20,16 @@ private func translation(_ id: String, name: String, letter: Character, lengths:
 }
 
 /// Proverbs 9 from verse `from` (or the title, `from: 0`) to the chapter's end, in language 1
-/// (book `Пр`, letter x) and, when `second` is given, language 2 (book `Pr`, letter y).
-private func passage(_ lengths: [Int?], second: [Int?]? = nil, from: Int = 1, title: String? = nil) throws -> Passage {
+/// (book `Пр`, letter x) and, when `second` is given, language 2 (book `Pr`, letter y). The
+/// reference is typed in language 1, or in language 2 when `typedInSecond`.
+private func passage(_ lengths: [Int?], second: [Int?]? = nil, from: Int = 1, title: String? = nil,
+                     typedInSecond: Bool = false) throws -> Passage {
     let one = translation("one", name: "Пр", letter: "x", lengths: lengths, title: title)
     let sources = [one] + (second.map { [translation("two", name: "Pr", letter: "y", lengths: $0)] } ?? [])
     let reference = Reference(book: proverbs, spans: [Reference.Span(
         start: Reference.Point(chapter: 9, verse: from == 0 ? nil : from),
         end: Reference.Point(chapter: 9, verse: lengths.count))])
-    return try PassageBuilder.passage(for: reference, typedIn: one, from: sources)
+    return try PassageBuilder.passage(for: reference, typedIn: typedInSecond ? sources[1] : one, from: sources)
 }
 
 /// A passage of verses 1...n, each `length` letters long.
@@ -58,9 +61,28 @@ private func measurer(referenceLimits: FakeMeasurer.Limits = (100, 1),
                  perBoxName: ["r1": referenceLimits, "r2": referenceLimits])
 }
 
+/// Plans with the four boxes, and checks that the slides hold every unit once, in order.
 private func plan(_ passage: Passage, _ input: SlidePlanInput = SlidePlanInput(),
                   measurer: any Measurer = measurer()) throws -> [DeckSlide] {
-    try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: measurer)
+    let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: measurer)
+    #expect(slides.flatMap(\.unitIDs) == passage.units.map(\.id), "units lost, repeated or out of order")
+    return slides
+}
+
+private func id(_ verse: Int, in translation: String) -> VerseUnitID {
+    VerseUnitID(translationID: translation, book: proverbs.number, chapter: 9, verse: verse)
+}
+
+/// Counts its measurements (fake limits: 2 lines of 10).
+private final class CountingMeasurer: Measurer, @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    var count: Int { lock.withLock { calls } }
+
+    func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
+        lock.withLock { calls += 1 }
+        return try measurer().measure(text, in: box)
+    }
 }
 
 /// The verse numbers on each slide.
@@ -251,13 +273,61 @@ struct SlidePlannerTests {
         let passage = try passage([3, 3, 3], second: [3, nil, 3])
         let joined = try plan(passage)
         #expect(runs(joined) == [[1, 2, 3]])
-        #expect(joined[0].boxes["v2"]?.text.segments.map(\.unitID) == [id(1), id(3)])
+        // The missing verse is an empty segment that carries only its unit's ID.
+        #expect(joined[0].boxes["v2"]?.text == BoxText([
+            .init(text: "yyy", verseNumber: 1, unitID: id(1)),
+            .init(text: "", unitID: id(2)),
+            .init(text: "yyy", verseNumber: 3, unitID: id(3)),
+        ]))
         #expect(joined[0].issues == [SlideIssue(kind: .noCounterpart, boxID: "v2")])
 
         let single = try plan(passage, SlidePlanInput(mode: .onePerVerse))
         #expect(single.map(\.issues) == [[], [SlideIssue(kind: .noCounterpart, boxID: "v2")], []])
-        #expect(single[1].boxes["v2"]?.text == .empty)
+        #expect(single[1].boxes["v2"]?.text == BoxText([.init(text: "", unitID: id(2))]))
+        #expect(single[1].boxes["v2"]?.text.isEmpty == true)
         #expect(single[1].boxes["r2"]?.text == .empty)
+    }
+
+    @Test func neighbouringOneLanguageUnitsKeepThePassageOrder() throws {
+        // Verse 2 only in language 2, verse 3 only in language 1 (as mapped numberings will give).
+        var passage = try passage([3, 3, 3], second: [3, 3, 3])
+        passage.units[1] = VerseUnit(id: id(2, in: "two"), verses: [[], passage.units[1].verses[1]])
+        passage.units[2].verses[1] = []
+        let slides = try plan(passage)
+        #expect(slides.count == 1)
+        #expect(slides[0].unitIDs == [id(1), id(2, in: "two"), id(3)])
+    }
+
+    @Test func issuesFollowTheSlotOrderVerseBoxFirst() throws {
+        // Language 2's verse box: tight and without a counterpart; its reference box overflows.
+        let tight = TightMeasurer(base: measurer(referenceLimits: (3, 1)), tightBoxes: ["v2"])
+        let slides = try plan(passage([3, 3], second: [3, nil]), measurer: tight)
+        #expect(slides[0].issues == [
+            SlideIssue(kind: .overflow, boxID: "r1"),
+            SlideIssue(kind: .tight, boxID: "v2"),
+            SlideIssue(kind: .noCounterpart, boxID: "v2"),
+            SlideIssue(kind: .overflow, boxID: "r2"),
+        ])
+    }
+
+    @Test func labelFallsBackToTheFirstLanguageWithAVerse() throws {
+        // Typed in language 2's numbering: verse 2 exists only there.
+        let slides = try plan(passage([3, nil, 3], second: [3, 3, 3], typedInSecond: true),
+                              SlidePlanInput(mode: .onePerVerse))
+        #expect(slides.map(\.label) == ["Пр 9:1", "Pr 9:2", "Пр 9:3"])
+    }
+
+    @Test func onlyTheFitDecisionBuildsACandidateSlide() throws {
+        // One slide built and measured (2 boxes) per slide: no candidate when the mode or an
+        // override decides; a forced join builds its slide once.
+        let onePerVerse = CountingMeasurer()
+        _ = try plan(passage(count: 3), SlidePlanInput(mode: .onePerVerse), measurer: onePerVerse)
+        #expect(onePerVerse.count == 6)
+        let forced = CountingMeasurer()
+        _ = try plan(passage(count: 3), SlidePlanInput(mode: .onePerVerse, overrides: [id(2): .joinPrevious, id(3): .alone]),
+                     measurer: forced)
+        // Verse 1, verses 1-2 (the forced join, once) and verse 3: three slides, 6 measurements.
+        #expect(forced.count == 6)
     }
 
     // MARK: - Errors and edges

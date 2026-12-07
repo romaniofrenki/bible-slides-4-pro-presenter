@@ -36,6 +36,19 @@ struct DeckSlideTests {
         }
     }
 
+    @Test func unitIDsComeFromTheBoxWithTheMostUnits() {
+        // Box b lists every unit (an empty segment for verse 2's missing counterpart in box a
+        // would be there too; here a lacks it altogether): b's order wins, whatever the IDs.
+        let slide = DeckSlide(label: "", boxes: [
+            "a": DeckBox(text: numbered([3, 1])),
+            "b": DeckBox(text: numbered([3, 2, 1])),
+        ])
+        #expect(slide.unitIDs == [id(3), id(2), id(1)])
+        // A tie goes to the smaller box ID.
+        let tie = DeckSlide(label: "", boxes: ["b": DeckBox(text: numbered([1, 2])), "a": DeckBox(text: numbered([2, 1]))])
+        #expect(tie.unitIDs == [id(2), id(1)])
+    }
+
     @Test func aSlideWithoutVersesHasNoUnitIDs() {
         #expect(DeckSlide(label: "", boxes: ["r": DeckBox(text: BoxText(plain: "Ref"))]).unitIDs.isEmpty)
         #expect(DeckSlide(label: "", boxes: [:]).unitIDs.isEmpty)

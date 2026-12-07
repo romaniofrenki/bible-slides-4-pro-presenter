@@ -32,8 +32,8 @@ Covers: SPL-1, SPL-2, OUT-7, OUT-8, OUT-10
 
 - **Interface:** besides `noBox(Slot)`, `SlidePlannerError` has `tooManyTranslations(Int)`: a third translation has no `Slot.Language` to name in `noBox`.
 - **Where things sit:** `SlideIssue` is in `Deck/` with `DeckSlide`, which holds it; the input types and the planner are in `Planning/`. `OracleBox.box` and `OracleBoxes.sequences(_:named:)` moved into `TestSupport`, shared by the fit test and the replanning test.
-- **`DeckSlide.unitIDs`** reads the boxes in `Box.ID` order and puts a unit only one language has before the next unit it shares with the boxes read before. Two adjacent units that each exist in one language only can't be ordered from the segments alone; they come out in box order.
-- **The oracle, replanned:** 4 `Break on New Verse`-off sequences, 54 verses, 27 slides; 1 single-verse slide overflows (a verse too long for the 90 pt box, which SPL-5 will split). No slide with two or more verses overflows.
-- **Reference mode `passage`:** the rule skips reference boxes there, but no test can tell: the text is the same on every slide, so a reference box can't go from fitting to not.
-- **Label:** the slide's reference text in language 1; a slide whose units all lack a language-1 verse gets an empty label. `PassageBuilder` doesn't make such units today (every unit is a verse of the typed-in translation), but a language 1 other than the typed-in one could.
+- **`DeckSlide.unitIDs`:** a verse box gets an empty segment, carrying only the unit's ID, for a unit with no verse in its language. So every verse box lists the slide's units in order, and `unitIDs` reads them from the box with the most of them.
+- **The oracle, replanned:** 4 `Break on New Verse`-off sequences, 54 verses, 27 slides, 18 of them with more than one verse; 1 single-verse slide overflows (a verse too long for the 90 pt box, which SPL-5 will split). No slide with two or more verses overflows.
+- **Reference mode `passage`:** the join rule has no case for it: the reference text is the same with and without the unit, so it can't stop a join.
+- **Label:** the slide's reference text in language 1, or in the first language with a verse on the slide (a list typed in language 2's numbering can give a unit only language 2 has).
 - **Not checked here:** the replanning test on the Mac mini, and 75 pt (no oracle split points).

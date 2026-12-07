@@ -89,7 +89,7 @@ struct SlidePlannerRealTests {
             }
         let measurer = TextKitMeasurer()
 
-        var verseCount = 0, slideCount = 0, overflowingSingles = 0
+        var verseCount = 0, slideCount = 0, overflowingSingles = 0, multiVerseSlides = 0
         var problems: [String] = []
         for boxes in sequences {
             let location = "\(boxes[0].file) | \(boxes[0].group)"
@@ -106,6 +106,7 @@ struct SlidePlannerRealTests {
             for (index, slide) in slides.enumerated() {
                 let fits = try #require(slide.boxes[verseBox.id]?.fit).fits
                 if !fits, slide.unitIDs.count == 1 { overflowingSingles += 1 }
+                if slide.unitIDs.count > 1 { multiVerseSlides += 1 }
                 if !fits, slide.unitIDs.count > 1 {
                     problems.append("\(location) | slide \(index + 1): \(slide.unitIDs.count) verses don't fit")
                 }
@@ -113,10 +114,11 @@ struct SlidePlannerRealTests {
         }
 
         let summary = "sequences \(sequences.count); verses \(verseCount); slides \(slideCount); "
-            + "single-verse slides that overflow \(overflowingSingles)"
+            + "slides with more than one verse \(multiVerseSlides); single-verse slides that overflow \(overflowingSingles)"
         print("Replanned oracle: \(summary)")
         // Round 2 has three such passages (`Ecclesiastes 3:1-8`, `Psalms 119:100-120`, `Числа 7:12-14`).
         #expect(sequences.count >= 3, "\(summary)")
+        #expect(multiVerseSlides > 0, "nothing joined: the test would prove nothing. \(summary)")
         #expect(problems.isEmpty, "\(summary)\n\(problems.joined(separator: "\n"))")
     }
 

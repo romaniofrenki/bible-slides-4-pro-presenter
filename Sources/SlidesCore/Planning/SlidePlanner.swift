@@ -57,9 +57,13 @@ private struct Planner {
         var start = 0
         var current = try slide(0..<1)
         for index in passage.units.indices.dropFirst() {
-            let candidate = try slide(start..<(index + 1))
-            if joins(index, candidate: candidate, current: current) {
-                current = candidate
+            let joined: DeckSlide? = switch step(before: index) {
+            case .breaks: nil
+            case .joins: try slide(start..<(index + 1))
+            case .joinsIfItFits: try fitting(slide(start..<(index + 1)), current: current)
+            }
+            if let joined {
+                current = joined
             } else {
                 slides.append(current)
                 start = index
@@ -69,56 +73,73 @@ private struct Planner {
         return slides + [current]
     }
 
-    /// Whether unit `index` joins the slide before it: the overrides first, then the mode.
-    private func joins(_ index: Int, candidate: DeckSlide, current: DeckSlide) -> Bool {
+    private enum Step { case breaks, joins, joinsIfItFits }
+
+    /// What happens before unit `index`: the overrides first, then the mode.
+    private func step(before index: Int) -> Step {
         let override = input.overrides[passage.units[index].id]
         if override == .newSlide || override == .alone || input.overrides[passage.units[index - 1].id] == .alone {
-            return false
+            return .breaks
         }
-        if override == .joinPrevious { return true }
+        if override == .joinPrevious { return .joins }
         switch input.mode {
-        case .onePerVerse:
-            return false
-        case .joinIfFits:
-            // Every verse box fits, and no reference box that fits without the unit stops fitting
-            // with it. A reference box only changes with the slide in reference mode `slide`.
-            return languages.allSatisfy { language in
-                fits(language.verse, on: candidate)
-                    && (input.referenceMode != .slide || !fits(language.reference, on: current)
-                        || fits(language.reference, on: candidate))
-            }
+        case .onePerVerse: return .breaks
+        case .joinIfFits: return .joinsIfItFits
         }
+    }
+
+    /// The slide with the unit added when it joins (SPL-2): every verse box fits, and no reference
+    /// box that fits without the unit stops fitting with it. Reference mode `passage` needs no
+    /// case of its own: its text is the same with and without the unit.
+    private func fitting(_ candidate: DeckSlide, current: DeckSlide) -> DeckSlide? {
+        let joins = languages.allSatisfy { language in
+            fits(language.verse, on: candidate)
+                && (!fits(language.reference, on: current) || fits(language.reference, on: candidate))
+        }
+        return joins ? candidate : nil
     }
 
     private func fits(_ box: Box, on slide: DeckSlide) -> Bool {
         slide.boxes[box.id]?.fit?.fits ?? true
     }
 
-    /// The slide of a run of units: every language's boxes filled and measured, and its issues.
+    /// The slide of a run of units: every language's boxes filled and measured, and its issues
+    /// in the slots' order (language 1 first; per language the verse box, then the reference box).
     private func slide(_ run: Range<Int>) throws -> DeckSlide {
         let units = passage.units[run]
         var boxes: [Box.ID: DeckBox] = [:]
         var issues: [SlideIssue] = []
         for language in languages {
+            // Every unit has a segment, so any verse box lists the slide's units in order; a unit
+            // without a verse in this language gets an empty one that draws nothing.
             let verses = BoxText(units.flatMap { unit in
-                unit.verses[language.index].map { verse in
+                let verses = unit.verses[language.index]
+                guard !verses.isEmpty else { return [BoxText.Segment(text: "", unitID: unit.id)] }
+                return verses.map { verse in
                     BoxText.Segment(text: verse.text,
                                     verseNumber: input.showVerseNumbers && verse.location.verse != 0 ? verse.location.verse : nil,
                                     unitID: unit.id)
                 }
             })
-            let reference = referenceText(run, language: language.index)
-            for (box, text) in [(language.verse, verses), (language.reference, reference)] {
+            let missesAVerse = units.contains { $0.verses[language.index].isEmpty }
+            for (box, text) in [(language.verse, verses), (language.reference, referenceText(run, language: language.index))] {
                 let fit = try measurer.measure(text, in: box)
                 boxes[box.id] = DeckBox(text: text, fit: fit)
                 if !fit.fits { issues.append(SlideIssue(kind: .overflow, boxID: box.id)) }
                 if fit.tight { issues.append(SlideIssue(kind: .tight, boxID: box.id)) }
-            }
-            if units.contains(where: { $0.verses[language.index].isEmpty }) {
-                issues.append(SlideIssue(kind: .noCounterpart, boxID: language.verse.id))
+                if box.id == language.verse.id, missesAVerse {
+                    issues.append(SlideIssue(kind: .noCounterpart, boxID: box.id))
+                }
             }
         }
-        return DeckSlide(label: passage.referenceText(forUnits: run, translation: 0), boxes: boxes, issues: issues)
+        return DeckSlide(label: label(run), boxes: boxes, issues: issues)
+    }
+
+    /// The slide's own reference text in language 1, or in the first language that has a verse
+    /// on the slide (a list typed in language 2's numbering can give a unit only it has).
+    private func label(_ run: Range<Int>) -> String {
+        languages.lazy.map { passage.referenceText(forUnits: run, translation: $0.index) }
+            .first { !$0.isEmpty } ?? ""
     }
 
     private func referenceText(_ run: Range<Int>, language index: Int) -> BoxText {
