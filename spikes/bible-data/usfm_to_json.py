@@ -9,8 +9,9 @@ Output shape:
 
 Rules (what is converted and why: docs/research/2026-12-07-synodal-data.md):
 - Verse text = the \\v text plus every continuation (\\p \\m \\q1 \\q2 \\pi ...), joined with one space.
-- \\d (a Psalm superscription that is not a numbered verse) is put in front of verse 1,
-  the way ProPresenter's RST and eBible's own VPL store it.
+- All text between \\c and \\v 1 (a \\d Psalm superscription, and any \\m or \\q line before the
+  first verse, e.g. Ps 72 "Псалом Асафа.") goes in front of verse 1, in order: that is where
+  ProPresenter's RST stores superscriptions. eBible's own VPL keeps \\d but drops the \\m lines.
 - Character markup is unwrapped: \\w ...|attrs\\w*, \\nd, \\wj, \\tl keep their words;
   \\add ...\\add* (translator-added words, italic in print) becomes [...].
 - Footnotes \\f ...\\f*, headings (\\s1, \\mt1, \\toc*) and blank lines (\\b) are not verse text.
@@ -44,7 +45,7 @@ def parse(text, counts):
     book_id = name = None
     chapters = {}
     chapter = verse = None
-    title = None
+    preamble = None          # text after \c and before the first \v: goes in front of verse 1
     target = None
     pos = 0
     tokens = list(TOKEN.finditer(text)) + [None]
@@ -72,25 +73,27 @@ def parse(text, counts):
         elif tag == 'c':
             chapter = int(seg.split()[0])
             chapters[chapter] = {}
-            verse, title, target = None, None, None
+            verse, target = None, None
+            preamble = []
             pos += len(seg)
         elif tag == 'v':
             mv = re.match(r'\s*(\d+)\s?', seg)
             verse = int(mv.group(1))
             pos += mv.end()
             chapters[chapter][verse] = target = []
-            if title is not None:
+            if preamble is not None and ''.join(preamble).strip():
                 if verse != 1:
-                    raise SystemExit(f'{book_id} {chapter}: \\d before verse {verse}')
-                target.append(''.join(title))
-                target.append(' ')
-                counts['\\d put before verse 1'] += 1
-                title = None
+                    raise SystemExit(f'{book_id} {chapter}: text before verse {verse}')
+                target.extend(preamble + [' '])
+                counts['chapters with text put before verse 1'] += 1
+            preamble = None
         elif tag == 'd':
-            title = target = []
+            target = preamble if preamble is not None else None
+            if target is None:
+                raise SystemExit(f'{book_id} {chapter}: \\d after a verse')
         elif tag in PARAGRAPH:
-            # continues the current verse; a pending \d title ends here and waits for verse 1
-            target = chapters[chapter][verse] if (verse is not None and title is None) else None
+            # continues the current verse, or the text waiting for verse 1
+            target = chapters[chapter][verse] if verse is not None else preamble
         elif tag in IGNORED_BLOCK:
             target = None
         elif tag in UNWRAP:

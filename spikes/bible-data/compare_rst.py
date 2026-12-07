@@ -80,11 +80,25 @@ def clean_rst(t):
     return re.sub(r'\s+', ' ', t).strip()
 
 
-def clean_russyn(t):
+# Slips of the russyn file at one place each, where the printed word is not in doubt.
+# Keyed by (book index, chapter, verse): [(from, to)]. Each `from` must occur exactly once.
+RUSSYN_ERRATA = {
+    (4, 7, 2): [('се- мейств', 'семейств')],                 # Num 7:2: a typesetting line break left in
+    (6, 5, 6): [('перемëр', 'перемёр')],                     # Josh 5:6: Latin e-diaeresis for Cyrillic yo
+    (15, 5, 6): [('своими- Афарсахеями', 'своими — Афарсахеями')],  # Ezra 5:6: dash typed as `word-`
+    (20, 10, 31): [('отсечëтся', 'отсечётся')],              # Prov 10:31: Latin e-diaeresis for yo
+    (52, 4, 6): [('Господь- мститель', 'Господь — мститель')],  # 1 Thess 4:6: dash typed as `word-`
+}
+
+
+def clean_russyn(key, t):
     t = re.sub(r'\s+', ' ', t).strip()
+    for wrong, right in RUSSYN_ERRATA.get(key, ()):
+        assert t.count(wrong) == 1, (key, wrong)
+        t = t.replace(wrong, right)
     t = re.sub(r'(?<=\S) - (?=\S)', f' {DASH} ', t)        # spaced hyphen stands for a dash
-    t = re.sub(r'(?<=[,;:.!?”]) ?-( |$)', f' {DASH} ', t)  # ",- " after punctuation (also at verse end)
-    t = t.replace('ë', 'ё')                      # Latin e-diaeresis typed for Cyrillic yo
+    t = re.sub(r'(?<=[,;:.!?”])-( |$)', f' {DASH} ', t)    # `,- ` -> `, — ` (the comma stays)
+    t = re.sub(r' -$', f' {DASH}', t)                      # verse-final ` -` -> ` —`
     return re.sub(r'\s+', ' ', t).strip()
 
 
@@ -295,7 +309,7 @@ def gate(rst, eb):
                 rows.append(f'{ref(key)} missing on {"RST" if key not in rst else "russyn"}')
                 bad += 1
                 continue
-            a, e = clean_rst(rst[key]), clean_russyn(eb[key])
+            a, e = clean_rst(rst[key]), clean_russyn(key, eb[key])
             if a != e:
                 bad += 1
                 classes, _, _ = classify(a, e)
@@ -376,7 +390,7 @@ def main():
     print('largest wording differences (chars): ' + '; '.join(f'{ref(k)} ({d})' for d, k in big))
 
     print('\n## 3b. Same text, both cleaned (clean_rst vs clean_russyn), all shared verses')
-    eq = sum(clean_rst(rst[k]) == clean_russyn(eb[k]) for k in shared)
+    eq = sum(clean_rst(rst[k]) == clean_russyn(k, eb[k]) for k in shared)
     print(f'{eq}/{len(shared)} equal after the proposed cleaner alone')
 
     gate(rst, eb)
