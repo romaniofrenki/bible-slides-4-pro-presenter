@@ -61,6 +61,16 @@ public struct ProPresenterVersion: Equatable, Sendable, Comparable, CustomString
         case matches
         case differs(installed: ProPresenterVersion)
         case notInstalled
+
+        /// The version written for, and what this Mac has.
+        public var sentence: String {
+            let target = "writes for ProPresenter \(ProPresenterVersion.target)"
+            return switch self {
+            case .matches: "\(target); installed: the same"
+            case .differs(let version): "\(target); warning: the installed ProPresenter is \(version)"
+            case .notInstalled: "\(target); no ProPresenter is installed on this Mac"
+            }
+        }
     }
 
     public static func check(in folders: [URL] = applicationFolders) -> Check {

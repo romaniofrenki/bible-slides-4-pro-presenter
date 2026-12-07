@@ -237,9 +237,11 @@ struct ProThemeFileTests {
             _ = try ProThemeFile(data: data)
             Issue.record("expected notATheme, got a theme", sourceLocation: sourceLocation)
         } catch {
-            switch error {
-            case .notATheme(let reason): #expect(!reason.isEmpty, sourceLocation: sourceLocation)
+            guard case .notATheme(let reason) = error else {
+                Issue.record("expected notATheme, got \(error)", sourceLocation: sourceLocation)
+                return
             }
+            #expect(!reason.isEmpty, sourceLocation: sourceLocation)
         }
     }
 

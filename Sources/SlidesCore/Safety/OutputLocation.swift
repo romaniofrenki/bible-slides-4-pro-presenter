@@ -6,6 +6,18 @@ public enum OutputLocation {
     public enum Refusal: Error, Equatable {
         /// The path is this protected folder (as `protectedFolders` lists it) or inside it.
         case insideProPresenter(folder: String)
+
+        /// Why `file` isn't written, in one sentence starting lowercase; the folder as the user
+        /// knows it, `~/…` under `home`.
+        public func sentence(file: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String {
+            switch self {
+            case .insideProPresenter(let folder):
+                let home = home.path.hasSuffix("/") ? home.path : home.path + "/"
+                let shown = folder.hasPrefix(home) ? "~/" + folder.dropFirst(home.count) : folder
+                return "refused: \(file.lastPathComponent) would be inside \(shown), "
+                    + "and the tool never writes into ProPresenter's folders (PL-2)"
+            }
+        }
     }
 
     /// ProPresenter's library, its per-user support folder and its system-wide support folder.

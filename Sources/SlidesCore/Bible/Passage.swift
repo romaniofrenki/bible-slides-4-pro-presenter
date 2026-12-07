@@ -92,4 +92,19 @@ public enum PassageError: Error, Equatable {
     case badNumbering(translation: String, entry: String)
     /// No translation to fetch the verses from.
     case noTranslation
+
+    /// Why the reference gives no passage, in one sentence starting lowercase.
+    public var sentence: String {
+        switch self {
+        case .bookMissing(let book, let translation): "the translation \(translation) has no book \(book.code)"
+        case .noSuchChapter(let book, let chapter): "no chapter \(chapter) in \(book)"
+        case .noSuchVerse(let book, let chapter, let verse): "no verse \(verse) in \(book) \(chapter)"
+        case .backwardsSpan: "the verses run backwards"
+        case .noNumberingTable(let translation, let scheme):
+            "no verse numbering table for the scheme \(scheme), needed to map to the translation \(translation)"
+        case .badNumbering(let translation, let entry):
+            "the translation \(translation) has a numbering entry that can't be read: \(entry)"
+        case .noTranslation: "no translation to read it in"
+        }
+    }
 }

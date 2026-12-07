@@ -75,6 +75,13 @@ public struct Job: Equatable, Sendable {
             self.palette = palette
             self.names = names
         }
+
+        /// Each box's language when there are two sources, so an issue can name it
+        /// (`SlideIssue.boxName`); empty for one source, or when the theme lacks the preset's boxes.
+        public var boxLanguages: [Box.ID: Slot.Language] {
+            guard sources.count > 1, let mapping = try? presetForTwoLanguages.resolve(in: theme) else { return [:] }
+            return Dictionary(mapping.boxIDs.map { ($0.value, $0.key.language) }, uniquingKeysWith: { first, _ in first })
+        }
     }
 
     /// What became of one entry.
@@ -88,9 +95,15 @@ public struct Job: Equatable, Sendable {
     }
 
     /// Why a whole build fails, besides the theme's errors.
-    public enum BuildError: Error, Equatable {
+    public enum BuildError: ExplainedError, Equatable {
         /// No verse source to read the list in.
         case noTranslation
+
+        public func sentence(themeFile: String) -> String {
+            switch self {
+            case .noTranslation: "no translation to read the list in"
+            }
+        }
     }
 
     public struct Output: Equatable, Sendable {

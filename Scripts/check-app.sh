@@ -1,0 +1,131 @@
+#!/bin/bash
+# The check that `Bible Slides.app` builds and launches (docs/system/app.md): makes the app with
+# Scripts/make-app.sh, then starts it twice in its screenshots mode, which walks its screens,
+# writes a picture of each and quits:
+#
+#   1. the binary inside the bundle, run directly: it must end with 0;
+#   2. the bundle through LaunchServices, as Finder opens it (`open -n -W … --args …`).
+#
+# Each run must write every picture and its region file; a picture can only be written when the
+# app found its resources inside the bundle (the bundled translations and the book names). The
+# church's theme at its default path under the home folder is used when it exists, and only read:
+# the app reads a copy in a temporary cache folder. Without it the pictures show the
+# missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
+# build folder's lock.
+#
+# Writes into a temporary folder, removed at the end, or into OUT=<dir>, kept (the app and both
+# runs' pictures). A folder inside ProPresenter's folders is refused (PL-2).
+#
+# Usage: Scripts/check-app.sh [debug|release]      (default release; or OUT=<dir> Scripts/check-app.sh)
+set -euo pipefail
+
+CHECKOUT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=lib/propresenter-folders.sh
+source "$CHECKOUT/Scripts/lib/propresenter-folders.sh"
+
+# The work folder, and a temporary folder for the run through LaunchServices (see 2. below).
+if [ -n "${OUT:-}" ]; then
+  refuse_protected "$OUT"
+  mkdir -p "$OUT"
+  WORK="$(cd "$OUT" && pwd -P)"
+  KEEP=1
+else
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/check-app.XXXXXX")"
+  KEEP=0
+fi
+LAUNCHED="$(mktemp -d "${TMPDIR:-/tmp}/check-app-open.XXXXXX")"
+trap 'rm -rf "$LAUNCHED"; [ "$KEEP" -eq 1 ] || rm -rf "$WORK"' EXIT
+
+OUT="$WORK" "$CHECKOUT/Scripts/make-app.sh" "$@"
+APP="$WORK/Bible Slides.app"
+PICTURES=(01-paste-empty 02-paste-text 03-workspace 03-workspace-dark 04-workspace-inspector
+          05-nothing-planned 05-nothing-planned-dark 06-paste-no-theme 06-paste-no-theme-dark)
+LIMIT=120   # seconds a run may take
+
+THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"
+THEME_ARGS=()
+if [ -f "$THEME" ]; then
+  THEME_ARGS=(--theme "$THEME")
+  theme_stamp="$(stat -f '%m %z' "$THEME")"
+  echo "theme: $THEME (only read, through the app's copy)"
+else
+  echo "theme: none at $THEME; the pictures show the missing-theme states"
+fi
+
+# Waits for process $1 up to LIMIT seconds; stops it and fails after that.
+wait_for() {
+  local pid="$1" what="$2" waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$LIMIT" ]; then
+      kill "$pid" 2>/dev/null || true
+      pkill -f "$APP/Contents/MacOS/BibleSlides" 2>/dev/null || true
+      echo "error: $what still running after ${LIMIT}s (is a macOS privacy prompt waiting for an answer?)" >&2
+      exit 1
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+
+# Fails unless folder $1 holds every picture and region file; prints the pictures' sizes.
+check_pictures() {
+  local folder="$1" what="$2" name size
+  for name in "${PICTURES[@]}"; do
+    if [ ! -s "$folder/$name.png" ] || [ ! -s "$folder/$name.regions.json" ]; then
+      echo "error: $what wrote no $name.png and $name.regions.json in $folder" >&2
+      exit 1
+    fi
+    size="$(sips -g pixelWidth -g pixelHeight "$folder/$name.png" | awk '/pixel/ { printf "%s ", $2 }')"
+    echo "  $name.png ${size% }"
+  done
+}
+
+# 1. The binary inside the bundle.
+DIRECT="$WORK/pictures-direct"
+rm -rf "$DIRECT"
+"$APP/Contents/MacOS/BibleSlides" --screenshots "$DIRECT" ${THEME_ARGS[@]+"${THEME_ARGS[@]}"} \
+    > "$WORK/direct.log" 2>&1 &
+pid=$!
+wait_for "$pid" "the app's binary"
+status=0
+wait "$pid" || status=$?
+if [ "$status" -ne 0 ]; then
+  echo "error: the app's binary ended with $status:" >&2
+  cat "$WORK/direct.log" >&2
+  exit 1
+fi
+echo "the binary inside the bundle: exit 0"
+check_pictures "$DIRECT" "the app's binary"
+
+# 2. Through LaunchServices, as Finder opens it. An app opened this way answers for itself to
+# macOS's privacy rules: its first read or write in ~/Documents (the church's theme, an OUT
+# there) waits on the prompt for the Documents folder. So it gets only paths in a temporary
+# folder: a copy of the theme (or a theme file that doesn't exist) and the pictures' folder,
+# moved into the work folder afterwards. `open` returns its own status, not the app's: the
+# pictures are the proof.
+OPENED="$WORK/pictures-open"
+rm -rf "$OPENED"
+OPEN_THEME="$LAUNCHED/theme/Theme"
+mkdir -p "$LAUNCHED/theme"
+if [ -f "$THEME" ]; then cp "$THEME" "$OPEN_THEME"; fi
+open -n -W --stdout "$WORK/open.log" --stderr "$WORK/open.log" "$APP" \
+    --args --screenshots "$LAUNCHED/pictures" --theme "$OPEN_THEME" &
+pid=$!
+wait_for "$pid" "the app opened by LaunchServices"
+status=0
+wait "$pid" || status=$?
+if [ "$status" -ne 0 ]; then
+  echo "error: open ended with $status:" >&2
+  cat "$WORK/open.log" >&2 2>/dev/null || true
+  exit 1
+fi
+if [ -d "$LAUNCHED/pictures" ]; then mv "$LAUNCHED/pictures" "$OPENED"; fi
+echo "opened through LaunchServices:"
+check_pictures "$OPENED" "the app opened by LaunchServices"
+
+if [ -n "${theme_stamp:-}" ] && [ "$(stat -f '%m %z' "$THEME")" != "$theme_stamp" ]; then
+  echo "error: the theme file changed while the app ran: $THEME (PL-2)" >&2
+  exit 1
+fi
+
+echo "ok: Bible Slides.app builds, is signed, and launches both ways"

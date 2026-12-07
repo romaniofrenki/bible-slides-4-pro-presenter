@@ -1,0 +1,54 @@
+import AppKit
+import SwiftUI
+
+/// The app: one window over one model, and its menus. Started with `--screenshots <folder>
+/// [--theme <file>]`, it walks its screens into pictures instead, in the background, and quits.
+public struct BibleSlidesApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model: AppModel
+    private let walk: ScreenshotWalk?
+
+    public init() {
+        let options: LaunchOptions
+        do {
+            options = try LaunchOptions(arguments: CommandLine.arguments)
+        } catch {
+            FileHandle.standardError.write(Data((error.message + "\n").utf8))
+            exit(2)
+        }
+        switch options {
+        case .window:
+            NSApplication.shared.setActivationPolicy(.regular)
+            _model = State(initialValue: AppModel(.live()))
+            walk = nil
+        case .screenshots(let folder, let theme):
+            // Not a foreground app: no Dock icon, no menu bar, never takes the keyboard.
+            NSApplication.shared.setActivationPolicy(.accessory)
+            UserDefaults.standard.setVolatileDomain(["ApplePersistenceIgnoreState": true], forName: UserDefaults.argumentDomain)
+            let dependencies = ScreenshotWalk.dependencies(theme: theme)
+            let model = AppModel(dependencies)
+            _model = State(initialValue: model)
+            walk = ScreenshotWalk(model: model, folder: folder, cacheFolder: dependencies.cacheFolder)
+        }
+    }
+
+    public var body: some Scene {
+        Window("Bible Slides", id: "main") {
+            RootView()
+                .environment(model)
+                .environment(\.screenRegions, walk?.regions)
+                .task { await walk?.run() }
+        }
+        // The window keeps its name (the Window menu, Mission Control), but the toolbar doesn't
+        // show it: the toolbar holds the actions only.
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .defaultSize(ScreenshotWalk.windowSize)
+        .windowResizability(.contentMinSize)
+        .commands { AppCommands(model: model) }
+    }
+}
+
+/// One window: closing it ends the app.
+private final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}

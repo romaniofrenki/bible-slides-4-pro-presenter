@@ -106,6 +106,8 @@ The parser reads only one-span references within a chapter today. The model alre
 | `.notAReference(.unsupportedForm, at:)` | Exactly a form IN-3 will read, with optional spaces around `:`, `-`, `,`: a whole chapter `3`, a chapter range `3-4`, a cross-chapter range `3:16-4:2`, a verse list `3:16,18`; `at` is where the numbers start | `Ин 3:16,18` → at 3 |
 | `.reference(_)` | Everything read | `Притчи 9:1-6` → `PRO`, 9:1 to 9:6 |
 
+`Outcome.sentence(bookNamesFrom:)` says an outcome that gives no passage in one sentence (`no book called "Нечто"`, `"Ин" could be Иоанна or 1 Иоанна`), naming an ambiguous book's candidates by the given translation's own names, by code where it lacks one.
+
 `at` is an offset in `raw`, in characters, from 0 up to and including the length of `raw`: it equals the length when the problem is at the end (`Ин` has no numbers, `Ин 3:` lacks a verse). A backwards range (`3:18-16`) is never swapped. Bullets and quotes around a name, and a comma-separated list of references on one line, are not read yet: they come out as visible outcomes, and are left to IN-5.
 
 ## Passages
@@ -130,7 +132,7 @@ A reference fetched from one or more translations (one or two in the app).
 2. **Spans keep their order** (a verse list stays as written); a location that an earlier span already gave is not repeated, so unit IDs stay unique.
 3. **Each source is lined up with the typed-in verses** through `VerseMapper(from: typedIn's numbering, to: the source's)`, one mapper per source, built once per passage ([numbering](numbering.md)). Each typed-in verse, in order, takes from each source the verses it maps to that exist there (`text(at:)`) and that no earlier unit of the passage took; what is left, in order, is that side's verses, possibly none. So a verse two typed-in verses map to is shown once, with the first, and the second unit's side is empty (the planner flags it `noCounterpart`). The unit's ID is the typed-in verse. A typed-in verse with no verse on any side gives no unit. With equal numberings every verse maps to itself, so a source gives its verse at the same location.
 
-**Errors** (`PassageError`). `noTranslation`, then the numbering of each source, then `bookMissing` are checked before any span; then each span in turn (its chapters, its named verses, its direction); last, whether any source has a verse:
+**Errors** (`PassageError`; `sentence` says each in one sentence, `no chapter 32 in Притчи`). `noTranslation`, then the numbering of each source, then `bookMissing` are checked before any span; then each span in turn (its chapters, its named verses, its direction); last, whether any source has a verse:
 
 | Error | When |
 |---|---|

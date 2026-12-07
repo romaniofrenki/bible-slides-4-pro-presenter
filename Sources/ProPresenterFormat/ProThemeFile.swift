@@ -35,11 +35,49 @@ public struct ProThemeFile: Sendable {
     public init(contentsOf url: URL) throws {
         try self.init(data: Data(contentsOf: url))
     }
+
+    /// Copies `file` into `folder`, which is emptied first (made when missing), and reads the copy
+    /// (PL-2): the file itself, usually inside ProPresenter's folders, is only ever read, by the copy.
+    public static func readCopy(of file: URL, into folder: URL) throws(ProThemeFileError) -> ProThemeFile {
+        let files = FileManager.default
+        let copy = folder.appendingPathComponent(file.lastPathComponent)
+        do {
+            if files.fileExists(atPath: folder.path) { try files.removeItem(at: folder) }
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            try files.copyItem(at: file, to: copy)
+        } catch {
+            throw isRefusal(error) ? .notAllowed : .unreadable
+        }
+        guard let data = try? Data(contentsOf: copy) else { throw .unreadable }
+        return try ProThemeFile(data: data)
+    }
+
+    /// The file system refused the read: macOS's privacy rules (a folder such as Documents the
+    /// app wasn't allowed into) or the file's permissions.
+    private static func isRefusal(_ error: any Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain, error.code == CocoaError.fileReadNoPermission.rawValue { return true }
+        let posix = error.domain == NSPOSIXErrorDomain ? error : error.userInfo[NSUnderlyingErrorKey] as? NSError
+        return posix?.domain == NSPOSIXErrorDomain && [Int(EPERM), Int(EACCES)].contains(posix?.code ?? 0)
+    }
 }
 
-public enum ProThemeFileError: Error, Equatable {
+public enum ProThemeFileError: ExplainedError, Equatable {
     /// The string says why, in words for the user.
     case notATheme(String)
+    /// The file isn't there, or can't be read (`readCopy`).
+    case unreadable
+    /// The file system refused to read the file or its folder (`readCopy`).
+    case notAllowed
+
+    public func sentence(themeFile: String) -> String {
+        let theme = Explanation.themeFile(themeFile)
+        return switch self {
+        case .notATheme(let why): "\(theme) can't be used: \(why)"
+        case .unreadable: "can't read \(theme)"
+        case .notAllowed: "not allowed to read \(theme)"
+        }
+    }
 }
 
 // MARK: - Mapping the decoded file to the theme model

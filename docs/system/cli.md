@@ -12,7 +12,7 @@
 
 `CommandEnvironment` is everything a command takes from the Mac: the home folder (where ProPresenter's folders and the default theme are), the current folder (relative paths start there), a maker of temporary folders, the installed-version check (PL-3) and the measurer. `.live` is this Mac with `TextKitMeasurer`; tests pass a made-up home folder, their own temporary folders and the fake measurer.
 
-Run it with `swift run slides-cli …`, or build it with `swift build -c release --product slides-cli`. The binary needs the resource bundles the build puts next to it (`BibleVersesForProPresenter_SlidesCore.bundle` holds the bundled Synodal and the book names); copy them with it. Without them `make` ends with `the tool's resources are missing: no BibleVersesForProPresenter_SlidesCore.bundle in <the folders it tried>; keep the .bundle folders next to slides-cli` (exit 2) instead of crashing: it loads the translation, which reports the missing bundle, before anything reads the book names ([translations](translations.md)).
+Run it with `swift run slides-cli …`, or build it with `swift build -c release --product slides-cli`. The binary needs the resource bundles the build puts next to it (`BibleVersesForProPresenter_SlidesCore.bundle` holds the bundled Synodal and the book names); copy them with it. Without them `make` ends with `the tool's resources are missing: no BibleVersesForProPresenter_SlidesCore.bundle in <the folders it tried>; keep the .bundle folders next to slides-cli` (exit 2: the load error's own sentence, then the tool's hint) instead of crashing: it loads the translation, which reports the missing bundle, before anything reads the book names ([translations](translations.md)).
 
 ## `slides-cli make`
 
@@ -68,11 +68,13 @@ writes for ProPresenter 21.2; installed: the same
 wrote Sunday.pro: 2 groups, 3 slides; 1 entry left out
 ```
 
-- **The version line:** the target version (PL-3), then `installed: the same`, `warning: the installed ProPresenter is <version>`, or `no ProPresenter is installed on this Mac`.
+Every line about an outcome, an error, an issue or the version is the type's own `sentence` ([planning](planning.md#the-job)); the tool adds only its labels (`→ not read: `, `error: `) and keeps no wording of its own for them.
+
+- **The version line** (`ProPresenterVersion.Check.sentence`): the target version (PL-3), then `installed: the same`, `warning: the installed ProPresenter is <version>`, or `no ProPresenter is installed on this Mac`.
 - **An entry:** `N. <entry> → <group name>, <k> slides`, followed by `; numbering differs: Псалом 22:1-6 / Psalm 23:1-6` (each shown translation's own reference for the whole entry) when its translations number its verses differently from the list's (`passage.numbersDiffer`, SRC-9); or `→ not read: <reason>` (the parser's outcome: no book called "…", "…" could be A or B, there is text after the reference, …) or `→ failed: <reason>` (no chapter 32 in Притчи, no verse 40 in …, the verses run backwards, …).
 - **A flagged slide**, under its entry: `   slide <i> "<label>": <box name> overflow|tight|no counterpart|split, …`, the boxes named by the theme's layout ([issues](planning.md#fit-and-issues)). With two languages each box is also named with its language, since the theme's names needn't say it (`Basic theme`'s `_de` boxes hold English with the KJV): `bibleVerse_de (language 2) no counterpart`, `bibleVerse_main (language 1) overflow`. With one language the lines are as they always were.
 - **Notes**, after the entries, for options that change nothing: `note: --color <n>=#RRGGBB: entry <n> "<entry>" gives no slides, so its color is unused`, and `note: --break <option>: verse <v> is the first verse of entry <n> "<entry>", which starts a slide anyway`. They don't change the exit code.
-- **Errors** end the run on standard error as `error: <message>`. Every typed error of the core and the format module has its own words (`DeckPrinter.problem`): a theme without a layout or box, a font that isn't installed, a theme without a box for a language, more than two languages, no translation, a deck the writer can't map, a file that fails the format check (its issues listed), an unknown or missing translation, missing resources; anything else is `something unexpected went wrong: <the system's description>`.
+- **Errors** end the run on standard error as `error: <message>`. Every typed error of the core and the format module says its own sentence (`Explanation.sentence(of:themeFile:)`): a theme without a layout or box, a font that isn't installed, a theme without a box for a language, more than two languages, no translation, a deck the writer can't map, a file that fails the format check (its issues listed), an unknown or missing translation, missing resources; anything else is `something unexpected went wrong: <the system's description>`.
 - **The last line** with `-o`: `wrote <file>: <g> groups, <s> slides`, and `; <n> entries left out` when some gave no slides.
 
 ### The printed deck (`--print-deck`)
@@ -105,7 +107,7 @@ It holds nothing that differs between runs or Macs: no IDs, dates or paths, and 
 
 It only reads the file system.
 
-`make` asks it first, before it reads the list or copies the theme, and prints `refused: <file> would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)`. The theme is read from a copy (step 4 above), so the tool opens nothing in ProPresenter's folders for writing. Tests run with a made-up home folder.
+`make` asks it first, before it reads the list or copies the theme, and prints the refusal's sentence (`Refusal.sentence(file:home:)`), `refused: <file> would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)`. The theme is read from a copy (step 4 above), so the tool opens nothing in ProPresenter's folders for writing. Tests run with a made-up home folder.
 
 The app's side of PL-2 (its own theme copies, the output folder it asks for) comes with the app, Phase 2.
 
