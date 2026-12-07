@@ -27,7 +27,9 @@ Covers: PL-3
 ## Notes
 
 - **Where the issues point:** `ProPresentationFile.issues(in:themeFile:)` returns `ProPresentationIssue`s with a kind, the group name and the slide number within the group; the writer throws `ProPresentationFileError.invalid(issues)` ([format](../../system/format.md#checking-a-presentation-issuesinthemefile)).
-- **The reference shape** is 17 field paths (`BibleCueShape`), checked against all 55 cues of the Bible-panel groups in the user's presentation by a test that runs only where that file is (`ORACLE_SOURCE`). A label color is allowed but not required; no cue ProPresenter made has one, so that allowance is untested against ProPresenter.
+- **The reference shape** is 16 required field paths (`BibleCueShape`), checked against all 55 cues of the Bible-panel groups in the user's presentation by a test that runs only where that file is (`ORACLE_SOURCE`); the whole file also validates over the real `Basic theme`. The label's text is optional (an empty label writes none), and so is a label color; no cue ProPresenter made has a color, so that allowance is untested against ProPresenter.
+- **Unknown fields** are reported outside slides only. Inside a slide they must be exactly the theme's, through the layout comparison, so a theme saved by a newer ProPresenter still exports.
+- **Cue references** (`cueReference`): a listed cue that doesn't exist, a cue listed twice, a cue no group lists.
 - **Normalizing a slide** blanks every UUID by which elements refer to each other, from the same list the writer relinks with, so the check can't miss a reference the writer changes.
 - **The real install** is in `~/Applications` on the development Mac, not `/Applications`; both are searched. The gated test read 21.2, build 352452646, and the check matched.
-- **Not built here:** showing the version and the warning in the app (the app epic). An empty presentation (no cues) has no issues; the writer never writes one.
+- **Not built here:** showing the version and the warning in the app (the app epic). A deck with no groups writes and validates with no issues.

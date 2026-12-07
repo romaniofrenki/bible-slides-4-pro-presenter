@@ -253,5 +253,6 @@ struct ProThemeFileTests {
     }
 }
 
-private let realThemePath = ProcessInfo.processInfo.environment["THEME_FILE"]
+/// The real `Basic theme` file (read-only): `THEME_FILE`, or its place in ProPresenter's folder.
+let realThemePath = ProcessInfo.processInfo.environment["THEME_FILE"]
     ?? NSHomeDirectory() + "/Documents/ProPresenter/Themes/Basic theme/Theme"

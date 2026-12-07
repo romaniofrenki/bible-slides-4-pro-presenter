@@ -19,6 +19,9 @@ public struct ProPresentationIssue: Equatable, Sendable, CustomStringConvertible
         case duplicateUUID(String)
         /// A box (by element name) whose RTF doesn't parse.
         case unreadableRTF(box: String)
+        /// A cue UUID a group lists that no cue has, a cue listed more than once, or a cue
+        /// no group lists.
+        case cueReference(String)
     }
 
     public var kind: Kind
@@ -43,6 +46,7 @@ public struct ProPresentationIssue: Equatable, Sendable, CustomStringConvertible
         case .slideMatchesNoLayout: "the slide is a copy of no layout of the theme"
         case .duplicateUUID(let id): "UUID \(id) is used more than once"
         case .unreadableRTF(let box): "the text of box \"\(box)\" is not readable RTF"
+        case .cueReference(let id): "cue \(id) is missing, listed twice or in no group"
         }
         return place.isEmpty ? problem : "\(place.joined(separator: ", ")): \(problem)"
     }
@@ -85,18 +89,29 @@ private struct Validator {
         reportUnknownFields(in: outside, prefix: "", group: nil, slide: nil)
         claim(presentation.uuid.string, group: nil, slide: nil)
 
-        let cues = Dictionary(presentation.cues.map { ($0.uuid.string, $0) }, uniquingKeysWith: { first, _ in first })
-        var placed = Set<String>()
+        var cueIndex: [String: Int] = [:]
+        for (index, cue) in presentation.cues.enumerated() where cueIndex[cue.uuid.string] == nil {
+            cueIndex[cue.uuid.string] = index
+        }
+        var listed = Set<String>()
+        var checked = Set<Int>()
         for cueGroup in presentation.cueGroups {
             let name = cueGroup.group.name
             claim(cueGroup.group.uuid.string, group: name, slide: nil)
-            for (index, id) in cueGroup.cueIdentifiers.enumerated() {
-                guard let cue = cues[id.string], placed.insert(id.string).inserted else { continue }
-                check(cue, group: name, slide: index + 1)
+            for (position, id) in cueGroup.cueIdentifiers.enumerated() {
+                guard let index = cueIndex[id.string], listed.insert(id.string).inserted else {
+                    report(.cueReference(id.string), group: name, slide: position + 1)
+                    continue
+                }
+                checked.insert(index)
+                check(presentation.cues[index], group: name, slide: position + 1)
             }
         }
-        // Cues no group shows are still in the file.
-        for cue in presentation.cues where placed.insert(cue.uuid.string).inserted {
+        // Cues no group lists, and cues that share a listed cue's UUID, are still in the file.
+        for (index, cue) in presentation.cues.enumerated() where !checked.contains(index) {
+            if !listed.contains(cue.uuid.string) {
+                report(.cueReference(cue.uuid.string), group: nil, slide: nil)
+            }
             check(cue, group: nil, slide: nil)
         }
     }
@@ -126,8 +141,12 @@ private struct Validator {
         }
     }
 
+    /// Unknown fields outside slides. Inside a slide they are judged by the comparison with
+    /// the layouts alone: a theme saved by a newer ProPresenter may carry fields this schema
+    /// doesn't know, and a copy must carry exactly the theme's.
     private mutating func reportUnknownFields(in message: some Message, prefix: String, group: String?, slide: Int?) {
-        for path in FieldPaths.of(message).filter(FieldPaths.isUnknown).sorted() {
+        let slideContents = "actions.slide.presentation.base_slide."
+        for path in FieldPaths.of(message).filter(FieldPaths.isUnknown).sorted() where !path.hasPrefix(slideContents) {
             // Only the first unknown step: everything below it is unknown too.
             let components = path.split(separator: ".")
             guard components.dropLast().allSatisfy({ !$0.allSatisfy(\.isNumber) }) else { continue }

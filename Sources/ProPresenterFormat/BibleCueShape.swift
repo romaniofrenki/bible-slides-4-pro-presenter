@@ -13,7 +13,7 @@ enum BibleCueShape {
         "hot_key",
         "isEnabled",
         "actions", "actions.uuid", "actions.uuid.string",
-        "actions.label", "actions.label.text",
+        "actions.label",
         "actions.isEnabled",
         "actions.type",
         "actions.slide", "actions.slide.presentation",
@@ -21,10 +21,13 @@ enum BibleCueShape {
         "actions.slide.presentation.chord_chart", "actions.slide.presentation.chord_chart.platform",
     ]
 
-    /// Allowed but not needed: a label color. ProPresenter lets the user color a slide's
-    /// label; the Bible panel and the writer set none. A channel at 0 is not written, so
-    /// each channel is optional on its own.
+    /// Allowed but not needed:
+    /// - the label's text: every Bible-panel cue has one, but proto3 writes no empty string,
+    ///   so a slide with an empty label has none;
+    /// - a label color: ProPresenter lets the user color a slide's label; the Bible panel and
+    ///   the writer set none. A channel at 0 is not written, so each channel is optional on its own.
     static let optional: Set<String> = [
+        "actions.label.text",
         "actions.label.color",
         "actions.label.color.red", "actions.label.color.green",
         "actions.label.color.blue", "actions.label.color.alpha",

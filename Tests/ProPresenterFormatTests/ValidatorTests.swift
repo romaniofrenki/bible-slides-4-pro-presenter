@@ -48,6 +48,63 @@ struct ValidatorTests {
         ])
     }
 
+    @Test func emptyLabelIsValid() throws {
+        let deck = Deck(name: "Sunday", groups: [regularGroup("A", slides: [verseSlide("")])])
+
+        let data = try ProPresentationFile.data(for: deck, themeFile: themeFile())
+
+        #expect(ProPresentationFile.issues(in: data, themeFile: try themeFile()).isEmpty)
+    }
+
+    @Test func emptyPresentationIsValid() throws {
+        let data = try ProPresentationFile.data(for: Deck(name: "Sunday", groups: []), themeFile: themeFile())
+
+        #expect(ProPresentationFile.issues(in: data, themeFile: try themeFile()).isEmpty)
+    }
+
+    @Test func groupWithoutSlidesIsValid() throws {
+        let deck = Deck(name: "Sunday", groups: [regularGroup("A", slides: []), regularGroup("B", slides: [verseSlide("B 1")])])
+
+        let data = try ProPresentationFile.data(for: deck, themeFile: themeFile())
+
+        #expect(ProPresentationFile.issues(in: data, themeFile: try themeFile()).isEmpty)
+    }
+
+    @Test func themeWithUnknownFieldsStillWrites() throws {
+        // A newer ProPresenter may save a theme with fields this schema doesn't know; the
+        // copies carry them, and they are the theme's own.
+        var document = Fixture.document()
+        let verse = document.slides[0].baseSlide.elements[1].element
+        document.slides[0].baseSlide.elements[1].element = try RVData_Graphics.Element(
+            serializedBytes: verse.serializedData() + Self.unknownField
+        )
+        let file = try ProThemeFile(data: document.serializedData())
+        let deck = Deck(name: "Sunday", groups: [regularGroup("A", slides: [verseSlide("A 1")])])
+
+        let data = try ProPresentationFile.data(for: deck, themeFile: file)
+
+        #expect(ProPresentationFile.issues(in: data, themeFile: file).isEmpty)
+    }
+
+    static let realThemeFile: URL? = FileManager.default.fileExists(atPath: realThemePath)
+        ? URL(fileURLWithPath: realThemePath) : nil
+
+    /// E02-T03: the user's presentation, saved by ProPresenter, over the real `Basic theme`:
+    /// ProPresenter's own file has nothing the validator objects to. Runs only where both
+    /// files exist (read-only); prints issue kinds and group names only.
+    @Test(.enabled(
+        if: proPresentersFile != nil && realThemeFile != nil,
+        "no file at ORACLE_SOURCE or resources/Generated Bible Test.pro, or no Basic theme at THEME_FILE (E02-T03)"
+    ))
+    func proPresentersOwnFileHasNoIssues() throws {
+        let data = try Data(contentsOf: try #require(Self.proPresentersFile))
+        let file = try ProThemeFile(contentsOf: try #require(Self.realThemeFile))
+
+        let issues = ProPresentationFile.issues(in: data, themeFile: file)
+
+        #expect(issues.isEmpty, "\(issues.count) issues: \(issues.map(\.description))")
+    }
+
     // MARK: - Damaged files
 
     @Test func garbageBytesAreUndecodable() throws {
@@ -82,15 +139,70 @@ struct ValidatorTests {
         #expect(issues == [ProPresentationIssue(kind: .unknownFields(path: "999"), group: nil, slide: nil)])
     }
 
-    @Test func missingCueFieldIsReported() throws {
+    @Test func unknownFieldInOneSlideMatchesNoLayout() throws {
         var presentation = try writtenSample()
-        presentation.cues[0].actions[0].clearLabel()
+        let slide = presentation.cues[0].actions[0].slide.presentation.baseSlide
+        presentation.cues[0].actions[0].slide.presentation.baseSlide = try RVData_Slide(
+            serializedBytes: slide.serializedData() + Self.unknownField
+        )
 
         let issues = try issues(in: presentation)
 
-        #expect(issues == [ProPresentationIssue(
-            kind: .cueShape(missing: ["actions.label", "actions.label.text"], extra: []), group: "A", slide: 1
-        )])
+        #expect(issues == [ProPresentationIssue(kind: .slideMatchesNoLayout, group: "A", slide: 1)])
+    }
+
+    @Test func listedCueThatDoesNotExistIsReported() throws {
+        var presentation = try writtenSample()
+        var missing = RVData_UUID()
+        missing.string = "0E020003-0000-4000-8000-0000000000AA"
+        presentation.cueGroups[0].cueIdentifiers.append(missing)
+
+        let issues = try issues(in: presentation)
+
+        #expect(issues == [ProPresentationIssue(kind: .cueReference(missing.string), group: "A", slide: 3)])
+    }
+
+    @Test func cueListedTwiceInAGroupIsReported() throws {
+        var presentation = try writtenSample()
+        let first = presentation.cueGroups[0].cueIdentifiers[0]
+        presentation.cueGroups[0].cueIdentifiers.append(first)
+
+        let issues = try issues(in: presentation)
+
+        #expect(issues == [ProPresentationIssue(kind: .cueReference(first.string), group: "A", slide: 3)])
+    }
+
+    @Test func cueListedByTwoGroupsIsReported() throws {
+        var presentation = try writtenSample()
+        let first = presentation.cueGroups[0].cueIdentifiers[0]
+        presentation.cueGroups[1].cueIdentifiers.insert(first, at: 0)
+
+        let issues = try issues(in: presentation)
+
+        #expect(issues == [ProPresentationIssue(kind: .cueReference(first.string), group: "B", slide: 1)])
+    }
+
+    @Test func cueNoGroupListsIsReported() throws {
+        var presentation = try writtenSample()
+        let last = presentation.cueGroups[1].cueIdentifiers.removeLast()
+
+        let issues = try issues(in: presentation)
+
+        #expect(issues == [ProPresentationIssue(kind: .cueReference(last.string), group: nil, slide: nil)])
+    }
+
+    @Test func missingCueFieldIsReported() throws {
+        var presentation = try writtenSample()
+        presentation.cues[0].actions[0].clearLabel()
+        presentation.cues[1].completionActionType = .first   // the default: not written
+
+        let issues = try issues(in: presentation)
+
+        // The label's text is optional (an empty label has none); the label itself is not.
+        #expect(issues == [
+            ProPresentationIssue(kind: .cueShape(missing: ["actions.label"], extra: []), group: "A", slide: 1),
+            ProPresentationIssue(kind: .cueShape(missing: ["completion_action_type"], extra: []), group: "A", slide: 2),
+        ])
     }
 
     @Test func extraCueFieldIsReported() throws {
@@ -134,8 +246,7 @@ struct ValidatorTests {
     @Test func issueDescriptionNamesGroupAndSlide() {
         let issue = ProPresentationIssue(kind: .slideMatchesNoLayout, group: "A", slide: 2)
 
-        #expect(issue.description.contains("A"))
-        #expect(issue.description.contains("2"))
+        #expect(issue.description == #"group "A", slide 2: the slide is a copy of no layout of the theme"#)
     }
 
     // MARK: - The writer
@@ -188,6 +299,9 @@ struct ValidatorTests {
     }
 
     // MARK: - Helpers
+
+    /// Field 999, varint 1: no field the schema knows, as bytes to append to a message.
+    private static let unknownField = Data([0xB8, 0x3E, 0x01])
 
     private func themeFile() throws -> ProThemeFile {
         try ProThemeFile(data: Fixture.data())
