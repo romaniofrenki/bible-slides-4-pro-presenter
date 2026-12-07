@@ -1,0 +1,46 @@
+@testable import SlidesCLI
+import SlidesCore
+import Testing
+
+/// Loaded once for the suite: the file is a few megabytes.
+private let synodal = Result { try BundledTranslations.load("russyn") }
+
+/// The words the report gives for an entry that gives no slides: built from the typed outcome
+/// or error, with book names in the translation's own names.
+@Suite("Reasons")
+struct DeckPrinterTests {
+    private func book(_ code: String) -> Book { Book(code: code)! }
+
+    @Test func notReadReasons() throws {
+        let source = try synodal.get()
+        let cases: [(ParsedEntry.Outcome, String)] = [
+            (.bookNotFound(name: "Нечто"), "not read: no book called \"Нечто\""),
+            (.bookAmbiguous(name: "Ин", candidates: [book("JHN"), book("1JN")]), "not read: \"Ин\" could be Иоанна or 1 Иоанна"),
+            (.bookAmbiguous(name: "Ин", candidates: [book("JHN"), book("1JN"), book("2JN")]),
+             "not read: \"Ин\" could be Иоанна, 1 Иоанна or 2 Иоанна"),
+            (.notAReference(.noNumbers, at: 2), "not read: no chapter or verse after the book's name"),
+            (.notAReference(.unsupportedForm, at: 0), "not read: this form of reference can't be read yet"),
+            (.notAReference(.malformedNumbers, at: 0), "not read: the numbers are no chapter and verse"),
+            (.notAReference(.trailingText, at: 0), "not read: there is text after the reference"),
+            (.notAReference(.noBook, at: 0), "not read: no book's name"),
+        ]
+        for (outcome, words) in cases {
+            #expect(DeckPrinter.reason(.notRead(outcome), source: source) == words)
+        }
+    }
+
+    @Test func failedReasons() throws {
+        let source = try synodal.get()
+        let cases: [(PassageError, String)] = [
+            (.noSuchChapter(book: "Притчи", chapter: 32), "failed: no chapter 32 in Притчи"),
+            (.noSuchVerse(book: "Иоанна", chapter: 3, verse: 99), "failed: no verse 99 in Иоанна 3"),
+            (.bookMissing(book("JHN"), translation: "x"), "failed: the translation x has no book JHN"),
+            (.backwardsSpan, "failed: the verses run backwards"),
+            (.numberingDiffers("russyn", "x"), "failed: russyn and x number their verses differently"),
+            (.noTranslation, "failed: no translation to read it in"),
+        ]
+        for (error, words) in cases {
+            #expect(DeckPrinter.reason(.failed(error), source: source) == words)
+        }
+    }
+}

@@ -45,6 +45,10 @@ let package = Package(
         .target(name: "TranslationTools", dependencies: ["SlidesCore"]),
         // `swift run build-translation <recipe.json> <usfm-folder> <output.json>`
         .executableTarget(name: "build-translation", dependencies: ["TranslationTools"]),
+        // The command-line tool's commands, testable without running the binary.
+        .target(name: "SlidesCLI", dependencies: ["SlidesCore", "ProPresenterFormat"]),
+        // `swift run slides-cli make <list.txt> -o <file.pro>`: only calls SlidesCLI.
+        .executableTarget(name: "slides-cli", dependencies: ["SlidesCLI"]),
         .testTarget(
             name: "ProPresenterSchemaTests",
             dependencies: [
@@ -66,5 +70,19 @@ let package = Package(
             ]
         ),
         .testTarget(name: "TranslationToolsTests", dependencies: ["TranslationTools", "SlidesCore", "TestSupport"]),
+        .testTarget(
+            name: "SlidesCLITests",
+            dependencies: [
+                "SlidesCLI",
+                // Built before the tests, so one test can run the binary end to end.
+                "slides-cli",
+                "SlidesCore",
+                "ProPresenterFormat",
+                "ProPresenterFixtures",
+                "ProPresenterSchema",
+                "TestSupport",
+                .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+            ]
+        ),
     ]
 )

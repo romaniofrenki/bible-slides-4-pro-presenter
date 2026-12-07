@@ -1,0 +1,331 @@
+import Foundation
+import ProPresenterFixtures
+import ProPresenterFormat
+import ProPresenterSchema
+@testable import SlidesCLI
+import SlidesCore
+import Testing
+import TestSupport
+
+/// `slides-cli make`, run as a function in a sandbox (a made-up home folder and temporary
+/// folders) over the bundled Synodal and the fixture theme. The only Bible text in the expected
+/// output is that of three short verses, which `--print-deck` has to show.
+@Suite("make")
+struct MakeCommandTests {
+    private let target = ProPresenterVersion.target.description
+
+    @Test func writesAValidatedPresentation() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-17")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", sandbox.outFile.path])
+
+        #expect(result == CommandResult(exitCode: 0, stdout: """
+            writes for ProPresenter \(target); installed: the same
+            1. Ин 11:35 → Иоанна 11:35, 1 slide
+            2. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 2 slides
+            wrote Sunday.pro: 2 groups, 3 slides
+
+            """, stderr: ""))
+        let data = try Data(contentsOf: sandbox.outFile)
+        let themeFile = try ProThemeFile(data: BasicThemeFixture.data())
+        #expect(ProPresentationFile.issues(in: data, themeFile: themeFile).isEmpty)
+        let presentation = try RVData_Presentation(serializedBytes: data)
+        #expect(presentation.name == "list")
+        #expect(presentation.cueGroups.map(\.group.name) == ["Иоанна 11:35", "1 Фессалоникийцам 5:16-17"])
+        #expect(presentation.cues.map { $0.actions.first?.label.text ?? "" }
+                == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17"])
+    }
+
+    @Test func nameOptionNamesThePresentation() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        #expect(sandbox.make(["-o", sandbox.outFile.path, "--name", "Sunday service"]).exitCode == 0)
+        #expect(try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile)).name == "Sunday service")
+    }
+
+    @Test func printDeckIsStableAndLiteral() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-17")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["--print-deck", "--color", "2=#3A7BD5"])
+
+        // The verse box is 20 characters wide: 16 and 17 together take 19 + 1 + 23 characters,
+        // more than its 2 lines.
+        #expect(result.exitCode == 0)
+        #expect(result.stdout == """
+            # list
+            ## Иоанна 11:35  #1E88E5
+            - Иоанна 11:35
+                Reference: Иоанна 11:35 (1 line)
+                bibleVerse: ⁽³⁵⁾Иисус прослезился. (1 line)
+            ## 1 Фессалоникийцам 5:16-17  #3A7BD5
+            - 1 Фессалоникийцам 5:16
+                Reference: 1 Фессалоникийцам 5:16 (1 line)
+                bibleVerse: ⁽¹⁶⁾Всегда радуйтесь. (1 line)
+            - 1 Фессалоникийцам 5:17
+                Reference: 1 Фессалоникийцам 5:17 (1 line)
+                bibleVerse: ⁽¹⁷⁾Непрестанно молитесь. (2 lines)
+
+            """)
+        // The report goes to standard error, so the deck alone can be diffed.
+        #expect(result.stderr.hasPrefix("writes for ProPresenter \(target); installed: the same\n1. Ин 11:35"))
+        #expect(sandbox.make(["--print-deck", "--color", "2=#3A7BD5"]).stdout == result.stdout)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.outFolder.path).isEmpty)
+    }
+
+    @Test func printDeckShowsIssuesAndWithoutNumbers() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        let tiny = FakeMeasurer(charactersPerLine: 10, linesPerBox: 1)
+        let result = sandbox.make(["--print-deck", "--no-verse-numbers"], measurer: tiny)
+
+        #expect(result.stdout == """
+            # list
+            ## Иоанна 11:35  #1E88E5
+            - Иоанна 11:35
+                Reference: Иоанна 11:35 (2 lines) ! overflow
+                bibleVerse: Иисус прослезился. (2 lines) ! overflow
+
+            """)
+    }
+
+    @Test func reportListsEntriesAndFlaggedSlides() throws {
+        let sandbox = try Sandbox(list: "Ин 11:34-35\nНечто 1:1\nИн 99:1")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", sandbox.outFile.path])
+
+        // Verse 34 is longer than the verse box's 40 characters.
+        #expect(result.stdout == """
+            writes for ProPresenter \(target); installed: the same
+            1. Ин 11:34-35 → Иоанна 11:34-35, 2 slides
+               slide 1 "Иоанна 11:34": bibleVerse overflow
+            2. Нечто 1:1 → not read: no book called "Нечто"
+            3. Ин 99:1 → failed: no chapter 99 in Иоанна
+            wrote Sunday.pro: 1 group, 2 slides; 2 entries left out
+
+            """)
+    }
+
+    @Test func failingEntryStillWritesTheOthersWithExitCode1() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35; 11:99\nИн 11:35")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", sandbox.outFile.path])
+
+        #expect(result.exitCode == 1)
+        #expect(result.stdout.contains("2. Ин 11:99 → failed: no verse 99 in Иоанна 11\n"))
+        #expect(result.stdout.hasSuffix("wrote Sunday.pro: 2 groups, 2 slides; 1 entry left out\n"))
+        let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
+        #expect(presentation.cueGroups.map(\.group.name) == ["Иоанна 11:35", "Иоанна 11:35"])
+    }
+
+    @Test func everyEntryFailingWritesNothing() throws {
+        let sandbox = try Sandbox(list: "Нечто 1:1\nИн 99:1")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", sandbox.outFile.path])
+
+        #expect(result.exitCode == 2)
+        #expect(result.stdout.contains("1. Нечто 1:1 → not read"))
+        #expect(result.stderr == "error: nothing written: no entry of the list gives slides\n")
+        #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
+    }
+
+    @Test func refusesAProPresenterFolderBeforeDoingAnything() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+        let link = sandbox.root.appendingPathComponent("shortcut")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: sandbox.home.appendingPathComponent("Documents"))
+
+        // The current folder is the sandbox's `out`.
+        for output in [link.path + "/ProPresenter/Sunday.pro", "../home/documents/PROPRESENTER/Sunday.pro",
+                       sandbox.outFolder.path + "/../home/Documents/ProPresenter/Library/Sunday.pro"] {
+            // A list file that doesn't exist: the refusal comes before the list is read.
+            let result = SlidesTool.run(["make", "missing.txt", "-o", output, "--theme", sandbox.themeFile.path],
+                                        environment: sandbox.environment())
+            #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: """
+                error: refused: Sunday.pro would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)
+
+                """), "\(output)")
+        }
+        #expect(sandbox.temporaryFolders.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.proPresenterFolder.path).isEmpty)
+    }
+
+    @Test func existingFileNeedsForce() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+        try Data("old".utf8).write(to: sandbox.outFile)
+
+        let refused = sandbox.make(["-o", "Sunday.pro"])
+        #expect(refused == CommandResult(exitCode: 2, stdout: "",
+                                         stderr: "error: Sunday.pro exists; add --force to replace it\n"))
+        #expect(try Data(contentsOf: sandbox.outFile) == Data("old".utf8))
+        #expect(sandbox.temporaryFolders.isEmpty)
+
+        #expect(sandbox.make(["-o", "Sunday.pro", "--force"]).exitCode == 0)
+        #expect(try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile)).cueGroups.count == 1)
+    }
+
+    @Test func breaksBecomeNewSlides() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
+        defer { sandbox.remove() }
+        let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
+
+        #expect(sandbox.make(["-o", "Sunday.pro"], measurer: wide).stdout.contains("1 Фессалоникийцам 5:16-18, 1 slide\n"))
+        let result = sandbox.make(["-o", "Sunday.pro", "--force", "--break", "2=17", "--break", "2=5:18"], measurer: wide)
+
+        #expect(result.exitCode == 0)
+        let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
+        #expect(presentation.cues.map { $0.actions.first?.label.text ?? "" }
+                == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17", "1 Фессалоникийцам 5:18"])
+    }
+
+    @Test(arguments: [
+        ("Нечто 1:1\nИн 11:35", "1=3", "error: --break 1=3: entry 1 \"Нечто 1:1\" gives no slides, so it has no verse to break at\n"),
+        ("Нечто 1:1\nИн 11:35", "3=1", "error: --break 3=1: there is no entry 3; the list has 2 entries\n"),
+        ("Нечто 1:1\nИн 11:35", "2=36", "error: --break 2=36: entry 2 \"Ин 11:35\" has no verse 36\n"),
+        ("Нечто 1:1\nИн 11:35", "2=12:35", "error: --break 2=12:35: entry 2 \"Ин 11:35\" has no verse 12:35\n"),
+    ])
+    func breakErrorsNameTheEntryAndWriteNothing(list: String, break: String, message: String) throws {
+        let sandbox = try Sandbox(list: list)
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", "Sunday.pro", "--break", `break`])
+
+        #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: message))
+        #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
+    }
+
+    /// The parser doesn't read a span across chapters yet (IN-3), so no list gives such an entry:
+    /// the passage is built by hand, and the break set the way the command sets it.
+    @Test func aVerseWithoutItsChapterInAnEntryThatSpansChaptersIsAnError() throws {
+        let source = try BundledTranslations.load("russyn")
+        let span = Reference.Span(start: .init(chapter: 11, verse: 57), end: .init(chapter: 12, verse: 1))
+        let passage = try PassageBuilder.passage(for: Reference(book: Book(code: "JHN")!, spans: [span]),
+                                                 typedIn: source, from: [source])
+        var job = Job(name: "list", entries: [ListEntry(text: "Ин 11:57-12:1")])
+        let results: [ListEntry.ID: Job.EntryResult] = [job.entries[0].id: .planned(passage)]
+
+        #expect(throws: MakeCommand.Failure(message:
+            "--break 1=1: entry 1 \"Ин 11:57-12:1\" spans chapters; write the verse with its chapter, as 12:1")) {
+            try MakeCommand.apply(.init(entry: 1, verses: [.init(chapter: nil, verse: 1)]), to: &job, results: results)
+        }
+        #expect(throws: MakeCommand.Failure(message: "--break 1=2: entry 1 \"Ин 11:57-12:1\" has no verse 2")) {
+            try MakeCommand.apply(.init(entry: 1, verses: [.init(chapter: nil, verse: 2)]), to: &job, results: results)
+        }
+        try MakeCommand.apply(.init(entry: 1, verses: [.init(chapter: 12, verse: 1)]), to: &job, results: results)
+        #expect(job.entries[0].overrides == [passage.units[1].id: .newSlide])
+    }
+
+    @Test func colorsApplyToTheirEntries() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\nИн 11:35\nИн 11:35")
+        defer { sandbox.remove() }
+
+        #expect(sandbox.make(["-o", "Sunday.pro", "--color", "2=#3A7BD5"]).exitCode == 0)
+
+        let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
+        let colors = presentation.cueGroups.map { group in
+            [group.group.color.red, group.group.color.green, group.group.color.blue].map { Int(($0 * 255).rounded()) }
+        }
+        // The palette's first two colors go to the entries without one.
+        #expect(colors == [[0x1E, 0x88, 0xE5], [0x3A, 0x7B, 0xD5], [0xFB, 0x8C, 0x00]])
+
+        let outOfRange = sandbox.make(["-o", "Sunday.pro", "--force", "--color", "4=#3A7BD5"])
+        #expect(outOfRange == CommandResult(exitCode: 2, stdout: "",
+                                            stderr: "error: --color 4=#3A7BD5: there is no entry 4; the list has 3 entries\n"))
+    }
+
+    @Test func themeIsReadFromACopy() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sandbox.themeFile.deletingLastPathComponent().path)
+            sandbox.remove()
+        }
+        let themeFolder = sandbox.themeFile.deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: sandbox.themeFile.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: themeFolder.path)
+
+        #expect(sandbox.make(["-o", "Sunday.pro"]).exitCode == 0)
+
+        #expect(sandbox.temporaryFolders.count == 1)
+        // The copy is removed once read.
+        #expect(!FileManager.default.fileExists(atPath: sandbox.temporaryFolders[0].path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: themeFolder.path) == ["Theme"])
+    }
+
+    @Test func notAThemeIsAClearError() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35", theme: Data("not a theme".utf8))
+        defer { sandbox.remove() }
+
+        #expect(sandbox.make(["-o", "Sunday.pro"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+            error: the theme file "Theme" can't be used: The file can't be read as a ProPresenter theme.
+
+            """))
+        #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
+    }
+
+    @Test func themeWithoutTheBibleLayoutsIsAClearError() throws {
+        var document = BasicThemeFixture.document()
+        document.slides[0].name = "Something else"
+        let sandbox = try Sandbox(list: "Ин 11:35", theme: try document.serializedData())
+        defer { sandbox.remove() }
+
+        #expect(sandbox.make(["-o", "Sunday.pro"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+            error: the theme file "Theme" can't be used: it has no layout named "BibleVerses Regular"
+
+            """))
+    }
+
+    @Test func missingThemeOrListOrTranslationIsAClearError() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        let noTheme = SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro", "--theme", "nowhere/Theme"],
+                                     environment: sandbox.environment())
+        #expect(noTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the theme file \"Theme\"\n"))
+        // Without --theme, the church's theme in the (made-up) home folder, which isn't there.
+        let defaultTheme = SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro"], environment: sandbox.environment())
+        #expect(defaultTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the theme file \"Theme\"\n"))
+        let noList = SlidesTool.run(["make", "missing.txt", "-o", "a.pro", "--theme", sandbox.themeFile.path],
+                                    environment: sandbox.environment())
+        #expect(noList == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the list file \"missing.txt\"\n"))
+        #expect(sandbox.make(["-o", "a.pro", "--translation", "kjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+            error: no bundled translation "kjv"; the bundled ones: russyn
+
+            """))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.outFolder.path).isEmpty)
+    }
+
+    @Test func badArgumentsPrintTheUsage() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+
+        let result = SlidesTool.run(["make", "list.txt"], environment: sandbox.environment())
+        #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: """
+            error: give either -o <file.pro> or --print-deck
+            \(MakeArguments.usage)
+
+            """))
+        let unknown = SlidesTool.run(["build"], environment: sandbox.environment())
+        #expect(unknown.exitCode == 2)
+        #expect(unknown.stderr.hasPrefix("error: unknown command build\n"))
+        #expect(SlidesTool.run([], environment: sandbox.environment()).exitCode == 2)
+    }
+
+    @Test func showsTargetVersionAndWarnsWhenInstalledDiffers() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35")
+        defer { sandbox.remove() }
+        let older = ProPresenterVersion(major: 20, minor: 1, patch: 0, build: "1")
+
+        let differs = sandbox.make(["-o", "a.pro"], installed: .differs(installed: older))
+        #expect(differs.stdout.hasPrefix("writes for ProPresenter \(target); warning: the installed ProPresenter is 20.1\n"))
+        let missing = sandbox.make(["-o", "b.pro"], installed: .notInstalled)
+        #expect(missing.stdout.hasPrefix("writes for ProPresenter \(target); no ProPresenter is installed on this Mac\n"))
+        #expect(differs.exitCode == 0 && missing.exitCode == 0)
+    }
+}
