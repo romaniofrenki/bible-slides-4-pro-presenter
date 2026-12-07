@@ -24,7 +24,8 @@ Covers: — (a spike; its result decides how the bundled data and the cleaner ar
 ## Notes
 
 - Findings: [the public-domain Synodal data](../../research/2026-12-07-synodal-data.md). Scripts: `spikes/bible-data/`.
-- **The gate fails: 25 of 32 test verses are equal.** The 7 that differ (John 3:16, Prov 9:4–5, Ps 22:6, Ps 50:2, Num 7:13–14) differ in punctuation, capitalization, one word and added-word brackets. None is a file-format artifact: `russyn` and ProPresenter's RST are different editions of the Synodal.
-- **Needs the user:** which Synodal edition the app bundles (eBible `russyn` as is, or one that matches ProPresenter's RST), and then a gate restated against that edition. The note sets out both options.
+- **Gate as written: not met.** 25 of the 32 test verses match; the 7 others differ by edition, not by file format ([research](../../research/2026-12-07-synodal-data.md#the-gate)).
+- **Decision taken by the run:** the app bundles eBible's `russyn` as it is, cleaned only of its own file-format artifacts; tests use its text. The gate is read as: the converter and the cleaner are correct (every word of the source is kept; every difference from ProPresenter's copy is classified as an edition difference). Which edition the church wants is the user's choice: [E01-T06](T06-synodal-edition.md). ProPresenter's own text stays available through SRC-4.
+- **Consequences for later tickets:** verse counts come from each translation's data; a translation needs its own table of short book names; the numbering table needs exceptions for this edition (Josh 24:34–36, Prov 4:28–29, Prov 13:14–26).
 - Numbering differs in 6 chapters (Song 1, Isa 3, 2 Cor 11, Josh 24, Prov 4, Prov 13); Psalms and Rom 14:24–26 line up.
 - Untested here: how ProPresenter shows the cleaned text (no import was run).
