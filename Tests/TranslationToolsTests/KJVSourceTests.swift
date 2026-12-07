@@ -93,63 +93,78 @@ struct KJVSourceTests {
     }
 }
 
-/// The vetted versification tables (gitignored). E05-T01: the KJV's verse counts against the
-/// `eng` table run only where they exist.
+/// The vetted versification tables (gitignored). E05-T01: the KJV's numbering against the
+/// `eng` table runs only where they exist.
 private let nidaFolder = LocalFiles.url(env: "NIDA_VERSIFICATION", default: "local/quarantine/nida-versification")
 
-@Suite(
-    .enabled(if: kjvFolder != nil, "E05-T01: the eBible eng-kjv2006 USFM folder is not on this machine"),
-    .enabled(if: nidaFolder != nil, "E05-T01: the nida versification tables are not on this machine")
-)
+@Suite(.enabled(if: nidaFolder != nil, "E05-T01: the nida versification tables are not on this machine"))
 struct KJVNumberingTests {
-    /// Every chapter of the 66 books: the KJV's verses, with the recipe's corrections applied
-    /// (a `from` verse is replaced by its `to` verses), are exactly the `eng` table's 1…maxVerses.
-    @Test func verseCountsEqualTheEngTableAfterCorrections() throws {
+    /// Every verse of the bundled KJV mapped through its corrections (a listed verse → all its
+    /// targets, none for `null`; any other verse → itself) gives exactly the `eng` table's verses
+    /// (`maxVerses`, all 66 books; titles, verse 0, are not in the table), each once.
+    @Test func everyVerseMapsOntoTheEngTableOnce() throws {
         let table = try JSONDecoder().decode(
             EngTable.self,
             from: Data(contentsOf: nidaFolder!.appendingPathComponent("versification-mappings/standard-mappings/eng.json"))
         )
-        let recipe = try TranslationRecipe(decoding: Data(contentsOf: kjvRecipeFile))
-        #expect(recipe.info.numbering.scheme == "eng")
-
-        // book → chapter → its verse numbers.
-        var verses: [String: [Int: Set<Int>]] = [:]
-        for book in try USFMReader.books(inFolder: kjvFolder!) {
-            for (index, texts) in book.chapters.enumerated() {
-                verses[book.code, default: [:]][index + 1] = Set(texts.indices.dropFirst().filter { texts[$0] != nil })
-            }
-        }
-        for correction in recipe.info.numbering.corrections {
-            for (book, chapter, verse) in try locations(correction.from) {
-                verses[book]?[chapter]?.remove(verse)
-            }
-            for (book, chapter, verse) in try correction.to.map(locations) ?? [] {
-                verses[book, default: [:]][chapter, default: []].insert(verse)
-            }
+        let kjv = try BundledTranslations.load("kjv")
+        #expect(kjv.translation.numbering.scheme == "eng")
+        var corrections: [Location: [Location]] = [:]
+        for correction in kjv.translation.numbering.corrections {
+            let targets = try correction.to.map(locations) ?? []
+            for source in try locations(correction.from) { corrections[source] = targets }
         }
 
-        var differences: [String] = []
+        var mapped: [Location] = []
+        for book in kjv.books {
+            for (index, verses) in book.chapters.enumerated() {
+                for verse in verses.indices.dropFirst() where verses[verse] != nil {
+                    let location = Location(book: book.code, chapter: index + 1, verse: verse)
+                    mapped += corrections[location] ?? [location]
+                }
+            }
+        }
+        var expected: Set<Location> = []
         for book in Book.all {
             let counts = try #require(table.maxVerses[book.code], "\(book.code)").map { Int($0)! }
-            let chapters = verses[book.code] ?? [:]
-            if chapters.count != counts.count { differences.append("\(book.code): \(chapters.count) chapters, table \(counts.count)") }
-            for (index, count) in counts.enumerated() where chapters[index + 1] != Set(1...count) {
-                let have = chapters[index + 1] ?? []
-                differences.append("\(book.code) \(index + 1): \(have.count) verses up to \(have.max() ?? 0), table \(count)")
+            for (index, count) in counts.enumerated() {
+                expected.formUnion((1...count).map { Location(book: book.code, chapter: index + 1, verse: $0) })
             }
         }
-        #expect(differences == [])
+
+        let twice = Dictionary(grouping: mapped, by: { $0 }).filter { $0.value.count > 1 }.keys.map(\.description)
+        #expect(twice.sorted() == [], "produced twice")
+        #expect(Set(mapped).subtracting(expected).map(\.description).sorted() == [], "not in the eng table")
+        #expect(expected.subtracting(mapped).map(\.description).sorted() == [], "eng verses with no KJV verse")
+    }
+
+    /// Counts alone would also accept `REV 12:17` → `REV 12:17-18`. The text says where the
+    /// table's 12:18 is: the KJV's 13:1 begins with it (typed from the USFM file).
+    @Test func revelation13_1HoldsTheTables12_18() throws {
+        let kjv = try BundledTranslations.load("kjv")
+        let rev = try #require(Book(code: "REV"))
+        #expect(kjv.text(at: VerseLocation(book: rev, chapter: 13, verse: 1))?.hasPrefix("And I stood upon the sand of the sea") == true)
+        #expect(kjv.text(at: VerseLocation(book: rev, chapter: 12, verse: 17))?.hasSuffix("the testimony of Jesus Christ.") == true)
+        #expect(kjv.translation.numbering.corrections.contains(.init(from: "REV 13:1", to: "REV 12:18,REV 13:1")))
     }
 
     private struct EngTable: Decodable {
         var maxVerses: [String: [String]]
     }
 
-    /// `3JN 1:14` or `REV 12:17-18`: the tables' notation within one chapter.
-    private func locations(_ text: String) throws -> [(String, Int, Int)] {
-        let match = try #require(text.wholeMatch(of: #/([1-3A-Z]{3}) (\d+):(\d+)(?:-(\d+))?/#), "\(text)")
-        let chapter = Int(match.2)!, first = Int(match.3)!
-        let last = match.4.map { Int($0)! } ?? first
-        return (first...last).map { (String(match.1), chapter, $0) }
+    private struct Location: Hashable, CustomStringConvertible {
+        var book: String, chapter: Int, verse: Int
+        var description: String { "\(book) \(chapter):\(verse)" }
+    }
+
+    /// The corrections' notation: a comma list of `BOOK C:V` or `BOOK C:V-V` (within one chapter).
+    private func locations(_ text: String) throws -> [Location] {
+        try text.split(separator: ",").flatMap { part in
+            let match = try #require(part.wholeMatch(of: #/([1-3A-Z]{3}) (\d+):(\d+)(?:-(\d+))?/#), "\(text)")
+            let chapter = Int(match.2)!, first = Int(match.3)!
+            let last = match.4.map { Int($0)! } ?? first
+            #expect(first <= last, "\(text)")
+            return (first...last).map { Location(book: String(match.1), chapter: chapter, verse: $0) }
+        }
     }
 }

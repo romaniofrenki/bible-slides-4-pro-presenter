@@ -25,7 +25,7 @@ struct BundledKJVTests {
             id: "kjv", name: "King James Version", shortName: "KJV", language: "en",
             numbering: Numbering(scheme: "eng", corrections: [
                 .init(from: "3JN 1:14", to: "3JN 1:14-15"),
-                .init(from: "REV 12:17", to: "REV 12:17-18"),
+                .init(from: "REV 13:1", to: "REV 12:18,REV 13:1"),
             ])
         ))
         #expect(source.books.map(\.code) == Book.all.map(\.code))
