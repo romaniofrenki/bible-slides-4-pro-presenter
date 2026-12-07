@@ -5,6 +5,7 @@ import ProPresenterSchema
 import SlidesCore
 import SwiftProtobuf
 import Testing
+import TestSupport
 
 @Suite("ProPresentationFile")
 struct ProPresentationFileTests {
@@ -347,10 +348,7 @@ struct ProPresentationFileTests {
         let text = try Protoc.decodePresentation(data)
 
         #expect(text.contains("cue_groups {"))
-        let numbered = text.split(separator: "\n").filter { line in
-            let trimmed = line.drop { $0 == " " }
-            return trimmed.first?.isNumber == true
-        }
+        let numbered = Protoc.unknownFieldLines(in: text)
         #expect(numbered.isEmpty, "\(numbered.count) fields protoc doesn't know")
     }
 
@@ -474,43 +472,5 @@ struct ProPresentationFileTests {
             if names.last != name { names.append(name) }
         }
         return names
-    }
-}
-
-/// protoc from Homebrew, run on the community schema in `spikes/`.
-enum Protoc {
-    static let url: URL? = {
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        let folders = path.split(separator: ":").map(String.init) + ["/opt/homebrew/bin", "/usr/local/bin"]
-        return folders
-            .map { URL(fileURLWithPath: $0).appendingPathComponent("protoc") }
-            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
-    }()
-
-    /// The package root: this file sits in `Tests/ProPresenterFormatTests/`.
-    static let packageRoot = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-
-    static func decodePresentation(_ data: Data) throws -> String {
-        let process = Process()
-        process.executableURL = try #require(url as URL?)
-        process.currentDirectoryURL = packageRoot
-        process.arguments = [
-            "-I", "spikes/proto", "-I", "spikes/pro-generator",
-            "--decode", "rv.data.Presentation", "all.proto",
-        ]
-        // stdin from a file, so reading stdout to the end can't deadlock on a full pipe.
-        let input = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pro")
-        try data.write(to: input)
-        defer { try? FileManager.default.removeItem(at: input) }
-        let output = Pipe()
-        process.standardInput = try FileHandle(forReadingFrom: input)
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
-        #expect(process.terminationStatus == 0, "protoc exited with \(process.terminationStatus)")
-        return text
     }
 }
