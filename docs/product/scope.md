@@ -58,7 +58,7 @@ All splitting modes are optional settings.
 | OUT-6 | Each group gets its own color, set in the app. Groups with the same name stay independent | user | now | [planning](../system/planning.md#the-deck-it-builds); the app's picker: [output](../designs/presentation-output.md#colors-out-6) |
 | OUT-7 | Each slide's label is the verses on that slide (`Притчи 9:1-2`) | observed | now | [planning](../system/planning.md) |
 | OUT-8 | Reference text on each slide: only that slide's verses (default), or the whole passage | user | now | [planning](../system/planning.md) |
-| OUT-9 | Reference text only on the last slide, or no reference | observed | now | [output](../designs/presentation-output.md) |
+| OUT-9 | Reference text only on the last slide, or no reference | observed | now | [planning](../system/planning.md#what-a-slide-holds) |
 | OUT-10 | The verse number is a raised superscript at the start of each verse, and can be turned off | user | now | [planning](../system/planning.md) |
 | OUT-11 | Joined verses form one paragraph, separated by a space | observed | now | [model](../system/model.md#box-text-and-the-styler-sourcesslidescoretypesetting) |
 | OUT-12 | Optional blank slide at the start | user | never | [output](../designs/presentation-output.md) |

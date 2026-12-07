@@ -1,6 +1,6 @@
 # Planning slides
 
-How `SlidesCore` decides what goes on each slide: the measurer says whether a box's text fits its box the way ProPresenter wraps it (SPL-6), the planner decides which verses share a slide (SPL-1, SPL-2), cuts a verse too long for an empty box into parts (SPL-5), fills its boxes (OUT-7, OUT-8, OUT-9, OUT-10) and moves each reference box up under its verse text (OUT-18), and the [job](#the-job) holds the list and turns it into a deck, one group per entry (IN-7, OUT-3, OUT-5, OUT-6). The modes and pieces still to build (SPL-3, SPL-7, and OUT-9's values in the app's picker) are in the [splitting](../designs/slide-splitting.md) and [output](../designs/presentation-output.md) designs.
+How `SlidesCore` decides what goes on each slide: the measurer says whether a box's text fits its box the way ProPresenter wraps it (SPL-6), the planner decides which verses share a slide (SPL-1, SPL-2), cuts a verse too long for an empty box into parts (SPL-5), fills its boxes (OUT-7, OUT-8, OUT-9, OUT-10) and moves each reference box up under its verse text (OUT-18), and the [job](#the-job) holds the list and turns it into a deck, one group per entry (IN-7, OUT-3, OUT-5, OUT-6). The modes and pieces still to build (SPL-3, SPL-7) are in the [splitting](../designs/slide-splitting.md) and [output](../designs/presentation-output.md) designs.
 
 ## Fit and the measurer (`Sources/SlidesCore/Typesetting/`)
 
