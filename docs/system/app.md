@@ -25,7 +25,7 @@
 
 ### The workspace
 
-`Workspace` is a plain value: what the operator made, and what undo restores. It holds the `Job` (the entries and the list's settings: mode, reference mode, verse numbers; [planning](planning.md#the-job)), `translationIDs` (language 1, and language 2 when chosen) and `typedInID` (the translation the list is typed in, IN-9; nil means language 1's). The selection, the inspector and the Paste screen's text are not part of it: undo never moves them.
+`Workspace` is a plain value: what the operator made, and what undo restores. It holds the `Job` (the entries and the list's settings: mode, reference mode, verse numbers, whether the reference follows the text; [planning](planning.md#the-job)), `translationIDs` (language 1, and language 2 when chosen) and `typedInID` (the translation the list is typed in, IN-9; nil means language 1's). The selection, the inspector and the Paste screen's text are not part of it: undo never moves them.
 
 The model starts on `screen == .paste` with an empty list and the remembered settings, reads the theme and plans the empty list (which loads the translations).
 
@@ -36,7 +36,7 @@ The model starts on `screen == .paste` with an empty list and the remembered set
 | `readList()` | `pasteText` becomes the entries, one per entry of the text with the parser's text; the screen becomes `.workspace`; the settings stay | clears both stacks |
 | `newList()` | empty text, no entries, back to `.paste` | clears both stacks |
 | `setTranslations(_:typedIn:)` | one or two IDs; `typedIn` counts only when it is one of them and not language 1 | a step |
-| `setMode(_:)`, `setReferenceMode(_:)`, `setShowVerseNumbers(_:)` | the list's settings | a step |
+| `setMode(_:)`, `setReferenceMode(_:)`, `setShowVerseNumbers(_:)`, `setReferenceFollowsText(_:)` | the list's settings (the last: each reference box moves up by the lines its verse box leaves empty, OUT-18; on by default) | a step |
 | `fix(_:text:)` | the entry's new text; its ID, and the color and breaks that hang on it, stay | a step |
 | `add(_:after:)` | the entries of the text (several lines add several) after the given entry, or at the end | a step |
 | `remove(_:)` | the entry goes, and the selection with it if it was selected | a step |
@@ -76,6 +76,7 @@ The settings are remembered in `preferences` (in the `.app`, the domain `app.bib
 | `splitMode` | `SplitMode`'s raw value |
 | `referenceMode` | `ReferenceMode`'s raw value |
 | `showVerseNumbers` | a Boolean |
+| `referenceFollowsText` | a Boolean |
 | `exportFolder` | an absolute path |
 | `themeFile` | an absolute path, stored only when the file could be read |
 
@@ -123,7 +124,7 @@ The toolbar's `Add`, `Next Issue` and `Export…` are off the same way.
 - *Preview* lists `previewGroups`: each group's color dot, name and count, and its slide labels as text. The drawn slides come with E06-T05 (Preview). While `problem` is set a bar across its top says it, with `Looked for <file>` and `Choose Theme File…` when the theme is the problem.
 - Each pane shows its empty text when it has one.
 
-**Inspector** (⌥⌘I, 280 to 400 pt wide): a form with `Splitting` (`Join While They Fit`, `One Verse per Slide`), `Reference` (`This Slide's Verses`, `Whole Passage`) and `Verse numbers`. Each change is a model action, so it replans and can be undone. The translations come with E06-T02.
+**Inspector** (⌥⌘I, 280 to 400 pt wide): a form with `Splitting` (`Join While They Fit`, `One Verse per Slide`), `Reference` (`This Slide's Verses`, `Whole Passage`), `Verse numbers` and, under it, `Reference follows the text`. Each change is a model action, so it replans and can be undone. The translations come with E06-T02.
 
 ## Pictures of the screens (`--screenshots`)
 

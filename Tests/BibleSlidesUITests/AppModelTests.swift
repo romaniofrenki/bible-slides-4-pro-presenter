@@ -98,6 +98,23 @@ struct AppModelTests {
         #expect(model.groups[0].slides[0].boxes[verse]?.text.segments.first?.verseNumber == nil)
     }
 
+    /// On (the default), a reference box moves up by the lines its verse box leaves empty; off,
+    /// every box keeps its layout's place.
+    @Test func setReferenceFollowsTextReplansAndIsUndone() async {
+        let model = await harness.model()
+        await model.read("Ин 3:16")
+        #expect(model.workspace.job.referenceFollowsText)
+        #expect(model.groups[0].slides[0].boxes.values.contains { $0.frame != nil })
+        model.setReferenceFollowsText(false)
+        await model.settled()
+        #expect(!model.workspace.job.referenceFollowsText)
+        #expect(model.groups[0].slides[0].boxes.values.allSatisfy { $0.frame == nil })
+        model.undo()
+        await model.settled()
+        #expect(model.workspace.job.referenceFollowsText)
+        #expect(model.groups[0].slides[0].boxes.values.contains { $0.frame != nil })
+    }
+
     @Test func setTranslationsReplansInTwoLanguages() async {
         let model = await harness.model()
         await model.read("Ин 3:16")

@@ -19,6 +19,8 @@ struct InspectorView: View {
                     Text("Whole Passage").tag(ReferenceMode.passage)
                 }
                 Toggle("Verse numbers", isOn: Binding(get: { job.showVerseNumbers }, set: model.setShowVerseNumbers))
+                Toggle("Reference follows the text",
+                       isOn: Binding(get: { job.referenceFollowsText }, set: model.setReferenceFollowsText))
             }
         }
         .formStyle(.grouped)

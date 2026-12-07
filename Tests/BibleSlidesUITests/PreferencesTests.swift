@@ -20,6 +20,7 @@ struct PreferencesTests {
         #expect(model.workspace.job.mode == .joinIfFits)
         #expect(model.workspace.job.referenceMode == .slide)
         #expect(model.workspace.job.showVerseNumbers)
+        #expect(model.workspace.job.referenceFollowsText)
         #expect(model.exportFolder == harness.exportFolder)
         #expect(model.themeFile == harness.themeFile)
     }
@@ -31,6 +32,7 @@ struct PreferencesTests {
         model.setMode(.onePerVerse)
         model.setReferenceMode(.passage)
         model.setShowVerseNumbers(false)
+        model.setReferenceFollowsText(false)
         model.setExportFolder(folder)
         await model.settled()
 
@@ -40,6 +42,7 @@ struct PreferencesTests {
         #expect(next.workspace.job.mode == .onePerVerse)
         #expect(next.workspace.job.referenceMode == .passage)
         #expect(!next.workspace.job.showVerseNumbers)
+        #expect(!next.workspace.job.referenceFollowsText)
         #expect(next.exportFolder == folder)
     }
 
@@ -79,6 +82,7 @@ struct PreferencesTests {
         BrokenStore(name: "a mode of the wrong type", values: ["splitMode": 3, "referenceMode": true]),
         BrokenStore(name: "an unknown reference mode", values: ["referenceMode": "chapter"]),
         BrokenStore(name: "verse numbers of the wrong type", values: ["showVerseNumbers": "maybe"]),
+        BrokenStore(name: "reference follows text of the wrong type", values: ["referenceFollowsText": "maybe"]),
         BrokenStore(name: "folders of the wrong type", values: ["exportFolder": 7, "themeFile": ["x"]]),
         BrokenStore(name: "empty folders", values: ["exportFolder": "", "themeFile": ""]),
     ])
@@ -90,6 +94,7 @@ struct PreferencesTests {
         #expect(model.workspace.job.mode == .joinIfFits)
         #expect(model.workspace.job.referenceMode == .slide)
         #expect(model.workspace.job.showVerseNumbers)
+        #expect(model.workspace.job.referenceFollowsText)
         #expect(model.exportFolder == harness.exportFolder)
         #expect(model.themeFile == harness.themeFile)
         #expect(model.problem == nil)

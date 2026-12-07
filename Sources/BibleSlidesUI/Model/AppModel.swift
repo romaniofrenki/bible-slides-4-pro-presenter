@@ -182,6 +182,11 @@ public final class AppModel {
         change { $0.job.showVerseNumbers = on }
     }
 
+    /// Each reference box moves up by the lines its verse box leaves empty (OUT-18).
+    public func setReferenceFollowsText(_ on: Bool) {
+        change { $0.job.referenceFollowsText = on }
+    }
+
     /// The entry's new text; its ID, and all that hangs on it, stay.
     public func fix(_ entry: ListEntry.ID, text: String) {
         change { workspace in

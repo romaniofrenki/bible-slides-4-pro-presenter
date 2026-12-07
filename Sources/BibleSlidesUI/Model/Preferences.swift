@@ -15,6 +15,7 @@ struct Preferences {
         static let mode = "splitMode"
         static let referenceMode = "referenceMode"
         static let showVerseNumbers = "showVerseNumbers"
+        static let referenceFollowsText = "referenceFollowsText"
         static let exportFolder = "exportFolder"
         static let themeFile = "themeFile"
     }
@@ -29,6 +30,7 @@ struct Preferences {
         job.referenceMode = text(Key.referenceMode).flatMap(ReferenceMode.init(rawValue:))
             ?? defaults.referenceMode
         job.showVerseNumbers = store.object(forKey: Key.showVerseNumbers) as? Bool ?? defaults.showVerseNumbers
+        job.referenceFollowsText = store.object(forKey: Key.referenceFollowsText) as? Bool ?? defaults.referenceFollowsText
 
         var ids = Array(known.prefix(1))
         if let stored = store.object(forKey: Key.translationIDs) as? [String], (1...2).contains(stored.count),
@@ -46,6 +48,7 @@ struct Preferences {
         store.set(workspace.job.mode.rawValue, forKey: Key.mode)
         store.set(workspace.job.referenceMode.rawValue, forKey: Key.referenceMode)
         store.set(workspace.job.showVerseNumbers, forKey: Key.showVerseNumbers)
+        store.set(workspace.job.referenceFollowsText, forKey: Key.referenceFollowsText)
     }
 
     /// The folder files are exported to; nil when none was chosen.
