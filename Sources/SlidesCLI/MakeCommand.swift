@@ -76,7 +76,9 @@ enum MakeCommand {
             built = try build(job, with: resources, themeName: themeName)
         }
 
-        let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, source: translations.typedIn,
+        let languages = boxLanguages(resources)
+        let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, languages: languages,
+                                        source: translations.typedIn,
                                         installed: environment.installedVersion())
             + notes.map { $0 + "\n" }.joined()
         let deck = built.deck
@@ -89,7 +91,8 @@ enum MakeCommand {
         }
         let exitCode: Int32 = leftOut > 0 ? 1 : 0
         guard let output else {
-            return CommandResult(exitCode: exitCode, stdout: DeckPrinter.deck(deck, theme: themeFile.theme), stderr: report)
+            return CommandResult(exitCode: exitCode, stdout: DeckPrinter.deck(deck, theme: themeFile.theme, languages: languages),
+                                 stderr: report)
         }
 
         let data: Data
@@ -140,6 +143,14 @@ enum MakeCommand {
         let shown = [arguments.translation] + (arguments.translation2.map { [$0] } ?? [])
         return Translations(shown: shown.map { loaded[$0]! }, typedIn: loaded[arguments.typedIn ?? arguments.translation]!,
                             names: names)
+    }
+
+    /// Each box's language when there are two, so the report and the printed deck can name it;
+    /// empty for one language, which prints as it always has. The build has resolved the preset.
+    private static func boxLanguages(_ resources: Job.Resources) -> [Box.ID: Slot.Language] {
+        guard resources.sources.count > 1,
+              let mapping = try? resources.presetForTwoLanguages.resolve(in: resources.theme) else { return [:] }
+        return Dictionary(mapping.boxIDs.map { ($0.value, $0.key.language) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// The theme read from a copy in a new temporary folder, which is removed afterwards: the

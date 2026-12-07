@@ -3,9 +3,17 @@ import Foundation
 /// protoc from Homebrew, run on the community schema in `spikes/` (E02-T02's format gate).
 /// Tests that use it are enabled only where `url` is set.
 public enum Protoc {
-    public struct Failure: Error, CustomStringConvertible {
-        public var status: Int32
-        public var description: String { "protoc exited with \(status)" }
+    public enum Failure: Error, Equatable, CustomStringConvertible {
+        /// No protoc here: a test that runs it without its gate on `url` fails alone.
+        case notInstalled
+        case exited(status: Int32)
+
+        public var description: String {
+            switch self {
+            case .notInstalled: "protoc is not installed; gate the test on Protoc.url"
+            case .exited(let status): "protoc exited with \(status)"
+            }
+        }
     }
 
     /// The protoc on `PATH` or in Homebrew's folders; nil where it isn't installed.
@@ -22,9 +30,9 @@ public enum Protoc {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
     /// `protoc --decode rv.data.Presentation` of a `.pro` file's bytes, as text.
-    /// - Throws: `Failure` when protoc can't decode them; nil `url` is a programming error.
+    /// - Throws: `Failure.notInstalled` without protoc, `.exited` when it can't decode them.
     public static func decodePresentation(_ data: Data) throws -> String {
-        guard let url else { fatalError("protoc is not installed; enable the test only where Protoc.url is set") }
+        guard let url else { throw Failure.notInstalled }
         let process = Process()
         process.executableURL = url
         process.currentDirectoryURL = packageRoot
@@ -43,7 +51,7 @@ public enum Protoc {
         try process.run()
         let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw Failure(status: process.terminationStatus) }
+        guard process.terminationStatus == 0 else { throw Failure.exited(status: process.terminationStatus) }
         return text
     }
 

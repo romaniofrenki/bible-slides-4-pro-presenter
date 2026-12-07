@@ -336,10 +336,10 @@ struct MakeCommandTests {
             # list
             ## Иоанна 11:35  #1E88E5
             - Иоанна 11:35
-                bibleVerse_main: ⁽³⁵⁾Иисус прослезился. (1 line)
-                reference_main: Иоанна 11:35 (1 line)
-                bibleVerse_de: ⁽³⁵⁾Jesus wept. (1 line)
-                reference_de: John 11:35 (1 line)
+                bibleVerse_main (language 1): ⁽³⁵⁾Иисус прослезился. (1 line)
+                reference_main (language 1): Иоанна 11:35 (1 line)
+                bibleVerse_de (language 2): ⁽³⁵⁾Jesus wept. (1 line)
+                reference_de (language 2): John 11:35 (1 line)
 
             """)
     }
@@ -355,8 +355,8 @@ struct MakeCommandTests {
         let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
         #expect(presentation.cueGroups.map(\.group.name) == ["John 11:35"])
         let printed = sandbox.make(["--print-deck", "--translation", "kjv", "--translation2", "kjv"]).stdout
-        #expect(printed.contains("    bibleVerse_main: ⁽³⁵⁾Jesus wept. (1 line)\n"))
-        #expect(printed.contains("    bibleVerse_de: ⁽³⁵⁾Jesus wept. (1 line)\n"))
+        #expect(printed.contains("    bibleVerse_main (language 1): ⁽³⁵⁾Jesus wept. (1 line)\n"))
+        #expect(printed.contains("    bibleVerse_de (language 2): ⁽³⁵⁾Jesus wept. (1 line)\n"))
     }
 
     /// Typed in the KJV's numbering, shown in the Synodal only: `Ps 23` is Synodal Psalm 22, and

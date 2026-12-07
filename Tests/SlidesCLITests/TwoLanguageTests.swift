@@ -31,7 +31,7 @@ struct TwoLanguageTests {
             writes for ProPresenter \(target); installed: the same
             1. Пс 22:1-6 → Псалом 22:1-6, 5 slides; numbering differs: Псалом 22:1-6 / Psalm 23:1-6
             2. Пс 50:1-3 → Псалом 50:1-3, 2 slides; numbering differs: Псалом 50:1-3 / Psalm 51:1
-               slide 1 "Псалом 50:1-2": bibleVerse_de no counterpart
+               slide 1 "Псалом 50:1-2": bibleVerse_de (language 2) no counterpart
             3. Ин 11:35 → Иоанна 11:35, 1 slide
             wrote Sunday.pro: 3 groups, 8 slides
 
@@ -60,20 +60,20 @@ struct TwoLanguageTests {
             # list
             ## Псалом 50:1-3  #1E88E5
             - Псалом 50:1
-                bibleVerse_main: ⁽¹⁾Начальнику хора. Псалом Давида, (1 line)
-                reference_main: Псалом 50:1 (1 line)
-                bibleVerse_de: To the chief Musician, A Psalm of David, when Nathan the prophet came unto him, after he had gone in to Bath-sheba. (2 lines)
-                reference_de: Psalm 51 (1 line)
+                bibleVerse_main (language 1): ⁽¹⁾Начальнику хора. Псалом Давида, (1 line)
+                reference_main (language 1): Псалом 50:1 (1 line)
+                bibleVerse_de (language 2): To the chief Musician, A Psalm of David, when Nathan the prophet came unto him, after he had gone in to Bath-sheba. (2 lines)
+                reference_de (language 2): Psalm 51 (1 line)
             - Псалом 50:2
-                bibleVerse_main: ⁽²⁾когда приходил к нему пророк Нафан, после того, как Давид вошел к Вирсавии. (1 line)
-                reference_main: Псалом 50:2 (1 line)
-                bibleVerse_de:  (0 lines) ! no counterpart
-                reference_de:  (0 lines)
+                bibleVerse_main (language 1): ⁽²⁾когда приходил к нему пророк Нафан, после того, как Давид вошел к Вирсавии. (1 line)
+                reference_main (language 1): Псалом 50:2 (1 line)
+                bibleVerse_de (language 2):  (0 lines) ! no counterpart
+                reference_de (language 2):  (0 lines)
             - Псалом 50:3
-                bibleVerse_main: ⁽³⁾Помилуй меня, Боже, по великой милости Твоей, и по множеству щедрот Твоих изгладь беззакония мои. (1 line)
-                reference_main: Псалом 50:3 (1 line)
-                bibleVerse_de: ⁽¹⁾Have mercy upon me, O God, according to thy lovingkindness: according unto the multitude of thy tender mercies blot out my transgressions. (2 lines)
-                reference_de: Psalm 51:1 (1 line)
+                bibleVerse_main (language 1): ⁽³⁾Помилуй меня, Боже, по великой милости Твоей, и по множеству щедрот Твоих изгладь беззакония мои. (1 line)
+                reference_main (language 1): Псалом 50:3 (1 line)
+                bibleVerse_de (language 2): ⁽¹⁾Have mercy upon me, O God, according to thy lovingkindness: according unto the multitude of thy tender mercies blot out my transgressions. (2 lines)
+                reference_de (language 2): Psalm 51:1 (1 line)
 
             """)
     }
@@ -134,7 +134,7 @@ struct TwoLanguageTests {
 
         let result = sandbox.make(["-o", "Sunday.pro", "--mode", "verse"] + twoLanguages, measurer: measurer)
 
-        #expect(result.stdout.contains("\n   slide 2 \"Псалом 50:2\": bibleVerse_de no counterpart\n"))
+        #expect(result.stdout.contains("\n   slide 2 \"Псалом 50:2\": bibleVerse_de (language 2) no counterpart\n"))
         let data = try Data(contentsOf: sandbox.outFile)
         #expect(ProPresentationFile.issues(in: data, themeFile: try ProThemeFile(data: BasicThemeFixture.data())).isEmpty)
         let boxes = try Self.boxes(RVData_Presentation(serializedBytes: data).cues[1])
