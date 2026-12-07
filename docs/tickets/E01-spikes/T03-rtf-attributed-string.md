@@ -1,5 +1,6 @@
 ---
 status: in-review
+depends_on: [E01-T01]
 ---
 
 # E01-T03: S4, RTF through `NSAttributedString`

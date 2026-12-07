@@ -68,9 +68,11 @@ func structure(_ a: NSAttributedString) -> [Piece] {
     return out
 }
 
-/// The box style ProPresenter's RTF implies, from the box kind and the font size it carries (the app reads these from
-/// the theme box: font.size and paragraph_style.alignment). Not from A's attributes, so B is a real rebuild.
-func style(name: String, rtf: String, pt: Double) -> BoxStyle {
+/// The box style. The size is the element's attributes font.size (the `pt` field of the round-2 oracle_extract.py).
+/// The alignment is the one bit read off ProPresenter's own RTF (\qr present or not): the reference files don't carry
+/// paragraph_style.alignment in the extract. The app takes alignment from the element's paragraph_style.alignment.
+/// Nothing else comes from A: font name, color and the rest of the paragraph style are the recipe's constants.
+func style(rtf: String, pt: Double) -> BoxStyle {
     BoxStyle(size: CGFloat(pt), alignment: rtf.contains("\\qr") ? .right : .left)
 }
 
@@ -191,7 +193,7 @@ for path in args {
         let kind = a.length == 0 ? "empty" : name.lowercased().contains("reference") ? "reference" : "verse"
         let lang = a.length == 0 ? "-" : a.string.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } ? "RU" : "EN"
         let pt = e["pt"] as! Double
-        let st = style(name: name, rtf: pp, pt: pt)
+        let st = style(rtf: pp, pt: pt)
         let pieces = structure(a)
         let b = build(pieces, st.attributes)
         if kind == "verse" {   // coverage: how many verse numbers per box, and their widest number
@@ -271,10 +273,20 @@ let natural = NSMutableParagraphStyle(); natural.setParagraphStyle(verse.attribu
 var naturalAttrs = verse.attributes; naturalAttrs[.paragraphStyle] = natural
 let naturalRTF = rtf(build([.text("x")], naturalAttrs))
 print("alignment .natural writes \\ql: \(naturalRTF.contains("\\ql")); same bytes as .left: \(naturalRTF == rtf(build([.text("x")], verse.attributes))); reads back as raw alignment \((read(naturalRTF).attribute(.paragraphStyle, at: 0, effectiveRange: nil) as! NSParagraphStyle).alignment.rawValue) (natural = \(NSTextAlignment.natural.rawValue))")
+for (label, alignment) in [("center", NSTextAlignment.center), ("justified", .justified)] {
+    var st = verse; st.alignment = alignment
+    let r = rtf(build([.text("x")], st.attributes))
+    print("alignment .\(label) writes: \(r.components(separatedBy: "\n").first { $0.hasPrefix("\\pard") } ?? "?")")
+}
 if !theme.isEmpty {
     print("\ntheme placeholder boxes: attributes at index 0")
     for (n, r) in theme.sorted(by: { $0.key < $1.key }) {
         let a = read(r), p = a.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as! NSParagraphStyle
         print("\(n): keys \(a.attributes(at: 0, effectiveRange: nil).keys.map(\.rawValue).sorted()), alignment \(p.alignment.rawValue), tab stops \(p.tabStops.count), tighten \(p.tighteningFactorForTruncation)")
+        // The placeholders are text ProPresenter wrote, some with line breaks: rebuild them with the recipe too.
+        let breaks = a.string.unicodeScalars.filter { $0 == "\n" }.count, seps = a.string.unicodeScalars.filter { $0 == "\u{2028}" }.count
+        let f = a.attribute(.font, at: 0, effectiveRange: nil) as! NSFont
+        let st = BoxStyle(size: f.pointSize, alignment: r.contains("\\qr") ? .right : .left)
+        print("   line breaks U+000A: \(breaks), U+2028: \(seps); recipe rebuild byte-identical: \(rtf(build([.text(a.string)], st.attributes)) == r)")
     }
 }

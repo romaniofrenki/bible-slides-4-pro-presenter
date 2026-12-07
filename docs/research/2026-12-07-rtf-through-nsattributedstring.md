@@ -41,7 +41,7 @@ Cocoa then writes RTF in exactly ProPresenter's form. For a made-up two-verse st
 \deftab1680
 \pard\pardeftab1680\pardirnatural\partightenfactor0
 
-\f0\fs180 \cf2 \super 1\nosupersub Hello there. \super 2\nosupersub \uc0ၕ ႈ ႀ ႄ ၷ ႈ }
+\f0\fs180 \cf2 \super 1\nosupersub Hello there. \super 2\nosupersub \uc0\u1055 \u1088 \u1080 \u1084 \u1077 \u1088 }
 ```
 
 | Finding | Confidence |
@@ -52,6 +52,10 @@ Cocoa then writes RTF in exactly ProPresenter's form. For a made-up two-verse st
 | At a mid-verse cut the next slide never starts with a space (18 of 18 cuts). Whether slide n keeps a trailing space varies: 9 of the 10 RU cuts keep it, none of the 8 EN cuts do. A trailing space adds no line, so this doesn't matter for fit; the writer writes the string as the splitter gives it | `confirmed` (counts); `likely` (no effect) |
 | `\deftab1680` and `\pardeftab1680` both come from the paragraph style's `defaultTabInterval` 84. Passing it as a document attribute too is harmless for text but adds a `\deftab1680` line to an **empty** string, which ProPresenter doesn't write; so pass no document attributes | `confirmed` |
 | `.left` and `.natural` write the same bytes (no `\ql`), and both read back as `.left`. Use `.left`, so the in-memory string equals what ProPresenter's RTF reads as (A = B below). `.right` writes `\qr` | `confirmed` |
+| The checked boxes cover two alignments only: left (verse boxes, no `\q…`) and right (reference boxes, `\qr`). The spike took that one bit from ProPresenter's own RTF (`\qr` present or not), because the extract has no `paragraph_style.alignment`; font size came from the element's `attributes`, everything else from the recipe's constants. The app takes alignment from the element's `paragraph_style.alignment`. The decoded `test-2` file agrees: `ALIGNMENT_RIGHT` on every reference box, no alignment field (LEFT) on every verse box | `confirmed` (left, right) |
+| `.center` writes `\qc` and `.justified` writes `\qj` in the `\pard` line (Cocoa output). The theme's `ALIGNMENT_CENTER` lyrics boxes, written by ProPresenter, use `\qc` too. No centered or justified Bible box was checked | `confirmed` (Cocoa); `unverified` (against ProPresenter boxes) |
+| A line break inside a box is U+000A (`\n`) in the string. Cocoa writes it as `\` + newline, the form ProPresenter's own theme placeholders use (`bibleVerse` has 5 breaks, `bibleVerse_main` and `bibleVerse_de` 4 each); the recipe rebuilds those three placeholders byte-identical. U+2028 writes `\uc0\u8232 `, which no ProPresenter file here contains: don't use it | `confirmed` (U+000A, theme placeholders); `likely` (U+2028, Cocoa output only) |
+| `NSFont(name:size:)` returns nil when the theme's font is not installed; the recipe force-unwraps it. Not covered here: every box uses `HelveticaNeue`, which ships with macOS. The writer must handle a missing font | `unverified` |
 | The color must be sRGB (`NSColor(srgbRed:…)`) to get `\cssrgb` in `\expandedcolortbl`. The first `\colortbl` entry (white) is Cocoa's own and always present | `confirmed` |
 | Copying the style instead from the theme box's placeholder RTF (read its `rtf_data`, take the attributes at index 0) also gives byte-identical RTF for all 212 non-empty boxes. Either source works; the theme's `attributes` message is the simpler one to map | `confirmed` |
 | The header (`\cocoartf2908`, `\cocoatextscaling0`, `\cocoaplatform0`) is Cocoa's, not ours. It matches today because this Mac and ProPresenter 21.2 use the same Cocoa. Another macOS may write another `\cocoartf` number; that ProPresenter accepts it is expected, since it reads RTF through Cocoa too | `confirmed` (same here); `unverified` (other macOS) |
@@ -83,7 +87,7 @@ The 106 verse boxes cover: 2 with no verse number (second part of a cut verse), 
 
 **Remaining differences: none.** No header or body byte differs. Since the bytes are equal, equal heights follow; the measurement confirms it.
 
-**Not covered by these files:** line breaks inside a box, quotation marks and dashes (the RU and EN text here uses only `--` and ASCII), and fonts other than `HelveticaNeue`. The character table below covers how Cocoa writes them; that ProPresenter writes them the same way rests on the S1 en dash (`likely`).
+**Not covered by these files:** line breaks inside a presentation's box (the theme placeholders cover the form), quotation marks and dashes (the RU and EN text here uses only `--` and ASCII), centered or justified boxes, and fonts other than `HelveticaNeue`. The character table below covers how Cocoa writes the characters; that ProPresenter writes them the same way rests on the S1 en dash (`likely`).
 
 ## Characters Cocoa writes as `\'xx`
 
@@ -100,14 +104,14 @@ The 106 verse boxes cover: 2 with no verse number (second part of a cut verse), 
 | `„` | U+201E | `\'84` |
 | no-break space | U+00A0 | `\'a0` |
 | `é` | U+00E9 | `\'e9` |
-| `№` | U+2116 | `\uc0葰 ` |
-| `ё` / `Ё` | U+0451 / U+0401 | `\uc0ᄅ ` / `\uc0ဥ ` |
+| `№` | U+2116 | `\uc0\u8470 ` |
+| `ё` / `Ё` | U+0451 / U+0401 | `\uc0\u1105 ` / `\uc0\u1025 ` |
 | all other Cyrillic | U+0410–U+044F | `\uc0\uN ` (`\uc0` once per run) |
-| emoji 😀 | U+1F600 | `\uc0唵7 嚃2 ` |
+| emoji 😀 | U+1F600 | `\uc0\u55357 \u56832 ` |
 | `'`, `-`, `--`, tab | ASCII | as is |
 | `\`, `{`, `}` | ASCII | `\\`, `\{`, `\}` |
 | paragraph break `\n` | U+000A | `\` + newline |
-| line separator | U+2028 | `\uc0舲 ` |
+| line separator | U+2028 | `\uc0\u8232 ` |
 
 All `confirmed` for Cocoa. Writing through `NSAttributedString` makes these automatic; a hand-made writer would have to reproduce the table.
 
@@ -126,10 +130,12 @@ A slot with no text (reference mode "none", or a language with no verse) is writ
 | Finding | Confidence |
 |---|---|
 | ProPresenter writes exactly these bytes for its own empty slots: the 21 `bibleVerse_de` and 21 `reference_de` boxes of `Псалтирь 118:100-120` in `BibleVerses Double Lang`, where the English slot has no text. No font, no `\pard`, no `\fs` | `confirmed` (42 boxes, byte-identical) |
-| RTF can't carry a style without a character: attributes belong to characters, so an empty string has none. The box keeps its font and paragraph style in the element's `attributes` message (copied from the theme box, as for every slot) | `confirmed` (from the files) |
+| RTF can't carry a style without a character: Cocoa attaches attributes to characters, so it writes no font for an empty string | `likely` (Cocoa behavior) |
+| The empty slot's style lives in the element's `attributes`. In the decoded `test-2` file the 21 empty `bibleVerse_de` boxes carry the same `attributes` as the filled `bibleVerse_de` box (font `HelveticaNeue` 75, `text_solid_fill` 1 / 1 / 1 / 1, `paragraph_style` with `line_height_multiple` 1, `default_tab_interval` 84 and no alignment field, `stroke_width` -0), and the 21 empty `reference_de` boxes the same as the filled `reference_de` box (font 65, the same fill, `ALIGNMENT_RIGHT`). Field for field identical; no `custom_attributes` | `confirmed` (42 empty boxes against 2 filled) |
 | One space with the box style would carry the font into the RTF (`\f0\fs150 \cf2  }`), but ProPresenter doesn't do that; don't | `confirmed` (Cocoa output); the effect in ProPresenter `unverified` |
 | The theme's own boxes are never empty: they hold placeholder words (`bibleVerse`, `Reference`) in the box style | `confirmed` |
-| Measured with the S2 model, the empty RTF gives 0 lines but `usedRect` 14 pt (Cocoa's default 12 pt Helvetica line, as there is no font). The fit check should skip empty slots, not measure them | `confirmed` |
+| Measured with the S2 model, the empty RTF gives 0 lines but `usedRect` 14 pt. The fit check should skip empty slots, not measure them | `confirmed` |
+| The 14 pt is the extra line fragment in Cocoa's default font (12 pt Helvetica), since the RTF names no font | `likely` |
 
 ## What the RTF carries and what `attributes` carries
 
@@ -139,7 +145,7 @@ The theme box's `Graphics.Text.attributes` and the RTF overlap. The Bible boxes 
 |---|---|---|---|
 | Font name and size | `\fonttbl`, `\fsN` (half-points) | `font` | from the theme box, into the string |
 | Text color | `\colortbl`, `\cfN` | `text_solid_fill` | from the theme box, into the string |
-| Alignment | `\qr`, `\qc` (none for left) | `paragraph_style.alignment` | into the string |
+| Alignment | `\qr`, `\qc`, `\qj` (none for left) | `paragraph_style.alignment` | from the theme box, into the string |
 | Default tab interval | `\deftab`, `\pardeftab` | `paragraph_style.default_tab_interval` | into the string |
 | Verse-number superscript | `\super N\nosupersub ` | — | into the string (`NSSuperScript`) |
 | Line height multiple | `\slN\slmult1` (only when not 1) | `paragraph_style.line_height_multiple` | into the string if a theme box sets it (`NSParagraphStyle.lineHeightMultiple`) |
@@ -167,4 +173,4 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift spikes/rtf/rtf_sp
   --theme theme.txt --out local/scratch/s4/diffs local/oracle/*.slides.json
 ```
 
-`theme-copy` is a copy of `~/Documents/ProPresenter/Themes/Basic theme/Theme` in `local/scratch/`; `--theme` is optional. The `*.slides.json` files come from [oracle_extract.py](../../spikes/fit/oracle_extract.py) as in the [S2 note](2026-12-07-import-and-fit-tests.md#how-to-rerun). `--out` writes ProPresenter's and our RTF for any box whose bytes differ (none in this run); it holds verse text, so keep it under `local/`. The script prints one line per box (reference, box, counts and heights, no text), the summary table, the character table and the empty-string RTF. `DEVELOPER_DIR` works on this machine now.
+`theme-copy` is a copy of `~/Documents/ProPresenter/Themes/Basic theme/Theme` in `local/scratch/`; `--theme` is optional. The `*.slides.json` files must come from the round-2 [oracle_extract.py](../../spikes/fit/oracle_extract.py) (ticket E01-T01), the first version that writes the `pt` and `gi` fields the spike reads; run it as in the [S2 note](2026-12-07-import-and-fit-tests.md#how-to-rerun). `--out` writes ProPresenter's and our RTF for any box whose bytes differ (none in this run); it holds verse text, so keep it under `local/`. The script prints one line per box (reference, box, counts and heights, no text), the summary table, the character table, the empty-string RTF, the alignment bytes and, with `--theme`, the recipe rebuild of the theme placeholders. `DEVELOPER_DIR` works on this machine now.
