@@ -1,6 +1,7 @@
 ---
-status: in-review
+status: done
 depends_on: [E02-T01]
+pr: 11
 ---
 
 # E03-T01: The books and the table of book names
