@@ -24,6 +24,15 @@ struct ScreenshotTests {
         let large = ["toolbar", "review", "preview", "review.row.1", "review.row.2", "preview.large", "preview.footer"]
         let nothingPlanned = ["toolbar", "review", "preview", "problem"] + rows
         let paste = ["toolbar", "paste", "paste.text", "paste.settings", "paste.read"]
+        // The sheet's parts, and the sample list's two entries left out as its items.
+        let sheet = ["export", "export.name", "export.folder", "export.summary", "export.version", "export.buttons"]
+        let export = sheet + ["export.look", "export.item.1", "export.item.2"]
+        // The list without its two entries that need attention: nothing holds `Save`. The toolbar
+        // isn't checked: with the sheet open and no count every item in it is off, faint within
+        // the check's tolerance, so it passed only when the window happened to be key. What the
+        // picture is for is checked instead: the two rows, the preview's grid, footer, both
+        // groups with their headers and first slides, and every part of the sheet.
+        let clean = ["review", "preview", "review.row.1", "review.row.2"] + preview + sheet
         return [
             "01-paste-empty": paste,
             "02-paste-text": paste,
@@ -55,6 +64,19 @@ struct ScreenshotTests {
             "10-preview-marks-dark": workspace,
             "11-preview-large": large,
             "11-preview-large-dark": large,
+            // E06-T06: the Export sheet over the workspace, drawn from its own window.
+            "12-export": clean,
+            "12-export-dark": clean,
+            // The two entries left out and the psalm's overflowing slide.
+            "12b-export-items": workspace + export + ["export.item.3"],
+            "12c-export-failure": workspace + export + ["export.failure"],
+            "12d-export-replace": workspace + ["export", "export.buttons"],
+            "12e-export-many-smallest": ["toolbar", "review", "preview", "export", "export.look", "export.item.1",
+                                         "export.hold", "export.buttons"],
+            "13-export-refused": workspace + export + ["export.refusal", "export.hold"],
+            "13-export-refused-smallest": workspace + export + ["export.refusal", "export.hold"],
+            "14-export-saved": workspace + ["export", "export.file", "export.buttons"],
+            "14-export-saved-dark": workspace + ["export", "export.file", "export.buttons"],
         ]
     }()
 

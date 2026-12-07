@@ -20,6 +20,9 @@ final class Planner: @unchecked Sendable {
         /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
         /// box it can't find, or no box for a language).
         var failedOnMapping = false
+        /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
+        /// issue's sentence names it; empty with one.
+        var boxLanguages: [Box.ID: Slot.Language] = [:]
     }
 
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
@@ -59,6 +62,7 @@ final class Planner: @unchecked Sendable {
                                           presetForOneLanguage: presets.one, presetForTwoLanguages: presets.two,
                                           measurer: measurer)
             plan.slots = resources.boxSlots
+            plan.boxLanguages = resources.boxLanguages
             do {
                 plan.output = try workspace.job.build(with: resources)
             } catch {

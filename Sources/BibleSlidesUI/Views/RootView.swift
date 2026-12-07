@@ -30,6 +30,9 @@ struct RootView: View {
         } message: {
             Text("The current list will be cleared.")
         }
+        .sheet(isPresented: Binding(get: { model.exportSheet != nil }, set: { if !$0 { model.closeExport() } })) {
+            if let sheet = model.exportSheet { ExportSheetView(sheet: sheet) }
+        }
         // The model's steps go to the window's undo manager, so the system's Undo reaches them.
         .onAppear { model.undoManager = undoManager }
         .onChange(of: undoManager) { model.undoManager = undoManager }
@@ -50,6 +53,7 @@ private struct WindowToolbar: ToolbarContent {
             Button("New List", systemImage: "square.and.pencil") { model.requestNewList() }
                 .labelStyle(.titleAndIcon)
                 .help("Start a new list (⌘N)")
+                .disabled(!model.canStartNewList)
             // E06-T03: the add field and the builder.
             Button("Add", systemImage: "plus") {}
                 .labelStyle(.titleAndIcon)
@@ -80,11 +84,10 @@ private struct WindowToolbar: ToolbarContent {
             Button("Inspector", systemImage: "sidebar.trailing") { model.inspectorIsOpen.toggle() }
                 .labelStyle(.titleAndIcon)
                 .help("Show or hide the list's settings (⌥⌘I)")
-            // E06-T06: the Export sheet.
-            Button("Export…", systemImage: "square.and.arrow.up") {}
+            Button("Export…", systemImage: "square.and.arrow.up") { model.openExport() }
                 .labelStyle(.titleAndIcon)
                 .help("Export the presentation (⌘E)")
-                .disabled(true)
+                .disabled(!model.canOpenExport)
         }
     }
 }

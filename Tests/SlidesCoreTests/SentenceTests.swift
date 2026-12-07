@@ -61,7 +61,7 @@ struct SentenceTests {
         let home = URL(fileURLWithPath: "/Users/someone")
         let refusal = OutputLocation.Refusal.insideProPresenter(folder: "/Users/someone/Documents/ProPresenter")
         #expect(refusal.sentence(file: URL(fileURLWithPath: "/elsewhere/Sunday.pro"), home: home)
-            == "refused: Sunday.pro would be inside ~/Documents/ProPresenter, and the tool never writes into ProPresenter's folders (PL-2)")
+            == #"refused: "Sunday.pro" would be inside ~/Documents/ProPresenter, and nothing is ever written into ProPresenter's folders"#)
         let outside = OutputLocation.Refusal.insideProPresenter(folder: "/Library/Application Support/RenewedVision")
         #expect(outside.sentence(file: URL(fileURLWithPath: "/x/S.pro"), home: home).contains(" inside /Library/Application Support/RenewedVision, "))
     }

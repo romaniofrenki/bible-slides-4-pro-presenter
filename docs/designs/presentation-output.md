@@ -2,7 +2,7 @@
 
 This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator, the version check, the job, the two-language path (OUT-4) and the reference box that follows the text (OUT-18) are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile), [planning](../system/planning.md#the-job) and [the reference box](../system/planning.md#the-reference-box-follows-the-text-out-18). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
-Covers: OUT-6, OUT-12, OUT-13, TH-3, PL-3.
+Covers: OUT-6, OUT-12, OUT-13, TH-3.
 
 ## Design
 
@@ -26,9 +26,7 @@ The planner fills the deck's slides, a verse without a counterpart in one langua
 
 ### Writing the file
 
-The writer is built ([format](../system/format.md#writing-a-presentation-propresentationfile)). Still open:
-
-- **Version:** the app shows `ProPresenterVersion.target` and warns when `ProPresenterVersion.check()` is not `.matches` (PL-3); the check is built ([format](../system/format.md#the-propresenter-version-propresenterversion)).
+The writer is built ([format](../system/format.md#writing-a-presentation-propresentationfile)), and the version it writes for, with the app's version line and its warning (PL-3: [format](../system/format.md#the-propresenter-version-propresenterversion), [app](../system/app.md#exporting-the-export-sheet)). Nothing of it is left to build.
 
 ### Text on a slide
 
@@ -52,7 +50,7 @@ Colors cycle through the app's own palette of eight distinct colors, or an entry
 ### Checking and exporting
 
 - **Validator:** built; the writer returns only bytes it passes ([format](../system/format.md#checking-a-presentation-issuesinthemefile)).
-- **Export:** the file is saved to a folder you choose (default `~/Documents/BibleSlides/`).
+- **Export:** built: the Export sheet saves the file to a folder you choose ([app](../system/app.md#exporting-the-export-sheet)).
 
 ### Delivery to ProPresenter
 

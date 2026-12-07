@@ -45,6 +45,11 @@ components:
   preview-footer:
     padding: "8px 20px"
     slider-width: "160px"
+  sheet:
+    width: "560px"
+    padding: "20px"
+  saved-file-icon:
+    width: "64px"
 ---
 
 # Design System: Bible Slides
@@ -64,7 +69,7 @@ One window for one job: the operator prepares the slides alone, shortly before a
 - No decoration. No animation of the app's own. Nothing hidden behind a hover.
 - State is said in words and marks, never by color alone.
 
-**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen in full, the Preview pane in full. The Review pane is a placeholder that a later ticket replaces; its rows are not canon yet.
+**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen, the Preview pane and the Export sheet in full. The Review pane is a placeholder that a later ticket replaces; its rows are not canon yet.
 
 ## Colors
 
@@ -260,6 +265,21 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 ### Empty text
 
 - One sentence from the model, `.secondary`, centered in the pane, 20 padding. No icon, no button.
+
+### Sheet (`ExportSheetView`)
+
+A task that needs the operator's answer before the window goes on: the Export sheet. Over the workspace, never a wizard.
+
+- **Frame:** `.sheet` on the window, 560 wide, 20 padding, height from its content. A `.headline` title, a heading in sentence case (`Export the presentation`) with the header trait, then 20 between the title, the form, a notice and the buttons.
+- **Form:** `Form` with `.formStyle(.columns)`: labels in sentence case right-aligned in the leading column (`Name`, `Folder`, `Contents`, `Before you save`, `ProPresenter`), the controls in the trailing one. A value the model words (`2 groups, 3 slides`) is plain text in its row.
+- **A folder:** the system's `NSPathControl` (`.standard`, not editable, never the first responder), its folders from the model (from the home folder when under it; the generic folder icon for one that doesn't exist yet) and the whole path as its help, with `Choose…` after it: the standard open panel for one folder, as a sheet on the sheet, that can't make a folder (a folder made there would skip the PL-2 check).
+- **Items to look at:** each row is a `WarningMark`, the thing's name as a `.link` button that closes the sheet and goes to its place, and why under it (`.callout`, `.secondary`). More than about five items scroll (a scroll area of 230 pt at most); the tick that must be set before an action (`Leave these entries out`) follows the items, outside the scroll area, with 8 under it so it sits with them, not with the next row.
+- **A notice in the sheet** (a refusal, a failure, nothing to export) is a notice line under the row it is about, or over the buttons: one sentence, never an alert, one VoiceOver stop (`.combine`). The model counts announcements (a refusal, each failure, the saved file) and the view posts each.
+- **Marks:** every `WarningMark` in the sheet is 8 from its text, so the sheet has two text edges: the control column and the text after a mark.
+- **A warning line** (the version line): `.secondary` text, primary with a `WarningMark` when it warns.
+- **Buttons:** at the trailing edge, `Cancel` (`.cancelAction`, ⎋) then the default action (`.defaultAction`, ↩), off while it can't be done. At the leading edge, in `.secondary`, the one thing that holds the default action, worded by the model, which is also the button's help; or a leading button for a side action (`Show in Finder`).
+- **After the action:** the same sheet shows the result: the file's 64 pt icon and name, draggable to another app as that file (`onDrag`, `NSItemProvider(contentsOf:)`), a one-line hint (`.callout`, primary), and `Done` (↩; ⎋ closes it too, through a hidden cancel-action button that takes no focus).
+- **Pictures:** a sheet is its own window: the walk draws it over the window, where it sits, a question on it over it, and places its regions on the window (`export.*`).
 
 ### Confirmation
 
