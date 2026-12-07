@@ -45,11 +45,11 @@ The writer is built ([format](../system/format.md#writing-a-presentation-propres
 The planner has both boxes and the measured text of every slide, so it is the planner that sets the frame.
 
 - **How far it moves:** by the lines the verse box leaves empty. A box that holds six lines and has three moves its reference box up by three line heights. So a full box leaves the reference where the layout has it, and the distance between the last line of the verse and the reference is the layout's own on every slide.
-- **The numbers come from the fit:** the line height is the text's measured height divided by its lines, and the lines a box holds are its height divided by that. An empty verse box moves nothing.
+- **The numbers come from the fit:** the line height is the text's measured height divided by its lines, and the lines a box holds are its height, less its top and bottom margins, divided by that and rounded down. At 90 pt the church's verse box holds six lines: three lines of text put the reference box three line heights higher, six leave it where the layout has it. An empty verse box moves nothing.
 - **When it doesn't move:** a verse box whose text isn't top-aligned, or that shrinks its text, keeps its reference box in place. The box never moves below its place in the layout.
 - **Where the change lives:** in the `Deck`, as an optional frame per box; the writer already writes it into the copied element's bounds. The preview draws it the same way.
 - **Two languages:** each language's reference box moves by its own verse box's empty lines; the verse blocks stay where the layout puts them.
-- **A setting:** following the text is on by default and can be turned off for a list.
+- **A setting:** following the text is on by default and can be turned off for a list: one of the list's settings in the job, passed to the planner in its input.
 
 ### The job
 

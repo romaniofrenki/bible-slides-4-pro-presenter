@@ -15,7 +15,7 @@ Add the second language: the KJV, verse numbering mapped between translations, t
 | [E05-T05](T05-reference-follows-text.md) | The reference box moves up to sit under the verse text | OUT-18 | todo |
 | [E05-T06](T06-import-check.md) | The two-language import check: the generated files and the steps for the user | — | needs-user |
 
-T01 and T02 don't depend on each other. T04 and T05 both change the planner and are built one after the other.
+T02 needs T01 for its audit of the two bundled translations. T04 and T05 both change the planner and are built one after the other; T05 comes last and builds the folder for the import check.
 
 ## Exit gate
 

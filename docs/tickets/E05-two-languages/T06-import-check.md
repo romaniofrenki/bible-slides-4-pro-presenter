@@ -1,6 +1,6 @@
 ---
 status: needs-user
-depends_on: [E05-T03, E05-T05]
+depends_on: [E05-T05]
 ---
 
 # E05-T06: The two-language import check
@@ -23,4 +23,4 @@ Covers: — (the look on screen of two languages, the moved reference box and a 
 
 ## Notes
 
-- The folder and its checklist are written by the script that E05-T03 extends.
+- The folder and its checklist are written by the script that E05-T05 extends.
