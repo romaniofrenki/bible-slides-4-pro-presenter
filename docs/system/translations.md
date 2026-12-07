@@ -70,7 +70,7 @@ A hyphen with a letter on both sides (`что-нибудь`, `Ецион-Гав�
 | Part | Changes | Count |
 |---|---|---|
 | `removeParagraphMark` | `¶ And God said` → `And God said`: the mark and the spaces after it | 2,970 marks, each at the start of a verse (68 of them inside the words of Jesus) |
-| `collapseWhitespace` | the spaces the markup leaves: the source's second space after an opening marker (`\add  \+w which`), the spaces around a footnote, the lines' ends | |
+| `collapseWhitespace` | the spaces the markup leaves: the source's second space after an opening marker (`\wj  ` 1,876 times, `\add  ` 27, `\+add  ` 4, `\nd  ` 1), the spaces around a footnote, the lines' ends | |
 
 The paragraph mark is printed in the 1769 text, so removing it stretches SRC-8 by decision: it is treated as the printed page's layout, like its line breaks ([references design](../designs/references-and-verses.md#decisions)). Nothing else is touched: the 1769 spellings, `æ` (`Cæsar`, `Judæa`: 96), the `’` of possessives (1,997), the one bracket pair the text prints (`[but]`, 1 John 2:23) and the one dash (`sin—;`, Exodus 32:32) stay as they are. After cleaning, no verse or title holds `¶`, a backslash, a `|`, `strong=`, an asterisk after a letter, a double space, or a space at either end (a test over the committed file checks it).
 
@@ -125,7 +125,7 @@ The tool is not part of the app: the library target `TranslationTools` and the c
   | header, before the first `\c` | `\id` (the book's code) `\h \toc1 \toc2 \toc3 \mt1 \mt2` | nothing |
   | paragraph | `\p \m \q1 \d \b` | its text, and the lines after it, join the current verse with one space (before `\v 1`: the title); `\b` has no text |
   | heading | `\s1` | nothing, nor the lines after it up to the next paragraph, verse or chapter; the verse before it goes on after it |
-  | character style | `\w \+w \add \+add \nd \+nd \wj \tl`, each also closed with `*` | its text as the source spaces it, nothing added at the marker; the one space after an opening marker is the marker's, and the attributes after `\|` (`strong="H3068"`) are dropped |
+  | character style | `\w \+w \add \+add \nd \+nd \wj \tl`, each also closed with `*` | its text as the source spaces it, nothing added at the marker; the one space after an opening marker is the marker's, and the attributes after `\|` (`strong="H3068"`) are dropped. Styles nest: a closing marker must close the innermost open style (`USFMError.styleNotOpen`), and every style must close before the next verse, paragraph, heading or chapter, the file's end, or the end of the note it opened in (`.unclosedStyle`) |
   | footnote | `\f` … `\f*`, with `\fr \ft` inside | nothing; it must end on the line it starts on (`USFMError.unclosedNote`) |
 
   Spaces inside a line stay as the source has them (the cleaner collapses them). Any other marker, a known one where it can't stand (a header marker after `\c`, a note part outside a note, a paragraph or verse inside a note), a bridge such as `\v 1-2`, a missing `\id`, a verse before any chapter, a chapter number that isn't the one after the chapter before (a book starts at 1; none skipped or repeated), a chapter with no verse, or a book or verse given twice is a `USFMError` naming the file and the line or chapter. A verse marker with no text is a gap (`null`), as a missing one is. Lines may end in LF or CRLF; a byte-order mark at the start is dropped.

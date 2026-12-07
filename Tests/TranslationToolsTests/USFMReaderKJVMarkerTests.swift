@@ -69,8 +69,9 @@ import TranslationTools
             \v 13 \wj ¶ \+w Ye|strong="G5210"\+w* \+w are|strong="G2075"\+w* \+w the salt|strong="G0217"\+w* \+add  \+w of|strong="G1"\+w*\+add* \+nd LORD\+nd*:\wj* but.
             """#)
 
-        // `\+add  \+w`: the source has a second space after the marker's own; it stays (the
-        // cleaner collapses it), and so does the paragraph mark.
+        // A made-up sample in Matthew 5:13's form. A second space after an opening marker's own
+        // (the source has it after `\wj`, `\add`, `\+add`, `\nd`) stays, as does the paragraph mark:
+        // the cleaner removes both.
         #expect(verses.last == "¶ Ye are the salt  of LORD: but.")
     }
 
@@ -212,6 +213,42 @@ import TranslationTools
         #expect(throws: USFMError.unknownMarker(marker, file: "kjv.usfm", line: line)) {
             try USFMReader.book(from: sample.lines, file: "kjv.usfm")
         }
+    }
+
+    @Test(arguments: [
+        // A closing marker with no style open.
+        (#"\id GEN\n\c 1\n\v 1 Alpha beta\add* gamma."#, "\\add*", 3),
+        // A closing marker that isn't the innermost open style's.
+        (#"\id GEN\n\c 1\n\v 1 \add Alpha \w beta|strong="H1"\add*\w*."#, "\\add*", 3),
+        // A note's end can't close a style opened before the note.
+        (#"\id GEN\n\c 1\n\v 1 \add Alpha\f + \ft b\add*\f*."#, "\\add*", 3),
+    ])
+    func aClosingMarkerMustCloseTheInnermostOpenStyle(sample: String, marker: String, line: Int) {
+        #expect(throws: USFMError.styleNotOpen(marker, file: "kjv.usfm", line: line)) {
+            try USFMReader.book(from: sample.lines, file: "kjv.usfm")
+        }
+    }
+
+    @Test(arguments: [
+        // Still open at the next verse, paragraph, heading, chapter, or the file's end.
+        (#"\id GEN\n\c 1\n\v 1 Alpha \add beta.\n\v 2 Gamma."#, 3),
+        (#"\id GEN\n\c 1\n\v 1 Alpha \add beta,\n\q1 gamma\add*."#, 3),
+        (#"\id GEN\n\c 1\n\v 1 Alpha \add beta,\n\s1 Heading\n\v 2 Gamma."#, 3),
+        (#"\id GEN\n\c 1\n\v 1 Alpha \add beta.\n\c 2\n\v 1 Gamma."#, 3),
+        (#"\id GEN\n\c 1\n\v 1 Alpha.\n\v 2 Beta \add gamma."#, 4),
+        // Still open at the end of the note it was opened in.
+        (#"\id GEN\n\c 1\n\v 1 Alpha\f + \ft b \add c\f* d."#, 3),
+    ])
+    func aStyleMustCloseWithinItsVerseOrParagraph(sample: String, line: Int) {
+        #expect(throws: USFMError.unclosedStyle("\\add", file: "kjv.usfm", line: line)) {
+            try USFMReader.book(from: sample.lines, file: "kjv.usfm")
+        }
+    }
+
+    @Test func aStyleMayGoOnAcrossALineWithoutAMarker() throws {
+        let verses = try chapter("\\id GEN\n\\c 1\n\\v 1 Alpha \\add beta\ngamma\\add* delta.")
+
+        #expect(verses == [nil, "Alpha beta gamma delta."])
     }
 
     @Test func aNoteMustCloseOnItsLine() {

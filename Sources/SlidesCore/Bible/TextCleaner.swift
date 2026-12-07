@@ -122,7 +122,8 @@ public struct TextCleaner: Sendable {
     )
 
     /// eBible.org's `eng-kjv2006` USFM files: the paragraph mark, then the spaces the markup
-    /// left (a note between two spaces, a second space after `\+add`). No slips were found.
+    /// left (a second space after an opening `\wj`, `\add`, `\+add` or `\nd`; a note between two spaces).
+    /// No slips were found.
     public static let ebibleKJV = TextCleaner(rules: [.removeParagraphMark, .collapseWhitespace], fixes: [])
 
     private static func location(_ code: String, _ chapter: Int, _ verse: Int) -> VerseLocation {

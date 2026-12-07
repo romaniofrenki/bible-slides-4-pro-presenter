@@ -83,8 +83,8 @@ struct TextCleanerTests {
         let kjv = TextCleaner.ebibleKJV
         #expect(kjv.rules == [.removeParagraphMark, .collapseWhitespace])
         #expect(kjv.fixes == [])
-        // Matthew 5:13 as the reader gives it: the paragraph mark, and a double space the source
-        // has after `\+add`. The 1769 spelling and the hyphen of a name stay.
+        // A made-up sample in the form the reader gives: the paragraph mark, a double space like the
+        // source's after an opening `\wj` or `\add`, and line-end spaces. A hyphen and a dash stay.
         #expect(try kjv.clean(" ¶ Ye are the salt  of the earth: Ru-hamah - sin—;  ", at: somewhere)
             == "Ye are the salt of the earth: Ru-hamah - sin—;")
     }

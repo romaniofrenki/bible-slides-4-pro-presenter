@@ -33,6 +33,11 @@ public enum USFMError: Error, Equatable {
     case chapterWithoutVerses(file: String, chapter: Int)
     /// A note (`\f`) that doesn't end on the line it starts on.
     case unclosedNote(file: String, line: Int)
+    /// A character style's closing marker (`\add*`) where that style isn't the innermost open one.
+    case styleNotOpen(String, file: String, line: Int)
+    /// A character style (`\add`, on `line`) still open at the next verse, paragraph, heading or
+    /// chapter, at the file's end, or at the end of the note it was opened in.
+    case unclosedStyle(String, file: String, line: Int)
 }
 
 /// Reads the USFM files of eBible.org's Synodal and KJV: exactly the markers those files use,
@@ -145,6 +150,10 @@ private struct BookBuilder {
     var verse = 0
     var inHeading = false
     var inNote = false
+    /// The character styles open now, innermost last, each with the line it opened on.
+    var styles: [(marker: String, line: Int)] = []
+    /// How many styles were open when the current note started: the note closes only its own.
+    var stylesAtNote = 0
     /// No text of the current line is kept yet: the next text starts a new stretch.
     var atLineStart = true
 
@@ -173,6 +182,7 @@ private struct BookBuilder {
         }
         switch (marker, USFMReader.markers[marker]) {
         case (#"\c"#, _) where !inNote:
+            try stylesAreClosed()
             let next = try number(marker, piece.text, line: line)
             guard next == chapter + 1 else { throw .chapterOutOfOrder(file: file, chapter: next, line: line) }
             chapter = next
@@ -183,6 +193,7 @@ private struct BookBuilder {
         case (#"\v"#, _) where inHeader:
             throw .verseOutsideChapter(file: file, line: line)
         case (#"\v"#, _) where !inNote:
+            try stylesAreClosed()
             let words = piece.text.drop(while: \.isWhitespace)
             let numberEnd = words.firstIndex(where: \.isWhitespace) ?? words.endIndex
             verse = try number(marker, words[..<numberEnd], line: line)
@@ -205,25 +216,42 @@ private struct BookBuilder {
     private mutating func take(_ kind: USFMReader.Marker, _ marker: String, _ text: Substring, line: Int) throws(USFMError) {
         switch kind {
         case .paragraph where !inNote:
+            try stylesAreClosed()
             inHeading = false
             keep(text, newStretch: true)
         case .heading where !inNote:
+            try stylesAreClosed()
             inHeading = true
         case .character where marker.hasSuffix("*"):
+            guard styles.last?.marker == String(marker.dropLast()), !inNote || styles.count > stylesAtNote else {
+                throw .styleNotOpen(marker, file: file, line: line)
+            }
+            styles.removeLast()
             keep(text, newStretch: false)
         case .character:
+            styles.append((marker, line))
             // One space after an opening marker belongs to the marker; attributes end at the next marker.
             let content = text.first?.isWhitespace == true ? text.dropFirst() : text
             keep(content.prefix { $0 != "|" }, newStretch: false)
         case .noteStart where !inNote:
             inNote = true
+            stylesAtNote = styles.count
         case .noteEnd where inNote:
+            try stylesAreClosed(downTo: stylesAtNote)
             inNote = false
             keep(text, newStretch: false)
         case .noteText where inNote:
             break
         default:
             throw .unknownMarker(marker, file: file, line: line)
+        }
+    }
+
+    /// A verse, paragraph, heading or chapter (or a note's end, for the styles opened in the
+    /// note) closes no style: one still open is an error naming where it opened.
+    private func stylesAreClosed(downTo depth: Int = 0) throws(USFMError) {
+        if styles.count > depth, let open = styles.last {
+            throw .unclosedStyle(open.marker, file: file, line: open.line)
         }
     }
 
@@ -242,6 +270,7 @@ private struct BookBuilder {
 
     func finish() throws(USFMError) -> USFMBook {
         guard let code else { throw .missingBookID(file: file) }
+        try stylesAreClosed()
         // Chapters run 1, 2, 3… without a gap: `\c` checks each number against the one before.
         let chapters = try (0..<chapter).map { index throws(USFMError) -> [String?] in
             let verses = text[index + 1] ?? [:]
