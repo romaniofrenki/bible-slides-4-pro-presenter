@@ -325,8 +325,8 @@ struct PresetChoiceTests {
 
         let presets = AppModel.Dependencies.presetStore(folder: refused, home: home)
 
-        #expect(presets.problem == "Refused: Bible Slides would be inside ~/Library/Application Support/RenewedVision, "
-            + "and the tool never writes into ProPresenter's folders (PL-2)")
+        #expect(presets.problem == #"Refused: "Bible Slides" would be inside ~/Library/Application Support/RenewedVision, "#
+            + "and nothing is ever written into ProPresenter's folders")
         #expect(presets.store.folder.standardizedFileURL.path.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path))
         #expect(!FileManager.default.fileExists(atPath: refused.path))
 
