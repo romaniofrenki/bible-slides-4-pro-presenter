@@ -66,14 +66,17 @@ public enum RVBibleReader {
     }
 
     /// Copies `original` into a new folder, opens the copy, gives it to `body` and removes the folder.
-    /// A file larger than any archive the reader takes is refused before anything is copied.
+    /// The file a link points to is copied, so the copy is a real one; anything but a regular file,
+    /// and a file larger than any archive the reader takes, is refused before anything is copied.
     private static func throughCopy<T>(
         of original: URL, cacheFolder: URL, _ body: (OpenedCopy) throws(RVBibleError) -> T
     ) throws(RVBibleError) -> T {
         let file = original.lastPathComponent
         try refuseInsideProPresenter(cacheFolder)
+        let source = original.resolvingSymlinksInPath()
         var info = stat()
-        if stat(original.path, &info) == 0 {
+        if stat(source.path, &info) == 0 {
+            guard info.st_mode & S_IFMT == S_IFREG else { throw .notAFile(file: file) }
             do {
                 try ZipArchive.checkSize(Int(info.st_size))
             } catch {
@@ -91,7 +94,7 @@ public enum RVBibleReader {
         }
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
-            try FileManager.default.copyItem(at: original, to: copy)
+            try FileManager.default.copyItem(at: source, to: copy)
             bytes = try Data(contentsOf: copy)
         } catch {
             throw .copyFailed(file: file, reason: error.localizedDescription)
@@ -223,10 +226,6 @@ private struct OpenedCopy {
 
     // MARK: - The verses
 
-    /// The highest chapter and verse numbers taken (150 chapters in Psalms and 176 verses in Psalm
-    /// 119 are the largest real ones), so a damaged file can't make the reader build a huge chapter.
-    private static let maxChapter = 200, maxVerse = 300
-
     func bible() throws(RVBibleError) -> RVBible {
         let name = metadata.name
         var bookNames: [Int: (index: Int, name: String)] = [:]
@@ -243,13 +242,13 @@ private struct OpenedCopy {
             try database.rows("SELECT Z_PK, ZCHAPTER_NUMBER, ZTOBOOK FROM ZCHAPTER") { row in
                 guard let key = row.int(0), let book = row.int(2), let bookName = bookNames[book]?.name else { return }
                 let number = row.int(1) ?? 0
-                if number > Self.maxChapter { throw RVBibleError.numberOutOfRange(name: name, place: "\(bookName) \(number)") }
+                if number > NumberCaps.chapter { throw RVBibleError.numberOutOfRange(name: name, place: "\(bookName) \(number)") }
                 chapterRows[key] = (book, number)
             }
             try database.rows("SELECT ZVERSE_NUMBER, ZTOCHAPTER, ZVERSE_CONTENT FROM ZVERSE") { row in
                 guard let chapter = row.int(1), let place = chapterRows[chapter] else { return }
                 let number = row.int(0) ?? 0
-                if number > Self.maxVerse, place.number >= 1 {
+                if number > NumberCaps.verse, place.number >= 1 {
                     throw RVBibleError.numberOutOfRange(name: name, place: "\(bookNames[place.book]!.name) \(place.number):\(number)")
                 }
                 verseRows.append((number, chapter, row.text(2) ?? ""))

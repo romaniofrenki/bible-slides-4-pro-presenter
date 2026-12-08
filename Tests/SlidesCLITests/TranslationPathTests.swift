@@ -4,9 +4,9 @@ import SlidesCore
 import Testing
 import TestSupport
 
-/// `--translation`, `--translation2` and `--typed-in` take a bundled ID or a path to an installed
-/// ProPresenter Bible (`.rvbible`), read through a copy in a temporary folder. The Bibles here are
-/// made up.
+/// `--translation`, `--translation2` and `--typed-in` take a bundled ID, a path to an installed
+/// ProPresenter Bible (`.rvbible`), read through a copy in a temporary folder, or a path to the
+/// app's own translation file. The Bibles and files here are made up.
 @Suite("make, a translation by its path")
 struct TranslationPathTests {
     /// Made-up words in John's place (book 43), in the RST's shape so its set cleans them.
@@ -83,14 +83,43 @@ struct TranslationPathTests {
         #expect(result.stderr.hasPrefix("error: --typed-in: can't copy \"gone.rvbible\": "))
     }
 
-    /// The app's own translation file comes with importing (SRC-5); until then a path is a `.rvbible`.
-    @Test func aPathToAnotherFileIsRefused() throws {
+    /// Any other path is the app's own translation file (SRC-5), read with the import's checks.
+    @Test func aTranslationFileByItsPathIsRead() throws {
+        let sandbox = try Sandbox(list: "Ин 1:1-2")
+        defer { sandbox.remove() }
+        let data = TranslationData(
+            info: TranslationInfo(id: "made-up", name: "Выдуманный", shortName: "ВЫД", language: "ru",
+                                  numbering: Numbering(scheme: "rsc", corrections: [])),
+            books: [TranslationData.BookData(code: "JHN", name: "От Выдуманного", chapters: [[nil, "Первое слово.", "Второе слово."]])]
+        )
+        let file = sandbox.root.appendingPathComponent("mine.json")
+        try data.encoded().write(to: file)
+
+        let result = sandbox.make(["--print-deck", "--mode", "verse", "--translation", file.path])
+
+        #expect(result.exitCode == 0)
+        #expect(result.stderr.contains("1. Ин 1:1-2 → От Выдуманного 1:1-2, 2 slides"))
+        #expect(result.stdout.contains("⁽¹⁾Первое слово."))
+    }
+
+    @Test func aTranslationFileThatCantBeReadEndsTheRunWithItsSentence() throws {
         let sandbox = try Sandbox(list: "Ин 1:1")
         defer { sandbox.remove() }
+        let other = sandbox.root.appendingPathComponent("other.json")
+        try Data(#"{"books": []}"#.utf8).write(to: other)
+        let empty = sandbox.root.appendingPathComponent("empty.json")
+        try TranslationData(info: TranslationInfo(id: "empty", name: "Пустой", shortName: "П", language: "ru",
+                                                  numbering: Numbering(scheme: "rsc", corrections: [])),
+                            books: []).encoded().write(to: empty)
 
-        #expect(sandbox.make(["--print-deck", "--translation", "mine.json"]) == CommandResult(
-            exitCode: 2, stdout: "",
-            stderr: "error: \"mine.json\" can't be read: a translation given by its path must be a ProPresenter Bible (.rvbible)\n"
+        #expect(sandbox.make(["--print-deck", "--translation", other.path]) == CommandResult(
+            exitCode: 2, stdout: "", stderr: "error: \"other.json\" isn't a translation file: no \"info\"\n"
         ))
+        #expect(sandbox.make(["--print-deck", "--translation2", empty.path]) == CommandResult(
+            exitCode: 2, stdout: "", stderr: "error: --translation2: \"empty.json\" holds no verses\n"
+        ))
+        let gone = sandbox.make(["--print-deck", "--typed-in", "gone.json"])
+        #expect(gone.exitCode == 2)
+        #expect(gone.stderr.hasPrefix("error: --typed-in: can't read \"gone.json\": "))
     }
 }

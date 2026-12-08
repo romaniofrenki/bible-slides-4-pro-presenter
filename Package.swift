@@ -33,8 +33,9 @@ let package = Package(
             ]
         ),
         // The readers of translations from outside the app: ProPresenter's installed Bibles (`.rvbible`,
-        // a ZIP holding a SQLite file), with our own ZIP reader, the system's SQLite3 and Compression.
-        // No third-party code. SlidesCore never imports SQLite3 or Compression.
+        // a ZIP holding a SQLite file) and files you supply (the app's JSON, USFM), with our own ZIP
+        // reader, the USFM reader, the system's SQLite3 and Compression. No third-party code.
+        // SlidesCore never imports SQLite3 or Compression.
         .target(name: "BibleSources", dependencies: ["SlidesCore"]),
         // Test data built in code (a look-alike of the church theme); used by tests only.
         .target(
@@ -47,7 +48,7 @@ let package = Package(
         // Helpers for tests: finding gitignored local data without writing paths into the repo.
         .target(name: "TestSupport", dependencies: ["SlidesCore"]),
         // Builds a translation's data file from its source files. A tool: not part of the app.
-        .target(name: "TranslationTools", dependencies: ["SlidesCore"]),
+        .target(name: "TranslationTools", dependencies: ["SlidesCore", "BibleSources"]),
         // `swift run build-translation <recipe.json> <usfm-folder> <output.json>`
         .executableTarget(name: "build-translation", dependencies: ["TranslationTools"]),
         // The command-line tool's commands, testable without running the binary.
@@ -79,7 +80,9 @@ let package = Package(
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
-        .testTarget(name: "TranslationToolsTests", dependencies: ["TranslationTools", "SlidesCore", "TestSupport"]),
+        .testTarget(
+            name: "TranslationToolsTests", dependencies: ["TranslationTools", "BibleSources", "SlidesCore", "TestSupport"]
+        ),
         .testTarget(
             name: "SlidesCLITests",
             dependencies: [

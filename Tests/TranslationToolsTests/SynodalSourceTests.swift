@@ -1,3 +1,4 @@
+import BibleSources
 import Foundation
 import SlidesCore
 import TestSupport

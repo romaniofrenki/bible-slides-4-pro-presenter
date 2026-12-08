@@ -8,6 +8,8 @@ public enum TranslationCatalogError: ExplainedError, Equatable {
     case schemeFixed(String)
     /// Not one of `TranslationCatalog.schemes`.
     case unknownScheme(String)
+    /// Only an imported translation can be removed; its name.
+    case notImported(String)
 
     public func sentence(themeFile: String) -> String {
         switch self {
@@ -15,15 +17,17 @@ public enum TranslationCatalogError: ExplainedError, Equatable {
         case .schemeFixed(let name): "the numbering of \"\(name)\" is fixed: it comes with the app"
         case .unknownScheme(let scheme):
             "no numbering \"\(scheme)\"; the numberings: \(TranslationCatalog.schemes.joined(separator: ", "))"
+        case .notImported(let name): "\"\(name)\" isn't an imported translation, so it can't be removed"
         }
     }
 }
 
 /// The one place the app and the command-line tool ask for translations: every source in its
-/// group, its state, loading, and the numbering choice. The bundled translations come from the
-/// core's bundle; ProPresenter's installed Bibles from the folders it is given, always through
-/// `RVBibleReader`'s copies. (The imported group, SRC-5, is not built yet.) An actor, so the app
-/// calls it off the main actor and two calls never race on the store.
+/// group, its state, loading, the numbering choice, importing and removing. The bundled
+/// translations come from the core's bundle; ProPresenter's installed Bibles from the folders it
+/// is given, always through `RVBibleReader`'s copies; the imported ones from the store, read with
+/// the import's checks. An actor, so the app calls it off the main actor and two calls never race
+/// on the store.
 public actor TranslationCatalog {
     public struct Entry: Equatable, Sendable {
         public enum Group: Sendable {
@@ -82,8 +86,9 @@ public actor TranslationCatalog {
         RVBibleReader.removeLeftoverCopies(cacheFolder: cacheFolder)
     }
 
-    /// Every source: the bundled first, then ProPresenter's, each group by name. Lists the
-    /// installed Bibles afresh, reading a file again only when it changed.
+    /// Every source: the bundled first, then ProPresenter's, then the imported, each group by name.
+    /// Lists the installed Bibles afresh, reading a file again only when it changed, and reads
+    /// every imported file afresh.
     public func entries() async -> [Entry] {
         await listInstalled()
         let bundledEntries = BundledTranslations.ids.map { id in
@@ -110,13 +115,22 @@ public actor TranslationCatalog {
                              state: .unavailable(error.sentence), notes: [])
             }
         }
-        return byName(bundledEntries) + byName(installedEntries)
+        let importedEntries = store.importedIDs().map { id in
+            switch Result(catching: { () throws(TranslationImportError) in try store.imported(id) }) {
+            case .success(let data): Self.importedEntry(id: id, data.info)
+            case .failure(let error):
+                Entry(id: id, name: id, shortName: id, language: "", group: .imported, scheme: "eng",
+                      schemeCanChange: true, state: .unavailable(error.sentence), notes: [])
+            }
+        }
+        return byName(bundledEntries) + byName(installedEntries) + byName(importedEntries)
     }
 
     /// The source's data, numbered by the scheme in use. A load that fails marks the entry
     /// unavailable with the error's sentence.
     public func load(_ id: String) async throws -> TranslationData {
         if BundledTranslations.ids.contains(id) { return try BundledTranslations.load(id) }
+        if store.importedIDs().contains(id) { return try imported(id) }
         if installed[id] == nil { await listInstalled() }
         guard let bible = installed[id] else { throw TranslationCatalogError.unknownID(id) }
         do {
@@ -131,13 +145,53 @@ public actor TranslationCatalog {
         }
     }
 
-    /// Keeps another numbering for an installed source; refused for a bundled one.
+    /// Keeps another numbering for an installed source (in the store's choices) or an imported one
+    /// (its file is written again); refused for a bundled one.
     public func setScheme(_ scheme: String, for id: String) throws {
         guard Self.schemes.contains(scheme) else { throw TranslationCatalogError.unknownScheme(scheme) }
         if BundledTranslations.ids.contains(id) {
             throw TranslationCatalogError.schemeFixed(BundledTranslations.names[id] ?? id)
         }
-        try store.setScheme(scheme, for: id)
+        guard store.importedIDs().contains(id) else { return try store.setScheme(scheme, for: id) }
+        var data = try imported(id)
+        data.info.numbering.scheme = scheme
+        try store.keep(data)
+    }
+
+    // MARK: - Importing (SRC-5)
+
+    /// Reads a file you supply into a checked draft ([TranslationImport](TranslationImport.swift)).
+    public func draft(for file: URL) async throws -> TranslationImport.Draft {
+        try TranslationImport.read(file)
+    }
+
+    /// Keeps a draft under the info you confirmed, after its rules: an ID used by no bundled or
+    /// imported source (an installed Bible's `propresenter:` can't be one).
+    public func add(_ draft: TranslationImport.Draft, as info: TranslationInfo) throws -> Entry {
+        let data = try TranslationImport.confirm(draft, as: info, usedIDs: Set(BundledTranslations.ids + store.importedIDs()))
+        try store.keep(data)
+        return Self.importedEntry(id: data.info.id, data.info)
+    }
+
+    /// Deletes an imported translation's file.
+    public func remove(_ id: String) throws {
+        if let name = BundledTranslations.names[id] ?? installed[id].map({ (try? $0.metadata.get())?.name ?? id }) {
+            throw TranslationCatalogError.notImported(name)
+        }
+        guard store.importedIDs().contains(id) else { throw TranslationCatalogError.unknownID(id) }
+        try store.removeImported(id)
+    }
+
+    /// An imported file, read with the import's checks; its ID is its file's name.
+    private func imported(_ id: String) throws -> TranslationData {
+        var data = try store.imported(id)
+        data.info.id = id
+        return data
+    }
+
+    private static func importedEntry(id: String, _ info: TranslationInfo) -> Entry {
+        Entry(id: id, name: info.name, shortName: info.shortName, language: info.language, group: .imported,
+              scheme: info.numbering.scheme, schemeCanChange: true, state: .available, notes: [])
     }
 
     // MARK: - Listing

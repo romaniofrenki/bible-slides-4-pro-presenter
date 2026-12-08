@@ -1,6 +1,6 @@
 import SlidesCore
 
-/// The cleaner sets of ProPresenter's installed Bibles: a set belongs to one source, so the RST's
+/// The cleaner sets of the sources from outside the app: a set belongs to one source, so the RST's
 /// quote rule never touches another Bible's apostrophes. A Bible not yet compared gets the base set.
 extension TextCleaner {
     /// Every installed Bible: the `^^` marks go, whitespace is collapsed (the installed KJ21 ends
@@ -12,6 +12,10 @@ extension TextCleaner {
     public static let proPresenterRST = TextCleaner(
         rules: [.removeTitleMarks, .doubleHyphenIsDash, .asciiQuotesAreCurly, .collapseWhitespace], fixes: []
     )
+
+    /// A USFM archive you supply: whitespace only. eBible's Synodal set is that file's, not every
+    /// eBible file's, so nothing else is converted.
+    public static let importedUSFM = TextCleaner(rules: [.collapseWhitespace], fixes: [])
 
     /// The RST's set for a file whose abbreviation is exactly `RST` and whose `ZBIBLE_LANGUAGE` is
     /// exactly `Russian`; the base set for any other.

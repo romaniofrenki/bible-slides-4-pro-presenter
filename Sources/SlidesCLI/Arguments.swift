@@ -71,7 +71,8 @@ struct MakeArguments: Equatable {
     /// A JSON file with one saved mapping (a `StoredPreset` or a bare `SlotPreset`) for the run's
     /// language count; nil takes the built-in preset.
     var preset: String?
-    /// Language 1's translation: a bundled ID, or a path to an installed ProPresenter Bible.
+    /// Language 1's translation: a bundled ID, a path to an installed ProPresenter Bible, or a path
+    /// to the app's own translation file.
     var translation = "russyn"
     /// Language 2's translation; nil for one language.
     var translation2: String?
