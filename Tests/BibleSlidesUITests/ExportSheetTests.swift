@@ -191,12 +191,13 @@ struct ExportSheetTests {
         let slides = sheet.needsALook.filter { if case .slide = $0.place { true } else { false } }
         #expect(slides.map(\.place) == [.slide(entry: entry, index: 0), .slide(entry: entry, index: 1)])
         #expect(slides.map(\.text) == labels)
-        // The core's own sentence for the issue, naming the box as the theme does, capitalized as
-        // the app shows the core's sentences.
-        let theme = try #require(model.theme?.theme)
-        let layout = theme.layout(id: model.groups[0].layoutID)
-        let issues = model.groups[0].slides.map { try! #require($0.issues.first { $0.kind == .overflow }) }
-        #expect(slides.map(\.sentence) == issues.map { Self.capitalized($0.sentence(in: layout)) })
+        // The slide's own mark in words, naming the box by its role as the large slide does, never
+        // by the theme's box name.
+        let marks = (0..<2).map { index in
+            model.preview.slide(PreviewSlide.ID(entry: entry, index: index))!.marks.marks.first { $0.issue == .overflow }!.label
+        }
+        #expect(slides.map(\.sentence) == marks)
+        #expect(slides.allSatisfy { $0.sentence.hasPrefix("Reference box: overflow, ") })
         #expect(slides.allSatisfy { $0.help == "Show this slide in the preview" })
         #expect(sheet.needsALook.first?.help == "Show this entry in the list")
         // Overflowing slides don't stop saving: only the entry left out asks for the tick.
@@ -226,7 +227,7 @@ struct ExportSheetTests {
         #expect(model.preview.selectedSlide == PreviewSlide.ID(entry: model.entries[0].id, index: 1))
     }
 
-    /// With two languages the core's sentence names the box's language.
+    /// With two languages the sentence names the box's language, as the slide's mark does.
     @Test func anOverflowWithTwoLanguagesNamesTheBoxsLanguage() async throws {
         let tiny = FakeMeasurer(charactersPerLine: 10, linesPerBox: 2, perBoxName: [
             "Reference": (3, 1), "reference_main": (3, 1), "reference_de": (3, 1),
@@ -236,7 +237,7 @@ struct ExportSheetTests {
         await model.read("Ин 3:16")
         let sheet = try openSheet(model)
         let item = try #require(sheet.needsALook.first)
-        #expect(item.sentence.contains("(language 1) overflow"))
+        #expect(item.sentence.hasPrefix("Language 1 reference box: overflow, "))
     }
 
     /// `A sentence`: the app's capitalization of the core's sentences.
@@ -496,9 +497,19 @@ struct ExportSheetTests {
         let notAFolder = try harness.write(Data("x".utf8), as: "NotAFolder")
         sheet.chooseFolder(notAFolder)
         sheet.save()
-        #expect(sheet.failure != nil)
+        // Our own words, not the system's `...because a file with the same name already exists`.
+        #expect(sheet.failure == "\"NotAFolder\" isn't a folder: choose another")
         #expect(sheet.saved == nil)
         #expect(try Data(contentsOf: notAFolder) == Data("x".utf8))
+    }
+
+    @Test func aFolderInsideAFileNamesTheFileAsWell() async throws {
+        let sheet = try openSheet(await model("Ин 3:16"))
+        let notAFolder = try harness.write(Data("x".utf8), as: "NotAFolder")
+        sheet.chooseFolder(notAFolder.appendingPathComponent("Inside", isDirectory: true))
+        sheet.save()
+        #expect(sheet.failure == "\"NotAFolder\" isn't a folder: choose another")
+        #expect(sheet.announcement == sheet.failure)
     }
 }
 

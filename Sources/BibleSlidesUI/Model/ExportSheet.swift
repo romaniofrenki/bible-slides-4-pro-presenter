@@ -34,9 +34,9 @@ public final class ExportSheet {
         public var id: ListPlace { place }
         /// The entry as typed, or the slide's label.
         public var text: String
-        /// Why it needs a look: the entry's review sentence, or the core's sentence for the
-        /// slide's overflow (`SlideIssue.sentence(in:languages:)`: the box as the theme names it,
-        /// with its language when there are two), capitalized.
+        /// Why it needs a look: the entry's review sentence, or the slide's own mark for its
+        /// overflow (`Verse box: overflow, 2 lines hidden`: the box by its role, as the large
+        /// slide says it).
         public var sentence: String
         public var place: ListPlace
 
@@ -154,8 +154,10 @@ public final class ExportSheet {
             let languages = model?.boxLanguages ?? [:]
             return group.slides.enumerated().compactMap { index, slide in
                 guard let overflow = slide.issues.first(where: { $0.kind == .overflow }) else { return nil }
-                return Item(text: slide.label, sentence: overflow.sentence(in: layout, languages: languages).capitalizedSentence,
-                            place: .slide(entry: entry, index: index))
+                let mark = model?.preview.slide(PreviewSlide.ID(entry: entry, index: index))?.marks.marks.first { $0.issue == .overflow }
+                // Without the preview's slide, the core's sentence.
+                let sentence = mark?.label ?? overflow.sentence(in: layout, languages: languages).capitalizedSentence
+                return Item(text: slide.label, sentence: sentence, place: .slide(entry: entry, index: index))
             }
         }
         return entries + slides
@@ -272,7 +274,11 @@ public final class ExportSheet {
             try data.write(to: file, options: .atomic)
         } catch {
             // A folder made for it stays: only the file is never left behind.
-            fail("Can't write \"\(file.lastPathComponent)\": " + Self.reason(error))
+            if let blocking = Self.fileInTheWay(of: folder) {
+                fail("\"\(blocking.lastPathComponent)\" isn't a folder: choose another")
+            } else {
+                fail("Can't write \"\(file.lastPathComponent)\": " + Self.reason(error))
+            }
             return
         }
         saved = file
@@ -303,6 +309,18 @@ public final class ExportSheet {
         } catch {
             return error
         }
+    }
+
+    /// The first thing at `folder` or above it that is a file, not a folder: the saving can't go
+    /// through it. The system words that as a clash of names, so the sheet says it itself.
+    private static func fileInTheWay(of folder: URL) -> URL? {
+        var url = folder.standardizedFileURL
+        while url.pathComponents.count > 1 {
+            var isFolder: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) { return isFolder.boolValue ? nil : url }
+            url.deleteLastPathComponent()
+        }
+        return nil
     }
 
     /// The system's reason, in straight quotes and without its full stop.

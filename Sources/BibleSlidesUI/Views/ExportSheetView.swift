@@ -196,9 +196,10 @@ private struct LookItemRow: View {
     }
 }
 
-/// The folder as the system's path control: each folder from the model's `folderPath` with its
-/// icon (the generic folder's for one that doesn't exist yet), shortened in the middle when the
-/// row is too narrow. Not editable and never takes the focus: `Choose…` changes it.
+/// The folder as the system's path control in its pop-up style, as in the Save panel: the chosen
+/// folder with its icon and name (the generic folder's icon for one that doesn't exist yet), the
+/// folders above it in its menu, each with its name. A long path never cuts a name off, as the
+/// standard style's row did. Never takes the focus: `Choose…` changes it.
 private struct FolderPathControl: NSViewRepresentable {
     let folders: [URL]
 
@@ -209,7 +210,7 @@ private struct FolderPathControl: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSPathControl {
         let control = Control()
-        control.pathStyle = .standard
+        control.pathStyle = .popUp
         control.isEditable = false
         control.focusRingType = .none
         control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
