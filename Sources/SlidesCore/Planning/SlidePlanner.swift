@@ -156,9 +156,11 @@ private struct Planner {
             let candidate = try slide(run)
             return try fitting(candidate, current: open.slide) ? ([], OpenSlide(run: run, slide: candidate)) : fill(index, on: open)
         case .joins:
-            // Forced, unless the unit is one to split: that starts on a slide of its own.
+            // Forced, unless the unit is one to split: then the mode plans it, which starts it on a
+            // slide of its own, or, filling slides, puts its head on this one when one fits.
             let candidate = try slide(run)
-            return try versesFit(on: candidate) || ownSlides(index).finished.isEmpty ? ([], OpenSlide(run: run, slide: candidate)) : nil
+            if try versesFit(on: candidate) || ownSlides(index).finished.isEmpty { return ([], OpenSlide(run: run, slide: candidate)) }
+            return input.mode == .fillSlides ? try fill(index, on: open) : nil
         }
     }
 

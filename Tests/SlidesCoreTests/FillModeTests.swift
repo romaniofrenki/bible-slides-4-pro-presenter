@@ -298,6 +298,73 @@ struct FillModeTests {
         #expect(texts(byPassage) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
     }
 
+    // MARK: - Breaks by hand
+
+    @Test func newSlideOnAUnitThatWouldBeFilledStartsTheNextSlideWhole() throws {
+        // The slide before isn't filled with its head; `³gg` joins verse 2 (20).
+        let passage = try passage(["aaa bbb", "ccc ddd eee fff", "gg"])
+        let slides = try plan(passage, overrides: [passage.units[1].id: .newSlide])
+        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff", "gg"]])
+        #expect(slides.allSatisfy { $0.issues.isEmpty })
+    }
+
+    @Test func aloneOnAUnitLeavesItsSlideUnfilled() throws {
+        let passage = try passage(["aaa bbb", "ccc ddd eee fff", "gg"])
+        let slides = try plan(passage, overrides: [passage.units[1].id: .alone])
+        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff"], ["gg"]])
+        // On the first unit: nothing fills its slide, the next unit starts fresh.
+        let first = try plan(passage, overrides: [passage.units[0].id: .alone])
+        #expect(texts(first) == [["aaa bbb"], ["ccc ddd eee fff", "gg"]])
+    }
+
+    @Test func aloneOnAUnitTooLongForItsOwnSlideStillCutsIt() throws {
+        // `²ccc ddd eee fff ggg` 20, `hhh iii` 7; nothing joins its last part.
+        let passage = try passage(["aaa", "ccc ddd eee fff ggg hhh iii", "jj"])
+        let slides = try plan(passage, overrides: [passage.units[1].id: .alone])
+        #expect(texts(slides) == [["aaa"], ["ccc ddd eee fff ggg"], ["hhh iii"], ["jj"]])
+    }
+
+    @Test func joinPreviousOnAUnitThatOverflowsWholeJoinsItAndFlagsIt() throws {
+        // 25 on slide 1; verse 3 has no room for a head there.
+        let passage = try passage(example)
+        let slides = try plan(passage, overrides: [passage.units[1].id: .joinPrevious])
+        #expect(texts(slides) == [["aaa bbb", "ccc ddd eee fff"], ["hhh iii jjj"]])
+        #expect(slides.map(\.issues) == [[overflow1], []])
+    }
+
+    @Test func joinPreviousOnAUnitTooLongForItsOwnSlideChangesNothing() throws {
+        // The mode plans it: its head on the slide.
+        let passage = try passage(["aaa bbb", "ccc ddd eee fff ggg hhh iii jjj kkk", "ll"])
+        let slides = try plan(passage, overrides: [passage.units[1].id: .joinPrevious])
+        #expect(slides == (try plan(passage)))
+        #expect(texts(slides)[0] == ["aaa bbb", "ccc ddd"])
+    }
+
+    @Test func overridesOnTheUnitAfterAHead() throws {
+        // Without overrides: `aaa bbb ccc ddd` | `eee fff hhh iii jjj` | `kkk`.
+        let passage = try passage(["aaa bbb", "ccc ddd eee fff", "hhh iii jjj kkk"])
+        let third = passage.units[2].id
+        #expect(texts(try plan(passage, overrides: [third: .newSlide]))
+                == [["aaa bbb", "ccc ddd"], ["eee fff"], ["hhh iii jjj kkk"]])
+        #expect(texts(try plan(passage, overrides: [third: .alone]))
+                == [["aaa bbb", "ccc ddd"], ["eee fff"], ["hhh iii jjj kkk"]])
+        // Joined whole to the rest's slide (24), flagged.
+        let joined = try plan(passage, overrides: [third: .joinPrevious])
+        #expect(texts(joined) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj kkk"]])
+        #expect(joined.map(\.issues) == [[split1], [overflow1, split1]])
+    }
+
+    @Test func aDecisionChangesSomethingOnlyWhereTheFillWouldHaveCut() throws {
+        // The app dims a decision whose entry, planned without it, holds the same units per slide.
+        let filled = try passage(example)
+        let cut = filled.units[1].id
+        let byHand = try plan(filled, overrides: [cut: .newSlide]), byMode = try plan(filled)
+        #expect(byHand.map(\.unitIDs) != byMode.map(\.unitIDs))
+        let unfilled = try passage(["aaaaaaaa bbbbbbbb", "cc dd"])
+        let idle = try plan(unfilled, overrides: [unfilled.units[1].id: .newSlide])
+        #expect(idle == (try plan(unfilled)))
+    }
+
     // MARK: - Measurements
 
     @Test func theOtherModesMakeNoExtraMeasurement() throws {
