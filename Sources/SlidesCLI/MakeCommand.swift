@@ -168,24 +168,16 @@ enum MakeCommand {
         return argument.contains("/") || lowercased.hasSuffix(".rvbible") || lowercased.hasSuffix(".json")
     }
 
-    /// A bundled translation by its ID, or an installed ProPresenter Bible by its path, read through
-    /// a copy in a new temporary folder (removed afterwards), numbered as its language suggests.
+    /// A bundled translation by its ID; an installed ProPresenter Bible by its path, read through
+    /// a copy in a new temporary folder (removed afterwards), numbered as its language suggests;
+    /// any other path, the app's own translation file, read with the import's checks.
     private static func translation(_ argument: String, in environment: CommandEnvironment) throws -> TranslationData {
         guard isPath(argument) else { return try BundledTranslations.load(argument) }
         let file = environment.url(for: argument)
-        guard file.pathExtension.lowercased() == "rvbible" else { throw NotABibleFile(file: file.lastPathComponent) }
+        guard file.pathExtension.lowercased() == "rvbible" else { return try TranslationImport.translationFile(at: file) }
         let cache = try environment.makeTemporaryFolder()
         defer { try? FileManager.default.removeItem(at: cache) }
         return try RVBibleReader.read(installed: file, cacheFolder: cache).data
-    }
-
-    /// A path to a file other than a `.rvbible`: the app's own translation file comes with importing (SRC-5).
-    private struct NotABibleFile: ExplainedError {
-        var file: String
-
-        func sentence(themeFile: String) -> String {
-            "\"\(file)\" can't be read: a translation given by its path must be a ProPresenter Bible (.rvbible)"
-        }
     }
 
     /// The theme read from a copy in a new temporary folder, which is removed afterwards: the

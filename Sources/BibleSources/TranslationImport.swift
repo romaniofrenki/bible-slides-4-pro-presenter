@@ -50,7 +50,7 @@ public enum TranslationImport {
             data = try usfm(fromFolder: file)
         } else {
             switch file.pathExtension.lowercased() {
-            case "json": data = try translationFile(file)
+            case "json": data = try decodedTranslationFile(file)
             case "zip": data = try usfm(fromZip: file)
             default: throw .notATranslation(file: name)
             }
@@ -64,8 +64,7 @@ public enum TranslationImport {
     /// language not blank; the numbering `rsc` or `eng`, its corrections readable.
     public static func confirm(_ draft: Draft, as info: TranslationInfo,
                                usedIDs: Set<String>) throws(TranslationImportError) -> TranslationData {
-        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-")
-        guard !info.id.isEmpty, info.id.allSatisfy(allowed.contains) else { throw .badID(info.id) }
+        guard TranslationStore.isValidID(info.id) else { throw .badID(info.id) }
         func blank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         if blank(info.name) { throw .emptyName }
         if blank(info.shortName) { throw .emptyAbbreviation }
@@ -76,6 +75,15 @@ public enum TranslationImport {
         return TranslationData(info: info, books: draft.data.books)
     }
 
+    /// The app's own translation file, whatever its name, read with the draft's checks and its own
+    /// info's rules (no other source is asked about its ID): how the store reads an imported file
+    /// and the command-line tool a translation given by its path.
+    public static func translationFile(at file: URL) throws(TranslationImportError) -> TranslationData {
+        let draft = Draft(file: file.lastPathComponent, data: try decodedTranslationFile(file))
+        try check(draft.data, file: draft.file)
+        return try confirm(draft, as: draft.proposed, usedIDs: [])
+    }
+
     /// `rsc` for Russian and Ukrainian (`ru`, `uk`), `eng` for any other: as for an installed Bible.
     public static func guessedScheme(language: String) -> String {
         ["ru", "uk"].contains(language) ? "rsc" : "eng"
@@ -83,7 +91,7 @@ public enum TranslationImport {
 
     // MARK: - The formats
 
-    private static func translationFile(_ file: URL) throws(TranslationImportError) -> TranslationData {
+    private static func decodedTranslationFile(_ file: URL) throws(TranslationImportError) -> TranslationData {
         let bytes = try contents(of: file)
         do {
             return try TranslationData(decoding: bytes)
