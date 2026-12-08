@@ -42,7 +42,7 @@ struct AppCommands: Commands {
             Button("Add Reference") { model.focusAddField() }
                 .keyboardShortcut("l")
                 .disabled(!model.canAddReference)
-            // The entries that need attention and the slides with marks, in list order.
+            // The issues, in list order: entries that need attention, slides that overflow or lack a counterpart.
             Button("Next Issue") { model.nextIssue() }
                 .keyboardShortcut("'")
                 .disabled(!model.canGoToNextIssue)

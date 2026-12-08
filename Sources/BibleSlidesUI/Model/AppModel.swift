@@ -289,17 +289,6 @@ public final class AppModel {
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
 
-    /// The entries the newest plan couldn't read or find: they need fixing, removing or leaving out.
-    public var attentionCount: Int {
-        guard let results = output?.results else { return 0 }
-        return workspace.job.entries.count { entry in
-            switch results[entry.id] {
-            case .notRead, .failed: true
-            case .planned, nil: false
-            }
-        }
-    }
-
     /// The two chosen translations number verses differently, so which one the list is typed in
     /// matters (IN-9): only then do the screens offer the choice.
     public var translationsNumberDifferently: Bool {

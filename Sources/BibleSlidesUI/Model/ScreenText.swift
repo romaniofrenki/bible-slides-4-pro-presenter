@@ -114,15 +114,6 @@ extension AppModel {
         workspace.job.entries.isEmpty ? "The list is empty. Add a reference below." : nil
     }
 
-    /// `2 need attention`; nil when none does.
-    public var attentionText: String? {
-        switch attentionCount {
-        case 0: nil
-        case 1: "1 needs attention"
-        case let count: "\(count) need attention"
-        }
-    }
-
     /// The Preview pane's one sentence when it has no slides to show.
     public var previewEmptyText: String? {
         if let reading = themeReadingText { return reading }

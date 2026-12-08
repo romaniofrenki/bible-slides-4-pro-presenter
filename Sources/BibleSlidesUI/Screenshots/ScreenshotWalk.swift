@@ -254,6 +254,8 @@ public final class ScreenshotWalk {
             model.selection = model.workspace.job.entries.first?.id
             model.removeSelection()
         }
+        // The add field is blank: `Add` is off.
+        guard !model.canCommitAdd else { throw Failure(description: "17-review-empty: Add is on with a blank field") }
         try await shootLightAndDark("17-review-empty", window)
 
         // A misspelled book offers its suggestions as candidates; its row selected: its digits choose.
@@ -293,6 +295,8 @@ public final class ScreenshotWalk {
         // The add field holding a reference not yet added.
         model.focusAddField()
         model.addText = "Притчи 9:1-6"
+        // The field has text: `Add` is on.
+        guard model.canCommitAdd else { throw Failure(description: "16b-review-adding: Add is off with text in the field") }
         try await shoot("16b-review-adding", window)
     }
 

@@ -24,11 +24,11 @@ extension AppModel {
         return workspace.job.entries.contains { $0.id == selection }
     }
 
-    /// `Next Issue` (⌘'): an entry needs attention or a slide has a mark, and no sheet is open.
+    /// `Next Issue` (⌘'): there is an issue, and no sheet is open.
     public var canGoToNextIssue: Bool { !isShowingSheet && hasIssues }
 
-    /// An entry needs attention or a slide has a mark: the toolbar shows `Next Issue`.
-    public var hasIssues: Bool { !issueStops.isEmpty }
+    /// There is an issue (`issues`): the toolbar shows its count and `Next Issue`.
+    public var hasIssues: Bool { !issues.isEmpty }
 
     // MARK: - Focus and keys
 
@@ -273,40 +273,21 @@ extension AppModel {
 
     // MARK: - Next Issue
 
-    /// Every place `Next Issue` stops at (an entry that needs attention, a slide with a mark), in
-    /// list order, each with its order: the entry's, and the slide's in its group (-1 for the
-    /// entry itself).
-    private var issueStops: [(place: (entry: Int, slide: Int), stop: ListPlace)] {
-        guard let results = output?.results else { return [] }
-        var stops: [(place: (entry: Int, slide: Int), stop: ListPlace)] = []
-        for (index, entry) in workspace.job.entries.enumerated() {
-            switch results[entry.id] {
-            case .notRead, .failed:
-                stops.append(((index, -1), .entry(entry.id)))
-            case .planned, nil:
-                for slide in preview.group(entry.id)?.slides ?? [] where !slide.marks.marks.isEmpty {
-                    stops.append(((index, slide.id.index), .slide(entry: entry.id, index: slide.id.index)))
-                }
-            }
-        }
-        return stops
-    }
-
-    /// ⌘': the next entry that needs attention or slide with a mark after the selected entry
-    /// (and its selected slide), in list order, round to the first after the last; a slide is
-    /// selected in the preview, with its entry, and scrolled to. An edit in progress is read
+    /// ⌘': the next issue (`issues`) after the selected entry (and its selected slide), in list
+    /// order, round to the first after the last; a slide is selected in the preview, with its
+    /// entry, and scrolled to. An edit in progress is read
     /// first. The list takes the keys for an entry, the preview for a slide. Nothing when there
     /// is none.
     public func nextIssue() {
         guard canGoToNextIssue else { return }
         commitEditing()
-        let stops = issueStops
+        let stops = issues
         let entryIndex = selection.flatMap { id in workspace.job.entries.firstIndex { $0.id == id } } ?? -1
         let slideIndex = preview.selectedSlide.flatMap { $0.entry == selection ? $0.index : nil } ?? -1
-        guard let next = stops.first(where: { $0.place > (entryIndex, slideIndex) }) ?? stops.first else { return }
-        reveal(next.stop)
+        guard let next = stops.first(where: { $0.order > (entryIndex, slideIndex) }) ?? stops.first else { return }
+        reveal(next.place)
         // The keys go where it went: the list, so a digit chooses at once, or the preview.
-        switch next.stop {
+        switch next.place {
         case .entry:
             reviewFocus = .list
         case .slide:

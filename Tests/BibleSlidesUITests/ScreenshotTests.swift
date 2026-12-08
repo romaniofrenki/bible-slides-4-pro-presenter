@@ -35,7 +35,7 @@ struct ScreenshotTests {
         // groups with their headers and first slides, and every part of the sheet.
         let clean = ["review", "preview", "review.row.1", "review.row.2"] + preview + sheet
         // The Review list: five rows, each kind of row, and the add field.
-        let review = ["toolbar", "review", "preview", "review.add"] + (1...5).map { "review.row.\($0)" }
+        let review = ["toolbar", "review", "preview", "review.add", "review.add.button"] + (1...5).map { "review.row.\($0)" }
         // E07-T08: the theme sheet's parts; the sample slide, or why there is none.
         let theme = ["review", "preview", "theme", "theme.file", "theme.languages", "theme.preset", "theme.layout",
                      "theme.slot.1", "theme.slot.2", "theme.picture", "theme.sample", "theme.buttons"]
@@ -135,8 +135,8 @@ struct ScreenshotTests {
             "16-review-editing": review,
             "16-review-editing-dark": review,
             // Every entry removed: the list's empty text, the add field.
-            "17-review-empty": ["toolbar", "review", "preview", "review.add"],
-            "17-review-empty-dark": ["toolbar", "review", "preview", "review.add"],
+            "17-review-empty": ["toolbar", "review", "preview", "review.add", "review.add.button"],
+            "17-review-empty-dark": ["toolbar", "review", "preview", "review.add", "review.add.button"],
             // A misspelled book (IN-5): its suggestions as numbered candidates (row 2 selected), and
             // a row with none.
             "39-review-suggestions": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
