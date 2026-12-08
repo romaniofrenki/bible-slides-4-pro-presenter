@@ -31,7 +31,11 @@ struct ReviewRowView: View {
                 } else {
                     // The marks follow the reference; the slide count stands alone at the trailing edge.
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        // One line: a narrow list cuts the middle, never breaks book from chapter.
                         Text(row.title)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(row.title)
                         MarkCountsView(counts: marks)
                         PinCount(count: model.decisionCount(for: row.id))
                     }
