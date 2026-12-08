@@ -366,6 +366,34 @@ struct TranslationsSheetTests {
         #expect(sheet.selectedID == nil)
     }
 
+    /// While `Add` runs, `Cancel`, `Done` and ⎋ are off and do nothing: the store's answer always
+    /// lands on the step the operator sees.
+    @Test func cancelAndCloseAreOffWhileAddRuns() async throws {
+        let model = await model()
+        let sheet = try await opened(model)
+        #expect(sheet.canClose)
+        sheet.importFile(try fileToImport())
+        await model.settled()
+        let step = try #require(sheet.importStep)
+        #expect(sheet.canClose, "the step can be cancelled before Add")
+        // The folder `imported` is a file, so the store refuses the write.
+        let imported = harness.folder.appendingPathComponent("Translations/imported")
+        try FileManager.default.removeItem(at: imported)
+        try Data().write(to: imported)
+
+        sheet.addImport()
+        #expect(step.isAdding)
+        #expect(!sheet.canClose)
+        sheet.cancelImport()
+        model.closeTranslationsSheet()
+        #expect(sheet.importStep === step, "Cancel does nothing while Add runs")
+        #expect(model.translationsSheet === sheet, "Done and ⎋ do nothing while Add runs")
+
+        await model.settled()
+        #expect(step.refusal != nil, "the refusal is on the step in view")
+        #expect(sheet.canClose)
+    }
+
     @Test func closingTheSheetDuringTheImportStepDropsTheDraftAndWritesNothing() async throws {
         let model = await model()
         let sheet = try await opened(model)

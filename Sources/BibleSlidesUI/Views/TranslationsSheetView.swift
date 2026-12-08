@@ -80,12 +80,14 @@ struct TranslationsSheetView: View {
                 Spacer()
                 Button("Done") { model.closeTranslationsSheet() }
                     .keyboardShortcut(.defaultAction)
+                    .disabled(!sheet.canClose)
                     .help("Close (↩)")
             }
             .background {
                 // ⎋ closes it too, as `Done` does: a button has one key, and `Done`'s is ↩.
                 Button("Close") { model.closeTranslationsSheet() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(!sheet.canClose)
                     .opacity(0)
                     .focusable(false)
                     .accessibilityHidden(true)
@@ -278,6 +280,7 @@ private struct ImportStepView: View {
                 Spacer(minLength: 12)
                 Button("Cancel") { sheet.cancelImport() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(!sheet.canClose)
                 Button("Add") { sheet.addImport() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!step.canAdd)
