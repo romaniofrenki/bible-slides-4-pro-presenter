@@ -29,13 +29,8 @@ struct BreaksByHandTests {
                                   numbering: Numbering(scheme: "rsc", corrections: [])),
             books: [.init(code: "JHN", name: "Иоанна",
                           chapters: [[nil, "aa", "bbb ccc ddd eee fff ggg hhh iii", "jj", "kk"]])])
-        var dependencies = harness.dependencies()
-        dependencies.loadTranslation = { id in
-            guard id == "one" else { throw NoSuchTranslation() }
-            return words
-        }
-        let model = AppModel(dependencies)
-        await model.settled()
+        try! harness.importTranslation(words)
+        let model = await harness.model()
         await model.read("Ин 1:1-4")
         return model
     }

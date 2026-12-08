@@ -24,9 +24,9 @@ struct Preferences {
     }
 
     /// The workspace to start with: an empty list with the remembered settings. Translations are
-    /// remembered only as a whole: one or two distinct IDs of `known`, else language 1 is the
-    /// first of `known`.
-    func workspace(named name: String, known: [String]) -> Workspace {
+    /// remembered only as a whole: one or two distinct IDs, else language 1 is `defaultID`. An ID
+    /// is kept even when no source is known by it yet: the catalog's listing says (`AppModel`).
+    func workspace(named name: String, defaultID: String) -> Workspace {
         var job = Job(name: name, entries: [])
         let defaults = job
         job.mode = text(Key.mode).flatMap(SplitMode.init(rawValue:)) ?? defaults.mode
@@ -35,9 +35,9 @@ struct Preferences {
         job.showVerseNumbers = store.object(forKey: Key.showVerseNumbers) as? Bool ?? defaults.showVerseNumbers
         job.referenceFollowsText = store.object(forKey: Key.referenceFollowsText) as? Bool ?? defaults.referenceFollowsText
 
-        var ids = Array(known.prefix(1))
+        var ids = [defaultID]
         if let stored = store.object(forKey: Key.translationIDs) as? [String], (1...2).contains(stored.count),
-           Set(stored).count == stored.count, stored.allSatisfy(known.contains) {
+           Set(stored).count == stored.count, !stored.contains("") {
             ids = stored
         }
         let typedIn = text(Key.typedInID).flatMap { ids.contains($0) ? $0 : nil }

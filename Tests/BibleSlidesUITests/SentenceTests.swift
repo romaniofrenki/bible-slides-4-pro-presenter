@@ -46,10 +46,11 @@ struct SentenceTests {
         #expect(model.problem == "The theme file \"Theme\" can't be used: it has no layout named \"BibleVerses Regular\"")
     }
 
-    @Test func aTranslationThatCantBeLoadedSaysSomethingUnexpectedHappened() async {
+    /// The catalog's readers explain every error: a file that can't be read is said in its reader's sentence.
+    @Test func aTranslationThatCantBeLoadedIsSaidInItsReadersSentence() async {
         let model = await harness.model()
         model.setTranslations(["broken"], typedIn: nil)
         await model.settled()
-        #expect(model.problem?.hasPrefix("Something unexpected went wrong: ") == true)
+        #expect(model.problem?.hasPrefix("\"broken.json\"") == true)
     }
 }

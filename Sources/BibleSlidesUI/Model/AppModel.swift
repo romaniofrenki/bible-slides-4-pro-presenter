@@ -1,18 +1,8 @@
+import BibleSources
 import Foundation
 import Observation
 import ProPresenterFormat
 import SlidesCore
-
-/// A translation as the language pickers offer it: known before its text is loaded.
-public struct TranslationChoice: Identifiable, Equatable, Sendable {
-    public let id: String
-    public let name: String
-
-    public init(id: String, name: String) {
-        self.id = id
-        self.name = name
-    }
-}
 
 /// The app's state: one model every screen reads and sends its actions to. No view computes
 /// anything; whatever a screen shows that needs a rule is a property here.
@@ -23,14 +13,23 @@ public struct TranslationChoice: Identifiable, Equatable, Sendable {
 @MainActor @Observable
 public final class AppModel {
     /// What the model needs from outside; `live()` for the app, made-up ones in tests. Read once,
-    /// on the main actor, by `init`; only `loadTranslation` and `measurer` are used off it, and
-    /// both are `Sendable` (the settings store isn't, so the whole isn't).
+    /// on the main actor, by `init`; only the catalog and `measurer` are used off it, and both are
+    /// `Sendable` (the settings store isn't, so the whole isn't).
     public struct Dependencies {
-        /// The translations that can be chosen, in the pickers' order; the first is language 1 by
-        /// default.
-        public var translations: [TranslationChoice]
-        /// Reads one translation whole; called off the main actor, once per ID.
-        public var loadTranslation: @Sendable (String) throws -> any VerseSource
+        /// Builds the catalog of every translation source, listed and loaded off the main actor:
+        /// the bundled ones, ProPresenter's installed Bibles and the imported ones (SRC-4, SRC-5).
+        /// Called once, by `AppModel.init`, and never by `live()` itself: building the real catalog
+        /// removes the copies a crash left in the app's own cache, so only the running app may
+        /// do it, and a test or the screenshot walk that reads `live()` for its other values
+        /// touches no folder.
+        public var makeCatalog: @Sendable () -> TranslationCatalog
+        /// The folders ProPresenter keeps its Bibles in that the catalog looks in, for the
+        /// Translations sheet to name; and the home folder they are shown relative to.
+        public var bibleFolders: [URL] = []
+        public var home = FileManager.default.homeDirectoryForCurrentUser
+        /// Why the catalog's store isn't the app's own folder (it was refused), in one sentence; nil
+        /// when it is (or in tests).
+        public var translationsProblem: String?
         public var measurer: any Measurer
         /// Draws the preview's slides; the app's lays them out with the planner's own measurer.
         var renderer: SlideRenderer
@@ -55,12 +54,9 @@ public final class AppModel {
         /// installed-version check, the writer and Finder.
         public var exporting = ExportSheet.Dependencies()
 
-        init(translations: [TranslationChoice],
-             loadTranslation: @escaping @Sendable (String) throws -> any VerseSource,
-             measurer: any Measurer, renderer: SlideRenderer, themeFile: URL, cacheFolder: URL,
-             preferences: any SettingsStore, exportFolder: URL) {
-            self.translations = translations
-            self.loadTranslation = loadTranslation
+        init(makeCatalog: @escaping @Sendable () -> TranslationCatalog, measurer: any Measurer, renderer: SlideRenderer,
+             themeFile: URL, cacheFolder: URL, preferences: any SettingsStore, exportFolder: URL) {
+            self.makeCatalog = makeCatalog
             self.measurer = measurer
             self.renderer = renderer
             self.themeFile = themeFile
@@ -69,25 +65,39 @@ public final class AppModel {
             self.exportFolder = exportFolder
         }
 
-        /// The bundled translations, TextKit, the church theme's place under the home folder (only
-        /// read), the user's cache folder and preferences, and `~/Documents/BibleSlides/`.
+        /// The catalog over ProPresenter's two Bible folders (only read, through copies in the
+        /// cache) and the app's own translations folder, TextKit, the church theme's place under
+        /// the home folder (only read), the user's cache folder and preferences, and
+        /// `~/Documents/BibleSlides/`.
         public static func live() -> Dependencies {
             let files = FileManager.default
             let home = files.homeDirectoryForCurrentUser
-            let caches = files.urls(for: .cachesDirectory, in: .userDomainMask).first
-                ?? home.appendingPathComponent("Library/Caches", isDirectory: true)
+            return live(home: home, caches: files.urls(for: .cachesDirectory, in: .userDomainMask).first
+                ?? home.appendingPathComponent("Library/Caches", isDirectory: true))
+        }
+
+        /// `live()` over the given home and caches folders (tests give temporary ones). Reads
+        /// and writes nothing: the catalog is built by `makeCatalog`.
+        static func live(home: URL, caches: URL) -> Dependencies {
+            let cacheFolder = caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true)
+            let (store, translationsProblem) = liveTranslationStore(home: home)
+            let bibleFolders = proPresenterBibleFolders(home: home)
             let measurer = TextKitMeasurer()
             var dependencies = Dependencies(
-                translations: BundledTranslations.ids.map {
-                    TranslationChoice(id: $0, name: BundledTranslations.names[$0] ?? $0)
+                makeCatalog: {
+                    TranslationCatalog(proPresenterFolders: bibleFolders,
+                                       cacheFolder: cacheFolder.appendingPathComponent("Bibles", isDirectory: true),
+                                       store: store)
                 },
-                loadTranslation: { try BundledTranslations.load($0) },
                 measurer: measurer,
                 renderer: SlideRenderer(measurer: measurer),
                 themeFile: home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme"),
-                cacheFolder: caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true),
+                cacheFolder: cacheFolder,
                 preferences: UserDefaults.standard,
                 exportFolder: home.appendingPathComponent("Documents/BibleSlides", isDirectory: true))
+            dependencies.bibleFolders = bibleFolders
+            dependencies.home = home
+            dependencies.translationsProblem = translationsProblem
             (dependencies.presets, dependencies.presetsProblem) = liveFolderPresets(home: home)
             return dependencies
         }
@@ -120,9 +130,11 @@ public final class AppModel {
     /// The chosen translations as the newest plan loaded them, in language order: the choices
     /// of the translation the list is typed in.
     public private(set) var translations: [TranslationInfo] = []
-    /// Every translation that can be chosen for a language, from the start: a chosen one that
-    /// can't be loaded stays chosen, and `problem` says why.
-    public let translationChoices: [TranslationChoice]
+    /// The catalog's sources as its newest listing gave them; nil until the first one ends. The
+    /// pickers' groups come from it (`translationGroups`).
+    var listedTranslations: [TranslationCatalog.Entry]?
+    /// The catalog is listing its sources: ProPresenter's and the imported ones aren't offered yet.
+    public internal(set) var isListingTranslations = false
     /// The translation the list is typed in, as the newest plan loaded it: its book names name an
     /// ambiguous book's candidates, and the builder offers its books, chapters and verses.
     private(set) var typedInTranslation: (any VerseSource)?
@@ -172,6 +184,12 @@ public final class AppModel {
     public internal(set) var exportSheet: ExportSheet?
     /// The theme sheet, while it is open (`openThemeSheet`, `closeThemeSheet`).
     public internal(set) var themeSheet: ThemeSheet?
+    /// The Translations sheet, while it is open (`openTranslationsSheet`, `closeTranslationsSheet`).
+    public internal(set) var translationsSheet: TranslationsSheet?
+    /// The remembered translations the catalog no longer finds, in one sentence, after the list
+    /// fell back to the default; the problem bar shows it while nothing else is wrong. It goes
+    /// with the next change of the list.
+    public internal(set) var fallbackNotice: String?
     /// The presets in use for one language and for two, as the newest plan took them from the
     /// store (`presetInUse(languages:)`): the inspector shows them without reading the store.
     public private(set) var presetsInUse = (one: (preset: StoredPreset.builtIns[0], fellBack: false),
@@ -191,6 +209,16 @@ public final class AppModel {
     @ObservationIgnored private let cacheFolder: URL
     @ObservationIgnored private let readTheme: @Sendable (URL, URL) throws(ProThemeFileError) -> ProThemeFile
     @ObservationIgnored let planner: Planner
+    @ObservationIgnored let catalog: TranslationCatalog
+    /// ProPresenter's Bible folders the catalog looks in, and the home they are shown relative to.
+    @ObservationIgnored let bibleFolders: [URL]
+    @ObservationIgnored let home: URL
+    /// Why the catalog's store isn't the app's own folder, in one sentence; nil when it is.
+    public let translationsProblem: String?
+    /// The newest listing's number; an older listing is dropped when it ends.
+    @ObservationIgnored var listingGeneration = 0
+    /// The listings still running, by their number.
+    @ObservationIgnored var listings: [Int: Task<Void, Never>] = [:]
     /// The saved presets (TH-4); read afresh whenever a preset in use is needed.
     @ObservationIgnored let presetStore: PresetStore
     /// Why the saved presets aren't the app's own (its folder was refused), in one sentence; the
@@ -199,33 +227,44 @@ public final class AppModel {
     @ObservationIgnored let exporting: ExportSheet.Dependencies
     /// The newest change's number; a plan of an older one is dropped when it ends.
     @ObservationIgnored private var generation = 0
+    /// How many plans were started: for tests.
+    var planCount: Int { generation }
     /// The plans still running, by their change's number.
     @ObservationIgnored private var plans: [Int: Task<Void, Never>] = [:]
     /// The idle decisions still worked out after their plan's deck was shown, by its change's number.
     @ObservationIgnored private var idlePlans: [Int: Task<Void, Never>] = [:]
+    /// The Translations sheet's work still running (a file read, a write to the store), by number.
+    @ObservationIgnored private var sheetWork: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var sheetWorkCount = 0
     /// The newest theme read's number; an older read is dropped when it ends.
     @ObservationIgnored private var themeGeneration = 0
     /// The theme reads still running, by their number.
     @ObservationIgnored private var themeReads: [Int: Task<Void, Never>] = [:]
 
-    /// Starts on Paste with an empty list and the remembered settings, starts reading the theme
-    /// and plans the empty list, which loads the chosen translations. Returns at once: the theme is read
-    /// off the main actor, and the list is planned again once it is.
+    /// Starts on Paste with an empty list and the remembered settings, starts listing the
+    /// catalog and reading the theme, and plans the empty list, which loads the chosen
+    /// translations. Returns at once: the listing and the theme run off the main actor, and the
+    /// list is planned again once the theme is read.
     public init(_ dependencies: Dependencies) {
         preferences = Preferences(store: dependencies.preferences)
-        translationChoices = dependencies.translations
-        workspace = preferences.workspace(named: "Bible Slides", known: dependencies.translations.map(\.id))
+        workspace = preferences.workspace(named: "Bible Slides", defaultID: Self.defaultTranslationID)
+        catalog = dependencies.makeCatalog()
+        bibleFolders = dependencies.bibleFolders
+        home = dependencies.home
+        translationsProblem = dependencies.translationsProblem
         exportFolder = preferences.exportFolder ?? dependencies.exportFolder
         let themeFile = preferences.themeFile ?? dependencies.themeFile
         self.themeFile = themeFile
         cacheFolder = dependencies.cacheFolder
-        planner = Planner(loadTranslation: dependencies.loadTranslation, measurer: dependencies.measurer)
+        let catalog = catalog
+        planner = Planner(loadTranslation: { try await catalog.load($0) }, measurer: dependencies.measurer)
         presetStore = dependencies.presets
         presetsProblem = dependencies.presetsProblem
         readTheme = dependencies.readTheme
         exporting = dependencies.exporting
         preview = PreviewModel(preferences: preferences, renderer: dependencies.renderer)
         preview.selectEntry = { [weak self] in self?.selection = $0 }
+        listTranslations()
         startReadingTheme(themeFile, remember: false)
     }
 
@@ -434,10 +473,11 @@ public final class AppModel {
         register { $0.undo() }
     }
 
-    /// Returns once no theme read and no plan is running, whichever change it is of. For tests
-    /// and the screenshot walk.
+    /// Returns once no listing, no theme read, no work of the Translations sheet and no plan is
+    /// running, whichever change it is of. For tests and the screenshot walk.
     public func settled() async {
-        while let task = themeReads.values.first ?? plans.values.first ?? idlePlans.values.first {
+        while let task = listings.values.first ?? themeReads.values.first ?? sheetWork.values.first
+                ?? plans.values.first ?? idlePlans.values.first {
             await task.value
         }
     }
@@ -447,6 +487,7 @@ public final class AppModel {
     /// Changes the workspace as one undo step; a change to the same value is none. On Paste a
     /// change of the settings is no step: there is no list yet, and undo would undo into nothing.
     func change(_ edit: (inout Workspace) -> Void) {
+        fallbackNotice = nil
         var next = workspace
         edit(&next)
         guard next != workspace else { return }
@@ -465,6 +506,7 @@ public final class AppModel {
     }
 
     private func startAfresh(on screen: Screen, with next: Workspace) {
+        fallbackNotice = nil
         self.screen = screen
         selection = nil
         editingEntry = nil
@@ -476,10 +518,22 @@ public final class AppModel {
         show(next)
     }
 
-    private func show(_ next: Workspace) {
+    /// Shows, remembers and plans `next`, with no undo step of its own: `change` registers one; a
+    /// correction of the model's (a remembered translation the catalog doesn't find) none.
+    func show(_ next: Workspace) {
         workspace = next
         preferences.remember(next)
         replan()
+    }
+
+    /// Runs the Translations sheet's `work`, which `settled()` waits for.
+    func trackSheetWork(_ work: @escaping @MainActor () async -> Void) {
+        sheetWorkCount += 1
+        let number = sheetWorkCount
+        sheetWork[number] = Task {
+            await work()
+            sheetWork[number] = nil
+        }
     }
 
     /// Reads `file` as the theme off the main actor, then replans; until then nothing is planned
@@ -545,13 +599,15 @@ public final class AppModel {
         let presets = (presetsInUse.one.preset.preset, presetsInUse.two.preset.preset)
         isPlanning = true
         plans[number] = Task {
-            let plan = await Task.detached { planner.plan(workspace, theme: theme, themeFile: themeName, presets: presets) }.value
+            let plan = await Task.detached { await planner.plan(workspace, theme: theme, themeFile: themeName, presets: presets) }.value
             plans[number] = nil
             guard number == generation else { return }
             output = plan.output
             problem = plan.problem
             problemIsTheMapping = plan.failedOnMapping
             translations = plan.translations
+            // A Bible listed as available that can't be loaded is unavailable from now on.
+            if plan.loadFailed { listTranslations() }
             typedInTranslation = plan.typedIn
             boxLanguages = plan.boxLanguages
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,

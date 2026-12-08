@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import BibleSources
 import SlidesCore
 
 /// `--screenshots <folder>`: walks the app through the states it has and writes a picture of the
@@ -47,14 +48,21 @@ public final class ScreenshotWalk {
     private let model: AppModel
     private let folder: URL
     private let cacheFolder: URL
+    private let madeUpBibles: URL?
     let regions = ScreenRegions()
 
-    /// The app's own dependencies, but the settings in memory, the cache and the presets in temporary folders,
-    /// and `theme` (only read, through its copy) instead of the default theme when given.
+    /// The app's own dependencies, but the settings in memory, the cache, the presets and the
+    /// translations' catalog in temporary folders (no installed Bible is read), and `theme` (only
+    /// read, through its copy) instead of the default theme when given.
     public static func dependencies(theme: URL?) -> AppModel.Dependencies {
         var dependencies = AppModel.Dependencies.live()
         dependencies.cacheFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlides-screenshots-" + UUID().uuidString, isDirectory: true)
+        // The real catalog is never built: it would tidy the app's own cache folder.
+        let folder = dependencies.cacheFolder
+        dependencies.makeCatalog = { AppModel.Dependencies.temporaryCatalog(in: folder) }
+        (dependencies.bibleFolders, dependencies.home) = (AppModel.Dependencies.temporaryBibleFolders(in: folder), folder)
+        dependencies.translationsProblem = nil
         dependencies.preferences = MemorySettings()
         // Never the app's own presets.
         dependencies.presets = AppModel.Dependencies.temporaryPresets()
@@ -62,10 +70,16 @@ public final class ScreenshotWalk {
         return dependencies
     }
 
-    init(model: AppModel, folder: URL, cacheFolder: URL) {
+    /// The made-up ProPresenter Bibles the Translations sheet's pictures show, by file name in
+    /// `--bibles <folder>`: one that can be read, one in the newer format, one with notes once it
+    /// is loaded. A file that isn't there is left out of the pictures.
+    static let madeUpBibles = ["readable", "newer", "notes"]
+
+    init(model: AppModel, folder: URL, cacheFolder: URL, madeUpBibles: URL? = nil) {
         self.model = model
         self.folder = folder
         self.cacheFolder = cacheFolder
+        self.madeUpBibles = madeUpBibles
     }
 
     /// Walks the states, writes the pictures, and quits: 0 when every picture was written.
@@ -102,6 +116,7 @@ public final class ScreenshotWalk {
             model.inspectorIsOpen = false
             try await shootExport(window)
             try await shootThemeSheet(window)
+            try await shootTranslationsSheet(window)
             let theme = model.themeFile
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
             try await shootLightAndDark("05-nothing-planned", window)
@@ -466,6 +481,96 @@ public final class ScreenshotWalk {
         try await shoot("32g-theme-long-names", window)
         model.closeThemeSheet()
         await model.settled()
+    }
+
+    /// The Translations sheet (E08-T03) over the workspace, over the walk's temporary folders
+    /// only: no Bible in ProPresenter's folder (the empty group), then a made-up one it can read
+    /// (`--bibles`), one in the newer format, one that was loaded and has notes; the import step
+    /// over a made-up translation file, with an ID already used, a file that can't be read, and
+    /// the imported translation chosen as language 2 with the inspector beside the sheet.
+    private func shootTranslationsSheet(_ window: NSWindow) async throws {
+        model.language2ID = nil
+        try await openAndShoot("53-translations-empty", window)
+
+        try installMadeUpBible("readable")
+        try await openAndShoot("50-translations-readable", window)
+        try installMadeUpBible("readable", present: false)
+        try installMadeUpBible("newer")
+        try await openAndShoot("51-translations-newer-format", window)
+
+        // Chosen for the list, so it is loaded and its notes are read.
+        try installMadeUpBible("newer", present: false)
+        try installMadeUpBible("notes")
+        model.language2ID = "propresenter:notes"
+        await model.settled()
+        try await openAndShoot("52-translations-notes", window)
+        model.language2ID = nil
+        // The list is shorter without them, so `Import…` is in view.
+        try installMadeUpBible("notes", present: false)
+
+        let file = cacheFolder.appendingPathComponent("Made-up import.json")
+        let chapters = (1...3).map { chapter in [nil] + (1...12).map { "Made-up text \(chapter):\($0)" } as [String?] }
+        let data = TranslationData(
+            info: TranslationInfo(id: "made-up-import", name: "Made-up import", shortName: "MUI", language: "ru",
+                                  numbering: Numbering(scheme: "rsc", corrections: [])),
+            books: [.init(code: "JHN", name: "Made-up John", chapters: chapters)])
+        try data.encoded().write(to: file)
+        model.openTranslationsSheet()
+        guard let sheet = model.translationsSheet else { throw Failure(description: "the Translations sheet didn't open") }
+        await model.settled()
+        sheet.importFile(file)
+        await model.settled()
+        guard let step = sheet.importStep else { throw Failure(description: "the import step didn't open") }
+        try await shootLightAndDark("54-translations-import-step", window)
+        step.id = "kjv"
+        try await shootLightAndDark("55-translations-import-id-used", window)
+        step.id = "made-up-import"
+        sheet.cancelImport()
+
+        let notes = cacheFolder.appendingPathComponent("Notes.txt")
+        try Data("not a translation".utf8).write(to: notes)
+        sheet.importFile(notes)
+        await model.settled()
+        try await shootLightAndDark("56-translations-import-refused", window)
+
+        sheet.importFile(file)
+        await model.settled()
+        sheet.addImport()
+        await model.settled()
+        guard sheet.importStep == nil, sheet.selectedID == "made-up-import" else {
+            throw Failure(description: "the made-up translation wasn't added")
+        }
+        // The list uses it for language 2: the pickers beside the sheet, and `Remove…` off.
+        model.language2ID = "made-up-import"
+        model.inspectorIsOpen = true
+        try await shootLightAndDark("57-translations-imported", window)
+        model.closeTranslationsSheet()
+        model.inspectorIsOpen = false
+        model.language2ID = nil
+        await model.settled()
+    }
+
+    private func openAndShoot(_ name: String, _ window: NSWindow) async throws {
+        model.openTranslationsSheet()
+        guard model.translationsSheet != nil else { throw Failure(description: "the Translations sheet didn't open") }
+        try await shootLightAndDark(name, window)
+        model.closeTranslationsSheet()
+    }
+
+    /// Copies the made-up Bible `name` from `--bibles` into the walk's own ProPresenter folder, or
+    /// with `present: false` takes its copy out again; nothing when none was given or it isn't
+    /// there. The only folder written is the walk's.
+    private func installMadeUpBible(_ name: String, present: Bool = true) throws {
+        guard let source = madeUpBibles?.appendingPathComponent(name + ".rvbible"),
+              FileManager.default.fileExists(atPath: source.path),
+              let folder = AppModel.Dependencies.temporaryBibleFolders(in: cacheFolder).first else { return }
+        let copy = folder.appendingPathComponent(name + ".rvbible")
+        if present {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: source, to: copy)
+        } else {
+            try FileManager.default.removeItem(at: copy)
+        }
     }
 
     /// Waits until a sheet or a question sits on the window's sheet: presenting one takes the

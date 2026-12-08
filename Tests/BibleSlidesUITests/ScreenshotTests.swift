@@ -1,6 +1,7 @@
 import BibleSlidesUI
 import Foundation
 import ProPresenterFixtures
+import TestSupport
 import Testing
 
 /// The pictures of the app's own screens: the built `BibleSlides` run with `--screenshots`, and
@@ -49,7 +50,32 @@ struct ScreenshotTests {
                                         "preview.large.pin.1", "preview.large.pin.2", "preview.large.keys"]
         let breaksGrid = breaksRows + ["preview.grid", "preview.footer", "preview.header.1", "preview.group.1",
                                        "preview.slide.1", "preview.slide.2", "preview.join.2"]
-        return [
+        // E08-T03: the Translations sheet over the workspace. The list, its sections and buttons.
+        let translations = ["review", "preview", "translations", "translations.list", "translations.buttons",
+                            "translations.import", "translations.folders"]
+        let step = ["review", "preview", "translations", "translations.step", "translations.step.summary",
+                    "translations.step.id", "translations.step.form", "translations.step.buttons"]
+        var all: [String: [String]] = [
+            // No Bible in ProPresenter's folder: the folder and its empty text; nothing imported.
+            "53-translations-empty": translations + ["translations.empty"],
+            // A Bible the app can read: its row with the numbering pop-up.
+            "50-translations-readable": translations + ["translations.row.propresenter:readable"],
+            // The newer format: the warning in place of the numbering.
+            "51-translations-newer-format": translations + ["translations.row.propresenter:newer"],
+            // Loaded for language 2: its notes under its row.
+            "52-translations-notes": translations + ["translations.row.propresenter:notes"],
+            // A file that can be read: the import step with its proposal.
+            "54-translations-import-step": step,
+            // An ID the bundled translation has: `Add` is off, and the line says why.
+            "55-translations-import-id-used": step + ["translations.step.problem"],
+            // A file that can't be read: one sentence under `Import…`.
+            "56-translations-import-refused": translations + ["translations.refusal"],
+            // The imported translation kept, chosen for language 2: its row selected, the pickers beside the sheet.
+            "57-translations-imported": translations + ["inspector", "translations.row.made-up-import"],
+        ]
+        for (name, regions) in all { all[name + "-dark"] = regions }
+        let translationsSheet = all
+        return translationsSheet.merging([
             "01-paste-empty": paste,
             "02-paste-text": paste,
             // KJV as language 2: it numbers verses differently, so the typed-in choice shows.
@@ -158,12 +184,68 @@ struct ScreenshotTests {
                                                 "inspector.entry.breaks", "preview.grid", "preview.footer"],
             // The list's own `Splitting` set to the longest choice, in the inspector.
             "38b-inspector-list-mode": breaksRows + ["inspector", "inspector.entry", "preview.grid", "preview.footer"],
-        ]
+        ]) { first, _ in first }
     }()
 
     /// The window's size in points: the default, but the smallest for the one picture at it.
     static func size(of picture: String) -> [Double] {
         picture.hasSuffix("-smallest") ? [1000, 700] : [1280, 800]
+    }
+
+    struct KeptFolderError: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    /// The folder `BIBLE_SLIDES_PICTURES` names, or nil when it is not set. Only an absolute path
+    /// is taken: a relative one would land wherever the test happens to run.
+    static func keptFolder(_ value: String?) throws -> URL? {
+        guard let value, !value.isEmpty else { return nil }
+        guard value.hasPrefix("/") else {
+            throw KeptFolderError(description: "BIBLE_SLIDES_PICTURES must be an absolute path, not \"\(value)\"")
+        }
+        return URL(fileURLWithPath: value, isDirectory: true)
+    }
+
+    /// Makes the folder if it is missing and removes only the files the walk itself writes; the
+    /// folder, and anything else in it, is never deleted.
+    static func clearOldPictures(in folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in pictures.keys {
+            for file in ["\(name).png", "\(name).regions.json"] {
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent(file))
+            }
+        }
+    }
+
+    @Test func aRelativePicturesFolderIsRefused() {
+        #expect(throws: KeptFolderError.self) { try Self.keptFolder("shots") }
+        #expect(throws: KeptFolderError.self) { try Self.keptFolder("../Documents") }
+    }
+
+    @Test func anAbsoluteOrUnsetPicturesFolderIsTaken() throws {
+        #expect(try Self.keptFolder(nil) == nil)
+        #expect(try Self.keptFolder("") == nil)
+        #expect(try Self.keptFolder("/some/folder")?.path == "/some/folder")
+    }
+
+    @Test func clearingOldPicturesKeepsTheFolderAndWhatElseIsInIt() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BibleSlidesKept-" + UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let other = folder.appendingPathComponent("notes.txt")
+        try Data("mine".utf8).write(to: other)
+        let name = try #require(Self.pictures.keys.sorted().first)
+        let stale = folder.appendingPathComponent("\(name).png")
+        try Data("old".utf8).write(to: stale)
+
+        try Self.clearOldPictures(in: folder)
+        #expect(FileManager.default.fileExists(atPath: other.path), "a file the walk does not write stays")
+        #expect(!FileManager.default.fileExists(atPath: stale.path), "a picture the walk writes is cleared")
+
+        let missing = folder.appendingPathComponent("new/shots", isDirectory: true)
+        try Self.clearOldPictures(in: missing)
+        #expect(FileManager.default.fileExists(atPath: missing.path), "a missing folder is made")
     }
 
     @Test(.timeLimit(.minutes(5)))
@@ -174,9 +256,14 @@ struct ScreenshotTests {
         let theme = folder.appendingPathComponent("theme/Basic theme/Theme")
         try FileManager.default.createDirectory(at: theme.deletingLastPathComponent(), withIntermediateDirectories: true)
         try BasicThemeFixture.data().write(to: theme)
-        let shots = folder.appendingPathComponent("shots", isDirectory: true)
+        // `BIBLE_SLIDES_PICTURES=<absolute folder>` keeps the pictures there, to look at them.
+        let kept = try Self.keptFolder(ProcessInfo.processInfo.environment["BIBLE_SLIDES_PICTURES"])
+        let shots = kept ?? folder.appendingPathComponent("shots", isDirectory: true)
+        if let kept { try Self.clearOldPictures(in: kept) }
+        let bibles = folder.appendingPathComponent("bibles", isDirectory: true)
+        try Self.writeMadeUpBibles(to: bibles)
 
-        let status = try Self.run(["--screenshots", shots.path, "--theme", theme.path],
+        let status = try Self.run(["--screenshots", shots.path, "--theme", theme.path, "--bibles", bibles.path],
                                   log: folder.appendingPathComponent("log.txt"), timeout: 240)
         #expect(status == 0)
 
@@ -206,6 +293,23 @@ struct ScreenshotTests {
                 #expect(flat == false, "\(name): \(region) is one flat color")
             }
         }
+    }
+
+    /// The made-up ProPresenter Bibles the Translations sheet's pictures show (`ScreenshotWalk.madeUpBibles`):
+    /// one that can be read, one in the newer format, one whose chapter 0 and missing chapters are notes.
+    static func writeMadeUpBibles(to folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let texts = (1...20).map { "Made-up text 3:\($0)" }
+        var readable = RVBibleFixture(books: [.init(43, "Made-up John", [.init(3, texts: texts)])])
+        readable.metadata = ("Made-up Readable", "MUR")
+        try readable.data().write(to: folder.appendingPathComponent("readable.rvbible"))
+        var notes = RVBibleFixture(books: [.init(43, "Made-up John", [.init(0, [(0, "\n")]), .init(3, texts: texts)])])
+        notes.metadata = ("Made-up Notes", "MUN")
+        try notes.data().write(to: folder.appendingPathComponent("notes.rvbible"))
+        let metadata = "<?xml version=\"1.0\"?><DBLMetadata><identification><name>Made-up Newer</name></identification></DBLMetadata>"
+        try ZipWriter([ZipWriter.Member("metadata.xml", Data(metadata.utf8)),
+                       ZipWriter.Member("release/USX_1/GEN.usx", Data("<usx/>".utf8))]).data()
+            .write(to: folder.appendingPathComponent("newer.rvbible"))
     }
 
     // MARK: - The check itself

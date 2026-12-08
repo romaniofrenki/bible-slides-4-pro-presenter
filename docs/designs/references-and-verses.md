@@ -48,7 +48,7 @@ The bundled Synodal and KJV are built: their data files, the cleaner and the too
 
 ### More sources (SRC-4, SRC-5)
 
-Two more places a translation can come from. Both end in a `TranslationData`, the shape of a bundled file, so the passage builder, the numbering and the planner don't change. Where they show in the app is the [Translations sheet](app.md#the-translations-sheet-src-4-src-5).
+Two more places a translation can come from. Both end in a `TranslationData`, the shape of a bundled file, so the passage builder, the numbering and the planner don't change. Where they show in the app is the [Translations sheet](../system/app.md#the-translations-sheet-src-4-src-5).
 
 #### Model and interfaces
 
@@ -66,7 +66,7 @@ A new library target, `BibleSources`, holds the readers, so `SlidesCore` never i
 
 #### ProPresenter's installed Bibles (SRC-4)
 
-Built: the ZIP reader, `RVBibleReader`, its cleaner sets and errors, the catalog's installed group with the numbering choice, and the command-line tool's paths ([sources](../system/sources.md)). Still to come here: the app's part, on the [Translations sheet](app.md#the-translations-sheet-src-4-src-5).
+Built: the ZIP reader, `RVBibleReader`, its cleaner sets and errors, the catalog's installed group with the numbering choice, and the command-line tool's paths ([sources](../system/sources.md)). The app's part, on the [Translations sheet](../system/app.md#the-translations-sheet-src-4-src-5), is built too. Nothing of it is left to build.
 
 **Where they are.** ProPresenter keeps `.rvbible` files in two folders: `/Library/Application Support/RenewedVision/RVBibles/v2/`, for every user, and `~/Library/Application Support/RenewedVision/RVBibles/v2/`, for this user. On the MacBook the shared folder holds `rst-ru.rvbible` and the user's holds the same file (the same bytes) and `kjv21-en.rvbible`. The catalog lists the `*.rvbible` files of both folders; a file name in both is listed once, from the user's folder.
 
@@ -148,7 +148,7 @@ Tests read made-up hostile archives in a temporary folder: names with `../` and 
 
 #### A file you supply (SRC-5)
 
-Built: reading a file into a draft, its checks and errors, confirming, the store's imported files, the catalog's imported group, and the command-line tool's path to a translation file ([sources](../system/sources.md#a-file-you-supply-translationimport)). Still to come here: the app's part (`Import…` and `Remove…`), on the [Translations sheet](app.md#the-translations-sheet-src-4-src-5).
+Built: reading a file into a draft, its checks and errors, confirming, the store's imported files, the catalog's imported group, and the command-line tool's path to a translation file ([sources](../system/sources.md#a-file-you-supply-translationimport)). The app's part (`Import…` and `Remove…`), on the [Translations sheet](../system/app.md#the-translations-sheet-src-4-src-5), is built too. Nothing of it is left to build.
 
 **Two formats.**
 
@@ -172,7 +172,7 @@ A translation file proposes its own `info`, edition corrections included; a USFM
 
 #### The catalog, the app and the command-line tool
 
-Built: the catalog with its three groups, and the command-line tool's paths ([sources](../system/sources.md#the-catalog-translationcatalog-and-the-store-translationstore)). Still to come here: the app's part.
+Built: the catalog with its three groups, and the command-line tool's paths ([sources](../system/sources.md#the-catalog-translationcatalog-and-the-store-translationstore)). The app's part is built too: the catalog is the app's dependency, the pickers show the three groups, and the Translations sheet lists, imports and removes ([app](../system/app.md#the-translations-sheet-src-4-src-5)). Nothing of it is left to build.
 
 `TranslationCatalog` is an actor, so the app calls it off the main actor and two calls never race on the store. Everything it needs is given to it, so tests give temporary folders and made-up files:
 
@@ -188,7 +188,7 @@ Built: the catalog with its three groups, and the command-line tool's paths ([so
 
 Every error is an `ExplainedError` with its sentence, as the core's are.
 
-- **The app** takes the catalog as its dependency in place of `translations` and `loadTranslation` ([app](../system/app.md#the-model)); tests give one over temporary folders. The pickers list the three groups with available sources only. Today every choice is there from the first instant ([app, the window](../system/app.md#the-window)); now only the bundled group is. The ProPresenter and imported groups join when the listing ends, and a pop-up may widen then. Until then a remembered choice from those groups shows its ID (`propresenter:rst-ru`) and is kept; it falls back to the default if the listing doesn't find it. Choosing another numbering for a loaded translation drops it from the planner's memory and replans.
+- **The app** takes the catalog as its dependency in place of `translations` and `loadTranslation`; the pickers show the three groups, the bundled one from the start and the others when the listing ends ([app](../system/app.md#the-translations-sheet-src-4-src-5)).
 - **The command-line tool:** `--translation`, `--translation2` and `--typed-in` take a bundled ID or a path. An argument with a `/`, or ending in `.rvbible` or `.json`, is a path; anything else is an ID (no bundled ID has either). A `.rvbible` path is read through `RVBibleReader.read` with a temporary folder as the cache, its numbering guessed from its language; any other path is read as the app's translation file, with the import's checks. `--typed-in` names the same ID or path as the translation it means. A file that can't be read ends the run with its sentence (exit 2).
 
 ### Numbering (SRC-9, SRC-10, IN-9)

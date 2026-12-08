@@ -1,0 +1,175 @@
+import BibleSources
+import Foundation
+import SlidesCore
+
+/// A translation as the language pickers offer it: known before its text is loaded.
+public struct TranslationChoice: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// One section of the language pickers: `Bundled`, `ProPresenter` or `Imported`, with its choices
+/// by name.
+public struct TranslationGroup: Identifiable, Equatable, Sendable {
+    public let title: String
+    public let choices: [TranslationChoice]
+    public var id: String { title }
+
+    public init(title: String, choices: [TranslationChoice]) {
+        self.title = title
+        self.choices = choices
+    }
+}
+
+extension TranslationCatalog.Entry.Group {
+    /// The section's title in the pickers and on the Translations sheet.
+    var title: String {
+        switch self {
+        case .bundled: "Bundled"
+        case .proPresenter: "ProPresenter"
+        case .imported: "Imported"
+        }
+    }
+}
+
+extension AppModel {
+    /// Language 1 when none is remembered, and when a remembered one isn't found: the first
+    /// bundled translation.
+    nonisolated static let defaultTranslationID = BundledTranslations.ids[0]
+
+    /// The pickers' sections, in order, each by name; a section with no choice is left out.
+    /// Until the first listing ends only the bundled translations are offered; then every
+    /// available source of the catalog. A chosen translation is always offered, in its group:
+    /// by its ID until the listing names it (`propresenter:rst-ru`), and by its name when it is
+    /// listed but can't be used (`problem` says why).
+    public var translationGroups: [TranslationGroup] {
+        typealias Group = TranslationCatalog.Entry.Group
+        let order: [Group] = [.bundled, .proPresenter, .imported]
+        var choices: [Group: [TranslationChoice]] = [:]
+        if let listed = listedTranslations {
+            for entry in listed where entry.state == .available {
+                choices[entry.group, default: []].append(TranslationChoice(id: entry.id, name: entry.name))
+            }
+        } else {
+            choices[.bundled] = BundledTranslations.ids.map { TranslationChoice(id: $0, name: BundledTranslations.names[$0] ?? $0) }
+        }
+        let offered = Set(choices.values.joined().map(\.id))
+        for id in workspace.translationIDs where !offered.contains(id) {
+            let entry = listedTranslations?.first { $0.id == id }
+            choices[entry?.group ?? Self.group(ofUnlisted: id), default: []].append(TranslationChoice(id: id, name: entry?.name ?? id))
+        }
+        return order.compactMap { group in
+            guard let found = choices[group], !found.isEmpty else { return nil }
+            return TranslationGroup(title: group.title, choices: found.sorted {
+                $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            })
+        }
+    }
+
+    /// The group of an ID no listing has named yet, by its form: ProPresenter's are `propresenter:…`.
+    private static func group(ofUnlisted id: String) -> TranslationCatalog.Entry.Group {
+        if BundledTranslations.ids.contains(id) { return .bundled }
+        return id.hasPrefix("propresenter:") ? .proPresenter : .imported
+    }
+
+    /// Lists the catalog's sources off the main actor. When the listing ends the pickers offer
+    /// them. When it is the first, a chosen translation it doesn't find falls back, with the
+    /// others chosen, to the default, as a correction (no undo step) that `fallbackNotice` names;
+    /// one it finds changes nothing, so nothing is planned again. Listings may overlap; only the
+    /// newest is kept. The task ends when the listing has been applied or dropped.
+    @discardableResult
+    func listTranslations() -> Task<Void, Never> {
+        listingGeneration += 1
+        let number = listingGeneration
+        let catalog = catalog
+        isListingTranslations = true
+        let listing = Task {
+            let entries = await catalog.entries()
+            listings[number] = nil
+            guard number == listingGeneration else { return }
+            let isFirstListing = listedTranslations == nil
+            listedTranslations = entries
+            isListingTranslations = false
+            // Only the first listing corrects the remembered choices: a later one (after an
+            // import, or a failed load) never takes a chosen translation away.
+            guard isFirstListing else { return }
+            let found = Set(entries.map(\.id))
+            let missing = workspace.translationIDs.filter { !found.contains($0) }
+            guard !missing.isEmpty else { return }
+            var next = workspace
+            next.translationIDs = [Self.defaultTranslationID]
+            next.typedInID = nil
+            fallbackNotice = Self.notice(missing: missing)
+            show(next)
+        }
+        listings[number] = listing
+        return listing
+    }
+
+    /// `Can't find the translation "propresenter:gone": using "Синодальный перевод" instead`; with
+    /// several, `Can't find the translations "a" and "b": …`. The ID is all that is known of it.
+    private static func notice(missing: [String]) -> String {
+        let quoted = missing.map { "\"\($0)\"" }
+        let named = quoted.count == 1 ? quoted[0] : quoted.dropLast().joined(separator: ", ") + " and " + quoted[quoted.count - 1]
+        let fallback = BundledTranslations.names[defaultTranslationID] ?? defaultTranslationID
+        return "Can't find the translation\(missing.count == 1 ? "" : "s") \(named): using \"\(fallback)\" instead"
+    }
+
+    /// The list uses `id`: it is chosen for a language or as the translation the list is typed in.
+    func listUses(_ id: String) -> Bool {
+        workspace.translationIDs.contains(id) || workspace.typedInID == id
+    }
+
+    /// Drops the planner's memory of `id`: the next plan loads it from its file again.
+    func forgetTranslation(_ id: String) {
+        planner.forget(id)
+    }
+}
+
+extension AppModel.Dependencies {
+    /// ProPresenter's two Bible folders, the user's first: the catalog only reads them, through copies.
+    static func proPresenterBibleFolders(home: URL) -> [URL] {
+        let place = "Library/Application Support/RenewedVision/RVBibles/v2"
+        return [home.appendingPathComponent(place, isDirectory: true),
+                URL(fileURLWithPath: "/" + place, isDirectory: true)]
+    }
+
+    /// A catalog that reads and writes only under `folder`: no installed Bible (its ProPresenter
+    /// folders are empty ones there), the store and the cache in it. For the screenshot walk.
+    static func temporaryCatalog(in folder: URL) -> TranslationCatalog {
+        TranslationCatalog(proPresenterFolders: temporaryBibleFolders(in: folder),
+                           cacheFolder: folder.appendingPathComponent("Bibles", isDirectory: true),
+                           store: temporaryTranslationStore(in: folder.appendingPathComponent("Translations", isDirectory: true)))
+    }
+
+    /// The ProPresenter folders of `temporaryCatalog(in:)`.
+    static func temporaryBibleFolders(in folder: URL) -> [URL] {
+        [folder.appendingPathComponent("RVBibles", isDirectory: true)]
+    }
+
+    /// The app's own store, `~/Library/Application Support/Bible Slides/Translations/`; when the
+    /// folder is refused (inside ProPresenter's folders), a temporary store and the refusal's
+    /// sentence, capitalized as the screens show sentences.
+    static func liveTranslationStore(home: URL) -> (store: TranslationStore, problem: String?) {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? home.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let folder = support.appendingPathComponent("Bible Slides/Translations", isDirectory: true)
+        do {
+            return (try TranslationStore(folder: folder, home: home), nil)
+        } catch {
+            let temporary = FileManager.default.temporaryDirectory
+                .appendingPathComponent("BibleSlides-translations-" + UUID().uuidString, isDirectory: true)
+            return (temporaryTranslationStore(in: temporary), error.sentence(file: folder, home: home).capitalizedSentence)
+        }
+    }
+
+    private static func temporaryTranslationStore(in folder: URL) -> TranslationStore {
+        // A temporary folder is never inside ProPresenter's folders.
+        try! TranslationStore(folder: folder, home: FileManager.default.homeDirectoryForCurrentUser)
+    }
+}

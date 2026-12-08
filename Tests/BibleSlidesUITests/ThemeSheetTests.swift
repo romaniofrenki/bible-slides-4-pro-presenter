@@ -37,10 +37,6 @@ struct ThemeSheetTests {
         var dependencies = harness.dependencies(themeFile: theme)
         dependencies.presets = store
         dependencies.presetsProblem = presetsProblem
-        dependencies.loadTranslation = { id in
-            if let made = testTranslations[id] { return made }
-            return try BundledTranslations.load(id)
-        }
         let model = AppModel(dependencies)
         await model.settled()
         return model
@@ -662,10 +658,6 @@ struct ThemeSheetTests {
         let reader = GateThemeReader(blockingOn: "Second")
         var dependencies = harness.dependencies(themeFile: secondTheme, readTheme: reader)
         dependencies.presets = store
-        dependencies.loadTranslation = { id in
-            if let made = testTranslations[id] { return made }
-            return try BundledTranslations.load(id)
-        }
         let model = AppModel(dependencies)
         model.openThemeSheet()
         let sheet = try #require(model.themeSheet)
@@ -681,8 +673,8 @@ struct ThemeSheetTests {
     }
 
     @Test func aSampleThatCantBePlannedSaysWhy() async {
-        // The harness's translations don't include the bundled sample's.
-        let model = await harness.model(themeFile: secondTheme)
+        // No font can be found, so no slide can be measured.
+        let model = await harness.model(measurer: NoFontMeasurer(), themeFile: secondTheme)
         let sheet = await openSheet(model)
         #expect(sheet.check?.isUsable == true)
         #expect(sheet.sampleSlide == nil)
@@ -931,5 +923,12 @@ struct ThemeSheetTests {
         #expect(model.editingEntry == nil)
         model.closeThemeSheet()
         #expect(model.canAddReference && model.canRemoveSelection && model.canGoToNextIssue)
+    }
+}
+
+/// A measurer for a Mac without the theme's fonts: every measurement fails.
+private struct NoFontMeasurer: Measurer {
+    func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
+        throw .fontNotFound("Made-up Font")
     }
 }

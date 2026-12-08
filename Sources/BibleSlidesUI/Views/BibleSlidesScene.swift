@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The app: one window over one model, and its menus. Started with `--screenshots <folder>
-/// [--theme <file>]`, it walks its screens into pictures instead, in the background, and quits.
+/// [--theme <file>] [--bibles <folder>]`, it walks its screens into pictures instead, in the background, and quits.
 public struct BibleSlidesApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AppModel
@@ -21,14 +21,14 @@ public struct BibleSlidesApp: App {
             NSApplication.shared.setActivationPolicy(.regular)
             _model = State(initialValue: AppModel(.live()))
             walk = nil
-        case .screenshots(let folder, let theme):
+        case .screenshots(let folder, let theme, let bibles):
             // Not a foreground app: no Dock icon, no menu bar, never takes the keyboard.
             NSApplication.shared.setActivationPolicy(.accessory)
             UserDefaults.standard.setVolatileDomain(["ApplePersistenceIgnoreState": true], forName: UserDefaults.argumentDomain)
             let dependencies = ScreenshotWalk.dependencies(theme: theme)
             let model = AppModel(dependencies)
             _model = State(initialValue: model)
-            walk = ScreenshotWalk(model: model, folder: folder, cacheFolder: dependencies.cacheFolder)
+            walk = ScreenshotWalk(model: model, folder: folder, cacheFolder: dependencies.cacheFolder, madeUpBibles: bibles)
         }
     }
 

@@ -20,6 +20,9 @@ final class Planner: @unchecked Sendable {
         /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
         /// box it can't find, or no box for a language).
         var failedOnMapping = false
+        /// A translation of the workspace couldn't be loaded: the catalog is to be listed again,
+        /// for it lists that translation as unavailable now.
+        var loadFailed = false
         /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
         /// issue's sentence names it; empty with one.
         var boxLanguages: [Box.ID: Slot.Language] = [:]
@@ -28,20 +31,22 @@ final class Planner: @unchecked Sendable {
         var resources: Job.Resources?
     }
 
-    private let loadTranslation: @Sendable (String) throws -> any VerseSource
+    private let loadTranslation: @Sendable (String) async throws -> any VerseSource
     private let measurer: any Measurer
-    /// Guards `loaded`; held while a translation loads, so each loads once.
+    /// Guards `loads`.
     private let lock = NSLock()
-    /// Each translation tried, or why it couldn't be loaded: it isn't tried again. A loaded one
-    /// stays in memory (the KJV is 4.6 MB) on purpose: choosing it again replans at once.
-    private var loaded: [String: Result<any VerseSource, any Error>] = [:]
+    /// Each translation's load, started by the first plan that needs it and awaited by every
+    /// later one, so each loads once; one that failed isn't tried again. A loaded one stays in
+    /// memory (the KJV is 4.6 MB) on purpose: choosing it again replans at once.
+    private var loads: [String: Task<any VerseSource, any Error>] = [:]
     /// Guards `idle`.
     private let idleLock = NSLock()
     /// Each entry's idle decisions, with what they were worked out from: an entry whose key is the
     /// same costs nothing next time. Only the entries of the newest call are kept.
     private var idle: [ListEntry.ID: (key: IdleKey, units: Set<VerseUnitID>)] = [:]
 
-    init(loadTranslation: @escaping @Sendable (String) throws -> any VerseSource, measurer: any Measurer) {
+    /// `loadTranslation`: the catalog's load; called off the main actor, once per ID.
+    init(loadTranslation: @escaping @Sendable (String) async throws -> any VerseSource, measurer: any Measurer) {
         self.loadTranslation = loadTranslation
         self.measurer = measurer
     }
@@ -50,12 +55,12 @@ final class Planner: @unchecked Sendable {
     /// `themeFile`: the theme file's name, for the sentences about the theme. `presets`: the
     /// presets in use for one language and for two.
     func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String,
-              presets: (one: SlotPreset, two: SlotPreset) = (.basicThemeSingle, .basicThemeDouble)) -> Plan {
-        let sources: [any VerseSource]
+              presets: (one: SlotPreset, two: SlotPreset) = (.basicThemeSingle, .basicThemeDouble)) async -> Plan {
+        var sources: [any VerseSource] = []
         do {
-            sources = try workspace.translationIDs.map(source)
+            for id in workspace.translationIDs { sources.append(try await source(id)) }
         } catch {
-            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence)
+            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence, loadFailed: true)
         }
         let translations = sources.map(\.translation)
         let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }
@@ -83,6 +88,12 @@ final class Planner: @unchecked Sendable {
             }
         }
         return plan
+    }
+
+    /// Drops what is remembered of the translation `id`, so the next plan that needs it loads it
+    /// again: for a translation whose file was removed, imported again or numbered differently.
+    func forget(_ id: String) {
+        lock.withLock { loads[id] = nil }
     }
 
     /// Per entry, the units whose decision by hand changes nothing (SPL-4): the entry planned
@@ -144,12 +155,14 @@ final class Planner: @unchecked Sendable {
         }
     }
 
-    private func source(_ id: String) throws -> any VerseSource {
-        try lock.withLock {
-            if let result = loaded[id] { return try result.get() }
-            let result = Result { try loadTranslation(id) }
-            loaded[id] = result
-            return try result.get()
+    private func source(_ id: String) async throws -> any VerseSource {
+        let load = lock.withLock {
+            if let started = loads[id] { return started }
+            let loadTranslation = loadTranslation
+            let started = Task { try await loadTranslation(id) }
+            loads[id] = started
+            return started
         }
+        return try await load.value
     }
 }

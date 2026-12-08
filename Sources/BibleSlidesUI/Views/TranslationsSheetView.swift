@@ -1,0 +1,293 @@
+import AppKit
+import SwiftUI
+
+/// The Translations sheet (`AppModel.translationsSheet`): the sources in three sections, each
+/// row with its name, abbreviation, language and numbering (or why it can't be used), the folders
+/// ProPresenter's Bibles were looked for in, `Import…` and `Remove…`, then `Done`. A file chosen
+/// to import turns the sheet into the import step (`ImportStepView`). It shows what the model
+/// says and sends its actions; nothing here is decided.
+struct TranslationsSheetView: View {
+    @Environment(AppModel.self) private var model
+    let sheet: TranslationsSheet
+
+    var body: some View {
+        @Bindable var sheet = sheet
+        Group {
+            if let step = sheet.importStep {
+                ImportStepView(sheet: sheet, step: step)
+            } else {
+                list(selection: $sheet.selectedID)
+            }
+        }
+        .padding(20)
+        .frame(width: 640)
+        .screenRegion("translations")
+        // A refusal and a failure appear away from the button that caused them.
+        .onChange(of: sheet.importRefusal) {
+            if let sentence = sheet.importRefusal { AccessibilityNotification.Announcement(sentence).post() }
+        }
+        .onChange(of: sheet.failure) {
+            if let sentence = sheet.failure { AccessibilityNotification.Announcement(sentence).post() }
+        }
+        .confirmationDialog(sheet.pendingRemoval?.title ?? "",
+                            isPresented: Binding(get: { sheet.pendingRemoval != nil }, set: { if !$0 { sheet.cancelRemoval() } })) {
+            Button("Remove", role: .destructive) { sheet.confirmRemoval() }
+            Button("Cancel", role: .cancel) { sheet.cancelRemoval() }
+        } message: {
+            Text(sheet.pendingRemoval?.message ?? "")
+        }
+    }
+
+    private func list(selection: Binding<String?>) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Translations")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            if let problem = sheet.storeProblem {
+                NoticeLine(sentence: problem, label: "Folder refused")
+                    .textSelection(.enabled)
+                    .screenRegion("translations.problem")
+            }
+            List(selection: selection) {
+                ForEach(sheet.sections) { section in
+                    Section {
+                        ForEach(section.rows) { row in
+                            TranslationRowView(sheet: sheet, row: row)
+                                .screenRegion("translations.row.\(row.id)")
+                        }
+                        extras(of: section)
+                    } header: {
+                        Text(section.title)
+                    }
+                }
+            }
+            .listStyle(.inset)
+            .frame(height: 440)
+            .border(.separator)
+            .screenRegion("translations.list")
+            // Under the list, so a refusal is in view however far the list is scrolled.
+            if let refusal = sheet.importRefusal {
+                NoticeLine(sentence: refusal, label: "File not taken")
+                    .textSelection(.enabled)
+                    .screenRegion("translations.refusal")
+            }
+            if let failure = sheet.failure {
+                NoticeLine(sentence: failure, label: "Not done")
+                    .textSelection(.enabled)
+                    .screenRegion("translations.failure")
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Done") { model.closeTranslationsSheet() }
+                    .keyboardShortcut(.defaultAction)
+                    .help("Close (↩)")
+            }
+            .background {
+                // ⎋ closes it too, as `Done` does: a button has one key, and `Done`'s is ↩.
+                Button("Close") { model.closeTranslationsSheet() }
+                    .keyboardShortcut(.cancelAction)
+                    .opacity(0)
+                    .focusable(false)
+                    .accessibilityHidden(true)
+            }
+            .screenRegion("translations.buttons")
+        }
+    }
+
+    /// What follows a section's rows: where ProPresenter's Bibles were looked for and the spinner
+    /// or the empty text, `Import…` and the sentence about the last file.
+    @ViewBuilder
+    private func extras(of section: TranslationsSheet.Section) -> some View {
+        if let listing = section.listingText {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(listing).foregroundStyle(.secondary)
+            }
+            .selectionDisabled()
+            .screenRegion("translations.listing")
+        }
+        if let empty = section.emptyText {
+            Text(empty)
+                .foregroundStyle(.secondary)
+                .selectionDisabled()
+                .screenRegion("translations.empty")
+        }
+        if !section.folders.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Looked in")
+                ForEach(section.folders, id: \.self) { folder in
+                    Text(folder)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                        .help(folder)
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .selectionDisabled()
+            .screenRegion("translations.folders")
+        }
+        if section.title == "Imported" {
+            VStack(alignment: .leading, spacing: 8) {
+                Button("Import…") { chooseFile() }
+                    .help("Choose a translation file, a ZIP or a folder of USFM files")
+                    .disabled(!sheet.canImport)
+                    .screenRegion("translations.import")
+            }
+            .selectionDisabled()
+        }
+    }
+
+    /// The standard open panel for one file or folder, as a sheet on this sheet. It makes no
+    /// folder: nothing is written from here. The file goes to the model, which says what it holds
+    /// or why it can't be read.
+    private func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        let sheet = sheet
+        let chosen = { (response: NSApplication.ModalResponse) in
+            if response == .OK, let file = panel.url { sheet.importFile(file) }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: chosen)
+        } else {
+            chosen(panel.runModal())
+        }
+    }
+}
+
+/// One source: its name over its abbreviation and language, then at the trailing edge its
+/// numbering (a pop-up, or plain text for a bundled translation) and `Remove…` for an imported
+/// one. A source that can't be used has the warning mark and its sentence in place of the
+/// numbering, and the notes of one that was loaded are under it.
+private struct TranslationRowView: View {
+    let sheet: TranslationsSheet
+    let row: TranslationsSheet.Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.name)
+                    if !row.detail.isEmpty {
+                        Text(row.detail)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 12)
+                numbering
+                if let removal = row.removal {
+                    removeButton(removal)
+                }
+            }
+            if let warning = row.warning {
+                NoticeLine(sentence: warning, label: "Can't be used")
+                    .textSelection(.enabled)
+            }
+            ForEach(row.notes, id: \.self) { note in
+                Text(note)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(row.name)
+    }
+
+    @ViewBuilder
+    private var numbering: some View {
+        if !row.numberingChoices.isEmpty {
+            Picker("Numbering", selection: Binding(get: { row.scheme }, set: { sheet.setNumbering($0, for: row.id) })) {
+                ForEach(row.numberingChoices) { choice in
+                    Text(choice.title).tag(choice.scheme)
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel("Numbering")
+        } else if let numbering = row.numbering {
+            Text(numbering)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func removeButton(_ removal: TranslationsSheet.Removal) -> some View {
+        let help: String
+        let isOn: Bool
+        switch removal {
+        case .allowed: (help, isOn) = ("Delete this translation's file from the app's folder", true)
+        case .off(let why): (help, isOn) = (why, false)
+        }
+        return Button("Remove…") { sheet.requestRemoval(of: row.id) }
+            .disabled(!isOn)
+            .help(help)
+    }
+}
+
+/// The import step: what the file holds, the form filled with its proposal, the line saying what
+/// holds `Add`, and `Cancel` and `Add`. The store's refusal is one sentence over the buttons.
+private struct ImportStepView: View {
+    @Environment(AppModel.self) private var model
+    let sheet: TranslationsSheet
+    @Bindable var step: ImportStep
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Import a translation")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Form {
+                LabeledContent("Contents") { Text(step.summary) }
+                    .screenRegion("translations.step.summary")
+                TextField("ID", text: $step.id)
+                    .screenRegion("translations.step.id")
+                TextField("Name", text: $step.name)
+                TextField("Abbreviation", text: $step.shortName)
+                TextField("Language", text: $step.language)
+                Picker("Numbering", selection: $step.scheme) {
+                    ForEach(step.numberingChoices) { choice in
+                        Text(choice.title).tag(choice.scheme)
+                    }
+                }
+                .fixedSize()
+            }
+            .formStyle(.columns)
+            .disabled(step.isAdding)
+            .screenRegion("translations.step.form")
+            if let refusal = step.refusal {
+                NoticeLine(sentence: refusal, label: "Not added")
+                    .textSelection(.enabled)
+                    .screenRegion("translations.step.refusal")
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // What holds `Add`, said where the button is.
+                if let problem = step.problem {
+                    Text(problem)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .screenRegion("translations.step.problem")
+                }
+                Spacer(minLength: 12)
+                Button("Cancel") { sheet.cancelImport() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Add") { sheet.addImport() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!step.canAdd)
+                    .help(step.problem ?? "Keep this translation in the app's folder")
+            }
+            .screenRegion("translations.step.buttons")
+        }
+        .screenRegion("translations.step")
+        .onChange(of: step.refusal) {
+            if let sentence = step.refusal { AccessibilityNotification.Announcement(sentence).post() }
+        }
+    }
+}
