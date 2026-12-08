@@ -14,6 +14,9 @@ public struct SlideVerses: Equatable, Sendable {
         /// Where it starts in the first language that has it: the x of its first glyph, its
         /// line's top and height, no width. The pin's place.
         public var start: CGRect
+        /// The x where lines of its box begin, in the first language that has it: the slide's margin
+        /// beside the text, where the pin sits clear of every verse.
+        public var lineLeft: CGFloat
     }
 
     /// The place between two verses: a click starts a new slide at `unit`.
@@ -39,7 +42,7 @@ public struct SlideVerses: Equatable, Sendable {
         let size = layout.size
         let verseBoxes = slots.filter { $0.value.role == .verse }.sorted { $0.value < $1.value }
         // Per language, each unit's start and rects, in the slide's fractions.
-        var languages: [(language: Slot.Language, starts: [VerseUnitID: CGRect], rects: [VerseUnitID: [CGRect]])] = []
+        var languages: [(language: Slot.Language, starts: [VerseUnitID: CGRect], rects: [VerseUnitID: [CGRect]], lineLeft: CGFloat)] = []
         var cut = false
         for (boxID, slot) in verseBoxes {
             guard let themeBox = layout.box(id: boxID), let deckBox = slide.boxes[boxID] else { continue }
@@ -53,13 +56,15 @@ public struct SlideVerses: Equatable, Sendable {
                 CGRect(x: (box.frame.minX + rect.minX) / size.width, y: (box.frame.minY + rect.minY) / size.height,
                        width: rect.width / size.width, height: rect.height / size.height)
             }
-            languages.append((slot.language, found.starts.mapValues(fraction), found.rects.mapValues { $0.map(fraction) }))
+            let left = text.lines.map(\.rect.minX).min() ?? 0
+            languages.append((slot.language, found.starts.mapValues(fraction), found.rects.mapValues { $0.map(fraction) },
+                              fraction(CGRect(x: left, y: 0, width: 0, height: 0)).minX))
         }
 
         let units = slide.unitIDs
         verses = units.compactMap { unit in
-            guard let start = languages.lazy.compactMap({ $0.starts[unit] }).first else { return nil }
-            return Verse(unit: unit, rects: languages.flatMap { $0.rects[unit] ?? [] }, start: start)
+            guard let first = languages.first(where: { $0.starts[unit] != nil }), let start = first.starts[unit] else { return nil }
+            return Verse(unit: unit, rects: languages.flatMap { $0.rects[unit] ?? [] }, start: start, lineLeft: first.lineLeft)
         }
         marks = zip(units, units.dropFirst()).compactMap { before, unit in
             let both = languages.first { $0.starts[before] != nil && $0.starts[unit] != nil }

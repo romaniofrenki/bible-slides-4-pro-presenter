@@ -97,14 +97,19 @@ private struct BreaksOverlay: View {
                             pin: pins.first { $0.unit == verse.unit }, takeFocus: takeFocus)
             }
             if let cursor, let verse = verses?.verses.first(where: { $0.unit == cursor }) {
-                ForEach(Array(verse.rects.enumerated()), id: \.offset) { index, rect in
-                    let frame = scaled(rect).insetBy(dx: -3, dy: 0)
-                    RoundedRectangle(cornerRadius: 3)
-                        .strokeBorder(hasFocus ? Color.accentColor : Color(nsColor: .systemGray), lineWidth: 2)
-                        .frame(width: frame.width, height: frame.height)
+                // One outline for the verse (a polygon a box it is in), 3 pt wider than its text each side.
+                let outlines = VerseOutline.polygons(of: verse.rects, growingBy: 3 / size.width)
+                ForEach(Array(outlines.enumerated()), id: \.offset) { index, polygon in
+                    let frame = scaled(VerseOutline.bounds(of: polygon))
+                    RoundedPolygon(corners: polygon.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) }, radius: 3)
+                        .stroke(hasFocus ? Color.accentColor : Color(nsColor: .systemGray), lineWidth: 2)
+                        .frame(width: size.width, height: size.height)
                         .allowsHitTesting(false)
-                        .screenRegion(index == 0 ? "preview.large.cursor" : "preview.large.cursor.\(index + 1)")
-                        .position(x: frame.midX, y: frame.midY)
+                        .background {
+                            Color.clear.frame(width: frame.width, height: frame.height)
+                                .screenRegion(index == 0 ? "preview.large.cursor" : "preview.large.cursor.\(index + 1)")
+                                .position(x: frame.midX, y: frame.midY)
+                        }
                 }
             }
             ForEach(Array((verses?.marks ?? []).enumerated()), id: \.element.unit) { index, mark in
@@ -127,10 +132,10 @@ private struct BreaksOverlay: View {
                 .position(x: frame.minX, y: frame.midY)
             }
             ForEach(Array(pins.enumerated()), id: \.element.unit) { index, pin in
-                if let start = verses?.verses.first(where: { $0.unit == pin.unit })?.start {
-                    let frame = scaled(start)
-                    // A white pin on a filled circle reads over the text and over the black alike:
-                    // the accent color, or gray when the decision changes nothing.
+                if let verse = verses?.verses.first(where: { $0.unit == pin.unit }) {
+                    let start = scaled(verse.start)
+                    // A white pin on a filled circle reads over the black: the accent color, or gray
+                    // when the decision changes nothing.
                     Image(systemName: "pin.circle.fill")
                         .resizable()
                         .symbolRenderingMode(.palette)
@@ -139,8 +144,9 @@ private struct BreaksOverlay: View {
                         .help(pin.label)
                         .accessibilityHidden(true)
                         .screenRegion("preview.large.pin.\(index + 1)")
-                        // At the verse's start, a little over its line's top edge, clear of its number.
-                        .position(x: frame.minX, y: frame.minY - Self.pinSize / 4)
+                        // In the margin beside the lines of the verse's box, on the verse's line,
+                        // clear of every verse's text and of the cursor's outline.
+                        .position(x: verse.lineLeft * size.width - Self.pinSize / 2 - 6, y: start.midY)
                 }
             }
         }
@@ -192,6 +198,24 @@ private struct VerseRegion: View {
     private func choose(_ choice: BreakChoice) {
         takeFocus()
         model.setDecision(choice.decision, unit: verse.unit, entry: slide.id.entry)
+    }
+}
+
+/// A closed shape through `corners` (in points of the frame it is in), each corner rounded by `radius`.
+private struct RoundedPolygon: Shape {
+    let corners: [CGPoint]
+    let radius: CGFloat
+
+    func path(in frame: CGRect) -> Path {
+        Path { path in
+            guard corners.count > 2 else { return }
+            let last = corners[corners.count - 1]
+            path.move(to: CGPoint(x: (last.x + corners[0].x) / 2, y: (last.y + corners[0].y) / 2))
+            for index in corners.indices {
+                path.addArc(tangent1End: corners[index], tangent2End: corners[(index + 1) % corners.count], radius: radius)
+            }
+            path.closeSubpath()
+        }
     }
 }
 

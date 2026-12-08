@@ -32,7 +32,7 @@ components:
     padding: "12px 20px 0px 20px"
   slide-grid:
     padding: "0px 20px"
-    column-gap: "12px"
+    column-gap: "20px"
     row-gap: "20px"
   slide-thumbnail:
     width: "120px to 480px, 200px at first"
@@ -176,7 +176,7 @@ All values in points.
 - **Mark column:** every mark in a row is 18 wide, a blank one included, so texts start at the same x.
 - **Builder:** under the workspace's split view, full width, 240 high at first, its top edge dragged between 160 and 420. The line 20 in, 8 above and below; a `Divider()`; then the books (240 wide), a `Divider()`, the chapters and a `Divider()` and the verses, the two grids sharing the rest. Each column: its name 12 in and 8 from the top, 4 above its scroll area; the grids 8 in, 4 between cells.
 
-- **Preview:** a group header's 12 above it, 12 between it and its slides, 24 between a group's last row and the next header. Thumbnails 12 apart across, 20 between rows (so a color bar isn't read as the next row's top). A thumbnail is never wider than the pane less its 20 pt edges.
+- **Preview:** a group header's 12 above it, 12 between it and its slides, 24 between a group's last row and the next header. Thumbnails 20 apart across (the join handle's 18 fits in the gap, off every slide's text), 20 between rows (so a color bar isn't read as the next row's top). A thumbnail is never wider than the pane less its 20 pt edges.
 
 **The Wrap Rule.** A row of controls wraps at the smallest window and beside the inspector. Check it in the `-smallest` picture. Don't use `ViewThatFits` there: beside the inspector it looped the window's layout.
 
@@ -187,7 +187,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ## Shapes
 
 - The system's control shapes, unchanged.
-- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring, the 3 pt bar of a group's color, and on the slide shown large a mark between verses (a 2 pt line) and the cursor's outline (2 pt, 3 radius, one per line of the verse).
+- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring, the 3 pt bar of a group's color, and on the slide shown large a mark between verses (a 2 pt line) and the cursor's outline (2 pt, 3 radius, one shape round the verse's lines: a step where the lines' widths change, one shape a box it is in).
 - The color well's swatch: a 14 pt circle with a 1 pt `.separator` edge.
 - The selection ring: a 4 radius rounded rectangle, 3 pt, 3 pt outside the slide.
 - Icons are SF Symbols by name. No custom drawing.
@@ -307,7 +307,7 @@ The reference builder along the window's bottom while an entry is fixed or added
 
 - The slide's picture at its proportions, nothing drawn on it but an overflow. Until it is drawn, the black slide shape; no spinner.
 - 8 under it, the label line: the label (`.callout`, leading, one line, truncated in the middle) and the slide's marks (trailing, fixed size: each kind's icon once, a part as `2/3` in `.secondary` digits), then its pins counted (`PinCount`). 4 under that, a 3 pt bar of the group's color.
-- **Join handle:** before a slide whose first verse can join the slide before (none before a group's first slide or between the parts of a cut verse), an 18 pt `link.circle.fill` button (the link in `textBackgroundColor`, on `systemGray`) centred in the gap before it, at the picture's middle: `Join with the slide before`, its help naming the verse.
+- **Join handle:** before a slide whose first verse can join the slide before (none before a group's first slide or between the parts of a cut verse), an 18 pt `link.circle.fill` button (the link in `textBackgroundColor`, on `systemGray`) centred in the 20 pt gap before it, at the picture's middle (at a wrapped row's start it is in the pane's margin): `Join with the slide before`, its help naming the verse.
 - Selected: the selection ring. A click selects; a double click shows it large.
 - One element for VoiceOver: `Slide 5, <label>`, its marks in words as the value, the actions `Show Large` and select.
 
@@ -319,7 +319,7 @@ The reference builder along the window's bottom while an entry is fixed or added
 
 - In place of the grid: the slide as large as the pane allows (20 at the edges), and 12 under it its label, `Slide 2 of 3` (`.secondary`), and each mark in words with its icon (`.callout`).
 - ← → move on; Space, Esc, a double click or `Show All Slides` go back.
-- **Breaks by hand**, over the picture at the model's places (fractions of the slide): a **mark** at each place where one verse ends and the next begins, a 2 pt `systemGray` line as high as the line, in a plain button at least 24 high and 16 wide (`Start a new slide at verse 3`); the **cursor**, the verse's lines outlined; a **pin**, an 18 pt `pin.circle.fill` (the pin white, on the accent color, or on `systemGray` when the decision changes nothing, which its help says), at the verse's start a little above its line. A verse's lines take a click (the cursor) and a secondary click (the system context menu with the four choices). Nothing animates, nothing shows on hover.
+- **Breaks by hand**, over the picture at the model's places (fractions of the slide): a **mark** at each place where one verse ends and the next begins, a 2 pt `systemGray` line as high as the line, in a plain button at least 24 high and 16 wide (`Start a new slide at verse 3`); the **cursor**, the verse's lines outlined as one shape; a **pin**, an 18 pt `pin.circle.fill` (the pin white, on the accent color, or on `systemGray` when the decision changes nothing, which its help says), in the slide's margin beside the lines of the verse's box, on the verse's line, never on any text. A verse's lines take a click (the cursor) and a secondary click (the system context menu with the four choices). Nothing animates, nothing shows on hover.
 - 12 above the slide when it holds a part of a cut verse, the note (`.callout`, with the split mark). Under the marks in words, the plain keys' line `B new slide · J join · A alone · ⌫ automatic` (`.callout`, `.secondary`).
 
 ### Preview footer

@@ -97,6 +97,19 @@ struct SlideVersesTests {
         }
     }
 
+    @Test func eachVerseSaysWhereItsLineBeginsForThePinsMargin() throws {
+        let slide = Self.slide([BasicThemeFixture.regularVerseID: [Self.verse(1, "sit amet"), Self.verse(2, "consectetur")]])
+        let verses = Self.verses(slide, Self.regular, Self.oneLanguage)
+        let box = try #require(Self.regular.box(id: BasicThemeFixture.regularVerseID))
+        let layout = try Self.measurer.layout(BoxText(slide.boxes[BasicThemeFixture.regularVerseID]!.text.segments), in: box)
+        let left = (box.frame.minX + layout.lines[0].rect.minX) / Self.regular.size.width
+
+        // Both verses are on the first line: the line's left edge is the same, the second verse starts after it.
+        #expect(verses.verses.map(\.lineLeft).allSatisfy { abs($0 - left) < 1e-9 })
+        #expect(verses.verses[1].start.minX > left)
+        #expect(abs(verses.verses[0].start.minX - left) < 1e-9)
+    }
+
     @Test func oneVerseHasNoMark() {
         let slide = Self.slide([BasicThemeFixture.regularVerseID: [Self.verse(1, "lorem ipsum")]])
         let verses = Self.verses(slide, Self.regular, Self.oneLanguage)
