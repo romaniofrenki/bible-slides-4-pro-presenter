@@ -1,8 +1,8 @@
 # Hand-test notes
 
-What the user's first hand test of the app asked for: entries that are easy to add, edit and delete, one meaning of "issue", and the typed-in choice by the add field. The splitting mode that fills every slide is built.
+What the user's first hand test of the app asked for: entries that are easy to add, edit and delete, one meaning of "issue". The splitting mode that fills every slide and the typed-in picker by the add field are built.
 
-Extends IN-6, IN-8, IN-9 and PRV-2, which are built ([app](../system/app.md)); the parts below say which.
+Extends IN-6, IN-8 and PRV-2, which are built ([app](../system/app.md)); the parts below say which.
 
 ## Design
 
@@ -62,16 +62,7 @@ A tight fit (`tight`) and a part of a verse (`split`) aren't issues. They keep t
 
 Fill slides (SPL-8) is built: [planning](../system/planning.md#fill-slides-fillslides), [cli](../system/cli.md), [app](../system/app.md#the-selected-entry-spl-7). Join one-liners (SPL-3) was removed by the user, 2026-12-08.
 
-### The typed-in picker (IN-9)
-
-Today the choice of the translation the list is typed in (`List numbered as`) is a row of the inspector's `Translations` section, far from the add field where the book names are typed. The user: it confused me. The choice decides the book names the builder offers and the numbering references are read in, and changing it reads the whole list again.
-
-- **Where:** a second line of the add field's bar, under the field and its `Add` button, at the leading edge: the label `Typed in` and a pop-up (the regular control size) with the translation's name. A line of its own, because at the list's narrowest, 300 pt, the field, `Add` and a labelled pop-up don't fit one line without crowding the field. Not in the inspector.
-- **When:** while the list's two translations number verses differently (`translationsNumberDifferently`, as today); the second line is not there otherwise, and the bar is as `Add` left it. It doesn't depend on the builder: it is there with the builder closed, as changing it reads the whole list again.
-- **What:** the same choice and the same model action as now (`typedInChoiceID`, through `setTranslations`): the choices are the two chosen translations by name; choosing language 1's is the default, language 2's is remembered; one undo step; the list is read again in the numbering chosen. Nothing about it changes but its place.
-- **Paste keeps it:** the settings row on the Paste screen still shows `List numbered as` while the translations differ, where the list is typed before it is read; there is no add field there. The inspector no longer has it on either screen.
-- **Words:** the label `Typed in`; the tooltip `The translation whose book names and verse numbers the list is typed in; changing it reads the list again`; for VoiceOver the control's name `Typed in` with its value the chosen translation's name, and the hint `Reads the whole list again in this translation's numbering`.
-- **Pictures:** `16b-review-adding` (the dense two-language list at the narrowest list column, the add field holding text) shows the line; `15b-review-dense` too; `17-review-empty` (one language) shows the bar without it; `09-preview-two-languages-inspector-smallest` shows the inspector without the row.
+The typed-in picker (note 6, IN-9) is built: [app](../system/app.md#the-review-pane), [DESIGN.md](../../DESIGN.md#entry-field-entrytextfield).
 
 ## Decisions
 
@@ -82,4 +73,3 @@ Today the choice of the translation the list is typed in (`List numbered as`) is
 | `Before you save` lists the issues, and only entries hold `Save` | The sheet, the count and `Next Issue` say the same thing; a slide is written as it is, an entry would be lost |
 | `Edit Reference` and `Delete` on ↩ and ⌫, acting only while the list has the focus | The keys the list already uses, now shown in a menu; a menu key equivalent must never take ↩ or ⌫ from the add field or a row's field |
 | The `Add` button does exactly what ↩ does | One action, two ways in; the button shows the way the field always had |
-| The typed-in picker moves to the add field's bar, on a line of its own, while it matters, and the inspector loses it | It decides what is typed in that field, and the user looked for it there; the narrowest list column has no room for a labelled pop-up beside the field and `Add` |

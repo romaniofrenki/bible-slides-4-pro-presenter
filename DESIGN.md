@@ -152,7 +152,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 
 ### Words
 
-- **Form labels: sentence case.** `Verses per slide`, `List numbered as`, `Verse numbers`, `Translation name`, `Reference follows the text`.
+- **Form labels: sentence case.** `Verses per slide`, `Typed in`, `Verse numbers`, `Translation name`, `Reference follows the text`.
 - **Buttons, menu items, picker choices: title case.** `Read the List`, `As Many as Fit`, `This Slide's Verses`, `Open List…`.
 - **An item that opens a panel or sheet ends with `…`** (the one character, not three dots): `Export…`, `Choose Theme File…`.
 - **Headings and placeholders: sentence case.** `Paste the list of references`, `Add a reference…`.
@@ -242,8 +242,8 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 - The one set of controls over the list's settings, with their labels and choices. It gives the controls without a container; each place lays them out.
 - `Picker` and `Toggle` at their default style and size. The labeled picker is a pop-up button in a row; in the grouped form the system draws it as a form row and the toggle as a switch.
 - The mode picker's label is `Verses per slide` on Paste and `Splitting` in the inspector (`modeLabel`): its longest choice, `As Many as Fit`, must fit whole beside its label at 360 pt (checked in `38b-inspector-list-mode`); `Splitting` is also the label of the entry's own picker below it.
-- Used twice: the Paste screen's row and the inspector's form. Both bind to the same model, so a change in one shows in the other.
-- A control that only sometimes applies (`List numbered as`) appears and goes; it carries a `.help` that explains it.
+- Used in three places: the Paste screen's row, the inspector's form and (`.typedIn` only) the add field's bar. `Typed in` is never in the inspector: it decides what is typed in the add field, so it stands there. Both bind to the same model, so a change in one shows in the other.
+- A control that only sometimes applies (`Typed in`) appears and goes; it carries a `.help` that explains it.
 - A new setting is added here, as a new `Rows` option, not as a control in a view.
 
 ### Settings row (Paste)
@@ -286,6 +286,7 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 - The system's text field (`NSTextField`, rounded bezel, body text style), used for the add field and for a row edited in place; the builder writes into it, as one change of the field's own, the caret after it.
 - ↩ reads the text, Esc gives it up, ↑ ↓ move the builder's highlight and Tab writes it (or moves on when there is nothing to write). Pasted lines keep their line breaks. No spelling correction or substitution. The caret goes after the text when it takes the focus.
 - **The add field:** at the foot of the Review list, after a `Divider()`, 8 above and below and 10 at the sides; placeholder `Add a reference…`, VoiceOver name `Add a reference`, tooltip `Add references after the selected entry (⌘L)`; the `Add` button (regular size, tooltip `Add the references after the selected entry (↩)`) stands at its trailing end, the default button while the field has text and off while it is blank. ⌘L puts the caret in it; Esc empties it, and in an empty field gives the list the focus.
+- **`Typed in`:** a second line of the bar, under the field and `Add`, at the leading edge, 6 pt below the field; the label and a regular pop-up of the two translations by name, tooltip `The translation whose book names and verse numbers the list is typed in; changing it reads the list again`, VoiceOver hint `Reads the whole list again in this translation's numbering`. It is there while the two translations number verses differently, with the builder open or closed, because changing it reads the whole list again; with one language, or two numbered alike, the bar is the field and `Add` alone. It stands on a line of its own because at the list's 300 pt the field, `Add` and a labelled pop-up would crowd one line.
 - **In a row:** in place of the title, VoiceOver name `Reference`.
 
 ### Builder panel (`BuilderPanel`, `BuilderColumns.swift`)
