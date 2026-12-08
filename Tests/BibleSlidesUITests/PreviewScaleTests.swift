@@ -41,14 +41,19 @@ struct PreviewScaleTests {
     @Test func theStateOf300SlidesIsBuiltWithoutDrawingThem() {
         let deck = Self.deck(slides: 300)
         let model = PreviewModel(preferences: Preferences(store: MemorySettings()), renderer: PreviewFixtures.renderer)
-        // The fastest of three: a busy machine slows a run, never speeds one up.
-        let building = (0..<3).map { _ in Self.seconds { model.show(deck, theme: PreviewFixtures.theme, slots: [:]) } }.min()!
-        #expect(model.groups.flatMap(\.slides).count == 300)
-        // Building takes far less than drawing every thumbnail would.
-        let drawing = Self.seconds {
-            for slide in model.groups.flatMap(\.slides) { _ = Self.onePicture(slide.slide, width: 200) }
+        // The fastest of five runs of each side, taken in turn so one busy moment slows both: load
+        // slows a run, never speeds one up, so a minimum is the work itself.
+        var building = Double.infinity, drawing = Double.infinity
+        for _ in 0..<5 {
+            building = min(building, Self.seconds { model.show(deck, theme: PreviewFixtures.theme, slots: [:]) })
+            drawing = min(drawing, Self.seconds {
+                for slide in model.groups.flatMap(\.slides) { _ = Self.onePicture(slide.slide, width: 200) }
+            })
         }
-        #expect(building < drawing / 4, "building took \(building) s, drawing all \(drawing) s")
+        #expect(model.groups.flatMap(\.slides).count == 300)
+        // Building takes far less than drawing every thumbnail would: measured at about a fifth;
+        // a build that drew them all would take as long as drawing them (a ratio of 1 or more).
+        #expect(building < drawing / 2, "building took \(building) s, drawing all \(drawing) s")
     }
 
     @Test func buildingTheStateGrowsLinearlyWithTheSlides() {
