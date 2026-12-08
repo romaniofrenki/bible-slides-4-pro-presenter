@@ -39,9 +39,12 @@ extension AppModel {
         isReadingTheme ? "Reading the theme file \"\(themeFile.lastPathComponent)\"…" : nil
     }
 
-    /// Why nothing can be planned, as the bar across a pane shows it; nil when nothing stops it.
+    /// Why nothing can be planned, as the bar across a pane shows it; else the notice that a
+    /// remembered translation wasn't found; nil when there is neither.
     public var problemNotice: ProblemNotice? {
-        guard let problem else { return nil }
+        guard let problem else {
+            return fallbackNotice.map { ProblemNotice(sentence: $0, detail: nil, offersThemeChoice: false) }
+        }
         return ProblemNotice(sentence: problem, detail: themeProblem.map { "Looked for \($0.shownPath)" },
                              offersThemeChoice: themeProblem != nil, offersMapping: problemIsTheMapping)
     }

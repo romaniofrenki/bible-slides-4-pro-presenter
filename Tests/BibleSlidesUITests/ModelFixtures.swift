@@ -180,10 +180,12 @@ final class Harness: @unchecked Sendable {
 
     func dependencies(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil,
                       readTheme: GateThemeReader? = nil) -> AppModel.Dependencies {
+        let (bibleFolders, cacheFolder, store) = (self.bibleFolders, self.cacheFolder, self.store)
         var dependencies = AppModel.Dependencies(
-            catalog: TranslationCatalog(proPresenterFolders: bibleFolders,
-                                        cacheFolder: cacheFolder.appendingPathComponent("Bibles", isDirectory: true),
-                                        store: store),
+            makeCatalog: {
+                TranslationCatalog(proPresenterFolders: bibleFolders,
+                                   cacheFolder: cacheFolder.appendingPathComponent("Bibles", isDirectory: true), store: store)
+            },
             measurer: measurer,
             // Planned with the fake measurer, drawn with real fonts: the model's tests count
             // slides and marks, the renderer's tests check the drawing.
@@ -192,6 +194,8 @@ final class Harness: @unchecked Sendable {
             cacheFolder: cacheFolder,
             preferences: preferences,
             exportFolder: exportFolder)
+        dependencies.bibleFolders = bibleFolders
+        dependencies.home = home
         dependencies.readTheme = { [self] (file: URL, folder: URL) throws(ProThemeFileError) -> ProThemeFile in
             reads.enter()
             defer { reads.leave() }

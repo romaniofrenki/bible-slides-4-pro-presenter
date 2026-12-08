@@ -81,6 +81,35 @@ struct TranslationGroupsTests {
         #expect(!model.canUndo, "the fallback is no step")
     }
 
+    /// The fallback names what wasn't found, in the problem bar, as a sentence of the Words rules:
+    /// it names the thing, has no full stop and uses straight quotes. It goes with the next change.
+    @Test func theFallbackTellsWhichTranslationWasntFound() async {
+        harness.preferences.set(["propresenter:gone", "two"], forKey: "translationIDs")
+        let model = AppModel(harness.dependencies())
+        #expect(model.problemNotice == nil, "nothing is said before the listing ends")
+        await model.settled()
+        let notice = "Can't find the translation \"propresenter:gone\": using \"Синодальный перевод\" instead"
+        #expect(model.fallbackNotice == notice)
+        #expect(model.problem == nil)
+        #expect(model.problemNotice == ProblemNotice(sentence: notice, detail: nil, offersThemeChoice: false))
+
+        model.setMode(.onePerVerse)
+        #expect(model.fallbackNotice == nil)
+        #expect(model.problemNotice == nil)
+    }
+
+    @Test func severalMissingTranslationsAreNamedTogether() async {
+        harness.preferences.set(["propresenter:gone", "kept-away"], forKey: "translationIDs")
+        let model = await harness.model()
+        #expect(model.fallbackNotice
+            == "Can't find the translations \"propresenter:gone\" and \"kept-away\": using \"Синодальный перевод\" instead")
+    }
+
+    @Test func aChoiceThePlanFindsGivesNoNotice() async {
+        let model = await harness.model()
+        #expect(model.fallbackNotice == nil)
+    }
+
     @Test func anInstalledBibleIsOfferedInTheProPresenterGroupAndCanBeChosen() async throws {
         var bible = RVBibleFixture(books: [
             .init(43, "Иоанна", [.init(3, texts: (1...20).map { "П 3:\($0)" })]),

@@ -26,6 +26,17 @@ public struct TranslationGroup: Identifiable, Equatable, Sendable {
     }
 }
 
+extension TranslationCatalog.Entry.Group {
+    /// The section's title in the pickers and on the Translations sheet.
+    var title: String {
+        switch self {
+        case .bundled: "Bundled"
+        case .proPresenter: "ProPresenter"
+        case .imported: "Imported"
+        }
+    }
+}
+
 extension AppModel {
     /// Language 1 when none is remembered, and when a remembered one isn't found: the first
     /// bundled translation.
@@ -38,7 +49,7 @@ extension AppModel {
     /// listed but can't be used (`problem` says why).
     public var translationGroups: [TranslationGroup] {
         typealias Group = TranslationCatalog.Entry.Group
-        let order: [(group: Group, title: String)] = [(.bundled, "Bundled"), (.proPresenter, "ProPresenter"), (.imported, "Imported")]
+        let order: [Group] = [.bundled, .proPresenter, .imported]
         var choices: [Group: [TranslationChoice]] = [:]
         if let listed = listedTranslations {
             for entry in listed where entry.state == .available {
@@ -52,9 +63,9 @@ extension AppModel {
             let entry = listedTranslations?.first { $0.id == id }
             choices[entry?.group ?? Self.group(ofUnlisted: id), default: []].append(TranslationChoice(id: id, name: entry?.name ?? id))
         }
-        return order.compactMap { group, title in
+        return order.compactMap { group in
             guard let found = choices[group], !found.isEmpty else { return nil }
-            return TranslationGroup(title: title, choices: found.sorted {
+            return TranslationGroup(title: group.title, choices: found.sorted {
                 $0.name.localizedStandardCompare($1.name) == .orderedAscending
             })
         }
@@ -67,27 +78,56 @@ extension AppModel {
     }
 
     /// Lists the catalog's sources off the main actor. When the listing ends the pickers offer
-    /// them; a chosen translation it doesn't find falls back, with the others chosen, to the
-    /// default, as a correction (no undo step); one it finds changes nothing, so nothing is
-    /// planned again. Listings may overlap; only the newest is kept.
-    func listTranslations() {
+    /// them. When it is the first, a chosen translation it doesn't find falls back, with the
+    /// others chosen, to the default, as a correction (no undo step) that `fallbackNotice` names;
+    /// one it finds changes nothing, so nothing is planned again. Listings may overlap; only the
+    /// newest is kept. The task ends when the listing has been applied or dropped.
+    @discardableResult
+    func listTranslations() -> Task<Void, Never> {
         listingGeneration += 1
         let number = listingGeneration
         let catalog = catalog
         isListingTranslations = true
-        listings[number] = Task {
+        let listing = Task {
             let entries = await catalog.entries()
             listings[number] = nil
             guard number == listingGeneration else { return }
+            let isFirstListing = listedTranslations == nil
             listedTranslations = entries
             isListingTranslations = false
+            // Only the first listing corrects the remembered choices: a later one (after an
+            // import, or a failed load) never takes a chosen translation away.
+            guard isFirstListing else { return }
             let found = Set(entries.map(\.id))
-            guard !workspace.translationIDs.allSatisfy(found.contains) else { return }
+            let missing = workspace.translationIDs.filter { !found.contains($0) }
+            guard !missing.isEmpty else { return }
             var next = workspace
             next.translationIDs = [Self.defaultTranslationID]
             next.typedInID = nil
+            fallbackNotice = Self.notice(missing: missing)
             show(next)
         }
+        listings[number] = listing
+        return listing
+    }
+
+    /// `Can't find the translation "propresenter:gone": using "Синодальный перевод" instead`; with
+    /// several, `Can't find the translations "a" and "b": …`. The ID is all that is known of it.
+    private static func notice(missing: [String]) -> String {
+        let quoted = missing.map { "\"\($0)\"" }
+        let named = quoted.count == 1 ? quoted[0] : quoted.dropLast().joined(separator: ", ") + " and " + quoted[quoted.count - 1]
+        let fallback = BundledTranslations.names[defaultTranslationID] ?? defaultTranslationID
+        return "Can't find the translation\(missing.count == 1 ? "" : "s") \(named): using \"\(fallback)\" instead"
+    }
+
+    /// The list uses `id`: it is chosen for a language or as the translation the list is typed in.
+    func listUses(_ id: String) -> Bool {
+        workspace.translationIDs.contains(id) || workspace.typedInID == id
+    }
+
+    /// Drops the planner's memory of `id`: the next plan loads it from its file again.
+    func forgetTranslation(_ id: String) {
+        planner.forget(id)
     }
 }
 
@@ -102,9 +142,14 @@ extension AppModel.Dependencies {
     /// A catalog that reads and writes only under `folder`: no installed Bible (its ProPresenter
     /// folders are empty ones there), the store and the cache in it. For the screenshot walk.
     static func temporaryCatalog(in folder: URL) -> TranslationCatalog {
-        TranslationCatalog(proPresenterFolders: [folder.appendingPathComponent("RVBibles", isDirectory: true)],
+        TranslationCatalog(proPresenterFolders: temporaryBibleFolders(in: folder),
                            cacheFolder: folder.appendingPathComponent("Bibles", isDirectory: true),
                            store: temporaryTranslationStore(in: folder.appendingPathComponent("Translations", isDirectory: true)))
+    }
+
+    /// The ProPresenter folders of `temporaryCatalog(in:)`.
+    static func temporaryBibleFolders(in folder: URL) -> [URL] {
+        [folder.appendingPathComponent("RVBibles", isDirectory: true)]
     }
 
     /// The app's own store, `~/Library/Application Support/Bible Slides/Translations/`; when the

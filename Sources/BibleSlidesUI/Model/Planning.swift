@@ -20,6 +20,9 @@ final class Planner: @unchecked Sendable {
         /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
         /// box it can't find, or no box for a language).
         var failedOnMapping = false
+        /// A translation of the workspace couldn't be loaded: the catalog is to be listed again,
+        /// for it lists that translation as unavailable now.
+        var loadFailed = false
         /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
         /// issue's sentence names it; empty with one.
         var boxLanguages: [Box.ID: Slot.Language] = [:]
@@ -57,7 +60,7 @@ final class Planner: @unchecked Sendable {
         do {
             for id in workspace.translationIDs { sources.append(try await source(id)) }
         } catch {
-            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence)
+            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence, loadFailed: true)
         }
         let translations = sources.map(\.translation)
         let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }
@@ -85,6 +88,12 @@ final class Planner: @unchecked Sendable {
             }
         }
         return plan
+    }
+
+    /// Drops what is remembered of the translation `id`, so the next plan that needs it loads it
+    /// again: for a translation whose file was removed, imported again or numbered differently.
+    func forget(_ id: String) {
+        lock.withLock { loads[id] = nil }
     }
 
     /// Per entry, the units whose decision by hand changes nothing (SPL-4): the entry planned

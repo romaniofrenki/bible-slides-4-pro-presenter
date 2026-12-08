@@ -56,7 +56,10 @@ public final class ScreenshotWalk {
         var dependencies = AppModel.Dependencies.live()
         dependencies.cacheFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlides-screenshots-" + UUID().uuidString, isDirectory: true)
-        dependencies.catalog = AppModel.Dependencies.temporaryCatalog(in: dependencies.cacheFolder)
+        // The real catalog is never built: it would tidy the app's own cache folder.
+        let folder = dependencies.cacheFolder
+        dependencies.makeCatalog = { AppModel.Dependencies.temporaryCatalog(in: folder) }
+        (dependencies.bibleFolders, dependencies.home) = (AppModel.Dependencies.temporaryBibleFolders(in: folder), folder)
         dependencies.translationsProblem = nil
         dependencies.preferences = MemorySettings()
         // Never the app's own presets.

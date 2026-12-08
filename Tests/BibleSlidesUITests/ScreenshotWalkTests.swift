@@ -1,4 +1,4 @@
-import BibleSlidesUI
+@testable import BibleSlidesUI
 import Foundation
 import Testing
 
@@ -21,6 +21,37 @@ struct ScreenshotWalkTests {
         #expect(UserDefaults.standard.object(forKey: key) == nil)
         #expect(UserDefaults.standard.object(forKey: key + ".on") == nil)
         #expect(ScreenshotWalk.dependencies(theme: nil).preferences.object(forKey: key) == nil)
+    }
+
+    /// Building the real catalog tidies the app's own cache folder, so only the running app may do
+    /// it: `live()` reads and writes nothing, and the catalog is built when the model starts.
+    /// Planted in a made-up cache folder, never the real one.
+    @Test func liveBuildsNoCatalogUntilTheModelStarts() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("BibleSlidesLive-" + UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let caches = root.appendingPathComponent("Caches", isDirectory: true)
+        let leftover = caches.appendingPathComponent("app.bibleslides.BibleSlides/Bibles/bibles/\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: leftover, withIntermediateDirectories: true)
+
+        let dependencies = AppModel.Dependencies.live(home: root.appendingPathComponent("home", isDirectory: true), caches: caches)
+        #expect(FileManager.default.fileExists(atPath: leftover.path), "live() touched the cache folder")
+        _ = dependencies.makeCatalog()
+        #expect(!FileManager.default.fileExists(atPath: leftover.path), "the catalog the model builds tidies the cache")
+    }
+
+    /// The walk's catalog is over the walk's own temporary folders: it tidies the walk's cache,
+    /// and its ProPresenter folders are inside it.
+    @Test func theWalksCatalogIsOverTemporaryFoldersOnly() throws {
+        let dependencies = ScreenshotWalk.dependencies(theme: nil)
+        let temporary = FileManager.default.temporaryDirectory.standardizedFileURL.path
+        let leftover = dependencies.cacheFolder.appendingPathComponent("Bibles/bibles/\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: leftover, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dependencies.cacheFolder) }
+
+        _ = dependencies.makeCatalog()
+        #expect(!FileManager.default.fileExists(atPath: leftover.path))
+        #expect(dependencies.bibleFolders.allSatisfy { $0.standardizedFileURL.path.hasPrefix(temporary) })
+        #expect(dependencies.translationsProblem == nil)
     }
 
     @Test func withoutAThemeItReadsTheDefaultOne() {

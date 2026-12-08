@@ -779,8 +779,9 @@ extension AppModel {
         return line("One language", presetsInUse.one) + "\n" + line("Two languages", presetsInUse.two)
     }
 
-    /// The Export sheet or the theme sheet is open: nothing changes the list behind it.
-    public var isShowingSheet: Bool { exportSheet != nil || themeSheet != nil }
+    /// The Export sheet, the theme sheet or the Translations sheet is open: nothing changes the list
+    /// behind it.
+    public var isShowingSheet: Bool { exportSheet != nil || themeSheet != nil || translationsSheet != nil }
 
     /// `Theme…` and `Edit Mapping…` are on: no sheet is open.
     public var canOpenThemeSheet: Bool { !isShowingSheet }
