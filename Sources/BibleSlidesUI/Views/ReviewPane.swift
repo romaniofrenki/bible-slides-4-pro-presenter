@@ -48,15 +48,19 @@ struct ReviewPane: View {
                 }
             }
             Divider()
-            EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
-                           isFocused: model.reviewFocus == .addField,
-                           onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
-                           onKey: { model.handleEntryKey($0) },
-                           onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
-                .help("Add references after the selected entry (⌘L)")
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .screenRegion("review.add")
+            // The field and its `Add` button: a click is ↩ in the field (`addFromField`).
+            HStack(spacing: 8) {
+                EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
+                               isFocused: model.reviewFocus == .addField,
+                               onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
+                               onKey: { model.handleEntryKey($0) },
+                               onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
+                    .help("Add references after the selected entry (⌘L)")
+                AddButton()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .screenRegion("review.add")
         }
         .onAppear { model.reviewAppeared() }
         .onChange(of: listHasFocus) { model.reviewFocusChanged(.list, isFocused: listHasFocus) }
@@ -70,5 +74,21 @@ struct ReviewPane: View {
             if model.reviewFocus == .list { listHasFocus = true }
         }
         .screenRegion("review")
+    }
+}
+
+/// `Add`, at the trailing end of the add field: the default button while the field has text, off
+/// and plain while it is blank or a sheet is open. It does what ↩ in the field does.
+private struct AddButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Add") { model.addFromField() }
+            .buttonStyle(.bordered)
+            .keyboardShortcut(.defaultAction)
+            .disabled(!model.canCommitAdd)
+            .help("Add the references after the selected entry (↩)")
+            .accessibilityHint("Adds the references in the field")
+            .screenRegion("review.add.button")
     }
 }

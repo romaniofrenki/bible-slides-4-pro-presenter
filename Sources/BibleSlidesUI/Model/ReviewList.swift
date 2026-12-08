@@ -12,6 +12,12 @@ extension AppModel {
     /// behind one, as `canStartNewList`).
     public var canAddReference: Bool { screen == .workspace && !isShowingSheet }
 
+    /// The `Add` button by the add field (IN-8): the field has text that isn't blank, in the
+    /// workspace, and no sheet is open.
+    public var canCommitAdd: Bool {
+        canAddReference && !addText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// `Remove`: an entry is selected, and no sheet is open.
     public var canRemoveSelection: Bool {
         guard let selection, !isShowingSheet else { return false }
@@ -124,10 +130,12 @@ extension AppModel {
         builderClosed = false
     }
 
-    /// ↩ in the add field: its references (several lines, or several on a line, add several)
-    /// after the selected entry, or at the end, as one undo step. The last one added is selected,
-    /// the field is emptied and keeps the focus, for the next. Blank text adds nothing.
+    /// The adding itself: the references of `addText` (several lines, or several on a line, add
+    /// several) after the selected entry, or at the end, as one undo step. The last one added is
+    /// selected, `addText` is emptied and the field keeps the focus, for the next. Blank text
+    /// adds nothing, and nothing is added behind a sheet.
     public func commitAdd() {
+        guard canCommitAdd else { return }
         let added = add(addText, after: selection)
         guard let last = added.last else { return }
         addText = ""
@@ -135,6 +143,16 @@ extension AppModel {
         reviewFocus = .addField
         let text = workspace.job.entries.first { $0.id == last }?.text ?? ""
         announce(added.count == 1 ? "Added \(text)" : "Added \(added.count) entries")
+    }
+
+    /// ↩ in the add field, and a click on the `Add` button (`canCommitAdd`): `commitAdd`, then the
+    /// field starts the next entry on the same book when the list is typed in a translation.
+    public func addFromField() {
+        let count = workspace.job.entries.count
+        commitAdd()
+        guard workspace.job.entries.count > count, let source = typedInTranslation,
+              let added = workspace.job.entries.first(where: { $0.id == selection })?.text else { return }
+        addText = Builder(text: added, source: source).nextEntryText ?? ""
     }
 
     /// Esc in the add field: its text goes and the builder closes; in an empty field, the list
