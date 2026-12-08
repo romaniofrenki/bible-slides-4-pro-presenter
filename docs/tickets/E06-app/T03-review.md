@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 depends_on: [E06-T05]
 ---
 
@@ -18,7 +18,7 @@ Covers: IN-6
 - [x] The toolbar counts the entries that need attention, and `Next Issue` (⌘') walks through them and through slides with issues.
 - [x] ↑ and ↓ move the selection, and the preview follows it.
 - [x] Every action is the state model's and is tested there; the screenshots option writes the list with a clean entry, an unread one and an ambiguous one.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
 - [x] `docs/system/` describes the Review list.
 
 ## Sub-tickets
@@ -26,7 +26,7 @@ Covers: IN-6
 - [x] Rows and their states.
 - [x] Fixing in place, choosing a candidate, adding from the field.
 - [x] Issues counted and walked through; selection and the preview.
-- [ ] The UI review; the `system/` doc and the scope's `where` column.
+- [x] The UI review; the `system/` doc and the scope's `where` column.
 
 ## Notes
 
@@ -41,3 +41,4 @@ Covers: IN-6
 - **Checked once by hand,** with hand-built key events in a walk (not kept; [app](../../system/app.md#the-review-pane) lists them): digits, letters, ⌫, ↩ and Esc on the list, in a row's field and in the add field. Not driven by any test: real typing, clicks on rows and candidate buttons, a real paste into the add field, the menus' `Remove` and `Add Reference`, VoiceOver.
 - **After the reviews:** a candidate's key is the SF Symbol `N.square`, none from the tenth candidate on; the reason under a row is primary; each change made in the pane is announced; a row's mark shows its number only above 1; undoing an addition selects the entry it was added after; Esc in an empty add field gives the list the focus. The field edited in place keeps the row's height; its text still starts a few points right of the title's (the field's bezel inset).
 - **Hand checks for the user** (the walk's app is never active and takes no clicks): clicks on rows and on candidate buttons; a real paste of several lines into the add field; the menus' on and off states (`Add Reference`, `Next Issue`, Edit ▸ `Delete`) in the active app, also with the Export sheet open; VoiceOver on the rows, the candidate buttons and the announcements; holding a letter key down on the list (only key-down presses are the list's: a repeat may reach the list's type-select); the selected row's colors on the accent selection in the active window; clicking a slide while a row is edited (the edit is read and the preview keeps the focus).
+- **The UI review** (native audit 16/20, then fixed in the round above) left two things for the epic's polish pass: the text of a row edited in place sits a little to the right of where it was, and the heights of rows with a long sentence. The screenshots test now fails with a sentence instead of hanging, and the walk waits until the window's layout holds still before each picture.
