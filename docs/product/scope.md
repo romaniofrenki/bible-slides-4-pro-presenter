@@ -25,7 +25,7 @@ Every requirement of the app, one per row. The columns and their values are expl
 | SRC-2 | Verse text comes from public-domain translations bundled with the app. The Russian Synodal is the first, and the one used for testing | user | now | [translations](../system/translations.md#the-bundled-synodal) |
 | SRC-3 | KJV (public domain) bundled as the English translation, for two-language output and tests | user | now | [translations](../system/translations.md#the-bundled-kjv) |
 | SRC-4 | Read the Bibles installed in ProPresenter, under the church's license; the way to use the New Russian Translation (НРП, © Biblica, can't be bundled) | user | now | [sources](../system/sources.md), [refs](../designs/references-and-verses.md) |
-| SRC-5 | Add a translation from a file you supply | assumption | now | [refs](../designs/references-and-verses.md) |
+| SRC-5 | Add a translation from a file you supply | assumption | now | [sources](../system/sources.md), [refs](../designs/references-and-verses.md) |
 | SRC-6 | Works offline | assumption | now | [translations](../system/translations.md#verse-sources) |
 | SRC-7 | Book names in the references on slides come from each translation (`Притчи 9:1-6` / `Proverbs 9:1-6`) | observed | now | [bible](../system/bible.md#the-reference-text) |
 | SRC-8 | Show the text exactly as the translation has it, with no editorial changes; only file-format artifacts that aren't part of the printed text are converted | user | now | [translations](../system/translations.md#the-cleaner-src-8) |

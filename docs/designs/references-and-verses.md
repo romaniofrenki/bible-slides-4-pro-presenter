@@ -166,6 +166,8 @@ Tests read made-up hostile archives in a temporary folder: names with `../` and 
 
 #### A file you supply (SRC-5)
 
+Built: reading a file into a draft, its checks and errors, confirming, the store's imported files, the catalog's imported group, and the command-line tool's path to a translation file ([sources](../system/sources.md#a-file-you-supply-translationimport)). Still to come here: the app's part (`Import…` and `Remove…`), on the [Translations sheet](app.md#the-translations-sheet-src-4-src-5).
+
 **Two formats.**
 
 - **The app's own translation file:** the JSON that `build-translation` writes ([translations](../system/translations.md#the-data-file)), with its own `info`. Its text is taken as it is: it is already ours.
@@ -187,6 +189,8 @@ A translation file proposes its own `info`, edition corrections included; a USFM
 **What a file that can't be imported gives** (`TranslationImportError`, each with its sentence, shown on the sheet): neither JSON nor USFM; a JSON that isn't a translation file (the decoder's reason); a folder or ZIP without `*.usfm` files; a ZIP that `ZipArchive` refuses ([above](#reading-an-archive-safely)); the USFM reader's error; an unknown book code or one given twice; a chapter or verse number out of range; a correction that can't be read; no verse; an ID already used; the store's refusal.
 
 #### The catalog, the app and the command-line tool
+
+Built: the catalog with its three groups, and the command-line tool's paths ([sources](../system/sources.md#the-catalog-translationcatalog-and-the-store-translationstore)). Still to come here: the app's part.
 
 `TranslationCatalog` is an actor, so the app calls it off the main actor and two calls never race on the store. Everything it needs is given to it, so tests give temporary folders and made-up files:
 
