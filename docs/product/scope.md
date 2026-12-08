@@ -45,6 +45,7 @@ All splitting modes are optional settings.
 | SPL-5 | A verse too long for an empty box is split at the last word that fits and continues on the next slide | user | now | [planning](../system/planning.md#a-verse-too-long-for-an-empty-box) |
 | SPL-6 | The fit check uses the layout's real box size and font, and matches how ProPresenter wraps text | assumption | now | [planning](../system/planning.md) |
 | SPL-7 | Set the splitting mode per reference, overriding the list's default | assumption | now | [planning](../system/planning.md), [cli](../system/cli.md), [app](../system/app.md#the-selected-entry-spl-7) |
+| SPL-8 | Fill slides: verses run on and a verse breaks at the last word that fits, continuing on the next slide, in one or two languages | user | now | [hand-test notes](../designs/hand-test-notes.md#fill-slides-spl-8) |
 
 ## Output
 

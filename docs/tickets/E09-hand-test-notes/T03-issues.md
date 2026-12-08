@@ -1,0 +1,29 @@
+---
+status: todo
+---
+
+# E09-T03: Issues are what's counted and visited
+
+The toolbar's count, `Next Issue` and the Export sheet's `Before you save` cover the same issues: an entry that needs attention, a slide that overflows, a verse without a counterpart. It extends PRV-2 and IN-6, which E06-T05 and E06-T03 cover.
+
+Covers: —
+
+## Acceptance
+
+- [ ] An issue is as the [design](../../designs/hand-test-notes.md#issues-prv-2-in-6) says; the model has one list of them, and the count, `Next Issue`, `canGoToNextIssue` and `Before you save` all read it.
+- [ ] The count is the number of `Next Issue`'s stops, worded `1 issue`, `2 issues`, nothing at 0; it replaces `1 needs attention` everywhere it was used.
+- [ ] `Next Issue` stops at exactly the issues, in list order, round; never at a slide whose only marks are a tight fit or a part; a slide with an overflow and no counterpart is one stop. `canGoToNextIssue` is on exactly while there is one and no sheet is open. Tests cover each kind alone, the two that aren't issues, a slide with two issues, and a list with only tight or split slides (no count, no `Next Issue`).
+- [ ] The toolbar shows the warning mark, the count and `Next Issue` together while there is an issue, and none of them otherwise; `Next Issue`'s tooltip is the design's.
+- [ ] `Before you save` lists the translation items, then the entries, then the slides that overflow or have a verse without a counterpart, one item per slide, with the design's sentence; only the entries hold `Save`. Tested.
+- [ ] The marks are unchanged: a tight fit and a part still show under the thumbnail, under the large slide, in the group header and on the row.
+- [ ] The screenshots option's `15-review-states`, `09-preview-two-languages` and `10-preview-marks` show the new count (the overflow and the verse without a counterpart counted, the parts not), and `12b-export-items` the new list; light and dark where the walk has dark.
+- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. (No review of this ticket alone; the epic gate's UI pass covers it.)
+- [ ] `docs/system/app.md` describes the issues, the count, `Next Issue` and `Before you save`; DESIGN.md's Words and Toolbar have `1 issue`, `2 issues`.
+
+## Sub-tickets
+
+- [ ] The issues in the model: the count, `Next Issue`, `canGoToNextIssue`.
+- [ ] The toolbar and `Before you save`.
+- [ ] The pictures, the UI review; the `system/` doc and DESIGN.md.
+
+## Notes
