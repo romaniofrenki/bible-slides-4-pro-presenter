@@ -150,9 +150,10 @@ struct ScreenshotTests {
                                 "review.row.3", "review.row.4"],
             // The densest rows at the pane's 300 pt, two languages: typed text under a read row,
             // 12 slides with marks, a cut verse, five candidates, a forced overflow.
-            "15b-review-dense": review,
+            // E09-T05: two languages numbered differently, so the `Typed in` line is under the field.
+            "15b-review-dense": review + ["review.add.typedIn"],
             // The same with the add field holding a reference.
-            "16b-review-adding": review,
+            "16b-review-adding": review + ["review.add.typedIn"],
             // E07-T08: the built-in preset, a guess for two languages, and a slot missing.
             "30-theme-built-in": theme,
             "30-theme-built-in-dark": theme,

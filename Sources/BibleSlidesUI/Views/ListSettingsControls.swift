@@ -10,12 +10,16 @@ struct ListSettingsControls: View {
     /// Which controls are shown.
     struct Rows: OptionSet {
         let rawValue: Int
-        /// `Language 1`, `Language 2` and, when the two number verses differently, `List numbered as`.
+        /// `Language 1` and `Language 2`.
         static let translations = Rows(rawValue: 1 << 0)
         /// `Verses per slide`.
         static let mode = Rows(rawValue: 1 << 1)
         /// `Reference`, `Translation name`, `Verse numbers` and `Reference follows the text`.
         static let slideText = Rows(rawValue: 1 << 2)
+        /// `Typed in`, the translation the list is typed in, while the two translations number
+        /// verses differently. On Paste and by the add field (`ReviewPane`), not in the inspector:
+        /// it decides what is typed there.
+        static let typedIn = Rows(rawValue: 1 << 3)
     }
 
     let rows: Rows
@@ -44,12 +48,13 @@ struct ListSettingsControls: View {
                     }
                 }
             }
-            if model.translationsNumberDifferently {
-                Picker("List numbered as", selection: $model.typedInChoiceID) {
-                    ForEach(model.translations, id: \.id) { Text($0.name).tag($0.id) }
-                }
-                .help("The translation whose verse numbers the list uses")
+        }
+        if rows.contains(.typedIn), model.translationsNumberDifferently {
+            Picker("Typed in", selection: $model.typedInChoiceID) {
+                ForEach(model.translations, id: \.id) { Text($0.name).tag($0.id) }
             }
+            .help("The translation whose book names and verse numbers the list is typed in; changing it reads the list again")
+            .accessibilityHint("Reads the whole list again in this translation's numbering")
         }
         if rows.contains(.mode) {
             Picker(modeLabel, selection: Binding(get: { job.mode }, set: model.setMode)) {
