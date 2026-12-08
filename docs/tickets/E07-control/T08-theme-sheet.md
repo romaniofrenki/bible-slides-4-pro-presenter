@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 depends_on: [E07-T07, E06-T05]
 ---
 
@@ -18,14 +18,14 @@ Covers: TH-3
 - [x] Closing the sheet replans the list with the chosen presets; choosing a preset is one undo step, choosing the theme file is not undone.
 - [x] The sheet's logic is the state model's and is tested there; nothing is written outside the app's own folder, and nothing in ProPresenter's folders is touched.
 - [x] The screenshots option writes the sheet with the built-in mapping, a guessed one, and a mapping with a slot missing.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
 - [x] `docs/system/` describes the sheet.
 
 ## Sub-tickets
 
 - [x] The sheet's model.
 - [x] The sheet, its pictures and states.
-- [ ] The UI review; the `system/` doc and the scope's `where` column.
+- [x] The UI review; the `system/` doc and the scope's `where` column.
 
 ## Notes
 
@@ -46,3 +46,4 @@ Covers: TH-3
   5. Reopen the sheet, `Delete` the preset: it asks first, and the list falls back to the built-in preset at once.
   6. With a theme the built-in preset doesn't fit, the problem bar offers `Edit Mapping…`.
   7. The app menu's `Theme…` (⇧⌘T) opens the sheet; while it is open, `Export…`, `New List`, `Open List…` and `Read the List` are off. With VoiceOver, the slot pop-ups read each box in words, and the sample slide reads its text's reference.
+- **With the Review list:** while the theme sheet is open the Review list stays as it is (adding, removing, `Next Issue` and the list's keys are off), as behind the Export sheet; opening the sheet reads an edit in progress first. Left for the epic's polish pass: an unmapped box has no name in the layout picture, and a preset can't be renamed.

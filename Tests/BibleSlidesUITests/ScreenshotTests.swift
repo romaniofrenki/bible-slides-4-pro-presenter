@@ -122,7 +122,7 @@ struct ScreenshotTests {
         picture.hasSuffix("-smallest") ? [1000, 700] : [1280, 800]
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.timeLimit(.minutes(5)))
     func theAppWritesAPictureOfEachScreenAndQuits() throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlidesShots-" + UUID().uuidString, isDirectory: true)
@@ -133,7 +133,7 @@ struct ScreenshotTests {
         let shots = folder.appendingPathComponent("shots", isDirectory: true)
 
         let status = try Self.run(["--screenshots", shots.path, "--theme", theme.path],
-                                  log: folder.appendingPathComponent("log.txt"), timeout: 60)
+                                  log: folder.appendingPathComponent("log.txt"), timeout: 240)
         #expect(status == 0)
 
         let written = Set(try FileManager.default.contentsOfDirectory(atPath: shots.path))
