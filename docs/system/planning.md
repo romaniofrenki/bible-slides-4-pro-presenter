@@ -102,8 +102,8 @@ A word too wide for the box is never cut inside: it stays whole on a part of its
 
 | Code | Words |
 |---|---|
-| `ru` | в во без до из к ко на по о об обо от перед при про с со у через над под за и а но да или либо ни не же ли бы что чтобы как |
-| `en` | a an the of to in on at by for from with and or but nor as that |
+| `ru` | в во без до из к ко на по о об обо от перед при про с со у через над под за и а но да или либо ни не же ли бы что чтобы как чрез дабы ибо пред предо если когда |
+| `en` | a an the of to in on at by for from with and or but nor as that into unto upon if when so my thy his her our their your its |
 
 A word binds when its language's list holds it, compared ignoring case and any punctuation before it (`«И` binds); a word with punctuation after it (`и,`, `of;`) doesn't. A language without a list (any code but `ru` and `en`) has no such rule. SPL-5's cut of a unit on an empty slide, in every mode, is unchanged.
 

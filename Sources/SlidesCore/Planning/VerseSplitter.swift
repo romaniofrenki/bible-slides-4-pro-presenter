@@ -44,9 +44,9 @@ enum VerseSplitter {
     static let bindingWords: [String: Set<String>] = [
         "ru": ["в", "во", "без", "до", "из", "к", "ко", "на", "по", "о", "об", "обо", "от", "перед", "при", "про",
                "с", "со", "у", "через", "над", "под", "за", "и", "а", "но", "да", "или", "либо", "ни", "не", "же",
-               "ли", "бы", "что", "чтобы", "как"],
+               "ли", "бы", "что", "чтобы", "как", "чрез", "дабы", "ибо", "пред", "предо", "если", "когда"],
         "en": ["a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "from", "with", "and", "or", "but", "nor",
-               "as", "that"],
+               "as", "that", "into", "unto", "upon", "if", "when", "so", "my", "thy", "his", "her", "our", "their", "your", "its"],
     ]
 
     /// Whether `word` binds to the word after it: its language's list holds it, compared ignoring
