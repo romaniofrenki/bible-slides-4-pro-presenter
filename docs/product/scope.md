@@ -62,7 +62,7 @@ All splitting modes are optional settings.
 | OUT-10 | The verse number is a raised superscript at the start of each verse, and can be turned off | user | now | [planning](../system/planning.md) |
 | OUT-11 | Joined verses form one paragraph, separated by a space | observed | now | [model](../system/model.md#box-text-and-the-styler-sourcesslidescoretypesetting) |
 | OUT-12 | Optional blank slide at the start | user | never | [output](../designs/presentation-output.md) |
-| OUT-13 | Optional translation name on the slide | observed | now | [output](../designs/presentation-output.md) |
+| OUT-13 | Optional translation name on the slide | observed | now | [planning](../system/planning.md#what-a-slide-holds), [app](../system/app.md#the-window), [cli](../system/cli.md#slides-cli-make) |
 | OUT-14 | Put the presentation straight into a ProPresenter library, without the import step | user | never | [output](../designs/presentation-output.md#delivery-to-propresenter) |
 | OUT-15 | Add the presentation to a chosen playlist through ProPresenter's network API | user | never | [output](../designs/presentation-output.md#delivery-to-propresenter) |
 | OUT-18 | When the verse text uses fewer lines than the box holds, move the reference box up to sit right under the text | user | now | [planning](../system/planning.md#the-reference-box-follows-the-text-out-18) |
