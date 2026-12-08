@@ -36,6 +36,18 @@ struct TranslationStoreTests {
         #expect(store.scheme(for: "propresenter:made-up") == "eng")
     }
 
+    /// A hand-edited file can't bring in a numbering the app has no table for.
+    @Test func aSchemeTheAppDoesntKnowIsDroppedWhenRead() throws {
+        let sandbox = Sandbox()
+        let folder = sandbox.root.appendingPathComponent("Translations")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"formatVersion": 1, "schemes": {"propresenter:a": "eng", "propresenter:b": "lxx"}}"#.utf8)
+            .write(to: folder.appendingPathComponent("choices.json"))
+        let store = try TranslationStore(folder: folder, home: sandbox.root)
+        #expect(store.scheme(for: "propresenter:a") == "eng")
+        #expect(store.scheme(for: "propresenter:b") == nil)
+    }
+
     @Test func aNewerVersionsFileIsNeverChanged() throws {
         let sandbox = Sandbox()
         let folder = sandbox.root.appendingPathComponent("Translations")

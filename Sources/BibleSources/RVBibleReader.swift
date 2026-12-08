@@ -53,22 +53,44 @@ public enum RVBibleReader {
         cacheFolder.appendingPathComponent("bibles")
     }
 
+    /// Removes every copy's folder left in `<cacheFolder>/bibles/` by a crash: only entries named
+    /// as a UUID that aren't links, never through a link, never inside ProPresenter's folders.
+    static func removeLeftoverCopies(cacheFolder: URL) {
+        let copies = copiesFolder(in: cacheFolder)
+        guard !isLink(copies), (try? OutputLocation.check(copies)) != nil else { return }
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: copies.path)) ?? [] where UUID(uuidString: name) != nil {
+            let entry = copies.appendingPathComponent(name)
+            guard !isLink(entry), (try? OutputLocation.check(entry)) != nil else { continue }
+            try? FileManager.default.removeItem(at: entry)
+        }
+    }
+
     /// Copies `original` into a new folder, opens the copy, gives it to `body` and removes the folder.
+    /// A file larger than any archive the reader takes is refused before anything is copied.
     private static func throughCopy<T>(
         of original: URL, cacheFolder: URL, _ body: (OpenedCopy) throws(RVBibleError) -> T
     ) throws(RVBibleError) -> T {
-        do {
-            try OutputLocation.check(cacheFolder)
-        } catch {
-            throw .refused(error.sentence(file: copiesFolder(in: cacheFolder)))
-        }
         let file = original.lastPathComponent
-        let folder = copiesFolder(in: cacheFolder).appendingPathComponent(UUID().uuidString)
+        try refuseInsideProPresenter(cacheFolder)
+        var info = stat()
+        if stat(original.path, &info) == 0 {
+            do {
+                try ZipArchive.checkSize(Int(info.st_size))
+            } catch {
+                throw .damaged(file: file, error)
+            }
+        }
+        let folder = try copiesFolderMade(in: cacheFolder, for: file).appendingPathComponent(UUID().uuidString)
+        try refuseInsideProPresenter(folder)
         let copy = folder.appendingPathComponent("copy.rvbible")
-        defer { try? FileManager.default.removeItem(at: folder) }
         let bytes: Data
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        } catch {
+            throw .copyFailed(file: file, reason: error.localizedDescription)
+        }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        do {
             try FileManager.default.copyItem(at: original, to: copy)
             bytes = try Data(contentsOf: copy)
         } catch {
@@ -76,6 +98,35 @@ public enum RVBibleReader {
         }
         let id = "propresenter:" + original.deletingPathExtension().lastPathComponent
         return try body(OpenedCopy(bytes, file: file, id: id, folder: folder))
+    }
+
+    /// `<cacheFolder>/bibles`, made when it is missing. Refused when it is a symbolic link (checked
+    /// without resolving it, before and after it is made) or lies inside ProPresenter's folders.
+    private static func copiesFolderMade(in cacheFolder: URL, for file: String) throws(RVBibleError) -> URL {
+        let copies = copiesFolder(in: cacheFolder)
+        if isLink(copies) { throw .copiesFolderIsALink(copies.path) }
+        try refuseInsideProPresenter(copies)
+        do {
+            try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+        } catch {
+            throw .copyFailed(file: file, reason: error.localizedDescription)
+        }
+        if isLink(copies) { throw .copiesFolderIsALink(copies.path) }
+        return copies
+    }
+
+    private static func refuseInsideProPresenter(_ folder: URL) throws(RVBibleError) {
+        do {
+            try OutputLocation.check(folder)
+        } catch {
+            throw .refused(error.sentence(file: folder))
+        }
+    }
+
+    /// Whether `url` itself is a symbolic link (`lstat`: the link is not followed).
+    private static func isLink(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
     }
 }
 

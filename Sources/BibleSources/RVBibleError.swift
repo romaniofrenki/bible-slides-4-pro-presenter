@@ -7,7 +7,7 @@ public enum RVBibleError: ExplainedError, Equatable, Sendable {
     /// Not a ZIP, a file cut short, or a ZIP with neither a database nor the newer layout.
     case notABibleFile(file: String)
     /// ZIP64, another compression, a member past a cap, an offset outside the file, a member that
-    /// inflates to another size or fails its CRC-32: the archive's own error.
+    /// inflates to another size or fails its CRC-32, a file larger than the cap in all: the archive's own error.
     case damaged(file: String, ZipArchive.Error)
     /// `metadata.xml` and a `USX` folder, no `.sqlite3`: ProPresenter 7.3's format.
     case newerFormat(name: String)
@@ -25,6 +25,8 @@ public enum RVBibleError: ExplainedError, Equatable, Sendable {
     case copyFailed(file: String, reason: String)
     /// The cache folder lies inside ProPresenter's folders (PL-2): the refusal's own sentence.
     case refused(String)
+    /// `<cacheFolder>/bibles` is a symbolic link (its path): no copy is made through it.
+    case copiesFolderIsALink(String)
 
     public var sentence: String {
         switch self {
@@ -38,6 +40,8 @@ public enum RVBibleError: ExplainedError, Equatable, Sendable {
         case .noVerses(let name): "\"\(name)\" holds no verses"
         case .copyFailed(let file, let reason): "can't copy \"\(file)\": \(reason)"
         case .refused(let sentence): sentence
+        case .copiesFolderIsALink(let folder):
+            "refused: the folder for copies \"\(folder)\" is a symbolic link, and a Bible is only copied into a real folder"
         }
     }
 

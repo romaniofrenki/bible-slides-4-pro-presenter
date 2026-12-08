@@ -10,7 +10,7 @@ ProPresenter's installed Bibles (SRC-4), listed by one catalog and read through 
 - **A member's name is never a path.** It is a key to choose a member (`../a`, `/a` and `a/../../b` are kept as written); nothing in `ZipArchive` touches the file system.
 - **Offsets and lengths are checked:** the central directory must lie before the end record, every entry inside it, every local header before it, every member's data inside the file.
 - **Stored and deflated members only.** Deflate is raw deflate through `Compression` (`COMPRESSION_ZLIB`), in 64 KB steps that stop once the output passes the declared size; the result must be exactly the declared size, and its CRC-32 must match.
-- **Caps** (`maxMembers`, `maxMemberSize`, `maxTotalSize`): at most 1,000 members, each at most 256 MB inflated, 512 MB in all, by the declared sizes, checked before anything is inflated.
+- **Caps** (`maxMembers`, `maxMemberSize`, `maxTotalSize`): at most 1,000 members, each at most 256 MB inflated, 512 MB in all, by the declared sizes, checked before anything is inflated; a file larger than 512 MB is refused before it is read (`ZipArchive.checkSize`, which `RVBibleReader` also asks before it copies a file).
 
 `ZipArchive.Error`, each with `sentence(file:)`:
 
@@ -18,7 +18,7 @@ ProPresenter's installed Bibles (SRC-4), listed by one catalog and read through 
 |---|---|
 | `notAZip`: no end record (not a ZIP, cut short, or one part of an archive split over disks) | `"a.zip" isn't a ZIP file, or is cut short` |
 | `encrypted(member:)`: flag bit 0 or 6, or method 99; found when the member is read | `"a.zip" can't be read: its member "m" is encrypted` |
-| `zip64`, `tooManyMembers`, `tooLarge(member:)`, `tooLargeInAll`, `outsideTheFile`, `unsupportedMethod(member:method:)`, `wrongSize(member:)` (more, less, or damaged deflate data), `wrongChecksum(member:)` | `"a.zip" is damaged, or a kind of ZIP file the app doesn't read: ` and the cause (`it is a ZIP64 file`, `its member "m" fails its CRC-32 check`, …) |
+| `zip64`, `tooManyMembers`, `tooLarge(member:)`, `tooLargeInAll`, `fileTooLarge`, `outsideTheFile`, `unsupportedMethod(member:method:)`, `wrongSize(member:)` (more, less, or damaged deflate data), `wrongChecksum(member:)` | `"a.zip" is damaged, or a kind of ZIP file the app doesn't read: ` and the cause (`it is a ZIP64 file`, `its member "m" fails its CRC-32 check`, …) |
 
 `ZipArchiveTests` build hostile archives with the test-only `ZipWriter` (`TestSupport`): names with `../` and a leading `/`, a member that inflates past its declared size (and one short of it), 1,001 members, offsets past the end, a file cut short, ZIP64, an encrypted member, method 12, a wrong CRC-32.
 
@@ -31,7 +31,7 @@ ProPresenter keeps `.rvbible` files in `/Library/Application Support/RenewedVisi
 | `RVBibleReader.metadata(installed:cacheFolder:) throws(RVBibleError) -> RVBibleMetadata` | The `id`, `name`, `shortName`, `language` and guessed `scheme`, after checking the archive, the metadata and the database's tables. Reads no verses |
 | `RVBibleReader.read(installed:cacheFolder:) throws(RVBibleError) -> RVBible` | `data`, a `TranslationData`, and `notes`: what was read as a gap or left out, and why |
 
-**Through a copy (PL-2).** Each call refuses a cache folder inside ProPresenter's folders (`OutputLocation.check`, before anything is made), copies the original into `<cacheFolder>/bibles/<UUID>/copy.rvbible`, reads the copy and removes the folder when it ends, also after an error. The original is opened only to be copied; reading a copy is internal, so no caller can open an original. The text is never written anywhere else.
+**Through a copy (PL-2).** Each call refuses a cache folder inside ProPresenter's folders (`OutputLocation.check`, before anything is made) and refuses a file larger than 512 MB by its size alone, before it is copied. The copies folder `<cacheFolder>/bibles` is refused when it is a symbolic link (checked with `lstat`, without following it, before and after it is made) and, like each copy's folder, checked with `OutputLocation.check`. The call copies the original into a new `<cacheFolder>/bibles/<UUID>/copy.rvbible`, reads the copy and removes that folder when it ends, also after an error. The original is opened only to be copied; reading a copy is internal, so no caller can open an original. The text is never written anywhere else.
 
 **How a copy is read:**
 
@@ -74,11 +74,12 @@ A set belongs to one source ([translations](translations.md#the-cleaner-src-8)).
 | `numberOutOfRange(name:place:)`, the book by the file's name | `"Russian Synodal Translation" has a chapter or verse number the app doesn't take: Псалтирь 1:9999` |
 | `noVerses(name:)` | `"Russian Synodal Translation" holds no verses` |
 | `copyFailed(file:reason:)`: the original couldn't be copied | `can't copy "name.rvbible": ` and the system's reason |
-| `refused(_:)`: the cache folder lies inside ProPresenter's folders | the refusal's own sentence |
+| `refused(_:)`: the cache folder, the copies folder or a copy's folder lies inside ProPresenter's folders | the refusal's own sentence |
+| `copiesFolderIsALink(_:)`: `<cacheFolder>/bibles` is a symbolic link | `refused: the folder for copies "…/bibles" is a symbolic link, and a Bible is only copied into a real folder` |
 
 ### Tests
 
-The tests never read ProPresenter's folders. `RVBibleFixture` (`TestSupport`) builds tiny `.rvbible` files of made-up words in the real schema, in either column order, with the system's SQLite and `ZipWriter`, in temporary folders. `RVBibleReaderTests` and `RVBibleErrorTests` cover every rule and every row above, and check that the originals' bytes and modification dates don't change and that nothing is left in the cache or written outside the copy's folder, whatever the member's name.
+The tests never read ProPresenter's folders. `RVBibleFixture` (`TestSupport`) builds tiny `.rvbible` files of made-up words in the real schema, in either column order, with the system's SQLite and `ZipWriter`, in temporary folders. `RVBibleReaderTests` and `RVBibleErrorTests` cover every rule and every row above, and check that the originals' bytes and modification dates don't change and that nothing is left in the cache or written outside the copy's folder, whatever the member's name. `CopiesFolderTests` cover a `bibles` folder that is a link (its target untouched by the cleanup and by a read), the cleanup's other entries and UUID-named links, and a sparse file one byte over the cap.
 
 `InstalledRSTTests` reads a copy of the installed RST named by `PROPRESENTER_RVBIBLE`, counts only, and is skipped with its reason without it: 66 books, 1,189 chapters, 31,166 verses, 59 Psalm titles as verse 0, no `^^` and no `--` left, no notes.
 
@@ -88,7 +89,7 @@ The tests never read ProPresenter's folders. `RVBibleFixture` (`TestSupport`) bu
 
 | Member | What it does |
 |---|---|
-| `init(proPresenterFolders: [URL], cacheFolder: URL, store: TranslationStore)` | The Bible folders, the user's first; the cache for copies; the store. Removes the folders left in `<cacheFolder>/bibles/` by a crash (not in a cache inside ProPresenter's folders). The bundled translations come from the core's bundle |
+| `init(proPresenterFolders: [URL], cacheFolder: URL, store: TranslationStore)` | The Bible folders, the user's first; the cache for copies; the store. Removes the copies' folders left in `<cacheFolder>/bibles/` by a crash: only entries named as a UUID that aren't symbolic links, and nothing when `bibles` is a link or lies inside ProPresenter's folders. Other entries are left alone; no link is followed. The bundled translations come from the core's bundle |
 | `entries() async -> [Entry]` | The bundled first, then ProPresenter's, each group by name. It lists the `*.rvbible` files of the folders afresh (a name in two folders once, from the first) and checks each through `RVBibleReader.metadata`; a file is read again only when its modification date or size changed |
 | `Entry` | `id`, `name`, `shortName`, `language`, `group` (`.bundled`, `.proPresenter`; `.imported` is reserved for SRC-5), `scheme`, `schemeCanChange` (false for a bundled one), `state` (`.available` or `.unavailable(sentence)`), `notes` (empty until loaded) |
 | `load(_ id:) async throws -> TranslationData` | The bundled file, or the installed Bible through `RVBibleReader.read`, numbered by the scheme in use. A load that fails marks the entry unavailable with the error's sentence until the file changes; a load keeps its notes |
@@ -96,7 +97,7 @@ The tests never read ProPresenter's folders. `RVBibleFixture` (`TestSupport`) bu
 
 An installed Bible that can't be listed is an entry too, named by its file, `.unavailable` with its sentence. `TranslationCatalogError` (`unknownID`, `schemeFixed`, `unknownScheme`) says itself in one sentence, as every error here does (`ExplainedError`).
 
-**The numbering choice** is kept by `TranslationStore(folder:home:)` in `choices.json` (`formatVersion` 1, `schemes` by ID), in the app's own translations folder, where imported translations will sit beside it in `imported/` (SRC-5). The store follows the [presets store](model.md#the-presets-store-presetstore-th-4): it refuses a folder inside ProPresenter's folders through `OutputLocation.check` before anything is created and again on every write, reads the file afresh on each call, writes it whole and atomically, reads a missing or unreadable file as no choices, and never changes a newer version's file (`TranslationStoreError.newerFormat`).
+**The numbering choice** is kept by `TranslationStore(folder:home:)` in `choices.json` (`formatVersion` 1, `schemes` by ID), in the app's own translations folder, where imported translations will sit beside it in `imported/` (SRC-5). The store follows the [presets store](model.md#the-presets-store-presetstore-th-4): it refuses a folder inside ProPresenter's folders through `OutputLocation.check` before anything is created and again on every write, reads the file afresh on each call, writes it whole and atomically, reads a missing or unreadable file as no choices, drops a scheme that isn't `rsc` or `eng`, and never changes a newer version's file (`TranslationStoreError.newerFormat`).
 
 `TranslationCatalogTests` run over made-up user and shared folders: the order and groups, a name in both folders, unreadable and non-Bible files, loading and notes, a load that fails, the numbering kept across catalogs, leftover copies removed, and the folders' files, bytes and modification dates unchanged after listing and loading. `TranslationStoreTests` cover the file, an unreadable and a newer one, and the refusals.
 

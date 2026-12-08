@@ -191,15 +191,3 @@ public actor TranslationCatalog {
         entries.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
-
-extension RVBibleReader {
-    /// Removes every folder left in `<cacheFolder>/bibles/` (by a crash): no read is under way
-    /// when the catalog starts. Nothing is removed from a cache folder inside ProPresenter's folders.
-    static func removeLeftoverCopies(cacheFolder: URL) {
-        guard (try? OutputLocation.check(cacheFolder)) != nil else { return }
-        let folder = copiesFolder(in: cacheFolder)
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
-        }
-    }
-}

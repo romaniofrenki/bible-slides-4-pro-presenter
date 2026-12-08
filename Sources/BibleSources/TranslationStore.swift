@@ -74,11 +74,14 @@ public struct TranslationStore: Sendable {
         var formatVersion: Int
     }
 
-    /// A missing or unreadable file has no choices; a newer version's is not read.
+    /// A missing or unreadable file has no choices; a newer version's is not read; a scheme not in
+    /// `TranslationCatalog.schemes` is left out.
     private func read() -> (schemes: [String: String], isNewer: Bool) {
         guard let data = try? Data(contentsOf: file),
               let version = try? JSONDecoder().decode(VersionOnly.self, from: data) else { return ([:], false) }
         guard version.formatVersion <= Self.formatVersion else { return ([:], true) }
-        return ((try? JSONDecoder().decode(Shape.self, from: data))?.schemes ?? [:], false)
+        // A hand-edited value the app has no numbering table for is dropped.
+        let schemes = (try? JSONDecoder().decode(Shape.self, from: data))?.schemes ?? [:]
+        return (schemes.filter { TranslationCatalog.schemes.contains($0.value) }, false)
     }
 }

@@ -39,6 +39,8 @@ public struct ZipArchive: Sendable {
         /// It inflates to more or less than it declares, or its deflate data is damaged.
         case wrongSize(member: String)
         case wrongChecksum(member: String)
+        /// The file is larger than `maxTotalSize`: no archive the reader takes is.
+        case fileTooLarge
 
         /// `file`: the archive's file name as the user knows it.
         public func sentence(file: String) -> String {
@@ -55,6 +57,7 @@ public struct ZipArchive: Sendable {
                 damaged + "its member \"\(member)\" is compressed with method \(method), not stored or deflate"
             case .wrongSize(let member): damaged + "its member \"\(member)\" doesn't inflate to the size it declares"
             case .wrongChecksum(let member): damaged + "its member \"\(member)\" fails its CRC-32 check"
+            case .fileTooLarge: damaged + "the file is larger than \(ZipArchive.maxTotalSize >> 20) MB"
             }
         }
     }
@@ -63,6 +66,12 @@ public struct ZipArchive: Sendable {
     public static let maxMemberSize = 256 << 20
     public static let maxTotalSize = 512 << 20
 
+    /// Refuses a file larger than `maxTotalSize` before it is read: no archive the reader takes is
+    /// larger than what its members may inflate to in all.
+    public static func checkSize(_ size: Int) throws(Error) {
+        if size > maxTotalSize { throw .fileTooLarge }
+    }
+
     /// In the central directory's order.
     public let members: [Member]
     private let bytes: Data
@@ -70,6 +79,7 @@ public struct ZipArchive: Sendable {
     /// Reads the end record and the central directory, and checks every member's declared sizes
     /// and local header offset. No member is inflated yet.
     public init(data: Data) throws(Error) {
+        try Self.checkSize(data.count)
         let bytes = Data(data)  // Indices from 0, whatever slice was given.
         self.bytes = bytes
         let end = try Self.endRecord(in: bytes)
