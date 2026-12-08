@@ -49,12 +49,15 @@ public final class ScreenshotWalk {
     private let cacheFolder: URL
     let regions = ScreenRegions()
 
-    /// The app's own dependencies, but the settings in memory, the cache and the presets in temporary folders,
-    /// and `theme` (only read, through its copy) instead of the default theme when given.
+    /// The app's own dependencies, but the settings in memory, the cache, the presets and the
+    /// translations' catalog in temporary folders (no installed Bible is read), and `theme` (only
+    /// read, through its copy) instead of the default theme when given.
     public static func dependencies(theme: URL?) -> AppModel.Dependencies {
         var dependencies = AppModel.Dependencies.live()
         dependencies.cacheFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlides-screenshots-" + UUID().uuidString, isDirectory: true)
+        dependencies.catalog = AppModel.Dependencies.temporaryCatalog(in: dependencies.cacheFolder)
+        dependencies.translationsProblem = nil
         dependencies.preferences = MemorySettings()
         // Never the app's own presets.
         dependencies.presets = AppModel.Dependencies.temporaryPresets()

@@ -14,8 +14,10 @@ struct PreferencesTests {
     }
 
     @Test func anEmptyStoreGivesTheDefaults() async {
+        // The harness remembers `one`; an empty store has no translations either.
+        harness.preferences.set(nil, forKey: "translationIDs")
         let model = await harness.model()
-        #expect(model.workspace.translationIDs == ["one"])
+        #expect(model.workspace.translationIDs == [BundledTranslations.ids[0]])
         #expect(model.workspace.typedInID == nil)
         #expect(model.workspace.job.mode == .joinIfFits)
         #expect(model.workspace.job.referenceMode == .slide)
@@ -91,7 +93,9 @@ struct PreferencesTests {
     func aBrokenValueFallsBackToItsDefault(_ store: BrokenStore) async {
         for (key, value) in store.values { harness.preferences.set(value, forKey: key) }
         let model = await harness.model()
-        #expect(model.workspace.translationIDs == ["one"])
+        // A broken translation choice falls back to the first bundled one; the harness's `one` stays otherwise.
+        let translations = store.values["translationIDs"] == nil ? ["one"] : [BundledTranslations.ids[0]]
+        #expect(model.workspace.translationIDs == translations)
         #expect(model.workspace.typedInID == nil)
         #expect(model.workspace.job.mode == .joinIfFits)
         #expect(model.workspace.job.referenceMode == .slide)

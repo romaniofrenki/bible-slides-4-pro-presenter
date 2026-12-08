@@ -1,4 +1,5 @@
 @testable import BibleSlidesUI
+import BibleSources
 import Foundation
 import Observation
 import ProPresenterFixtures
@@ -28,17 +29,15 @@ func madeUpTranslation(_ id: String, john: String, proverbs: String, tag: String
         ])
 }
 
-/// The translations every test model knows: `one` (the default, listed first), `two` in the
-/// same numbering, `other` in another numbering, and `broken`, which fails to load.
+/// The translations every test model knows besides the bundled ones, imported into the harness's
+/// store: `one` (the remembered choice), `two` in the same numbering, `other` in another
+/// numbering; and `broken`, a file in the store that can't be read.
 let testTranslations: [String: TranslationData] = [
     "one": madeUpTranslation("one", john: "Иоанна", proverbs: "Притчи", tag: "И"),
     "two": madeUpTranslation("two", john: "John", proverbs: "Proverbs", tag: "J"),
     "other": madeUpTranslation("other", john: "Jn", proverbs: "Pr", tag: "O",
-                               numbering: Numbering(scheme: "made-up", corrections: [])),
+                               numbering: Numbering(scheme: "eng", corrections: [])),
 ]
-let testTranslationIDs = ["one", "two", "other", "broken"]
-
-struct NoSuchTranslation: Error {}
 
 /// Verse boxes of 2 lines of 10 characters: `И 3:16` with its number is 8, so two verses share a
 /// slide (8 + 1 + 8) and three don't. Reference boxes hold anything.
@@ -105,7 +104,9 @@ final class GateThemeReader: @unchecked Sendable {
 }
 
 /// A temporary folder and a settings store in memory (the user's preferences are never
-/// touched), and models over them. Holds the fixture theme as `Basic theme/Theme`. Every theme
+/// touched), and models over them. Holds the fixture theme as `Basic theme/Theme`, and a catalog
+/// over made-up ProPresenter folders (empty until a test installs a Bible) and a store holding
+/// `testTranslations` and `broken`; the settings remember `one` as language 1. Every theme
 /// read goes through it: it records each read's copy, and when the harness goes it waits for
 /// reads still running before it removes the folder, so none is left behind.
 final class Harness: @unchecked Sendable {
@@ -121,6 +122,9 @@ final class Harness: @unchecked Sendable {
             .appendingPathComponent("BibleSlidesUITests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try write(BasicThemeFixture.data(), as: "Basic theme/Theme")
+        for translation in testTranslations.values { try importTranslation(translation) }
+        try write(Data("not a translation".utf8), as: "Translations/imported/broken.json")
+        preferences.set(["one"], forKey: "translationIDs")
     }
 
     deinit {
@@ -136,6 +140,27 @@ final class Harness: @unchecked Sendable {
     var themeFile: URL { folder.appendingPathComponent("Basic theme/Theme") }
     var cacheFolder: URL { folder.appendingPathComponent("Cache", isDirectory: true) }
     var exportFolder: URL { folder.appendingPathComponent("Export", isDirectory: true) }
+    /// The made-up home: ProPresenter's folders under it are the catalog's.
+    var home: URL { folder.appendingPathComponent("home", isDirectory: true) }
+    /// The two folders ProPresenter keeps its Bibles in, the user's first.
+    var bibleFolders: [URL] {
+        [home.appendingPathComponent("Library/Application Support/RenewedVision/RVBibles/v2", isDirectory: true),
+         folder.appendingPathComponent("Library/Application Support/RenewedVision/RVBibles/v2", isDirectory: true)]
+    }
+    var store: TranslationStore {
+        try! TranslationStore(folder: folder.appendingPathComponent("Translations", isDirectory: true), home: home)
+    }
+
+    /// Keeps `translation` in the store, as `Import…` would.
+    func importTranslation(_ translation: TranslationData) throws {
+        try store.keep(translation)
+    }
+
+    /// Writes a made-up Bible into the user's ProPresenter folder as `name`.
+    func install(_ bible: RVBibleFixture, as name: String) throws {
+        try FileManager.default.createDirectory(at: bibleFolders[0], withIntermediateDirectories: true)
+        _ = try bible.write(to: bibleFolders[0].appendingPathComponent(name))
+    }
 
     /// Writes `data` at `path` under the folder and returns its URL.
     @discardableResult
@@ -156,11 +181,9 @@ final class Harness: @unchecked Sendable {
     func dependencies(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil,
                       readTheme: GateThemeReader? = nil) -> AppModel.Dependencies {
         var dependencies = AppModel.Dependencies(
-            translations: testTranslationIDs.map { TranslationChoice(id: $0, name: "Name of \($0)") },
-            loadTranslation: { id in
-                guard let translation = testTranslations[id] else { throw NoSuchTranslation() }
-                return translation
-            },
+            catalog: TranslationCatalog(proPresenterFolders: bibleFolders,
+                                        cacheFolder: cacheFolder.appendingPathComponent("Bibles", isDirectory: true),
+                                        store: store),
             measurer: measurer,
             // Planned with the fake measurer, drawn with real fonts: the model's tests count
             // slides and marks, the renderer's tests check the drawing.

@@ -684,7 +684,7 @@ public final class ThemeSheet {
         let planner = model.planner, name = model.themeFile.lastPathComponent
         run { [weak self] in
             let plan = await Task.detached {
-                planner.plan(workspace, theme: .success(theme), themeFile: name, presets: presets)
+                await planner.plan(workspace, theme: .success(theme), themeFile: name, presets: presets)
             }.value
             guard let self, number == sampleNumber, let renderer = self.model?.preview.renderer else { return }
             guard let group = plan.output?.deck.groups.first, let entry = group.entryID,

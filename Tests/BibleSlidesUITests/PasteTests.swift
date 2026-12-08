@@ -15,16 +15,6 @@ struct PasteTests {
 
     // MARK: - The translation choices
 
-    /// The pickers have their choices from the first instant, before any translation is loaded:
-    /// each known translation, by its name.
-    @Test func theChoicesAreKnownFromTheStart() async {
-        let model = AppModel(harness.dependencies())
-        #expect(model.translationChoices == testTranslationIDs.map { TranslationChoice(id: $0, name: "Name of \($0)") })
-        #expect(model.language1ID == "one")
-        await model.settled()
-        #expect(model.translationChoices.map(\.id) == testTranslationIDs, "the same after the first plan")
-    }
-
     @Test func theDefaultsAreLanguage1AndNone() async {
         let model = await harness.model()
         #expect(model.language1ID == "one")
@@ -89,7 +79,7 @@ struct PasteTests {
         harness.preferences.set(["broken"], forKey: "translationIDs")
         let model = await harness.model()
         #expect(model.language1ID == "broken")
-        #expect(model.translationChoices.contains { $0.id == "broken" })
+        #expect(model.translationGroups.contains { $0.choices.contains { $0.id == "broken" } })
         #expect(model.problem != nil)
         #expect(model.problemNotice?.sentence == model.problem)
 

@@ -30,12 +30,19 @@ struct ListSettingsControls: View {
         let job = model.workspace.job
         if rows.contains(.translations) {
             Picker("Language 1", selection: $model.language1ID) {
-                ForEach(model.translationChoices, id: \.id) { Text($0.name).tag($0.id) }
+                ForEach(model.translationGroups) { group in
+                    Section(group.title) {
+                        ForEach(group.choices) { Text($0.name).tag($0.id) }
+                    }
+                }
             }
             Picker("Language 2", selection: $model.language2ID) {
                 Text("None").tag(String?.none)
-                Divider()
-                ForEach(model.translationChoices, id: \.id) { Text($0.name).tag(Optional($0.id)) }
+                ForEach(model.translationGroups) { group in
+                    Section(group.title) {
+                        ForEach(group.choices) { Text($0.name).tag(Optional($0.id)) }
+                    }
+                }
             }
             if model.translationsNumberDifferently {
                 Picker("List numbered as", selection: $model.typedInChoiceID) {
