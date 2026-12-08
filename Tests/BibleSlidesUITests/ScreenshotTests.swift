@@ -97,6 +97,8 @@ struct ScreenshotTests {
             "08-preview-one-language-dark": workspace,
             "09-preview-two-languages": twoLanguages,
             "09-preview-two-languages-dark": twoLanguages,
+            // E08-T04: the same list with the translation's name after each reference, both languages.
+            "58-preview-translation-name": twoLanguages,
             // At 1000 × 700 beside the inspector: one thumbnail a row, the first group in view.
             "09-preview-two-languages-inspector-smallest": ["toolbar", "review", "preview", "inspector", "review.row.1",
                                                             "review.row.2", "preview.grid", "preview.footer",

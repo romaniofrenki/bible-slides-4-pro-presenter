@@ -58,7 +58,7 @@ struct MakeArguments: Equatable {
     static let usage = """
         usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>] \
         [--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>] \
-        [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>] \
+        [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--translation-name] [--name <text>] \
         [--break <entry>=<verse>[,<verse>…]]… [--join <entry>=<verse>[,<verse>…]]… \
         [--alone <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
         """
@@ -84,6 +84,8 @@ struct MakeArguments: Equatable {
     var entryModes: [EntryMode] = []
     var referenceMode = ReferenceMode.slide
     var showVerseNumbers = true
+    /// On with `--translation-name`: each reference ends with its translation's short name (OUT-13).
+    var showTranslationName = false
     /// Nil takes the list file's name.
     var name: String?
     /// `--break`, `--join` and `--alone`, in the order given.
@@ -139,6 +141,7 @@ struct MakeArguments: Equatable {
                 }
                 read.referenceMode = referenceMode
             case "--no-verse-numbers": read.showVerseNumbers = false
+            case "--translation-name": read.showTranslationName = true
             case "--name": read.name = try value(of: argument)
             case "--break", "--join", "--alone":
                 read.breaks.append(try Self.break(try value(of: argument), option: argument))

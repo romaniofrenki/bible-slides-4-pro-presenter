@@ -389,6 +389,11 @@ public final class AppModel {
         change { $0.job.showVerseNumbers = on }
     }
 
+    /// Each language's reference ends with its translation's short name (OUT-13).
+    public func setShowTranslationName(_ on: Bool) {
+        change { $0.job.showTranslationName = on }
+    }
+
     /// Each reference box moves up by the lines its verse box leaves empty (OUT-18).
     public func setReferenceFollowsText(_ on: Bool) {
         change { $0.job.referenceFollowsText = on }
