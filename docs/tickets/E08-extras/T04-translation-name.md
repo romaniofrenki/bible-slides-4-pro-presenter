@@ -25,7 +25,7 @@ Covers: OUT-13
 
   A Bible that isn't installed is skipped, with a line saying so. Nothing of it is committed.
 - [x] The screenshots option writes the preview with the name on, in two languages.
-- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. No review of this ticket alone; the E08 gate's UI pass covers it.
+- [x] No review of this ticket alone; the E08 gate's UI pass covers it.
 - [x] `docs/system/` describes the setting, the switch, the option and the folder.
 
 ## Sub-tickets

@@ -417,7 +417,7 @@ $skipped_note
 - [ ] **The imports:** \`File ▸ Import ▸ File…\` in ProPresenter, a library, no playlist, for \`phase-1/phase-1-ru.pro\`, \`phase-2/phase-2-ru-en.pro\`, \`phase-4/phase-4-rst-kjv.pro\` and \`phase-4/phase-4-kj21.pro\`. Each imports without a warning; tick each folder's checklist.
 - [ ] **ProPresenter's Bibles:** in \`phase-4-rst-kjv.pro\`, the Russian text of each slide is the text ProPresenter's own Bible tool shows for those verses, apart from the cleaner's changes (dashes for \`--\`, curly quotes, no \`^^\`).
 - [ ] Each reference in \`phase-4-rst-kjv.pro\` ends with \`(RST)\` or \`(KJV)\`.
-- [ ] Psalm 22's title is a unit of its own, over its English title.
+- [ ] Psalm 22's title (\`Псалом Давида.\`, unnumbered) opens slide 1 together with verses 1–3, over its English title \`A Psalm of David.\`.
 - [ ] In \`phase-4-kj21.pro\`, only the last slide has a reference, ending with \`(KJ21)\`.
 - [ ] **The app:** open \`app/Bible Slides.app\`, then \`Translations…\`. Both installed Bibles are listed as usable, the RST numbered \`Synodal (rsc)\` and the KJ21 \`English (eng)\`.
 - [ ] Choose the KJ21 for language 2 and check that its row then names its two verses given twice.
