@@ -144,7 +144,7 @@ public final class ExportSheet {
         return model?.problemNotice?.sentence ?? "Nothing to export: no entry of the list gives slides"
     }
 
-    /// The chosen translation the file goes without (language 2) or has another in place of
+    /// Each chosen translation the file goes without (language 2) or has another in place of
     /// (language 1), then the entries left out because they weren't read or found, with their
     /// sentence, then the slides that overflow, with their label. The first doesn't hold `Save`.
     public var needsALook: [Item] {
