@@ -11,7 +11,7 @@ Covers: IN-10
 
 ## Acceptance
 
-- [x] The builder is as the [design](../../designs/app.md#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing) says: a panel along the bottom of the window with three columns that stay visible while it is open (books, chapters, verses) and, above them, the reference as it will be read or what is still missing. The keyboard stays in the entry's text field: the builder follows the text, and a click in the builder writes into the field.
+- [x] The builder is as the [design](../../system/app.md#the-builder-panel) says: a panel along the bottom of the window with three columns that stay visible while it is open (books, chapters, verses) and, above them, the reference as it will be read or what is still missing. The keyboard stays in the entry's text field: the builder follows the text, and a click in the builder writes into the field.
 - [x] The books are the 66 in the names of the translation the list is typed in; what is typed finds a book by any name in the table of names. Only chapters and verses that translation has are offered, and a book it lacks is dimmed.
 - [x] What the builder shows comes from what the core's parser reads from the field's text, as far as the text has got: the parser gives that partial reading (the name, the book or its candidates, the chapter, the verses, and where it stopped), and the names table finds the books that have a name beginning with a typed prefix. Both are the core's and are tested there; the builder has no rules of its own.
 - [x] The cases of the design's list each show as it says: a name being typed, a name that could be two books, a name no book begins with, a settled book, a typed chapter, a verse or range, and a form the parser doesn't read yet.

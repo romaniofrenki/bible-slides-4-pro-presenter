@@ -11,7 +11,7 @@ Covers: IN-6
 
 ## Acceptance
 
-- [x] The list is as the [design](../../designs/app.md#2-review-in-6-the-left-side-of-the-workspace) says: one row per entry with its status, the reference as read, its slide count, an issue mark and its color; the typed text under an entry that wasn't read as typed.
+- [x] The list is as the [design](../../system/app.md#the-review-pane) says: one row per entry with its status, the reference as read, its slide count, an issue mark and its color; the typed text under an entry that wasn't read as typed.
 - [x] An entry that needs attention says why in one sentence. An ambiguous book offers its candidates as numbered buttons, the digit chooses one on the selected row, and choosing one fixes the entry; a verse that doesn't exist names the chapter's last verse.
 - [x] ↩ on a row edits its text in place and ↩ again reads it; the entry keeps its ID, color and breaks. The field at the foot of the list (⌘L) adds a typed reference after the selected entry, and several pasted lines add several entries. ⌫ removes the selected entry. Each of these can be undone.
 - [x] The list has no type-to-select: a digit chooses a candidate only on a selected row that shows candidates, and ⌫ and the arrows act only while the list has the focus.
