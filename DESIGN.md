@@ -51,6 +51,10 @@ components:
   theme-sheet:
     width: "860px"
     padding: "20px"
+  translations-sheet:
+    width: "640px"
+    padding: "20px"
+    list-height: "440px"
   layout-picture:
     width: "300px"
     outline: "1px, a mapped box 2px"
@@ -204,7 +208,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 
 ### Menus (`AppCommands`)
 
-- The app menu holds `Theme…` ⇧⌘T after `Settings`: the theme sheet.
+- The app menu holds `Theme…` ⇧⌘T and `Translations…` ⌥⌘L after `Settings`: the theme sheet and the Translations sheet.
 - Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y, the `Slide` menu's four breaks by hand ⌥⌘B, ⌥⌘J, ⌥⌘A, ⌥⌘⌫ (their plain keys act only in the large view). `Entry` ▸ `Move Up` ⌥⌘↑ and `Move Down` ⌥⌘↓ move the selected entry; `Entry` ▸ `Clear Breaks` has no shortcut. Undo and Redo are the system's.
 - Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So the Review list removes an entry with the system's Edit ▸ Delete (`.onDeleteCommand`): ⌫ and the menu item act only while the list has the focus, and the app adds no item of its own.
 
@@ -252,6 +256,7 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 ### Inspector form (`InspectorView`)
 
 - `Form` with `.formStyle(.grouped)` and titled `Section`s (`Theme`, `Translations`, `Slides`, and while an entry is selected one titled with its reference). Rows are settings controls.
+- The `Translations` section's two pickers list their choices in `Section`s named `Bundled`, `ProPresenter` and `Imported` (a group with none is left out), and a plain `Translations…` button follows them, as `Clear Breaks` does: it opens the Translations sheet.
 - The `Theme` section's one row: the theme's name as its title, the presets in use as its subtitle (`One language: …` and `Two languages: …`, each saying when the chosen preset fell back) (the grouped form draws the second `Text` of a label in `.secondary`), and `Theme…` at the trailing edge.
 - The selected entry's section holds `EntryModePicker` (`Splitting`: `List Default`, a divider, the three modes), `Color` (the group header's color well in a `LabeledContent`) and `Clear Breaks` (a plain button, off while there is nothing to clear). The same picker, titled `Splitting`, is in the row's context menu and the `Entry` menu. The label is short on purpose: beside it the third mode's name must fit at 360 pt.
 - No custom row, padding or background. A new group of settings is a new `Section`.
@@ -346,6 +351,17 @@ A task that needs the operator's answer before the window goes on: the Export sh
 - **After the action:** the same sheet shows the result: the file's 64 pt icon and name, draggable to another app as that file (`onDrag`, `NSItemProvider(contentsOf:)`), a one-line hint (`.callout`, primary), and `Done` (↩; ⎋ closes it too, through a hidden cancel-action button that takes no focus).
 - **Pictures:** a sheet is its own window: the walk draws it over the window, where it sits, a question on it over it, and places its regions on the window (`export.*`, `theme.*`).
 - **The theme sheet** (`ThemeSheetView`) is the same sheet, 860 wide: the form (`Theme file`, `Languages` as a segmented control, `Preset` with `Delete` beside its pop-up, then 12 above the mapping's group: `Layout`, one row per slot, `Notes`) and, 20 to its right, a 300 pt column with the layout's boxes and the sample slide, each under a `.callout` `.secondary` caption (`Boxes`, `Sample slide`). Without a theme only the file row and `Languages` show: the file row says why. The pop-ups (preset with `Delete`, layout, slots) share one width, 360, so the form has one right edge; a long name truncates inside its pop-up instead of widening the form. A pop-up lists its items in title case and starts with `None` where nothing may be chosen; the preset pop-up ends with `New Mapping`, and shows `Unsaved Mapping` for a mapping not saved yet. The check's sentence for a slot is a notice line under that slot's pop-up. Its buttons: on a mapping not saved yet one `Save…` (it asks for the name); on a preset `Save As…` and `Save` (off while held); then `Done` (↩, ⎋ too, off while a chosen file is read). The hold line says what holds `Save` once the mapping was changed, or that `Done` waits for a file; never that nothing changed. `Done` with changes not saved asks the system's question, `Save the mapping before closing?`, with `Save…`, `Don't Save` and `Cancel`. Naming a preset is a small sheet on it (400 wide: a heading, the `Name` field, the store's refusal as a notice line, `Cancel` and `Save`); deleting asks in a confirmation. A save, a new guess and every problem are announced through the sheet's counter.
+
+### Translations sheet (`TranslationsSheetView`)
+
+The same sheet, 640 wide, for choosing nothing and managing sources: which translations the app can use, one to add from a file, one to take away.
+
+- **List:** a `List` (`.listStyle(.inset)`, 440 high, a 1 pt `.separator` border; a `List`, not a form, so a row can be selected) in three sections titled `Bundled`, `ProPresenter` and `Imported`, with the system's section headers. A row: the name (`.body`) over its abbreviation and language (`.callout`, `.secondary`, `Синод. · ru`); at the trailing edge the numbering, a pop-up named `Numbering` for a source whose numbering can change, plain `.secondary` text for a bundled one, then `Remove…` on an imported one (off, with its reason as its help, for a translation the list uses). A source that can't be used has a notice line (the `WarningMark` and its sentence) under its name in place of the numbering. A loaded source's notes are under it in `.callout`, `.secondary`. The row is one VoiceOver container named after the source.
+- **Under a section's rows:** the spinner and its line while the listing runs, or the empty sentence in `.secondary`; `Looked in` and each folder in `.callout`, `.secondary`, one line, truncated in the middle, selectable, the path as its help; and, under the imported rows, `Import…` (the open panel, one file or folder, as a sheet on the sheet). These rows can't be selected.
+- **Notices:** the refusal of a file and the failure of a removal or a numbering change are notice lines under the list, never under a row that may be scrolled away; the store's refusal of the app's folder is one at the top, under the heading, with `Import…` off. Each is announced to VoiceOver when it appears.
+- **The import step** replaces the list in the same sheet: the heading `Import a translation`, a `.columns` form (`Contents` as plain text, `ID`, `Name`, `Abbreviation` and `Language` fields, `Numbering` as a pop-up), the store's refusal as a notice line, and the row of buttons: at the leading edge in `.secondary` what holds `Add`, at the trailing edge `Cancel` (⎋) and `Add` (↩, off while it can't be done; the same sentence is its help). Closing during the step drops the draft.
+- **`Remove…`** asks in the system's confirmation dialog: the question names the translation, the message says what happens to its file, then `Remove` (destructive) and `Cancel`.
+- **Buttons:** `Done` at the trailing edge (↩; ⎋ too, through a hidden button), as on the theme sheet.
 
 ### Layout picture (`LayoutPictureView`)
 
