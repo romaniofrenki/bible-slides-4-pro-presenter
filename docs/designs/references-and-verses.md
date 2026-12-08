@@ -84,6 +84,8 @@ A new library target, `BibleSources`, holds the readers, so `SlidesCore` never i
 
 #### ProPresenter's installed Bibles (SRC-4)
 
+Built: the ZIP reader, `RVBibleReader`, its cleaner sets and errors, the catalog's installed group with the numbering choice, and the command-line tool's paths ([sources](../system/sources.md)). Still to come here: the app's part, on the [Translations sheet](app.md#the-translations-sheet-src-4-src-5).
+
 **Where they are.** ProPresenter keeps `.rvbible` files in two folders: `/Library/Application Support/RenewedVision/RVBibles/v2/`, for every user, and `~/Library/Application Support/RenewedVision/RVBibles/v2/`, for this user. On the MacBook the shared folder holds `rst-ru.rvbible` and the user's holds the same file (the same bytes) and `kjv21-en.rvbible`. The catalog lists the `*.rvbible` files of both folders; a file name in both is listed once, from the user's folder.
 
 **Read through a copy (PL-2).** Listing or loading an installed Bible copies its file into `<cacheFolder>/bibles/<UUID>/`, reads the copy and removes the folder when the read ends, as the [theme copy](../system/app.md#the-theme-copy-pl-2) does. `RVBibleReader`'s two public functions do all three steps, so the original is opened only to be copied. A folder left in `<cacheFolder>/bibles/` by a crash is removed when the app starts. The text is never written anywhere else: not into the app's own folder, not into the repo, not into a test. ProPresenter's Bibles are licensed per computer, and the KJ21 can't be passed on.

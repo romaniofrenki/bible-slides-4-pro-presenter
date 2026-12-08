@@ -42,6 +42,17 @@ public struct TextCleaner: Sendable {
         /// after it. It is the printed page's layout, like its line breaks (a decision that
         /// stretches SRC-8: docs/designs/references-and-verses.md).
         case removeParagraphMark
+        /// `^^Псалом.^^ Слово` → `Псалом. Слово`: the marks around a Psalm's title in ProPresenter's
+        /// RST, left where the reader didn't split the title off (an unpaired mark, a whole-verse title).
+        case removeTitleMarks
+        /// `слово--слово` → `слово — слово`: ProPresenter's RST types a dash as `--`. Where it joins a
+        /// particle to its word it is a hyphen: the whole word right after it is `нибудь`, `либо`,
+        /// `то`, `ка` or `таки` with a letter right before it (`кто--то`), or the whole word right
+        /// before it is `кое` with a letter right after it (`кое--что`). `--тот` and `--кафедра` are dashes.
+        /// The dash is spaced on both sides; `collapseWhitespace` after it evens out the spaces.
+        case doubleHyphenIsDash
+        /// `` `слово' `` → `“слово”`: ProPresenter's RST types its quotation marks in ASCII.
+        case asciiQuotesAreCurly
     }
 
     public let rules: [Rule]
@@ -151,6 +162,39 @@ extension TextCleaner.Rule {
             text.replacing(Self.whitespace, with: " ").trimmingCharacters(in: .whitespaces)
         case .removeParagraphMark:
             text.replacing(Self.paragraphMark, with: "")
+        case .removeTitleMarks:
+            text.replacing("^^", with: "")
+        case .doubleHyphenIsDash:
+            Self.dashesAndParticleHyphens(in: text)
+        case .asciiQuotesAreCurly:
+            text.replacing("`", with: "“").replacing("'", with: "”")
         }
+    }
+
+    private static let particles: Set<String> = ["нибудь", "либо", "то", "ка", "таки"]
+
+    private static func dashesAndParticleHyphens(in text: String) -> String {
+        let characters = Array(text)
+        var result = ""
+        var index = 0
+        while index < characters.count {
+            guard characters[index] == "-", index + 1 < characters.count, characters[index + 1] == "-" else {
+                result.append(characters[index])
+                index += 1
+                continue
+            }
+            // The whole words touching the `--` on either side (empty when a non-letter touches it).
+            var after = index + 2
+            while after < characters.count, characters[after].isLetter { after += 1 }
+            var before = index
+            while before > 0, characters[before - 1].isLetter { before -= 1 }
+            let wordAfter = String(characters[(index + 2)..<after]).lowercased()
+            let wordBefore = String(characters[before..<index]).lowercased()
+            let joinsParticle = (!wordBefore.isEmpty && particles.contains(wordAfter))
+                || (wordBefore == "кое" && !wordAfter.isEmpty)
+            result += joinsParticle ? "-" : " — "
+            index += 2
+        }
+        return result
     }
 }

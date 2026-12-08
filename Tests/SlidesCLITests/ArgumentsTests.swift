@@ -69,7 +69,7 @@ struct ArgumentsTests {
     }
 
     @Test func usageNamesTheTranslationOptions() {
-        #expect(MakeArguments.usage.contains("[--translation <id>] [--translation2 <id>] [--typed-in <id>]"))
+        #expect(MakeArguments.usage.contains("[--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>]"))
     }
 
     @Test func usageNamesTheFixedReferenceOption() {

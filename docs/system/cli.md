@@ -18,7 +18,7 @@ Run it with `swift run slides-cli …`, or build it with `swift build -c release
 
 ```
 slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>]
-  [--translation <id>] [--translation2 <id>] [--typed-in <id>] [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>]
+  [--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>] [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>]
   [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
 ```
 
@@ -29,9 +29,9 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--pr
 | `--print-deck` | Print the deck as text instead of writing it | |
 | `--theme <file>` | The theme file (a theme's `Theme` file) | `~/Documents/ProPresenter/Themes/Basic theme/Theme` |
 | `--preset <file>` | A JSON file with one saved mapping, used for the run's language count instead of the built-in preset ([below](#a-saved-mapping---preset)); given once | the built-in preset |
-| `--translation <id>` | Language 1's translation, a bundled one (`russyn`, `kjv`) | `russyn` |
-| `--translation2 <id>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled one, also the same as `--translation` (two boxes with the same text) | none: one language |
-| `--typed-in <id>` | The translation whose numbering the list is typed in (IN-9): every reference, `--break` verse and check of a verse's existence is in its numbering. It need not be shown | `--translation`'s |
+| `--translation <id\|path>` | Language 1's translation: a bundled one (`russyn`, `kjv`), or an installed ProPresenter Bible by its path ([below](#a-translation-by-its-path)) | `russyn` |
+| `--translation2 <id\|path>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled one or path, also the same as `--translation` (two boxes with the same text) | none: one language |
+| `--typed-in <id\|path>` | The translation whose numbering the list is typed in (IN-9): every reference, `--break` verse and check of a verse's existence is in its numbering. It need not be shown | `--translation`'s |
 | `--mode join\|verse\|lines` | The list's mode: join verses while they fit (SPL-2), one verse per slide (SPL-1), or join only verses that are one line each (SPL-3, [planning](planning.md#one-line-verses-joinoneliners)). Another value ends the run with `--mode is join, verse or lines, not <value>` | `join` |
 | `--mode <entry>=join\|verse\|lines` | That entry's own mode, over the list's (SPL-7); repeatable. Given more than once for one entry, the last one counts, as with `--color` | the list's |
 | `--reference slide\|passage\|last\|none` | The reference box shows the slide's verses, or the whole passage (OUT-8); or the whole passage on each group's last slide only, or nothing (OUT-9): the other reference boxes are empty ([planning](planning.md#what-a-slide-holds)). Another value ends the run with `--reference is slide, passage, last or none, not <value>` | `slide` |
@@ -44,13 +44,21 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--pr
 
 Each translation option is given at most once; an unknown ID ends the run with `no bundled translation "<id>"; the bundled ones: russyn, kjv`, after `--translation2: ` or `--typed-in: ` when one of those names it.
 
+### A translation by its path
+
+`--translation`, `--translation2` and `--typed-in` take a bundled ID or a path (SRC-4). An argument with a `/`, or ending in `.rvbible` or `.json` (in any letter case), is a path, absolute or from the current folder; anything else is an ID (no bundled ID has either). `--typed-in` names the same ID or path as the translation it means; an argument given to two options is loaded once.
+
+A `.rvbible` path is an installed ProPresenter Bible, read with [`RVBibleReader.read`](sources.md#propresenters-installed-bibles-rvbiblereader) through a copy in a new temporary folder of the command's, which is removed afterwards: the file itself is only copied. It is numbered as its language suggests (`rsc` for Russian and Ukrainian, `eng` otherwise), cleaned with its own set, and its book names are added to the names the list is read with, like any loaded translation's. Any other path ends the run with `"mine.json" can't be read: a translation given by its path must be a ProPresenter Bible (.rvbible)`: the app's own translation file comes with importing (SRC-5).
+
+A file that can't be read ends the run (exit 2) with its sentence ([sources](sources.md#what-a-file-that-cant-be-read-gives)), after `--translation2: ` or `--typed-in: ` when one of those names it: `error: "broken.rvbible" isn't a ProPresenter Bible file`; a file that isn't there, `error: can't copy "gone.rvbible": ` and the system's reason. `TranslationPathTests` run it over made-up Bibles.
+
 **Entries** are counted from 1 across the whole list, each `;` part being one, as the report numbers them. A `--break`, `--color` or `--mode <entry>=…` for an entry the list doesn't have is an error that names the option (`--mode 3=lines: there is no entry 3; the list has 2 entries`); a badly written entry form is `--mode <value>: write it as <entry>=join|verse|lines, entries counted from 1`.
 
 **What it does, in order:**
 
 1. Reads the arguments; a mistake prints the error and the usage.
 2. Checks the output path with `OutputLocation.check` before anything else is read or made (below), and refuses an existing file without `--force`.
-3. Reads the list file and loads each translation the options name, once each. The list is read with our book names and every loaded translation's own (`BookNames.adding(_ source:)`), the typed-in one's included: a translation's own spelling of a book that our table lacks can be typed too. Our table already has Russian, Ukrainian and English names (`Psalm 23` reads in a `russyn` run), so with the bundled translations this adds nothing yet.
+3. Reads the list file and loads each translation the options name, once each, a path through a copy ([above](#a-translation-by-its-path)). The list is read with our book names and every loaded translation's own (`BookNames.adding(_ source:)`), the typed-in one's included: a translation's own spelling of a book that our table lacks can be typed too. Our table already has Russian, Ukrainian and English names (`Psalm 23` reads in a `russyn` run), so with the bundled translations this adds nothing yet.
 4. Copies the theme file into a new temporary folder and reads the copy, which is removed afterwards: the original is only ever read, by the copy. A file that isn't a theme, or a theme without the Bible layouts or boxes, is an error that names the theme file and says why. With `--preset`, the preset file is read after the list, and checked against the theme once the theme is read ([below](#a-saved-mapping---preset)).
 5. Builds the [job](planning.md#the-job) with the shown translations in language order and the typed-in one, with the list's mode, and each `--mode <entry>=…` and `--color` set on its entry.
 6. With `--break`: each entry named must have been planned; each verse is turned into its verse unit with `passage.unitID(chapter:verse:)` and set to `newSlide` on that entry, and the job is built again. An entry that gives no slides, a verse the entry doesn't have, or a verse without its chapter in an entry that spans chapters, is an error that names the entry; nothing is written.
@@ -120,7 +128,7 @@ What stops the run (exit 2, nothing written), on standard error after `error: `:
 |---|---|
 | 0 | Every entry planned, and the file written (or the deck printed) |
 | 1 | Written (or printed), but some entries gave no slides; the report says which and why |
-| 2 | Nothing written: bad arguments, a refused or existing output path, an unreadable list or theme, an unknown translation, a preset file that can't be read or doesn't fit, a `--break` error, every entry failed, or the file failed the format check |
+| 2 | Nothing written: bad arguments, a refused or existing output path, an unreadable list or theme, an unknown translation or one whose file can't be read, a preset file that can't be read or doesn't fit, a `--break` error, every entry failed, or the file failed the format check |
 
 ## Safety (PL-2)
 
