@@ -39,6 +39,9 @@ struct ScreenshotTests {
         let theme = ["review", "preview", "theme", "theme.file", "theme.languages", "theme.preset", "theme.layout",
                      "theme.slot.1", "theme.slot.2", "theme.picture", "theme.sample", "theme.buttons"]
         let twoLanguageTheme = theme + ["theme.slot.3", "theme.slot.4"]
+        // E06-T04: the builder along the bottom, its line and its three columns, under the list.
+        let builder = ["toolbar", "review", "preview", "builder", "builder.line", "builder.books", "builder.chapters",
+                       "builder.verses", "review.row.1"]
         return [
             "01-paste-empty": paste,
             "02-paste-text": paste,
@@ -114,6 +117,16 @@ struct ScreenshotTests {
             "32e-theme-delete": ["theme", "theme.buttons"],
             "32f-theme-file-gone": ["theme", "theme.file", "theme.buttons"],
             "32g-theme-long-names": theme,
+            // `ин` typed into the add field: the books beginning with it, John chosen, its chapters.
+            "18-builder-filter": builder + ["review.add"],
+            // A chapter chosen by a click: its verses.
+            "19-builder-chapter": builder + ["review.add"],
+            // A range picked by two clicks, lit in the verse grid.
+            "20-builder-range": builder + ["review.add"],
+            "20-builder-range-dark": builder + ["review.add"],
+            // An entry being fixed with the builder open, at the smallest window too.
+            "21-builder-fixing": builder,
+            "21-builder-fixing-smallest": builder,
         ]
     }()
 

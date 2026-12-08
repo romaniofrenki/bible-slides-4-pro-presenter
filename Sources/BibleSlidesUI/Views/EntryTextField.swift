@@ -2,12 +2,15 @@ import AppKit
 import SwiftUI
 
 /// A one-line field for a reference: the add field at the foot of the list and the field of a
-/// row edited in place (the builder, E06-T04, writes into the same fields). The system's text
-/// field, because it hands ↩ and Esc over cleanly and keeps the line breaks of pasted lines (a
-/// list pasted into it adds an entry per line); nothing is corrected or replaced as you type.
+/// row edited in place; the builder writes into the same fields. The system's text field,
+/// because it hands ↑ ↓ Tab ↩ Esc over cleanly (SwiftUI's doesn't) and keeps the line breaks of
+/// pasted lines (a list pasted into it adds an entry per line); nothing is corrected or replaced
+/// as you type.
 ///
 /// It takes the caret whenever `isFocused` turns true, and says when it took it (a click, Tab) and
-/// when it lost it. Its typing is undone by the window's undo manager, like any text field's.
+/// when it lost it. A text the model sets while it has the caret (a click in the builder) replaces
+/// its text as one change of the field's own, the caret after it. Its typing is undone by the
+/// window's undo manager, like any text field's.
 struct EntryTextField: NSViewRepresentable {
     @Binding var text: String
     let placeholder: String
@@ -16,10 +19,9 @@ struct EntryTextField: NSViewRepresentable {
     let isFocused: Bool
     /// It took the caret.
     var onFocus: () -> Void = {}
-    /// ↩.
-    var onCommit: () -> Void = {}
-    /// Esc.
-    var onCancel: () -> Void = {}
+    /// ↑ ↓ Tab ↩ Esc, while it has the caret: returns whether the key was taken. A key not taken
+    /// does what it does in a field (Tab moves to the next control).
+    var onKey: (EntryKey) -> Bool = { _ in false }
     /// It lost the caret.
     var onBlur: () -> Void = {}
 
@@ -48,8 +50,19 @@ struct EntryTextField: NSViewRepresentable {
         context.coordinator.field = self
         field.onFocus = onFocus
         // Text being composed by an input method isn't the field's text yet.
-        if field.stringValue != text, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
-            field.stringValue = text
+        let editor = field.currentEditor() as? NSTextView
+        if field.stringValue != text, editor?.hasMarkedText() != true {
+            if let editor {
+                // One change of the field's own, so ⌘Z in the field takes it back; the caret after it.
+                let whole = NSRange(location: 0, length: (editor.string as NSString).length)
+                if editor.shouldChangeText(in: whole, replacementString: text) {
+                    editor.replaceCharacters(in: whole, with: text)
+                    editor.didChangeText()
+                }
+                editor.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+            } else {
+                field.stringValue = text
+            }
         }
         if isFocused, field.currentEditor() == nil {
             // A turn later: SwiftUI may still be moving the window's first responder.
@@ -77,15 +90,15 @@ struct EntryTextField: NSViewRepresentable {
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            switch selector {
-            case #selector(NSResponder.insertNewline(_:)):
-                field.onCommit()
-            case #selector(NSResponder.cancelOperation(_:)):
-                field.onCancel()
-            default:
-                return false
+            let key: EntryKey? = switch selector {
+            case #selector(NSResponder.moveUp(_:)): .up
+            case #selector(NSResponder.moveDown(_:)): .down
+            case #selector(NSResponder.insertTab(_:)): .tab
+            case #selector(NSResponder.insertNewline(_:)): .return
+            case #selector(NSResponder.cancelOperation(_:)): .escape
+            default: nil
             }
-            return true
+            return key.map(field.onKey) ?? false
         }
     }
 }

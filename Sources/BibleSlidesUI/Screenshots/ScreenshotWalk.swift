@@ -102,6 +102,7 @@ public final class ScreenshotWalk {
             try await shootLightAndDark("06-paste-no-theme", window)
             try await walkThePreview(window, theme: theme)
             try await walkTheReview(window)
+            try await walkTheBuilder(window)
             finish(status: 0)
         } catch {
             FileHandle.standardError.write(Data("error: the screenshots stopped: \(error)\n".utf8))
@@ -195,6 +196,34 @@ public final class ScreenshotWalk {
         model.focusAddField()
         model.addText = "Притчи 9:1-6"
         try await shoot("16b-review-adding", window)
+    }
+
+    /// The reference builder over the dense list (E06-T04): a name typed into the add field, a
+    /// chapter and a range chosen by clicks, and an entry being fixed with it open.
+    private func walkTheBuilder(_ window: NSWindow) async throws {
+        let john = Book(code: "JHN")!
+        model.addText = "ин"
+        try await shoot("18-builder-filter", window)
+        model.builderChoose(.book(john))
+        model.builderChoose(.chapter(3))
+        try await shoot("19-builder-chapter", window)
+        model.builderChoose(.verse(16))
+        model.builderChoose(.verse(18))
+        guard model.addText == "Иоанна 3:16-18" else { throw Failure(description: "the builder wrote \"\(model.addText)\"") }
+        try await shootLightAndDark("20-builder-range", window)
+        // As the operator gets there: Esc empties the field, Esc again gives the list the keys,
+        // ↩ on the selected entry edits it. The list takes the keys a turn later.
+        model.cancelAdd()
+        model.selection = model.workspace.job.entries[0].id
+        model.cancelAdd()
+        for _ in 0..<Self.settleTries where !(window.firstResponder is NSTableView) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        model.beginEditing(model.workspace.job.entries[0].id)
+        model.builderChoose(.verse(17))
+        try await shoot("21-builder-fixing", window)
+        try await shoot("21-builder-fixing-smallest", window, size: Self.smallestWindowSize)
+        model.cancelEditing()
     }
 
     /// Pastes `list` and reads it, once the theme has been read.
