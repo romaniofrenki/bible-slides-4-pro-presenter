@@ -314,6 +314,18 @@ struct ScreenshotTests {
             .write(to: folder.appendingPathComponent("newer.rvbible"))
     }
 
+    /// `BIBLE_SLIDES_MADE_UP_BIBLES=<absolute folder>`: writes the made-up Bibles there and does
+    /// nothing else. Scripts/check-app.sh runs it to give the app's walk its `--bibles` folder.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["BIBLE_SLIDES_MADE_UP_BIBLES"] != nil,
+                   "Scripts/check-app.sh: writes the made-up Bibles where it asks"))
+    func writeTheMadeUpBiblesWhereAsked() throws {
+        let folder = try #require(try Self.keptFolder(ProcessInfo.processInfo.environment["BIBLE_SLIDES_MADE_UP_BIBLES"]))
+        try Self.writeMadeUpBibles(to: folder)
+        for name in ["readable", "newer", "notes"] {
+            #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(name + ".rvbible").path))
+        }
+    }
+
     // MARK: - The check itself
 
     @Test func aFlatRegionIsFlatAndOneWithAMarkIsNot() {

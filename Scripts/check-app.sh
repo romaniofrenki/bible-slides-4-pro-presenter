@@ -8,6 +8,9 @@
 #
 # Each run must write every picture and its region file; a picture can only be written when the
 # app found its resources inside the bundle (the bundled translations and the book names). The
+# Translations sheet's pictures need made-up ProPresenter Bibles (`--bibles`): a test of the
+# package writes them into a temporary folder (never ProPresenter's), and pictures 50 to 52 must
+# name each one's row in their region file, so an empty ProPresenter section fails the run. The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -38,6 +41,23 @@ trap 'rm -rf "$LAUNCHED"; [ "$KEEP" -eq 1 ] || rm -rf "$WORK"' EXIT
 
 OUT="$WORK" "$CHECKOUT/Scripts/make-app.sh" "$@"
 APP="$WORK/Bible Slides.app"
+
+# The made-up Bibles, written by the package's own test into the temporary folder: the walk
+# copies them into its own temporary ProPresenter folder.
+BIBLES="$LAUNCHED/bibles"
+(cd "$CHECKOUT" && BIBLE_SLIDES_MADE_UP_BIBLES="$BIBLES" \
+    DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}" \
+    swift test --filter writeTheMadeUpBiblesWhereAsked > "$WORK/bibles.log" 2>&1) || {
+  echo "error: the made-up Bibles couldn't be written:" >&2
+  cat "$WORK/bibles.log" >&2
+  exit 1
+}
+for name in readable newer notes; do
+  if [ ! -s "$BIBLES/$name.rvbible" ]; then
+    echo "error: no made-up Bible $name.rvbible in $BIBLES" >&2
+    exit 1
+  fi
+done
 PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspector 02c-paste-inspector-smallest
           07-paste-file-refused 07-paste-file-refused-dark 03-workspace 03-workspace-dark 04-workspace-inspector
           05-nothing-planned 05-nothing-planned-dark 06-paste-no-theme 06-paste-no-theme-dark
@@ -63,6 +83,13 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           50-translations-readable-dark 51-translations-newer-format-dark 52-translations-notes-dark
           53-translations-empty-dark 54-translations-import-step-dark 55-translations-import-id-used-dark
           56-translations-import-refused-dark 57-translations-imported-dark)
+# Pictures whose region file must name a region: the state they show is the one asked for.
+REGIONS=("50-translations-readable translations.row.propresenter:readable"
+         "50-translations-readable-dark translations.row.propresenter:readable"
+         "51-translations-newer-format translations.row.propresenter:newer"
+         "51-translations-newer-format-dark translations.row.propresenter:newer"
+         "52-translations-notes translations.row.propresenter:notes"
+         "52-translations-notes-dark translations.row.propresenter:notes")
 LIMIT=120   # seconds a run may take
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"
@@ -101,12 +128,21 @@ check_pictures() {
     size="$(sips -g pixelWidth -g pixelHeight "$folder/$name.png" | awk '/pixel/ { printf "%s ", $2 }')"
     echo "  $name.png ${size% }"
   done
+  local pair region
+  for pair in "${REGIONS[@]}"; do
+    name="${pair%% *}"
+    region="${pair#* }"
+    if ! grep -qF "\"$region\"" "$folder/$name.regions.json"; then
+      echo "error: $what's $name.regions.json names no region $region: the picture shows another state" >&2
+      exit 1
+    fi
+  done
 }
 
 # 1. The binary inside the bundle.
 DIRECT="$WORK/pictures-direct"
 rm -rf "$DIRECT"
-"$APP/Contents/MacOS/BibleSlides" --screenshots "$DIRECT" ${THEME_ARGS[@]+"${THEME_ARGS[@]}"} \
+"$APP/Contents/MacOS/BibleSlides" --screenshots "$DIRECT" ${THEME_ARGS[@]+"${THEME_ARGS[@]}"} --bibles "$BIBLES" \
     > "$WORK/direct.log" 2>&1 &
 pid=$!
 wait_for "$pid" "the app's binary"
@@ -132,7 +168,7 @@ OPEN_THEME="$LAUNCHED/theme/Theme"
 mkdir -p "$LAUNCHED/theme"
 if [ -f "$THEME" ]; then cp "$THEME" "$OPEN_THEME"; fi
 open -n -W --stdout "$WORK/open.log" --stderr "$WORK/open.log" "$APP" \
-    --args --screenshots "$LAUNCHED/pictures" --theme "$OPEN_THEME" &
+    --args --screenshots "$LAUNCHED/pictures" --theme "$OPEN_THEME" --bibles "$BIBLES" &
 pid=$!
 wait_for "$pid" "the app opened by LaunchServices"
 status=0

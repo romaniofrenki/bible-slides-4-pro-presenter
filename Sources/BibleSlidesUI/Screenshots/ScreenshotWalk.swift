@@ -72,7 +72,7 @@ public final class ScreenshotWalk {
 
     /// The made-up ProPresenter Bibles the Translations sheet's pictures show, by file name in
     /// `--bibles <folder>`: one that can be read, one in the newer format, one with notes once it
-    /// is loaded. A file that isn't there is left out of the pictures.
+    /// is loaded. The walk fails when one isn't there.
     static let madeUpBibles = ["readable", "newer", "notes"]
 
     init(model: AppModel, folder: URL, cacheFolder: URL, madeUpBibles: URL? = nil) {
@@ -565,12 +565,18 @@ public final class ScreenshotWalk {
     }
 
     /// Copies the made-up Bible `name` from `--bibles` into the walk's own ProPresenter folder, or
-    /// with `present: false` takes its copy out again; nothing when none was given or it isn't
-    /// there. The only folder written is the walk's.
-    private func installMadeUpBible(_ name: String, present: Bool = true) throws {
-        guard let source = madeUpBibles?.appendingPathComponent(name + ".rvbible"),
-              FileManager.default.fileExists(atPath: source.path),
-              let folder = AppModel.Dependencies.temporaryBibleFolders(in: cacheFolder).first else { return }
+    /// with `present: false` takes its copy out again. Fails when no folder was given or the file
+    /// isn't in it: the pictures would show an empty ProPresenter section and still pass. The
+    /// only folder written is the walk's.
+    func installMadeUpBible(_ name: String, present: Bool = true) throws {
+        guard let madeUpBibles else {
+            throw Failure(description: "the made-up Bibles' folder wasn't given: pass --bibles <folder>")
+        }
+        let source = madeUpBibles.appendingPathComponent(name + ".rvbible")
+        guard FileManager.default.fileExists(atPath: source.path) else {
+            throw Failure(description: "no made-up Bible \"\(source.lastPathComponent)\" in --bibles \(madeUpBibles.path)")
+        }
+        let folder = AppModel.Dependencies.temporaryBibleFolders(in: cacheFolder)[0]
         let copy = folder.appendingPathComponent(name + ".rvbible")
         if present {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
