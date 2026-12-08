@@ -129,6 +129,14 @@ extension AppModel {
         return "Can't find the translation\(missing.count == 1 ? "" : "s") \(named): using \"\(fallback)\" instead"
     }
 
+    /// A load of `id` failed and the newest listing may not show it as unavailable yet: it lists
+    /// it as available, or the first listing hasn't ended. A source listed unavailable, or not
+    /// listed at all, is shown as it will stay, so a list that keeps using it lists nothing again.
+    func listingIsStale(about id: String) -> Bool {
+        guard let listed = listedTranslations else { return true }
+        return listed.first { $0.id == id }?.state == .available
+    }
+
     /// The list uses `id`: it is chosen for a language or as the translation the list is typed in.
     func listUses(_ id: String) -> Bool {
         workspace.translationIDs.contains(id) || workspace.typedInID == id

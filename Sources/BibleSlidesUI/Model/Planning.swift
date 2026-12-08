@@ -20,9 +20,9 @@ final class Planner: @unchecked Sendable {
         /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
         /// box it can't find, or no box for a language).
         var failedOnMapping = false
-        /// A translation of the workspace couldn't be loaded: the catalog is to be listed again,
-        /// for it lists that translation as unavailable now.
-        var loadFailed = false
+        /// The translation of the workspace that couldn't be loaded; nil when all could. The
+        /// catalog lists it as unavailable from then on.
+        var failedID: String?
         /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
         /// issue's sentence names it; empty with one.
         var boxLanguages: [Box.ID: Slot.Language] = [:]
@@ -57,10 +57,12 @@ final class Planner: @unchecked Sendable {
     func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String,
               presets: (one: SlotPreset, two: SlotPreset) = (.basicThemeSingle, .basicThemeDouble)) async -> Plan {
         var sources: [any VerseSource] = []
-        do {
-            for id in workspace.translationIDs { sources.append(try await source(id)) }
-        } catch {
-            return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence, loadFailed: true)
+        for id in workspace.translationIDs {
+            do {
+                sources.append(try await source(id))
+            } catch {
+                return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence, failedID: id)
+            }
         }
         let translations = sources.map(\.translation)
         let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }

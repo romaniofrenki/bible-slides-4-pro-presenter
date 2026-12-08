@@ -211,6 +211,23 @@ struct TranslationsSheetTests {
         #expect(try row(sheet, "propresenter:empty").numbering == nil)
     }
 
+    /// A load that fails on a source the listing already shows as unavailable asks for no new
+    /// listing: every edit of a list that uses it would read every source again.
+    @Test func aFailedLoadOfASourceListedUnavailableListsNoMore() async throws {
+        harness.preferences.set(["one", "broken"], forKey: "translationIDs")
+        let model = await model()
+        #expect(model.problem != nil)
+        #expect(model.listedTranslations?.first { $0.id == "broken" }?.state != .available)
+        let listings = model.listingGeneration
+
+        model.setShowVerseNumbers(!model.workspace.job.showVerseNumbers)
+        await model.settled()
+        model.setShowVerseNumbers(!model.workspace.job.showVerseNumbers)
+        await model.settled()
+        #expect(model.problem != nil)
+        #expect(model.listingGeneration == listings)
+    }
+
     @Test func nothingImportedShowsOnlyImport() async throws {
         for id in harness.store.importedIDs() { try harness.store.removeImported(id) }
         let sheet = try await opened(await model())

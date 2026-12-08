@@ -613,8 +613,9 @@ public final class AppModel {
             problem = plan.problem
             problemIsTheMapping = plan.failedOnMapping
             translations = plan.translations
-            // A Bible listed as available that can't be loaded is unavailable from now on.
-            if plan.loadFailed { listTranslations() }
+            // A Bible listed as available that can't be loaded is unavailable from now on: the
+            // pickers are to show it so. One listed unavailable already asks for no listing.
+            if let failed = plan.failedID, listingIsStale(about: failed) { listTranslations() }
             typedInTranslation = plan.typedIn
             boxLanguages = plan.boxLanguages
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,
