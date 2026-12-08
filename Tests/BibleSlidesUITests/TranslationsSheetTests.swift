@@ -577,6 +577,8 @@ struct TranslationsSheetTests {
         model.redo()
         await model.settled()
         #expect(model.workspace.translationIDs == ["one", "two"], "redo goes back to the step undone")
+        #expect(model.fallbackNotice == nil, "the notice describes the step shown, which falls back no more")
+        #expect(model.problemNotice == nil)
         model.undo()
         await model.settled()
         #expect(model.workspace.translationIDs == [AppModel.defaultTranslationID], "and undo falls back again")

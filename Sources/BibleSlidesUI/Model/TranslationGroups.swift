@@ -108,7 +108,9 @@ extension AppModel {
     /// `next`, or, when it chooses a translation the newest listing doesn't name, the default
     /// alone, which `fallbackNotice` names: for the remembered choices at start and for a step
     /// undone or redone after its translation was removed. `next` until the first listing ends.
+    /// The notice always describes the workspace returned: one that falls back no more has none.
     func fallingBack(_ next: Workspace) -> Workspace {
+        fallbackNotice = nil
         guard let listed = listedTranslations else { return next }
         let found = Set(listed.map(\.id))
         let missing = next.translationIDs.filter { !found.contains($0) }
