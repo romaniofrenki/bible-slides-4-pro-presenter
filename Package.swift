@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "ProPresenterSchema", targets: ["ProPresenterSchema"]),
         .library(name: "SlidesCore", targets: ["SlidesCore"]),
         .library(name: "ProPresenterFormat", targets: ["ProPresenterFormat"]),
+        .library(name: "BibleSources", targets: ["BibleSources"]),
     ],
     dependencies: [
         // Safety-checked at 1.42.1 (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b). No build plugin:
@@ -31,6 +32,10 @@ let package = Package(
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
             ]
         ),
+        // The readers of translations from outside the app: ProPresenter's installed Bibles (`.rvbible`,
+        // a ZIP holding a SQLite file), with our own ZIP reader, the system's SQLite3 and Compression.
+        // No third-party code. SlidesCore never imports SQLite3 or Compression.
+        .target(name: "BibleSources", dependencies: ["SlidesCore"]),
         // Test data built in code (a look-alike of the church theme); used by tests only.
         .target(
             name: "ProPresenterFixtures",
@@ -62,6 +67,7 @@ let package = Package(
             ]
         ),
         .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore", "TestSupport"]),
+        .testTarget(name: "BibleSourcesTests", dependencies: ["BibleSources", "SlidesCore", "TestSupport"]),
         .testTarget(
             name: "ProPresenterFormatTests",
             dependencies: [
