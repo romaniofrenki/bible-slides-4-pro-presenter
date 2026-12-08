@@ -66,9 +66,9 @@ struct EntryModeModelTests {
     @Test func eachChangeIsOneUndoStep() async {
         let model = await model()
         model.setMode(.onePerVerse, for: model.entries[0].id)
-        model.setMode(.joinOneLiners, for: model.entries[0].id)
+        model.setMode(.fillSlides, for: model.entries[0].id)
         await model.settled()
-        #expect(model.entries[0].mode == .joinOneLiners)
+        #expect(model.entries[0].mode == .fillSlides)
 
         model.undo()
         await model.settled()
@@ -108,13 +108,13 @@ struct EntryModeModelTests {
     @Test func preferencesStoreTheListsModeAndNeverAnEntrys() async {
         let model = await model()
         model.setMode(.onePerVerse, for: model.entries[0].id)
-        model.setMode(.joinOneLiners)
+        model.setMode(.fillSlides)
         await model.settled()
         let stored = harness.preferences.values
-        #expect(stored["splitMode"] as? String == "joinOneLiners")
+        #expect(stored["splitMode"] as? String == "fillSlides")
         #expect(!String(describing: stored).contains("onePerVerse"))
         let next = await harness.model()
-        #expect(next.workspace.job.mode == .joinOneLiners)
+        #expect(next.workspace.job.mode == .fillSlides)
         #expect(next.entries.isEmpty)
     }
 
@@ -149,13 +149,13 @@ struct EntryModeModelTests {
         #expect(settings?.mode == nil)
         #expect(settings?.group?.id == model.entries[1].id)
 
-        model.setMode(.joinOneLiners, for: model.entries[1].id)
+        model.setMode(.fillSlides, for: model.entries[1].id)
         await model.settled()
-        #expect(model.entries[1].mode == .joinOneLiners)
+        #expect(model.entries[1].mode == .fillSlides)
         #expect(model.entries[0].mode == nil)
-        #expect(model.selectedEntrySettings?.mode == .joinOneLiners)
+        #expect(model.selectedEntrySettings?.mode == .fillSlides)
 
-        #expect(model.ownMode(of: model.entries[1].id) == .joinOneLiners)
+        #expect(model.ownMode(of: model.entries[1].id) == .fillSlides)
         model.setMode(nil, for: model.entries[1].id)
         #expect(model.selectedEntrySettings?.mode == nil)
         #expect(model.ownMode(of: model.entries[1].id) == nil)
@@ -189,20 +189,20 @@ struct EntryModeModelTests {
         model.setMode(.onePerVerse)
         #expect(model.reviewRows.map(\.modeText) == [nil, "as many verses as fit"])
 
-        model.setMode(.joinOneLiners)
-        model.setMode(.joinOneLiners, for: model.entries[0].id)
+        model.setMode(.fillSlides)
+        model.setMode(.fillSlides, for: model.entries[0].id)
         #expect(model.reviewRows.map(\.modeText) == [nil, "as many verses as fit"])
     }
 
     // MARK: - The choices (the list's picker and the entry's)
 
     @Test func eachModeHasATitleInTitleCase() {
-        #expect(SplitMode.allCases.map(\.title) == ["One", "As Many as Fit", "One-Line Verses Together", "Fill Slides"])
-        #expect(SplitMode.allCases == [.onePerVerse, .joinIfFits, .joinOneLiners, .fillSlides])
+        #expect(SplitMode.allCases.map(\.title) == ["One", "As Many as Fit", "Fill Slides"])
+        #expect(SplitMode.allCases == [.onePerVerse, .joinIfFits, .fillSlides])
     }
 
     @Test func theChoicesAreInTheDesignsOrder() {
-        #expect(SplitMode.choices.map(\.title) == ["As Many as Fit", "Fill Slides", "One", "One-Line Verses Together"])
+        #expect(SplitMode.choices.map(\.title) == ["As Many as Fit", "Fill Slides", "One"])
         #expect(Set(SplitMode.choices) == Set(SplitMode.allCases), "every mode is a choice")
     }
 
@@ -225,12 +225,12 @@ struct EntryModeModelTests {
         #expect(model.workspace.job.mode == .joinIfFits)
     }
 
-    @Test func theListsModeCanBeTheThirdMode() async {
-        let model = await model()
-        model.setMode(.joinOneLiners)
-        await model.settled()
-        #expect(model.workspace.job.mode == .joinOneLiners)
-        model.undo()
+    /// SPL-3 was removed: a list mode stored by an older version opens as the default.
+    @Test func aStoredOneLineModeOpensAsAsManyAsFit() async {
+        harness.preferences.set("joinOneLiners", forKey: "splitMode")
+        let model = await harness.model()
         #expect(model.workspace.job.mode == .joinIfFits)
+        await model.read("Ин 1:1-6")
+        #expect(model.runs == [Self.joined])
     }
 }

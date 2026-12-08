@@ -211,13 +211,13 @@ public final class ScreenshotWalk {
         try await shootLightAndDark("34-breaks-grid", window)
         // E07-T02: the first entry (a pin set by hand on it) given a mode of its own, with the
         // inspector's section for it, and the row saying so.
-        if let entry = model.selection { model.setMode(.joinOneLiners, for: entry) }
+        if let entry = model.selection { model.setMode(.fillSlides, for: entry) }
         model.inspectorIsOpen = true
         try await shoot("38-inspector-entry", window)
         // The list-wide picker with the longest choice at the inspector's narrowest (360 pt): the
-        // label beside it must leave room for `One-Line Verses Together`. Put back after.
+        // label beside it must leave room for `As Many as Fit`. Put back after.
         let listMode = model.workspace.job.mode
-        model.setMode(.joinOneLiners)
+        model.setMode(.fillSlides)
         try await shoot("38b-inspector-list-mode", window)
         model.setMode(listMode)
         model.inspectorIsOpen = false

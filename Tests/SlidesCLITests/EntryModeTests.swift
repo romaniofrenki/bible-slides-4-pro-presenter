@@ -5,7 +5,7 @@ import SlidesCore
 import Testing
 import TestSupport
 
-/// `--mode lines` (SPL-3) and `--mode <entry>=<mode>` (SPL-7), read and run in a sandbox over the
+/// `--mode <entry>=<mode>` (SPL-7), read and run in a sandbox over the
 /// bundled Synodal and the fixture theme. The tests check references, group names and slide
 /// counts, never verse text.
 @Suite("make, entry modes")
@@ -13,13 +13,12 @@ struct EntryModeTests {
     // MARK: - Reading
 
     @Test func readsTheListsModeAndEntryModes() throws {
-        let arguments = try MakeArguments(["list.txt", "--print-deck", "--mode", "lines", "--mode", "2=verse",
-                                           "--mode", "3=join", "--mode", "4=lines"])
-        #expect(arguments.mode == .joinOneLiners)
+        let arguments = try MakeArguments(["list.txt", "--print-deck", "--mode", "verse", "--mode", "2=join",
+                                           "--mode", "3=fill"])
+        #expect(arguments.mode == .onePerVerse)
         #expect(arguments.entryModes == [
-            MakeArguments.EntryMode(entry: 2, mode: .onePerVerse),
-            MakeArguments.EntryMode(entry: 3, mode: .joinIfFits),
-            MakeArguments.EntryMode(entry: 4, mode: .joinOneLiners),
+            MakeArguments.EntryMode(entry: 2, mode: .joinIfFits),
+            MakeArguments.EntryMode(entry: 3, mode: .fillSlides),
         ])
         #expect(try MakeArguments(["list.txt", "--print-deck"]).entryModes.isEmpty)
     }
@@ -32,31 +31,30 @@ struct EntryModeTests {
     }
 
     @Test func badEntryModesAreErrors() {
-        for bad in ["2=fast", "2=", "=verse", "0=verse", "x=join", "2=verse=join"] {
-            #expect(throws: ArgumentError("--mode \(bad): write it as <entry>=join|verse|lines|fill, entries counted from 1")) {
+        for bad in ["2=fast", "2=", "=verse", "0=verse", "x=join", "2=verse=join", "2=lines"] {
+            #expect(throws: ArgumentError("--mode \(bad): write it as <entry>=join|verse|fill, entries counted from 1")) {
                 try MakeArguments(["list.txt", "--print-deck", "--mode", bad])
             }
         }
     }
 
     @Test func usageNamesBothForms() {
-        #expect(MakeArguments.usage.contains("[--mode join|verse|lines|fill] [--mode <entry>=join|verse|lines|fill]…"))
+        #expect(MakeArguments.usage.contains("[--mode join|verse|fill] [--mode <entry>=join|verse|fill]…"))
     }
 
     // MARK: - Running
 
-    /// Verse 16 is one line in a 20-character line, verse 17 two: `lines` gives each its own
-    /// slide, `join` puts both on one.
+    /// Verse 16 is one line in a 20-character line, verse 17 two: `join` puts both on one slide,
+    /// `verse` gives each its own.
     private let fiveLines = FakeMeasurer(charactersPerLine: 20, linesPerBox: 5)
 
-    @Test func theListsModeLinesKeepsALongerVerseAlone() throws {
+    @Test func theRemovedLinesModeIsRefusedNamingTheThreeLeft() throws {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["--print-deck"], measurer: fiveLines).stderr.contains("1 Фессалоникийцам 5:16-17, 1 slide\n"))
-        let lines = sandbox.make(["--print-deck", "--mode", "lines"], measurer: fiveLines)
-        #expect(lines.exitCode == 0)
-        #expect(lines.stderr.contains("1. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 2 slides\n"))
+        let result = sandbox.make(["--print-deck", "--mode", "lines"], measurer: fiveLines)
+        #expect(result.exitCode == 2 && result.stdout.isEmpty)
+        #expect(result.stderr.hasPrefix("error: --mode is join, verse or fill, not lines\nusage:"))
     }
 
     @Test func anEntrysModeChangesOnlyThatEntryAndTheReportNamesIt() throws {
@@ -80,14 +78,14 @@ struct EntryModeTests {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17\n1 Фес 5:16-17\n1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--mode", "verse", "--mode", "1=join", "--mode", "3=lines"],
+        let result = sandbox.make(["--print-deck", "--mode", "verse", "--mode", "1=join", "--mode", "3=fill"],
                                   measurer: fiveLines)
 
         #expect(result.exitCode == 0)
         #expect(result.stderr.contains("""
             1. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 1 slide; mode: as many verses as fit
             2. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 2 slides
-            3. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 2 slides; mode: one-line verses together
+            3. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 1 slide; mode: slides filled, verses run on
 
             """))
     }
@@ -130,10 +128,10 @@ struct EntryModeTests {
         let sandbox = try Sandbox(list: "Нечто 1:1\nИн 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--mode", "3=lines"])
+        let result = sandbox.make(["-o", "Sunday.pro", "--mode", "3=fill"])
 
         #expect(result == CommandResult(exitCode: 2, stdout: "",
-                                        stderr: "error: --mode 3=lines: there is no entry 3; the list has 2 entries\n"))
+                                        stderr: "error: --mode 3=fill: there is no entry 3; the list has 2 entries\n"))
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
     }
 

@@ -96,7 +96,7 @@ struct ArgumentsTests {
         expectError(["list.txt", "--print-deck", "--colour", "1=#000000"], "unknown option --colour")
         expectError(["list.txt", "other.txt", "--print-deck"], "more than one list file: list.txt, other.txt")
         expectError(["list.txt", "-o"], "-o needs a value")
-        expectError(["list.txt", "--print-deck", "--mode", "fast"], "--mode is join, verse, lines or fill, not fast")
+        expectError(["list.txt", "--print-deck", "--mode", "fast"], "--mode is join, verse or fill, not fast")
         expectError(["list.txt", "--print-deck", "--reference", "x"], "--reference is slide, passage, last or none, not x")
     }
 
