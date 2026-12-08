@@ -186,6 +186,9 @@ public final class AppModel {
     public internal(set) var themeSheet: ThemeSheet?
     /// The Translations sheet, while it is open (`openTranslationsSheet`, `closeTranslationsSheet`).
     public internal(set) var translationsSheet: TranslationsSheet?
+    /// The chosen translation the newest plan couldn't load, and why; the plan went ahead without
+    /// it (`Planner.plan`), and the problem bar names it (`problemNotice`). The choice stays.
+    var failedLoad: Planner.FailedLoad?
     /// The remembered translations the catalog no longer finds, in one sentence, after the list
     /// fell back to the default; the problem bar shows it while nothing else is wrong. It goes
     /// with the next change of the list.
@@ -615,7 +618,8 @@ public final class AppModel {
             translations = plan.translations
             // A Bible listed as available that can't be loaded is unavailable from now on: the
             // pickers are to show it so. One listed unavailable already asks for no listing.
-            if let failed = plan.failedID, listingIsStale(about: failed) { listTranslations() }
+            failedLoad = plan.failedLoad
+            if let failed = plan.failedLoad?.id, listingIsStale(about: failed) { listTranslations() }
             typedInTranslation = plan.typedIn
             boxLanguages = plan.boxLanguages
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,

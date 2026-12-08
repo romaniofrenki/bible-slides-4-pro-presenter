@@ -1,3 +1,4 @@
+import BibleSources
 import Foundation
 import SlidesCore
 
@@ -39,14 +40,28 @@ extension AppModel {
         isReadingTheme ? "Reading the theme file \"\(themeFile.lastPathComponent)\"…" : nil
     }
 
-    /// Why nothing can be planned, as the bar across a pane shows it; else the notice that a
-    /// remembered translation wasn't found; nil when there is neither.
+    /// Why nothing can be planned, as the bar across a pane shows it; else the chosen translation
+    /// the plan went ahead without, with the catalog's reason under it; else the notice that a
+    /// remembered translation wasn't found; nil when there is none.
     public var problemNotice: ProblemNotice? {
         guard let problem else {
+            if let failedLoad, workspace.translationIDs.contains(failedLoad.id) {
+                return ProblemNotice(sentence: loadNotice(failedLoad.id), detail: failedLoad.sentence, offersThemeChoice: false)
+            }
             return fallbackNotice.map { ProblemNotice(sentence: $0, detail: nil, offersThemeChoice: false) }
         }
         return ProblemNotice(sentence: problem, detail: themeProblem.map { "Looked for \($0.shownPath)" },
                              offersThemeChoice: themeProblem != nil, offersMapping: problemIsTheMapping)
+    }
+
+    /// `Can't load the translation "Made-up Notes": showing language 1 only` for language 2;
+    /// `…: using "Синодальный перевод" instead` for language 1. Named as the listing names it,
+    /// else by its ID.
+    private func loadNotice(_ id: String) -> String {
+        let name = listedTranslations?.first { $0.id == id }?.name ?? id
+        let fallback = BundledTranslations.names[Self.defaultTranslationID] ?? Self.defaultTranslationID
+        let instead = id == language1ID ? "using \"\(fallback)\" instead" : "showing language 1 only"
+        return "Can't load the translation \"\(name)\": \(instead)"
     }
 
     /// The View menu's item for the inspector.

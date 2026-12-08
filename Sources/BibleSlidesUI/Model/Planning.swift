@@ -20,15 +20,22 @@ final class Planner: @unchecked Sendable {
         /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
         /// box it can't find, or no box for a language).
         var failedOnMapping = false
-        /// The translation of the workspace that couldn't be loaded; nil when all could. The
+        /// The chosen translation that couldn't be loaded (the first, when both failed) and why,
+        /// in one sentence; nil when all could. The plan went ahead without it (`plan`); the
         /// catalog lists it as unavailable from then on.
-        var failedID: String?
+        var failedLoad: FailedLoad?
         /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
         /// issue's sentence names it; empty with one.
         var boxLanguages: [Box.ID: Slot.Language] = [:]
         /// What the deck was built with, for `idleDecisions` after it is shown; nil when nothing
         /// was built.
         var resources: Job.Resources?
+    }
+
+    /// A chosen translation that couldn't be loaded, and the catalog's sentence.
+    struct FailedLoad: Equatable, Sendable {
+        var id: String
+        var sentence: String
     }
 
     private let loadTranslation: @Sendable (String) async throws -> any VerseSource
@@ -51,22 +58,34 @@ final class Planner: @unchecked Sendable {
         self.measurer = measurer
     }
 
-    /// `theme`: nil while it is read, which plans nothing but loads the translations.
+    /// A chosen translation that can't be loaded doesn't stop the plan: language 2's is left out,
+    /// and language 1's is replaced by the default translation, for this plan only (`failedLoad`
+    /// says which). The workspace isn't changed. `theme`: nil while it is read, which plans
+    /// nothing but loads the translations.
     /// `themeFile`: the theme file's name, for the sentences about the theme. `presets`: the
     /// presets in use for one language and for two.
     func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String,
               presets: (one: SlotPreset, two: SlotPreset) = (.basicThemeSingle, .basicThemeDouble)) async -> Plan {
+        // The IDs planned, beside their sources: language 1's may be the default instead.
+        var ids: [String] = []
         var sources: [any VerseSource] = []
-        for id in workspace.translationIDs {
-            do {
-                sources.append(try await source(id))
-            } catch {
-                return Plan(problem: Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence, failedID: id)
+        var failedLoad: FailedLoad?
+        for (index, chosen) in workspace.translationIDs.enumerated() {
+            for id in index == 0 ? [chosen, AppModel.defaultTranslationID] : [chosen] where !ids.contains(id) {
+                do {
+                    sources.append(try await source(id))
+                    ids.append(id)
+                    break
+                } catch {
+                    let sentence = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
+                    if id != chosen { return Plan(problem: sentence, failedLoad: failedLoad) }
+                    failedLoad = failedLoad ?? FailedLoad(id: id, sentence: sentence)
+                }
             }
         }
         let translations = sources.map(\.translation)
-        let typedIn = workspace.typedInID.flatMap { workspace.translationIDs.firstIndex(of: $0) }.map { sources[$0] }
-        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first)
+        let typedIn = workspace.typedInID.flatMap { ids.firstIndex(of: $0) }.map { sources[$0] }
+        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first, failedLoad: failedLoad)
         switch theme {
         case nil:
             break

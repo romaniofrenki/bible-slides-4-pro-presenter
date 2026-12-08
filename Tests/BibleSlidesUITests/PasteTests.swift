@@ -73,19 +73,20 @@ struct PasteTests {
         #expect(model.groups.map(\.name) == ["Иоанна 3:16"])
     }
 
-    /// A remembered translation that can't be loaded stays chosen, among the choices; why it
-    /// can't be used is a sentence over the screen.
+    /// A remembered translation that can't be loaded stays chosen, among the choices; the list is
+    /// planned with the default in its place, and the bar over the screen names it, with why.
     @Test func aTranslationThatCantBeLoadedIsChosenAndSaidInASentence() async {
         harness.preferences.set(["broken"], forKey: "translationIDs")
         let model = await harness.model()
         #expect(model.language1ID == "broken")
         #expect(model.translationGroups.contains { $0.choices.contains { $0.id == "broken" } })
-        #expect(model.problem != nil)
-        #expect(model.problemNotice?.sentence == model.problem)
+        #expect(model.problem == nil)
+        #expect(model.problemNotice?.sentence.hasPrefix("Can't load the translation \"broken\": using") == true)
+        #expect(model.problemNotice?.detail?.hasPrefix("\"broken.json\"") == true)
 
         model.language1ID = "one"
         await model.settled()
-        #expect(model.problem == nil)
+        #expect(model.problemNotice == nil)
     }
 
     @Test func typedInLanguage1IsNoChoiceOfItsOwn() async {

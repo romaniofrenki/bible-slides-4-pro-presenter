@@ -127,13 +127,13 @@ struct TranslationGroupsTests {
     }
 
     /// A chosen source that can't be used stays chosen and offered in its group, by its name once
-    /// listed; `problem` says why.
+    /// listed; the problem bar says why.
     @Test func aChosenSourceThatCantBeUsedStaysOfferedInItsGroup() async {
         harness.preferences.set(["one", "broken"], forKey: "translationIDs")
         let model = await harness.model()
         #expect(model.language2ID == "broken")
         #expect(model.translationGroups.last?.choices.map(\.id) == ["broken", "one", "other", "two"])
-        #expect(model.problem != nil)
+        #expect(model.problemNotice != nil)
     }
 
     /// No remembered choice: language 1 is the first bundled translation.
