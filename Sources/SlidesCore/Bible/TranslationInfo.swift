@@ -52,11 +52,24 @@ public struct TranslationInfo: Equatable, Sendable, Codable {
 
 extension TranslationInfo {
     /// What follows a reference when the translation is named (OUT-13): a space and `shortName`
-    /// in brackets, ` (KJV)`. A short name that already is in brackets keeps its own; an empty one
-    /// (spaces only, too) gives the empty string, so nothing is appended.
+    /// in brackets, ` (KJV)`. A short name that already is in brackets (one balanced pair around
+    /// the whole of it: `(KJV)`, not `(A) (B)`) keeps its own; an empty one (spaces only, too)
+    /// gives the empty string, so nothing is appended.
     var nameAfterReference: String {
         let name = shortName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return "" }
-        return name.hasPrefix("(") && name.hasSuffix(")") ? " \(name)" : " (\(name))"
+        return Self.isBracketedWhole(name) ? " \(name)" : " (\(name))"
+    }
+
+    /// `text` opens with `(` whose matching `)` is its last character.
+    private static func isBracketedWhole(_ text: String) -> Bool {
+        guard text.first == "(" else { return false }
+        var depth = 0
+        for (index, character) in zip(text.indices, text) {
+            if character == "(" { depth += 1 }
+            if character == ")" { depth -= 1 }
+            if depth == 0 { return index == text.index(before: text.endIndex) }
+        }
+        return false
     }
 }
