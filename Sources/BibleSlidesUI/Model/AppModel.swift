@@ -158,6 +158,8 @@ public final class AppModel {
     public var reviewFocus: ReviewFocus?
     /// The entry whose text is edited in place; nil while none is. Not undone.
     public internal(set) var editingEntry: ListEntry.ID?
+    /// The entry to edit once the list has the keys (`requestEditing`); nil while none waits.
+    var editingRequest: ListEntry.ID?
     /// The text of the entry being edited, as typed so far.
     public var editText = ""
     /// The add field's text, as typed so far; never stored, never undone. Text in it opens the

@@ -1,3 +1,4 @@
+import SlidesCore
 import SwiftUI
 
 /// Review (IN-6): each entry of the list as it was read, and at the foot of the list the field
@@ -32,6 +33,14 @@ struct ReviewPane: View {
                         .onMove { model.move(entries: $0, to: $1) }
                     }
                     .focused($listHasFocus)
+                    // The list's own double-click and context menu: the rows add no gesture, so a
+                    // click selects and gives the list the keys, a double-click anywhere on a row
+                    // edits it (a candidate's button takes its own clicks), and a drag still moves.
+                    .contextMenu(forSelectionType: ListEntry.ID.self) { entries in
+                        if let entry = entries.first { EntryContextMenu(entry: entry, model: model) }
+                    } primaryAction: { entries in
+                        if let entry = entries.first { model.requestEditing(entry) }
+                    }
                     // ⌫ and the system's Edit ▸ Delete, only while the list has the focus.
                     .onDeleteCommand { _ = model.handleListKey(.delete) }
                     .onKeyPress(phases: .down) { press in

@@ -210,7 +210,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 
 - The app menu holds `Theme…` ⇧⌘T and `Translations…` ⌥⌘L after `Settings`: the theme sheet and the Translations sheet.
 - Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y, the `Slide` menu's four breaks by hand ⌥⌘B, ⌥⌘J, ⌥⌘A, ⌥⌘⌫ (their plain keys act only in the large view). `Entry` ▸ `Move Up` ⌥⌘↑ and `Move Down` ⌥⌘↓ move the selected entry; `Entry` ▸ `Edit Reference` has no shortcut (↩ stays the list's) and `Entry` ▸ `Delete` shows ⌘⌫ while the list has the keys; `Entry` ▸ `Clear Breaks` has no shortcut. The row's context menu holds `Edit Reference` and `Delete` too. Undo and Redo are the system's.
-- Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So the Review list removes an entry with the system's Edit ▸ Delete (`.onDeleteCommand`): ⌫ and the menu item act only while the list has the focus, and the app adds no item of its own.
+- Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So the Review list removes an entry with the system's Edit ▸ Delete (`.onDeleteCommand`): ⌫ and the menu item act only while the list has the focus. The app's own `Delete` is in the `Entry` menu (⌘⌫, shown only while the list has the focus, so it never takes ⌘⌫ from a field) and in a row's context menu.
 
 ### Problem bar (`ProblemBar`)
 

@@ -4,7 +4,9 @@ import SwiftUI
 /// One row of the Review list: the status mark, the reference as read and its slides' marks, the
 /// slide count and the group's color at the trailing edge; under them the typed text when it
 /// wasn't read as typed, why the entry needs attention, and an ambiguous book's candidates as
-/// numbered buttons. While the entry is edited its title is a field.
+/// numbered buttons. While the entry is edited its title is a field. The list gives it its
+/// double-click and its context menu (`ReviewPane`): the row adds no gesture, so a click stays the
+/// list's.
 struct ReviewRowView: View {
     let row: ReviewRow
     /// The marks on the entry's slides, counted as in its group's header.
@@ -13,16 +15,9 @@ struct ReviewRowView: View {
 
     var body: some View {
         @Bindable var model = model
-        // A double-click edits the row in place, as ↩ does: on every part but the candidates' buttons
-        // (a double-click there only chooses). A simultaneous gesture keeps the list's own click,
-        // which selects the row.
-        let editsInPlace = TapGesture(count: 2).onEnded { model.beginEditing(row.id) }
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             StatusMark(status: row.status)
-                .contentShape(Rectangle())
-                .simultaneousGesture(editsInPlace)
             VStack(alignment: .leading, spacing: 2) {
-              VStack(alignment: .leading, spacing: 2) {
                 if row.isEditing {
                     EntryTextField(text: $model.editText, placeholder: row.text, label: "Reference",
                                    isFocused: model.reviewFocus == .editing,
@@ -56,9 +51,6 @@ struct ReviewRowView: View {
                     Text(message)
                         .font(.callout)
                 }
-              }
-              .contentShape(Rectangle())
-              .simultaneousGesture(editsInPlace)
                 if !row.candidates.isEmpty {
                     FlowLayout(spacing: 6, rowSpacing: 6) {
                         ForEach(row.candidates, id: \.number) { candidate in
@@ -85,22 +77,8 @@ struct ReviewRowView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .contentShape(Rectangle())
-            .simultaneousGesture(editsInPlace)
         }
         .padding(.vertical, 2)
-        // The same items as the `Entry` menu, on this row whichever is selected.
-        .contextMenu {
-            Button("Edit Reference") { model.beginEditing(row.id) }
-                .disabled(!model.canBeginEditing(row.id))
-            Button("Delete") { model.removeEntry(row.id) }
-                .disabled(!model.canRemoveEntry(row.id))
-            Divider()
-            EntryModePicker(model: model, entry: row.id, title: "Splitting")
-            Divider()
-            Button("Clear Breaks") { model.clearBreaks(entry: row.id) }
-                .disabled(!model.canClearBreaks(entry: row.id))
-        }
         // One element to read; a row with buttons or a field keeps them reachable.
         .accessibilityElement(children: row.candidates.isEmpty && !row.isEditing ? .combine : .contain)
     }
@@ -147,5 +125,24 @@ private struct StatusMark: View {
             Color.clear
                 .frame(width: WarningMark.width, height: 1)
         }
+    }
+}
+
+/// A row's context menu, the same items as the `Entry` menu, for the row clicked whichever is
+/// selected.
+struct EntryContextMenu: View {
+    let entry: ListEntry.ID
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Button("Edit Reference") { model.requestEditing(entry) }
+            .disabled(!model.canBeginEditing(entry))
+        Button("Delete") { model.removeEntry(entry) }
+            .disabled(!model.canRemoveEntry(entry))
+        Divider()
+        EntryModePicker(model: model, entry: entry, title: "Splitting")
+        Divider()
+        Button("Clear Breaks") { model.clearBreaks(entry: entry) }
+            .disabled(!model.canClearBreaks(entry: entry))
     }
 }

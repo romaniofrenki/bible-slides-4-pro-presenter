@@ -165,6 +165,75 @@ struct EntryActionsTests {
         #expect(model.editingEntry == nil)
     }
 
+    // MARK: - Editing asked for from outside the list
+
+    /// `Edit Reference` from a menu, or a double-click, while the add field (or the preview) has the
+    /// keys: the list takes them first, and the edit begins once it has them, as ↩ on the list does.
+    /// A field in the list takes the caret only from the list.
+    @Test func editingAskedForFromTheAddFieldBeginsOnceTheListHasTheKeys() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        let entry = model.entries[1].id
+        for focus in [ReviewFocus.addField] as [ReviewFocus?] + [nil] {
+            model.reviewFocus = focus
+            model.requestEditing(entry)
+            #expect(model.editingEntry == nil, "not yet: the list hasn't the keys")
+            #expect(model.reviewFocus == .list)
+            #expect(model.selection == entry)
+            model.reviewFocusChanged(.list, isFocused: true)
+            #expect(model.editingEntry == entry)
+            #expect(model.editText == "Ин 4:1")
+            #expect(model.reviewFocus == .editing)
+            model.cancelEditing()
+            #expect(model.editingEntry == nil)
+        }
+    }
+
+    @Test func editingAskedForFromTheListOrAnotherRowsFieldBeginsAtOnce() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.reviewFocus = .list
+        model.requestEditing(model.entries[0].id)
+        #expect(model.editingEntry == model.entries[0].id)
+        model.editText = "Ин 3:17"
+        model.requestEditing(model.entries[1].id)
+        #expect(model.entries[0].text == "Ин 3:17", "the edit in progress read first")
+        #expect(model.editingEntry == model.entries[1].id)
+        #expect(model.reviewFocus == .editing)
+    }
+
+    /// The operator went elsewhere before the list took the keys: no edit opens later.
+    @Test func anEditAskedForIsDroppedWhenAnotherPartTakesTheKeysFirst() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.reviewFocus = .addField
+        model.requestEditing(model.entries[1].id)
+        model.reviewFocusChanged(.addField, isFocused: true)
+        model.reviewFocusChanged(.list, isFocused: true)
+        #expect(model.editingEntry == nil)
+        #expect(model.reviewFocus == .list)
+    }
+
+    @Test func anEditAskedForThatCantBeginChangesNothing() async {
+        let model = await model("Ин 3:16")
+        model.reviewFocus = .addField
+        model.requestEditing(ListEntry(text: "Ин 4:1").id)
+        #expect(model.reviewFocus == .addField)
+        model.openExport()
+        model.requestEditing(model.entries[0].id)
+        #expect(model.reviewFocus == .addField)
+        model.reviewFocusChanged(.list, isFocused: true)
+        #expect(model.editingEntry == nil)
+    }
+
+    @Test func theEntryMenusEditReferenceAsksFromWhereverTheKeysAre() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.selection = model.entries[1].id
+        model.reviewFocus = .addField
+        model.editSelection()
+        #expect(model.editingEntry == nil)
+        #expect(model.reviewFocus == .list)
+        model.reviewFocusChanged(.list, isFocused: true)
+        #expect(model.editingEntry == model.entries[1].id)
+    }
+
     // MARK: - The Entry menu's items
 
     @Test func theEntryMenusItemsActOnTheSelectedEntry() async {
@@ -173,6 +242,8 @@ struct EntryActionsTests {
         #expect(!model.canEditSelection && !model.canRemoveSelection)
         model.selection = model.entries[1].id
         #expect(model.canEditSelection && model.canRemoveSelection)
+        // From the list; from elsewhere it waits for the list (`theEntryMenusEditReferenceAsks…`).
+        model.reviewFocus = .list
         model.editSelection()
         #expect(model.editingEntry == model.entries[1].id)
         #expect(!model.canEditSelection, "already being edited")

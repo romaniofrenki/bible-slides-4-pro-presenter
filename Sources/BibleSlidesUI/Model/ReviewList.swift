@@ -43,8 +43,11 @@ extension AppModel {
     /// took it (a slide, the inspector) keeps it.
     public func reviewFocusChanged(_ part: ReviewFocus, isFocused: Bool) {
         if isFocused {
+            let request = editingRequest
+            editingRequest = nil
             reviewFocus = part
             if part == .addField { builderClosed = false }
+            if part == .list, let request { beginEditing(request) }
             return
         }
         if part == .editing { endEditing(reading: true, focusingList: false) }
@@ -91,7 +94,19 @@ extension AppModel {
 
     /// The `Entry` menu's `Edit Reference`: the selected entry is edited in place.
     public func editSelection() {
-        if let selection { beginEditing(selection) }
+        if let selection { requestEditing(selection) }
+    }
+
+    /// `Edit Reference` from a menu, a row's context menu or a double-click: the entry is edited in
+    /// place as ↩ on the list does. A field in the list takes the caret only from the list, so from
+    /// elsewhere (the add field, the preview) the list takes the keys first, the entry selected, and
+    /// the edit begins once it has them (`reviewFocusChanged`); another part taking them first drops it.
+    public func requestEditing(_ entry: ListEntry.ID) {
+        guard canBeginEditing(entry) else { return }
+        if reviewFocus == .list || reviewFocus == .editing { return beginEditing(entry) }
+        editingRequest = entry
+        selection = entry
+        reviewFocus = .list
     }
 
     /// The `Entry` menu shows ⌘⌫ on `Delete` only while the list has the keys: in a field it deletes
