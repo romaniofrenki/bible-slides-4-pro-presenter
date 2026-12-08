@@ -201,6 +201,30 @@ struct EntryModeModelTests {
         #expect(SplitMode.allCases == [.onePerVerse, .joinIfFits, .joinOneLiners, .fillSlides])
     }
 
+    @Test func theChoicesAreInTheDesignsOrder() {
+        #expect(SplitMode.choices.map(\.title) == ["As Many as Fit", "Fill Slides", "One", "One-Line Verses Together"])
+        #expect(Set(SplitMode.choices) == Set(SplitMode.allCases), "every mode is a choice")
+    }
+
+    @Test func aRowWithItsOwnFillModeSaysSlidesFilled() async {
+        let model = await model()
+        model.setMode(.fillSlides, for: model.entries[0].id)
+        #expect(model.reviewRows.map(\.modeText) == ["slides filled, verses run on", nil])
+        #expect(model.reviewRows[0].modeText == SplitMode.fillSlides.sentence)
+    }
+
+    @Test func theFillModeIsTheListsModeAndRemembered() async {
+        let model = await model()
+        model.setMode(.fillSlides)
+        await model.settled()
+        #expect(model.workspace.job.mode == .fillSlides)
+        #expect(harness.preferences.values["splitMode"] as? String == "fillSlides")
+        let next = await harness.model()
+        #expect(next.workspace.job.mode == .fillSlides)
+        model.undo()
+        #expect(model.workspace.job.mode == .joinIfFits)
+    }
+
     @Test func theListsModeCanBeTheThirdMode() async {
         let model = await model()
         model.setMode(.joinOneLiners)

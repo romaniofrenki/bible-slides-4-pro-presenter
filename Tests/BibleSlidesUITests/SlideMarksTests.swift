@@ -129,9 +129,39 @@ struct SlideMarksTests {
                             BoxText.Segment(text: "dolor", verseNumber: 2)])
         let slide = Self.slide(["verse": DeckBox(text: text)], [(.split, "verse")])
         let mark = try #require(Self.marks(slide, Self.layout(Self.box("verse")), Self.oneLanguage).marks.first)
-        #expect(mark.kind == .split(BoxText.Segment.Part(index: 2, count: 3)))
+        #expect(mark.kind == .split([BoxText.Segment.Part(index: 2, count: 3)]))
         #expect(mark.badge == "2/3")
         #expect(mark.label == "Verse box: part 2 of 3")
+    }
+
+    // The fill mode (SPL-8): a slide may begin with a rest and end with a head, two different units.
+    private static func unit(_ verse: Int) -> VerseUnitID {
+        VerseUnitID(translationID: "one", book: 43, chapter: 1, verse: verse)
+    }
+
+    @Test func aSlideWithARestAndAHeadSaysBothPlaces() throws {
+        let text = BoxText([
+            BoxText.Segment(text: "lorem", verseNumber: nil, unitID: Self.unit(2), part: .init(index: 2, count: 2)),
+            BoxText.Segment(text: "ipsum", verseNumber: 3, unitID: Self.unit(3)),
+            BoxText.Segment(text: "dolor", verseNumber: 4, unitID: Self.unit(4), part: .init(index: 1, count: 3)),
+        ])
+        let slide = Self.slide(["verse": DeckBox(text: text)], [(.split, "verse")])
+        let mark = try #require(Self.marks(slide, Self.layout(Self.box("verse")), Self.oneLanguage).marks.first)
+        #expect(mark.kind == .split([.init(index: 2, count: 2), .init(index: 1, count: 3)]))
+        #expect(mark.badge == "2/2 · 1/3")
+        #expect(mark.label == "Verse box: parts 2 of 2 and 1 of 3")
+    }
+
+    @Test func aUnitOfSeveralVersesCutIntoPartsCountsOnceOnASlide() throws {
+        let part = BoxText.Segment.Part(index: 2, count: 3)
+        let text = BoxText([
+            BoxText.Segment(text: "lorem", unitID: Self.unit(2), part: part),
+            BoxText.Segment(text: "ipsum", verseNumber: 3, unitID: Self.unit(2), part: part),
+        ])
+        let slide = Self.slide(["verse": DeckBox(text: text)], [(.split, "verse")])
+        let mark = try #require(Self.marks(slide, Self.layout(Self.box("verse")), Self.oneLanguage).marks.first)
+        #expect(mark.kind == .split([part]))
+        #expect(mark.badge == "2/3")
     }
 
     @Test func aMissingCounterpartMarksTheEmptyLanguage() throws {

@@ -196,11 +196,14 @@ extension AppModel {
         preview.verses(of: slide)?.marks ?? []
     }
 
-    /// The line above the slide shown large when it holds a part of a verse cut by the box: no
-    /// break goes between the parts; nil otherwise.
+    /// The line above the slide shown large when it holds a part of a verse cut by the box (or, in
+    /// the fill mode, to fill the slides): no break goes inside a verse; nil otherwise. The
+    /// entry's mode decides the words: its own, else the list's.
     public var cutByBoxNote: String? {
         guard let large = preview.largeSlide, preview.verses(of: large.id)?.cutByBox == true else { return nil }
-        return "A long verse is cut into parts by the box, not by hand"
+        let mode = workspace.job.entries.first { $0.id == large.id.entry }?.mode ?? workspace.job.mode
+        return mode == .fillSlides ? "A verse is cut to fill the slides, not by hand"
+                                   : "A long verse is cut into parts by the box, not by hand"
     }
 
     /// The large view has the keys, with a verse under the cursor; no sheet is open, no row is

@@ -177,4 +177,19 @@ struct SlideVersesTests {
         // The place after the part, before the next verse, is a mark; none within the part.
         #expect(verses.marks.map(\.unit) == [Self.unit(3)])
     }
+
+    @Test func aSlideWithARestAndAHeadKeepsTheMarksBetweenWholeVerses() {
+        // The fill mode (SPL-8): the rest of verse 2, whole verses 3 and 4, the head of verse 5.
+        let slide = Self.slide([BasicThemeFixture.regularVerseID: [
+            Segment(text: "lorem ipsum", unitID: Self.unit(2), part: .init(index: 2, count: 2)),
+            Self.verse(3, "dolor sit"), Self.verse(4, "amet elit"),
+            Segment(text: "sed do eiusmod", verseNumber: 5, unitID: Self.unit(5), part: .init(index: 1, count: 2)),
+        ]])
+        let verses = Self.verses(slide, Self.regular, Self.oneLanguage)
+
+        #expect(verses.cutByBox)
+        #expect(verses.verses.map(\.unit) == [2, 3, 4, 5].map(Self.unit))
+        // None before the rest's first word; one before each verse after it, the head's too.
+        #expect(verses.marks.map(\.unit) == [3, 4, 5].map(Self.unit))
+    }
 }

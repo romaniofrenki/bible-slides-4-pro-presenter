@@ -2,7 +2,7 @@ import SlidesCore
 
 extension SplitMode {
     /// The modes in the order the pickers and menus list them.
-    public static let choices: [SplitMode] = [.joinIfFits, .onePerVerse, .joinOneLiners]
+    public static let choices: [SplitMode] = [.joinIfFits, .fillSlides, .onePerVerse, .joinOneLiners]
 
     /// The choice as a button, a picker item or a menu item names it, in title case.
     public var title: String {
