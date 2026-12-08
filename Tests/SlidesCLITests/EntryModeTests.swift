@@ -85,7 +85,7 @@ struct EntryModeTests {
         #expect(result.stderr.contains("""
             1. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 1 slide; mode: as many verses as fit
             2. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 2 slides
-            3. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 1 slide; mode: slides filled, verses run on
+            3. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 1 slide; mode: fill slides
 
             """))
     }
@@ -102,7 +102,7 @@ struct EntryModeTests {
         }
         #expect(counts.count == 2 && counts[1] < counts[0], "slides per entry: \(counts)")
         let lines = result.stderr.split(separator: "\n").filter { $0.contains("Ин 1:1-5 →") }
-        #expect(lines.count == 2 && !lines[0].contains("mode:") && lines[1].hasSuffix("; mode: slides filled, verses run on"))
+        #expect(lines.count == 2 && !lines[0].contains("mode:") && lines[1].hasSuffix("; mode: fill slides"))
         // A slide of the filled entry holds a part: the printed deck marks it.
         #expect(result.stdout.contains("split"))
     }

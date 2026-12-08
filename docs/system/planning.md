@@ -55,7 +55,7 @@ All come from ProPresenter's own splits ([round 2](../research/2026-12-07-fit-or
 
 | Field | Values | Default |
 |---|---|---|
-| `mode` (`SplitMode`) | `onePerVerse` (SPL-1), `joinIfFits` (SPL-2), `fillSlides` (SPL-8, [below](#fill-slides-fillslides)). `sentence` names each in a few lowercase words, for the tool's report and the app: `one verse per slide`, `as many verses as fit`, `slides filled, verses run on`. A list mode stored by an older version as `joinOneLiners` (SPL-3, removed by the user) is no case any more: the app reads it as `joinIfFits`, the tool refuses `--mode lines` | `joinIfFits` |
+| `mode` (`SplitMode`) | `onePerVerse` (SPL-1), `joinIfFits` (SPL-2), `fillSlides` (SPL-8, [below](#fill-slides-fillslides)). `sentence` names each in a few lowercase words, for the tool's report and the app: `one verse per slide`, `as many verses as fit`, `fill slides`. A list mode stored by an older version as `joinOneLiners` (SPL-3, removed by the user) is no case any more: the app reads it as `joinIfFits`, the tool refuses `--mode lines` | `joinIfFits` |
 | `overrides` | per `VerseUnitID` a `BreakDecision`: `newSlide`, `joinPrevious` or `alone` (SPL-4) | none |
 | `referenceMode` (`ReferenceMode`) | `slide`: the slide's own verses; `passage`: the whole passage on every slide (OUT-8); `last`: the whole passage on the passage's last slide only; `none`: no reference (OUT-9) ([what a slide holds](#what-a-slide-holds)) | `slide` |
 | `showVerseNumbers` | OUT-10 | true |
