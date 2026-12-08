@@ -33,6 +33,6 @@ Closed on 2026-12-09; all checks pass on `main`.
 | Fit | `slides-cli fit-check`: 19 split points, 0 mismatches |
 | App | `Scripts/check-app.sh`: builds, is signed, launches directly and through LaunchServices; 200 picture files each run (100 light, 100 dark) |
 
-The UI review scored 15/20 and found 2 must-fix and several should-fix points. The two must-fix points (a fill cut on a binding word, the `Leave these entries out` tick under items it doesn't leave out) and the row-title wrap were fixed in PR #60. The rest is listed in the tickets' Notes and left for later. The typed-in line at 300 pt, its VoiceOver check, and the two picture boxes of [E09-T02](T02-edit-and-delete.md), stay open on their tickets.
+The UI review scored 15/20 and found 2 must-fix and several should-fix points. The 2 must-fix and 4 should-fix points were fixed in PR #60; three later points are listed in the tickets' Notes. The typed-in line at 300 pt, its VoiceOver check, and the two picture boxes of [E09-T02](T02-edit-and-delete.md), stay open on their tickets.
 
 For you: the hand checks 62 to 69 are at the end of `local/out/for-user/app-check/CHECKLIST.md`; the fill mode's import check is in `local/out/for-user/e09/`.
