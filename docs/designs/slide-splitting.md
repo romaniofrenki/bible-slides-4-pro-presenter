@@ -26,12 +26,7 @@ A third `SplitMode`, `joinOneLiners`, next to `onePerVerse` and `joinIfFits`.
 
 ### Breaks by hand (SPL-4)
 
-The overrides (`newSlide`, `joinPrevious`, `alone`, keyed by verse unit ID) are built, and the command-line tool sets `newSlide` with `--break`. Still to build:
-
-- **In the model:** setting and clearing one unit's decision on an entry, and clearing all of an entry's, each one undoable step. Setting a decision replaces the one the unit had. The deck doesn't change: the preview finds a slide's entry by `entryID` and its units by `unitIDs`, and marks those the entry has a decision for.
-- **The screen** is the preview ([app](app.md#breaks-by-hand-in-the-preview-prv-3)).
-- **Command-line tool:** `--join <entry>=<verse>,…` and `--alone <entry>=<verse>,…`, read like `--break`.
-- **What a break can't do:** cut inside a verse. A verse cut into parts by the planner (SPL-5) keeps its parts; a decision on it applies to the whole unit, as built.
+Built: the overrides and the planner's rule ([planning](../system/planning.md#which-units-share-a-slide)), setting and clearing them in the app's preview ([app](../system/app.md#breaks-by-hand-prv-3)), and `--break`, `--join` and `--alone` in the command-line tool ([cli](../system/cli.md#slides-cli-make)). Nothing of it is left to build.
 
 ### Fit check (SPL-6)
 
