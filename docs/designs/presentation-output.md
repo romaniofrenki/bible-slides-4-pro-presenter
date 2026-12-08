@@ -32,7 +32,13 @@ The writer is built ([format](../system/format.md#writing-a-presentation-propres
 
 Verse numbers (OUT-10), the reference modes `slide`, `passage` (OUT-8), `last` and `none` (OUT-9) and the label (OUT-7) are built: [planning](../system/planning.md#what-a-slide-holds). Still to build:
 
-- **Later:** the translation name in the reference box (OUT-13).
+- **The translation name (OUT-13).** One list setting, `showTranslationName`, next to `showVerseNumbers` in the `Job`'s settings and in `SlidePlanInput`; off by default. When it is on, each language's reference box text ends with a space and that translation's abbreviation in parentheses: `Иоанна 3:16 (Синод.)`, `John 3:16 (KJV)`, `От Иоанна 3:16 (RST)`.
+  - **The abbreviation** is `TranslationInfo.shortName`, which every translation already has, so no field is added. The bundled Synodal's is `Синод.` and the KJV's `KJV`; an installed Bible's is its file's `abbreviation` (`RST`, `KJ21`); an imported one's is what you confirmed on import ([references](references-and-verses.md#a-file-you-supply-src-5)).
+  - **Where:** in every reference mode that shows a reference: `slide`, `passage`, and `last` on its last slide. `none` shows nothing, and a reference box with no text (no verse in that language) stays empty: never a name alone.
+  - **Unchanged:** the slide labels (OUT-7), the group names and the review rows name the verses only.
+  - **Measured like any reference:** the longer text is what the planner measures, so in mode `slide` it can stop a join by the rule that is built ([planning](../system/planning.md#which-units-share-a-slide)), and a reference that no longer fits is flagged `overflow`.
+  - **App:** a `Translation name` switch in the inspector's `Slides` section, after `Verse numbers` (one more control of `ListSettingsControls`' `.slideText`), remembered as `showTranslationName`; a change replans and is one undo step.
+  - **Command-line tool:** `--translation-name`. `--print-deck` prints the box text with the name, so a regression diff shows it.
 
 ### The job
 
@@ -76,7 +82,9 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 | The app guesses a mapping by names, then by shape, and says it is a guess | Most themes follow the same shape as `Basic theme`; a wrong guess costs one look, an empty sheet costs four choices |
 | No reading of ProPresenter's own remembered mapping | It sits in a preferences file with passwords in plain text |
 | A palette of our own, eight distinct colors | Adjacent groups must be told apart at a glance; ProPresenter's settings are never copied into the repo |
+| The translation name is the abbreviation in parentheses after the reference, in the reference box only | It names the translation without a box of its own, in any theme; labels and group names name the verses, which is what the operator looks for |
+| The abbreviation is the existing `shortName` | Every translation already carries one; a second field would say the same thing twice |
 
 ## Open questions
 
-None.
+- **The Synodal's abbreviation on the slide:** `Синод.`, its `shortName` today. Another form (`СИНОД`) is one value in its recipe and a rebuild of its data file.

@@ -56,7 +56,9 @@ Paste a list into a text file, get a `.pro` file, and import it.
 
 ### Phase 4: extras
 
-SRC-4 (reading ProPresenter's installed Bibles, the route to the New Russian Translation), SRC-5 (translations from a file), OUT-13 (translation name on the slide).
+- **More sources:** SRC-4 (reading ProPresenter's installed Bibles in the older ZIP + SQLite format, through copies; the route to the New Russian Translation), SRC-5 (a translation from a file you supply: the app's own JSON or a USFM archive), both on the Translations sheet.
+- **References:** OUT-13 (the translation's abbreviation after the reference).
+- **The final check:** the Mac mini, every import and the look on screen, by you (E08-T04).
 
 ## Building it in one run
 

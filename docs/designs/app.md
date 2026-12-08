@@ -40,7 +40,8 @@ Sources/
     Deck/               Deck, DeckGroup, DeckSlide, Palette
     Safety/             OutputLocation (refuses ProPresenter's folders)
   ProPresenterFormat/   ProThemeFile (read → Theme), ProPresentationFile (write + validate), ProPresenterVersion
-  TranslationTools/     USFMReader; the build-translation command writes the bundled data files (not part of the app)
+  BibleSources/         ZipArchive, RVBibleReader (SQLite3, read-only), USFMReader, TranslationImport, TranslationStore, TranslationCatalog (SRC-4, SRC-5)
+  TranslationTools/     the recipe and the build-translation command that writes the bundled data files (not part of the app)
   slides-cli/           wiring: list in → .pro out; prints the Deck for regression diffs
   BibleSlidesUI/        the model and the screens (the shell is built: docs/system/app.md); the preview draws the Deck
   BibleSlides/          the app's @main
@@ -132,7 +133,7 @@ Built: the name, the folder and its refusal (PL-2), what will be written, "Befor
 #### The inspector: the list's settings
 
 - **Built:** the same controls as on the Paste screen, and the reference text (`This Slide's Verses`, `Whole Passage`, `Last Slide Only`, `None`: OUT-8, OUT-9), verse numbers and whether the reference box follows the text; a change replans the whole list at once ([app, the window](../system/app.md#the-window)).
-- **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4), the translation's name on the slide (OUT-13), and more translations (SRC-4, SRC-5).
+- **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4, [below](#the-theme-sheet-th-3-th-4)), the `Translation name` switch in `Slides` (OUT-13, [output](presentation-output.md#text-on-a-slide)), and a `Translations…` row under the language pickers that opens the [Translations sheet](#the-translations-sheet-src-4-src-5).
 
 #### Breaks by hand in the preview (PRV-3)
 
@@ -176,6 +177,22 @@ Built: the name, the folder and its refusal (PL-2), what will be written, "Befor
 - **States:** a file that isn't a theme (one sentence, the file's name); a layout with no text boxes; a mapping with a slot missing or a box used twice (the slot's row says so, `Save` is off); a preset whose theme file is gone (the sheet says which file it looked for and offers `Choose…`).
 - **The sheet changes nothing in ProPresenter's folders:** the theme is read from a copy, as everywhere.
 - Closing the sheet replans the list with the chosen presets. Choosing a preset for the list is one undo step; choosing the theme file is not undone, as today. Editing, saving and deleting presets are the store's and aren't undone.
+
+#### The Translations sheet (SRC-4, SRC-5)
+
+- **Job:** see which translations the app can use, add one from a file, and say how a translation numbers its verses, without leaving the list. The readers behind it are in [references and verses](references-and-verses.md#more-sources-src-4-src-5).
+- **Opening it:** the `Translations…` row in the inspector's `Translations` section, under the language pickers, and `Translations…` in the app menu. It is a sheet over the window, built like the Export sheet ([DESIGN.md](../../DESIGN.md), Sheet).
+- **What is on it,** top to bottom:
+  - the heading `Translations`;
+  - a list in three sections, `Bundled`, `ProPresenter` and `Imported`. Each row: the name, the abbreviation and the language (`Синодальный перевод`, `Синод.`, `ru`), and the numbering: plain text for a bundled translation, a pop-up (`Synodal (rsc)`, `English (eng)`) for the others. A row that can't be used shows the warning mark and its sentence instead of the numbering (`"New Russian Translation" is in ProPresenter's newer Bible format, which the app doesn't read yet`). A row with notes says them under it in the secondary color (`Genesis 2:13 and 1 Kings 4:31 are given twice in the file and are left out`);
+  - under `ProPresenter`, the folders it looked in, as the home-relative paths (`~/Library/Application Support/RenewedVision/RVBibles/v2`), and `No Bibles are installed in ProPresenter on this Mac.` when there are none;
+  - under `Imported`, `Import…`, and `Remove…` on each imported row;
+  - one row of buttons: `Done` (↩, ⎋ too) at the trailing edge.
+- **Importing:** `Import…` opens the standard open panel for one file or folder (a translation file, a `.zip` or a folder of USFM files), as a sheet on the sheet. A file that can be read turns the sheet into the import step: what it holds (`66 books, 1,189 chapters, 31,102 verses`) and a form in columns with `ID`, `Name`, `Abbreviation`, `Language` and `Numbering`, filled with the draft's proposal; then `Cancel` and `Add` (↩, off while a field breaks its rule, and the line at the leading edge says which). `Add` keeps the translation and goes back to the list with its row selected. A file that can't be read is one sentence under `Import…` (`"notes.zip" holds no USFM files`); the USFM reader's error names the file and the line.
+- **Removing:** `Remove…` asks `Remove "Translation"?` (`Its file is deleted from the app's folder.`, `Remove`, `Cancel`). It is off, with the help `The list uses this translation`, for a translation chosen for language 1 or 2 or as the list's numbering.
+- **States:** no Bible installed in ProPresenter; an installed Bible that can't be read (each cause of the readers' table, with its sentence); an installed Bible with notes; nothing imported (`Imported` shows only `Import…`); an import refused; a draft whose ID is already used (`Add` off); the app's folder refused (inside ProPresenter's folders: the store's sentence at the top, and `Import…` off); the listing still running (a small spinner and `Looking for ProPresenter's Bibles…`).
+- **Changes:** a numbering chosen on the sheet replans at once when the list uses that translation. Importing, removing and choosing a numbering are the store's and aren't undone, like editing presets. Closing the sheet keeps the list's choices; a translation imported there is offered in the pickers at once.
+- **What it never does:** write, move or delete anything in ProPresenter's folders (an installed Bible is read through a copy in the cache, which goes when the read ends); keep an installed Bible's text, in the app's folder or anywhere else; install a translation into ProPresenter; open a network connection (SRC-6).
 
 #### What holds for every screen
 
