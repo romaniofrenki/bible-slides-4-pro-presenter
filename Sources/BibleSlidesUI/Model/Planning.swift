@@ -40,12 +40,14 @@ final class Planner: @unchecked Sendable {
 
     private let loadTranslation: @Sendable (String) async throws -> any VerseSource
     private let measurer: any Measurer
-    /// Guards `loads`.
+    /// Guards `loads` and `failed`.
     private let lock = NSLock()
     /// Each translation's load, started by the first plan that needs it and awaited by every
     /// later one, so each loads once; one that failed isn't tried again. A loaded one stays in
     /// memory (the KJV is 4.6 MB) on purpose: choosing it again replans at once.
     private var loads: [String: Task<any VerseSource, any Error>] = [:]
+    /// The IDs whose load in `loads` failed.
+    private var failed: Set<String> = []
     /// Guards `idle`.
     private let idleLock = NSLock()
     /// Each entry's idle decisions, with what they were worked out from: an entry whose key is the
@@ -114,7 +116,22 @@ final class Planner: @unchecked Sendable {
     /// Drops what is remembered of the translation `id`, so the next plan that needs it loads it
     /// again: for a translation whose file was removed, imported again or numbered differently.
     func forget(_ id: String) {
-        lock.withLock { loads[id] = nil }
+        lock.withLock {
+            loads[id] = nil
+            failed.remove(id)
+        }
+    }
+
+    /// Drops the failed loads among `ids` and returns their IDs, so the next plan that needs one
+    /// loads it again: for sources a listing shows as available again (an installed Bible whose
+    /// file changed since it failed).
+    func forgetFailures(among ids: Set<String>) -> Set<String> {
+        lock.withLock {
+            let dropped = failed.intersection(ids)
+            for id in dropped { loads[id] = nil }
+            failed.subtract(dropped)
+            return dropped
+        }
     }
 
     /// Per entry, the units whose decision by hand changes nothing (SPL-4): the entry planned
@@ -184,6 +201,12 @@ final class Planner: @unchecked Sendable {
             loads[id] = started
             return started
         }
-        return try await load.value
+        do {
+            return try await load.value
+        } catch {
+            // Only while it is still the load kept: one forgotten meanwhile isn't marked.
+            lock.withLock { if loads[id] == load { failed.insert(id) } }
+            throw error
+        }
     }
 }

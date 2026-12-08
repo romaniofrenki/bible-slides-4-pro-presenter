@@ -90,8 +90,12 @@ extension AppModel {
     /// Lists the catalog's sources off the main actor. When the listing ends the pickers offer
     /// them. When it is the first, a chosen translation it doesn't find falls back, with the
     /// others chosen, to the default, as a correction (no undo step) that `fallbackNotice` names;
-    /// one it finds changes nothing, so nothing is planned again. Listings may overlap; only the
-    /// newest is kept. The task ends when the listing has been applied or dropped.
+    /// one it finds changes nothing, so nothing is planned again. A source the planner keeps as
+    /// failed that the listing shows available again (its file changed since) is forgotten, and
+    /// the list is planned again when it uses it: the choice comes back as soon as it loads. The
+    /// catalog lists a source unavailable once its load failed, so each change of a file is tried
+    /// once. Listings may overlap; only the newest is kept. The task ends when the listing has been
+    /// applied or dropped.
     @discardableResult
     func listTranslations() -> Task<Void, Never> {
         listingGeneration += 1
@@ -105,11 +109,12 @@ extension AppModel {
             let isFirstListing = listedTranslations == nil
             listedTranslations = entries
             isListingTranslations = false
+            let available = Set(entries.filter { $0.state == .available }.map(\.id))
+            let retried = planner.forgetFailures(among: available).contains { listUses($0) }
             // Only the first listing corrects the remembered choices: a later one (after an
             // import, or a failed load) never takes a chosen translation away.
-            guard isFirstListing else { return }
-            let next = fallingBack(workspace)
-            if next != workspace { show(next) }
+            let next = isFirstListing ? fallingBack(workspace) : workspace
+            if next != workspace { show(next) } else if retried { replan() }
         }
         listings[number] = listing
         return listing

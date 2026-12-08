@@ -289,6 +289,61 @@ struct TranslationsSheetTests {
         #expect(notice.detail?.hasPrefix("\"Made-up Empty\" holds no verses; \"broken.json\"") == true)
     }
 
+    /// The model with language 2 a Bible that failed when loaded, and its listing settled.
+    func modelWithEmptyLanguage2() async throws -> AppModel {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.language2ID = "propresenter:empty"
+        await model.settled()
+        #expect(model.translations.map(\.id) == ["one"])
+        return model
+    }
+
+    /// Two edits of the list that change no translation.
+    func editTwice(_ model: AppModel) async {
+        for _ in 0..<2 {
+            model.setShowVerseNumbers(!model.workspace.job.showVerseNumbers)
+            await model.settled()
+        }
+    }
+
+    /// The Bible that failed is mended in ProPresenter's folder: the next listing finds its file
+    /// changed, and the choice comes back as soon as it loads, without a relaunch; then no edit
+    /// lists again.
+    @Test func aBibleMendedAfterAFailedLoadComesBackWithTheNextListing() async throws {
+        let model = try await modelWithEmptyLanguage2()
+        try installBible("Made-up Empty", as: "empty.rvbible")
+        _ = try await opened(model)
+        model.closeTranslationsSheet()
+        await model.settled()
+        #expect(model.translations.map(\.id) == ["one", "propresenter:empty"])
+        #expect(model.problemNotice == nil)
+
+        let listings = model.listingGeneration
+        await editTwice(model)
+        #expect(model.listingGeneration == listings)
+    }
+
+    /// The file changes but still can't be loaded: it is tried once more, listed unavailable
+    /// again, and edits list nothing more.
+    @Test func aBibleChangedButStillBrokenIsRelistedOnlyOnce() async throws {
+        let model = try await modelWithEmptyLanguage2()
+        var bible = RVBibleFixture(books: [.init(43, "Иоанна", [.init(1, [] as [(Int, String?)]), .init(2, [] as [(Int, String?)])])])
+        bible.metadata = ("Made-up Empty", "MUE")
+        try harness.install(bible, as: "empty.rvbible")
+        _ = try await opened(model)
+        model.closeTranslationsSheet()
+        await model.settled()
+        #expect(model.translations.map(\.id) == ["one"])
+        #expect(model.listedTranslations?.first { $0.id == "propresenter:empty" }?.state != .available)
+
+        let listings = model.listingGeneration
+        await editTwice(model)
+        #expect(model.listingGeneration == listings)
+        #expect(model.problemNotice?.detail == "\"Made-up Empty\" holds no verses")
+    }
+
     /// A load that fails on a source the listing already shows as unavailable asks for no new
     /// listing: every edit of a list that uses it would read every source again.
     @Test func aFailedLoadOfASourceListedUnavailableListsNoMore() async throws {
