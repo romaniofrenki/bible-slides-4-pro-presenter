@@ -192,6 +192,62 @@ struct ScreenshotTests {
         picture.hasSuffix("-smallest") ? [1000, 700] : [1280, 800]
     }
 
+    struct KeptFolderError: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    /// The folder `BIBLE_SLIDES_PICTURES` names, or nil when it is not set. Only an absolute path
+    /// is taken: a relative one would land wherever the test happens to run.
+    static func keptFolder(_ value: String?) throws -> URL? {
+        guard let value, !value.isEmpty else { return nil }
+        guard value.hasPrefix("/") else {
+            throw KeptFolderError(description: "BIBLE_SLIDES_PICTURES must be an absolute path, not \"\(value)\"")
+        }
+        return URL(fileURLWithPath: value, isDirectory: true)
+    }
+
+    /// Makes the folder if it is missing and removes only the files the walk itself writes; the
+    /// folder, and anything else in it, is never deleted.
+    static func clearOldPictures(in folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in pictures.keys {
+            for file in ["\(name).png", "\(name).regions.json"] {
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent(file))
+            }
+        }
+    }
+
+    @Test func aRelativePicturesFolderIsRefused() {
+        #expect(throws: KeptFolderError.self) { try Self.keptFolder("shots") }
+        #expect(throws: KeptFolderError.self) { try Self.keptFolder("../Documents") }
+    }
+
+    @Test func anAbsoluteOrUnsetPicturesFolderIsTaken() throws {
+        #expect(try Self.keptFolder(nil) == nil)
+        #expect(try Self.keptFolder("") == nil)
+        #expect(try Self.keptFolder("/some/folder")?.path == "/some/folder")
+    }
+
+    @Test func clearingOldPicturesKeepsTheFolderAndWhatElseIsInIt() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BibleSlidesKept-" + UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let other = folder.appendingPathComponent("notes.txt")
+        try Data("mine".utf8).write(to: other)
+        let name = try #require(Self.pictures.keys.sorted().first)
+        let stale = folder.appendingPathComponent("\(name).png")
+        try Data("old".utf8).write(to: stale)
+
+        try Self.clearOldPictures(in: folder)
+        #expect(FileManager.default.fileExists(atPath: other.path), "a file the walk does not write stays")
+        #expect(!FileManager.default.fileExists(atPath: stale.path), "a picture the walk writes is cleared")
+
+        let missing = folder.appendingPathComponent("new/shots", isDirectory: true)
+        try Self.clearOldPictures(in: missing)
+        #expect(FileManager.default.fileExists(atPath: missing.path), "a missing folder is made")
+    }
+
     @Test(.timeLimit(.minutes(5)))
     func theAppWritesAPictureOfEachScreenAndQuits() throws {
         let folder = FileManager.default.temporaryDirectory
@@ -200,10 +256,10 @@ struct ScreenshotTests {
         let theme = folder.appendingPathComponent("theme/Basic theme/Theme")
         try FileManager.default.createDirectory(at: theme.deletingLastPathComponent(), withIntermediateDirectories: true)
         try BasicThemeFixture.data().write(to: theme)
-        // `BIBLE_SLIDES_PICTURES=<folder>` keeps the pictures there, to look at them.
-        let kept = ProcessInfo.processInfo.environment["BIBLE_SLIDES_PICTURES"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        // `BIBLE_SLIDES_PICTURES=<absolute folder>` keeps the pictures there, to look at them.
+        let kept = try Self.keptFolder(ProcessInfo.processInfo.environment["BIBLE_SLIDES_PICTURES"])
         let shots = kept ?? folder.appendingPathComponent("shots", isDirectory: true)
-        if let kept { try? FileManager.default.removeItem(at: kept) }
+        if let kept { try Self.clearOldPictures(in: kept) }
         let bibles = folder.appendingPathComponent("bibles", isDirectory: true)
         try Self.writeMadeUpBibles(to: bibles)
 
