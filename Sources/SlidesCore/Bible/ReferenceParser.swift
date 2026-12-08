@@ -135,18 +135,15 @@ public struct ReferenceParser: Sendable {
     /// A name that starts with a list marker pasted from a numbered list (`1. Ин`) is looked up
     /// with and without it; every book either reading gives is a candidate. `1 Ин` has no marker.
     private func lookUp(_ name: String) -> BookNames.Match {
-        let whole = names.match(name)
-        guard let marker = name.prefixMatch(of: Self.listMarker) else { return whole }
-        let books = Set(whole.books + names.match(String(name[marker.range.upperBound...])).books)
+        let readings = BookNames.readings(of: name)
+        guard readings.count > 1 else { return names.match(name) }
+        let books = Set(readings.flatMap { names.match($0).books })
         switch books.count {
         case 0: return .notFound
         case 1: return .book(books.first!)
         default: return .ambiguous(books.sorted())
         }
     }
-
-    /// `1.`, `12)`, `(3)` and the spaces after it.
-    nonisolated(unsafe) private static let listMarker = #/^(?:[0-9]+[.)]|\([0-9]+\))\s*/#
 
     /// The first digit after a letter. An entry with no letter at all, or one that starts with
     /// `CH:` and has no digit after a letter (`4:1 (чтение)`), is numbers first: 0. A name with no

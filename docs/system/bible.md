@@ -1,6 +1,6 @@
 # Bible
 
-The books of the Bible, the table that finds a book by its name (IN-4), the parser that reads the pasted list into references (IN-1 to IN-3), and the passages a reference gives in one or more translations, with their reference text (SRC-7). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The verse sources are in [translations](translations.md); how two numberings are mapped is in [numbering](numbering.md); what is still to come (several references on one line, near matches, choosing the list's numbering) is in the [references design](../designs/references-and-verses.md).
+The books of the Bible, the table that finds a book by its name (IN-4), the parser that reads the pasted list into references (IN-1 to IN-3), and the passages a reference gives in one or more translations, with their reference text (SRC-7). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The verse sources are in [translations](translations.md); how two numberings are mapped is in [numbering](numbering.md); what is still to come (several references on one line, choosing the list's numbering) is in the [references design](../designs/references-and-verses.md).
 
 ## Books
 
@@ -26,7 +26,7 @@ The books of the Bible, the table that finds a book by its name (IN-4), the pars
    Word ordinals (`Первая`, `Перша`, `First`) are not rewritten: the table lists them;
 5. lower case, and every space removed.
 
-So `1-е Коринфянам`, `1 Кор.`, `1Кор`, `1-Кор` and `І Кор` are one key, and so are `ПЕСНЬ ПЕСНЕЙ` and `Песнь песней`. A name that is only a prefix (`Иоа`) or has an extra letter matches nothing: near matches are IN-5, which comes later. Empty and digits-only text match nothing.
+So `1-е Коринфянам`, `1 Кор.`, `1Кор`, `1-Кор` and `І Кор` are one key, and so are `ПЕСНЬ ПЕСНЕЙ` and `Песнь песней`. A name that is only a prefix (`Иоа`) or has an extra letter matches nothing; `suggestions(for:)` offers the books it probably meant (below). Empty and digits-only text match nothing.
 
 **A name listed for several books** is decided by the fixed table (`preferred` in the data file); without an entry there it is ambiguous. Each `preferred` key is also a name of its book.
 
@@ -48,6 +48,25 @@ Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` 
 **A loaded translation's book names** are added with `adding([Book: String])`, or all of a source's at once with `adding(_ source: any VerseSource)`, each returning a new table; the command-line tool adds every translation it loads ([cli](cli.md#slides-cli-make)). They match like the others and win no ties: an added name that another book already has comes out ambiguous, unless the fixed table decides it.
 
 **Prefix search.** `books(withNamePrefix:)` gives the books that have a name beginning with the typed text, for a list that narrows while a name is typed (the app's reference builder). The text is normalized exactly as names are, so `ин`, `JOHN`, `от иоа`, `Иоа́н` and `1-е Кор` find what `ин`, `john`, `отиоа`, `иоан` and `1кор` find; an ordinal is read only once the name after it has begun (`1-е` alone is `1е`, which begins Ezra's `1 Езд`; `1-е К` is `1к`). Each book comes once, best first: the book `match` gives for the text itself (so `1 Цар` puts 1 Samuel before 1 Kings), then by the length of the book's shortest matching name, then in canon order (`Jo`: Joshua, Job, Joel, Jonah, John, then the books whose names only begin with `jo`). Empty and digits-only text gives none. The keys are kept sorted by their UTF-8 bytes (re-sorted by `adding`), so the keys with a prefix are one run found by a binary search: a call over the standard table (5,421 names) takes about 20 µs in a debug build.
+
+**Suggestions** (IN-5). `suggestions(for:)` gives up to three books for a name the table doesn't know, best first; none for a name it knows (in either reading of a list marker: `1. Ин` gets none), and none for empty or digits-only text. It only suggests: `match` never reads a name as a suggested book. Three sources, each over the table's normalized keys (`BookNameSuggestions.swift`), in this order:
+
+1. **a prefix:** a name that begins with the typed text (`Иоа`: `Иоанна`), or that the typed text begins with (`Матфеи`: `Матф`);
+2. **edits:** a name one edit away (a letter wrong, missing or extra, or two neighbours swapped: `Аглатам` is one edit from `Галатам`), two edits for names of eight letters and more, none under four letters, where one edit reaches dozens of short forms. Letters are counted after a leading number, and a name is only compared with names of the same number, so a number is never changed: `4 Кор` and `4 Петра` get nothing, `1 Кориф` gets 1 Corinthians only;
+3. **the other keyboard layout:** the text with each letter swapped between US QWERTY and Russian ЙЦУКЕН (`By` is `Ин`, `Кгер` is `Ruth`), matched exactly. Only letter keys are swapped, so a name with a letter that sits on a punctuation key of the other layout (`б`, `ж`, `х`, `ъ`, `э`, `ю`) can't be found this way.
+
+**Order:** the sources in that order; within one, the smaller difference in length (the book's closest name), then canon order; a book is listed once, under its first source; at most three. A name with a list marker is searched in both readings, which `BookNames.readings(of:)` gives (the parser's lookup uses the same). Pinned by `BookNameSuggestionsTests`:
+
+| Typed | Suggestions |
+|---|---|
+| `Иоа` | John |
+| `Иоана` | John (a prefix, `Иоан`), Jonah (one edit, `Иона`) |
+| `Матфеи` | Matthew |
+| `By` | John |
+| `1. Иоа` | John, 1 John (both readings, the same length difference) |
+| `Jonh`, `4 Кор`, `Мл`, `Зюзя` | none: the table lists `Jonh` for John (openbibleinfo's misspellings); the others have no near match |
+
+**Speed:** the keys are split once per table (`adding` too) into their number and letters, grouped by number and letter count, so the edit search looks only at names of the same number whose length is within the limit. Each name also keeps its letters as a 64-bit set; one edit adds at most one letter to the set and takes at most one away, so a name whose set differs by more than the limit either way is skipped without counting. The edits are counted only within the limit of the diagonal, stopping at the first row past it. The slowest search in the test (the best of five, eight names) takes about 0.3 ms in a debug build; the test asserts under 5 ms.
 
 ## The data file
 
