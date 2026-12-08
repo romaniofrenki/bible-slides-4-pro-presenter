@@ -142,11 +142,10 @@ struct ReferenceFormsTests {
 
     /// Numbers that are no form first, then a backwards range, then text after the numbers.
     @Test func problemsInOrderOfImportance() {
-        // Trailing text without a letter: after a comma, text with one is another entry (E07-T05).
-        #expect(outcome("Ин 3:16,20-18 (?)") == .notAReference(.malformedNumbers, at: 11))
+        #expect(outcome("Ин 3:16,20-18 (x)") == .notAReference(.malformedNumbers, at: 11))
         #expect(outcome("Ин 3:18-16,0") == .notAReference(.malformedNumbers, at: 11))
         #expect(outcome("Пс 22 (x)") == .notAReference(.trailingText, at: 6))
-        #expect(outcome("Ин 3:16,18 !") == .notAReference(.trailingText, at: 11))
+        #expect(outcome("Ин 3:16,18 x") == .notAReference(.trailingText, at: 11))
         #expect(outcome("Ин 3:16-4:2.") == .notAReference(.trailingText, at: 11))
     }
 

@@ -33,13 +33,29 @@ struct ReferenceListTests {
         #expect(raws("Ин 3:16, 4:1") == ["Ин 3:16, 4:1"])
     }
 
-    /// A comma at the end of a line has no text after it, so it stays in the numbers: no entry is
-    /// added, and an unfinished number is malformed, as `Ин 3:16,` is.
-    @Test func aCommaAtTheEndOfALineAddsNoEntry() {
-        #expect(parser.parse("Ин 3:16, Рим 8:28,").map(\.outcome) == [
-            .reference(.verses(john, 3, 16)), .notAReference(.malformedNumbers, at: 9),
+    /// In a list of several entries, a comma with nothing after it up to `;` or the line end is
+    /// a separator left over: it is dropped and adds no entry.
+    @Test func aCommaAtTheEndOfAnEntryInAListIsDropped() {
+        #expect(parser.parse("Ин 3:16, Рим 8:28,") == [
+            ParsedEntry(raw: "Ин 3:16", line: 1, outcome: .reference(.verses(john, 3, 16))),
+            ParsedEntry(raw: "Рим 8:28", line: 1, outcome: .reference(.verses(book("ROM"), 8, 28))),
         ])
-        #expect(raws("Ин 3:16, Рим 8:28,\nПс 22:1") == ["Ин 3:16", "Рим 8:28,", "Пс 22:1"])
+        #expect(parser.parse("Ин 3:16,\nРим 8:28,") == [
+            ParsedEntry(raw: "Ин 3:16", line: 1, outcome: .reference(.verses(john, 3, 16))),
+            ParsedEntry(raw: "Рим 8:28", line: 2, outcome: .reference(.verses(book("ROM"), 8, 28))),
+        ])
+        #expect(raws("Ин 3:16, Рим 8:28 ,  ;Пс 22:1,") == ["Ин 3:16", "Рим 8:28", "Пс 22:1"])
+        #expect(raws("«Ин 3:16», «Рим 8:28»,") == ["Ин 3:16", "Рим 8:28"])
+    }
+
+    /// One entry alone keeps its comma: it waits for the next number, and the builder's partial
+    /// reading says so.
+    @Test func aCommaAtTheEndOfAnEntryAloneStays() {
+        #expect(outcome("Ин 3:16,") == .notAReference(.malformedNumbers, at: 8))
+        #expect(outcome("Ин 3:16, ;") == .notAReference(.malformedNumbers, at: 8))
+        let reading = parser.partialReading(of: "Ин 3:16,")
+        #expect(reading.stage == .verse)
+        #expect(reading.problem == nil)
     }
 
     /// Only up to the next `,` or `;` counts: the letter must come before it.
@@ -64,12 +80,32 @@ struct ReferenceListTests {
         #expect(job.entries.map(\.text) == ["Ин 3:16", "Рим 8:28", "Пс 22:1"])
     }
 
-    /// Text with a letter after a list's comma is another entry, not text after the numbers.
-    @Test func textWithALetterAfterAListsCommaIsAnotherEntry() {
-        #expect(raws("Ин 3:16,18 x") == ["Ин 3:16", "18 x"])
-        #expect(parser.parse("Ин 3:16,18 x").map(\.outcome) == [.reference(.verses(john, 3, 16)), .notAReference(.noNumbers, at: 4)])
-        // The rule doesn't look inside brackets: a comma there ends the entry too.
-        #expect(raws("Ин 3:16 (чтение, вечер)") == ["Ин 3:16 (чтение", "вечер)"])
+    /// A comma followed by a digit starts no entry, unless what follows is a numbered book's
+    /// name and its numbers (`1 Кор 13:4`): a verse's note stays in its entry.
+    @Test func aCommaBeforeADigitStartsNoEntry() {
+        #expect(raws("Ин 3:16, 18a") == ["Ин 3:16, 18a"])
+        #expect(raws("Ин 3:16,18 x") == ["Ин 3:16,18 x"])
+        #expect(outcome("Ин 3:16,18 x") == .notAReference(.trailingText, at: 11))
+        #expect(raws("Ин 3:16, 1 Кор 13:4") == ["Ин 3:16", "1 Кор 13:4"])
+        #expect(raws("Ин 3:16, 1Кор13:4") == ["Ин 3:16", "1Кор13:4"])
+        #expect(raws("Ин 3:16, 2 Пет") == ["Ин 3:16, 2 Пет"])
+    }
+
+    /// A comma inside brackets or quotes ends no entry. They are open until they close, or until
+    /// the line or the entry (`;`) ends.
+    @Test func aCommaInsideBracketsOrQuotesEndsNoEntry() {
+        #expect(parser.parse("Ин 3:16 (утро, вечер)") == [
+            ParsedEntry(raw: "Ин 3:16 (утро, вечер)", line: 1, outcome: .notAReference(.trailingText, at: 8)),
+        ])
+        #expect(raws("Ин 3:16 [утро, вечер], Рим 8:28") == ["Ин 3:16 [утро, вечер]", "Рим 8:28"])
+        #expect(raws("Ин 3:16 «утро, вечер», Рим 8:28") == ["Ин 3:16 «утро, вечер»", "Рим 8:28"])
+        #expect(raws("Ин 3:16 \"утро, вечер\", Рим 8:28") == ["Ин 3:16 \"утро, вечер\"", "Рим 8:28"])
+    }
+
+    @Test func anUnclosedBracketEndsWithItsLineOrEntry() {
+        #expect(raws("Ин 3:16 (утро, вечер\nРим 8:28, Пс 22:1") == ["Ин 3:16 (утро, вечер", "Рим 8:28", "Пс 22:1"])
+        #expect(raws("Ин 3:16 (утро; Рим 8:28, Пс 22:1") == ["Ин 3:16 (утро", "Рим 8:28", "Пс 22:1"])
+        #expect(raws("Ин 3:16 \"утро, вечер\nРим 8:28, Пс 22:1") == ["Ин 3:16 \"утро, вечер", "Рим 8:28", "Пс 22:1"])
     }
 
     // MARK: - Bullets and quotes (review focus 4)

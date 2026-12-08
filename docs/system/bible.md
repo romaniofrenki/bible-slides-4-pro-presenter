@@ -102,10 +102,11 @@ Each item of the numbers the parser reads is one span: a verse or a range in one
 `ReferenceParser(names:).parse(_ list:)` turns the pasted text into one `ParsedEntry` per entry, in order. `names` defaults to `BookNames.standard`. No entry is ever dropped, and the parser never asks whether a chapter or verse exists: that is the passage builder's question, so `Ин 99:99` is a reference.
 
 1. **Invisible format characters are dropped** from the whole list first: a BOM (U+FEFF, from a pasted file), zero-width spaces and joiners and direction marks (U+200B–U+200F), the word joiner (U+2060) and the soft hyphen (U+00AD).
-2. **The list** is split into lines on any line break (`\n`, `\r\n`, `\r`, U+2028), and each line into entries on `;`, and on a comma when the text after it, up to the next `,`, `;` or line end, holds a letter (IN-5):
+2. **The list** is split into lines on any line break (`\n`, `\r\n`, `\r`, U+2028), and each line into entries on `;`, and on a comma before another reference (IN-5): the text after the comma, up to the next `,`, `;` or line end, holds a letter, and when it starts with a digit it is a numbered book's name and its numbers (a digit after a letter):
    - `Ин 3:16, Рим 8:28`, `Ин 3:16, 1 Кор 13:4` and `Ин 3:16,18, Рим 8:28` are two entries each; `Ин 3:16, 18` and `Ин 3:16, 4:1` are one, the comma inside the numbers;
-   - a comma at the end of a line has no text after it, so it stays in the numbers: `Ин 3:16, Рим 8:28,` is two entries, the second `malformedNumbers` like `Ин 3:16,`;
-   - the rule doesn't look inside brackets or at what the text is: `Ин 3:16,18 x` is two entries (`Ин 3:16` and `18 x`, no numbers after a name), and so is `Ин 3:16 (чтение, вечер)`.
+   - a comma followed by a digit starts no entry otherwise: `Ин 3:16, 18a` and `Ин 3:16,18 x` are one entry each (the note is text after the numbers), and so is `Ин 3:16, 2 Пет` while it is being typed;
+   - a comma inside brackets or quotes (`(`, `[`, `«`, a straight `"`) ends no entry: `Ин 3:16 (утро, вечер)` is one entry, with its text after the numbers. A bracket or quote is open until it closes or the line or the entry (`;`) ends, so an unclosed one never swallows the next line;
+   - in a list of several entries, a comma with only spaces after it up to `;` or the line end is a separator left over and is dropped: `Ин 3:16, Рим 8:28,` and `Ин 3:16,` `Рим 8:28,` on two lines are two references each. One entry alone keeps it: `Ин 3:16,` is `malformedNumbers` at its end, waiting for the next number, which the builder's partial reading relies on.
 
    An entry cut off by a comma is like any other: it is counted, it takes its book from the entry before it on the line when it has none (`Ин 3:16, Рим 8:28; 9:1` gives Romans 9:1), and `Job(name:list:)` makes it an entry of its own, so the command-line tool numbers it.
 

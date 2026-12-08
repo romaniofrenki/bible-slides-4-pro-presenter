@@ -1,8 +1,11 @@
 /// Reads the pasted list of references (IN-1, IN-2) into entries, one per reference, in order.
 ///
-/// The list is split into lines (any line break) and each line into entries on `;`; empty ones are
-/// skipped and every other one gives a `ParsedEntry`. Invisible format characters (a BOM, zero-width
-/// spaces, direction marks, soft hyphens) are dropped first. An entry's numbers start at the first
+/// The list is split into lines (any line break) and each line into entries on `;`, and on a comma
+/// before another book's name (`Ин 3:16, Рим 8:28`, IN-5): not inside brackets or quotes, and not
+/// before a verse's note (`Ин 3:16, 18a`). A bullet at an entry's start (`•`, `*`, `- `) and quotes
+/// or brackets around a whole entry are dropped; empty entries are skipped and every other one
+/// gives a `ParsedEntry`. Invisible format characters (a BOM, zero-width spaces, direction marks,
+/// soft hyphens) are dropped first. An entry's numbers start at the first
 /// digit that comes after a letter; the text before them is the book name, which `BookNames` looks
 /// up as typed (only dashes and spaces are evened out first), with and without a leading list
 /// marker (`1.`, `2)`, `(3)`). The numbers are items separated by commas, each one span of the
@@ -55,31 +58,58 @@ public struct ReferenceParser: Sendable {
     }
 
     /// The entries of the list: split into lines on any line break, each line on `;`, and on a
-    /// comma when the text after it, up to the next `,`, `;` or line end, holds a letter
-    /// (`Ин 3:16, Рим 8:28`, but `Ин 3:16, 18`). Each is trimmed, without a bullet at its start or
-    /// quotes or brackets around it; empty ones are skipped. `start` is where the entry starts in
-    /// `characters`; `line` is 1-based.
+    /// comma that `entryFollows` (`Ин 3:16, Рим 8:28`, but `Ин 3:16, 18` and `Ин 3:16 (утро, вечер)`).
+    /// Each is trimmed; in a list of several entries a comma left at an entry's end is dropped
+    /// (`Ин 3:16,\nРим 8:28,`), while one entry alone keeps it. Then a bullet at its start and quotes
+    /// or brackets around it are dropped; empty ones are skipped. `start` is where the entry starts
+    /// in `characters`; `line` is 1-based.
     private static func entries(in characters: [Character]) -> [(raw: String, line: Int, start: Int)] {
-        var entries: [(raw: String, line: Int, start: Int)] = []
+        var pieces: [(range: Range<Int>, line: Int)] = []
         var line = 1
         var pieceStart = 0
+        var depth = 0  // brackets open on this line, since the last `;`
+        var inQuote = false  // a straight quote open on this line, since the last `;`
         for index in 0...characters.count {
             let isEnd = index == characters.count
-            guard isEnd || characters[index] == ";" || characters[index].isNewline
-                || (characters[index] == "," && letterFollows(index, in: characters)) else { continue }
-            let piece = entryRange(of: characters, in: pieceStart..<index)
-            if !piece.isEmpty { entries.append((String(characters[piece]), line, piece.lowerBound)) }
-            if !isEnd, characters[index].isNewline { line += 1 }
+            let character: Character = isEnd ? "\n" : characters[index]
+            switch character {
+            case "(", "[", "«": depth += 1
+            case ")", "]", "»": depth = max(0, depth - 1)
+            case "\"": inQuote.toggle()
+            default: break
+            }
+            let isComma = character == "," && depth == 0 && !inQuote && entryFollows(index, in: characters)
+            guard character == ";" || character.isNewline || isComma else { continue }
+            let piece = trimmedRange(of: characters, in: pieceStart..<index)
+            if !piece.isEmpty { pieces.append((piece, line)) }
+            if character.isNewline { line += 1 }
+            if !isComma { (depth, inQuote) = (0, false) }
             pieceStart = index + 1
         }
-        return entries
+        return pieces.compactMap { piece in
+            var range = piece.range
+            if pieces.count > 1, characters[range.upperBound - 1] == "," {
+                range = trimmedRange(of: characters, in: range.lowerBound..<(range.upperBound - 1))
+            }
+            range = entryRange(of: characters, in: range)
+            return range.isEmpty ? nil : (String(characters[range]), piece.line, range.lowerBound)
+        }
     }
 
-    /// Whether the text after the comma at `comma`, up to the next `,`, `;` or line end, holds a letter.
-    private static func letterFollows(_ comma: Int, in characters: [Character]) -> Bool {
+    /// Whether the comma at `comma` ends an entry: the text after it, up to the next `,`, `;` or
+    /// line end, holds a letter, and when it starts with a digit it is a numbered book's name and
+    /// its numbers (`1 Кор 13:4`: a digit after a letter), not a verse's note (`18a`, `18 x`).
+    private static func entryFollows(_ comma: Int, in characters: [Character]) -> Bool {
+        var text: [Character] = []
         for character in characters[(comma + 1)...] {
-            if character == "," || character == ";" || character.isNewline { return false }
-            if character.isLetter { return true }
+            if character == "," || character == ";" || character.isNewline { break }
+            text.append(character)
+        }
+        guard text.contains(where: \.isLetter) else { return false }
+        guard let first = text.first(where: { !$0.isWhitespace }), first.isASCIIDigit else { return true }
+        var seenLetter = false
+        for character in text {
+            if character.isLetter { seenLetter = true } else if seenLetter, character.isASCIIDigit { return true }
         }
         return false
     }
