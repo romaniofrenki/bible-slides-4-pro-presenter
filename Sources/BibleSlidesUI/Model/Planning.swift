@@ -62,7 +62,8 @@ final class Planner: @unchecked Sendable {
 
     /// A chosen translation that can't be loaded doesn't stop the plan: language 2's is left out,
     /// and language 1's is replaced by the default translation, for this plan only (`failedLoads`
-    /// says which). The workspace isn't changed. `theme`: nil while it is read, which plans
+    /// says which). Language 1 with no stand-in that loads (the default is language 1, or can't be
+    /// loaded either) stops it: the last load's sentence is the problem, and nothing is planned. The workspace isn't changed. `theme`: nil while it is read, which plans
     /// nothing but loads the translations.
     /// `themeFile`: the theme file's name, for the sentences about the theme. `presets`: the
     /// presets in use for one language and for two.
@@ -73,15 +74,17 @@ final class Planner: @unchecked Sendable {
         var sources: [any VerseSource] = []
         var failedLoads: [FailedLoad] = []
         for (index, chosen) in workspace.translationIDs.enumerated() {
-            for id in index == 0 ? [chosen, AppModel.defaultTranslationID] : [chosen] where !ids.contains(id) {
+            let candidates = index > 0 ? [chosen]
+                : chosen == AppModel.defaultTranslationID ? [chosen] : [chosen, AppModel.defaultTranslationID]
+            for id in candidates where !ids.contains(id) {
                 do {
                     sources.append(try await source(id))
                     ids.append(id)
                     break
                 } catch {
                     let sentence = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
-                    if id != chosen { return Plan(problem: sentence, failedLoads: failedLoads) }
-                    failedLoads.append(FailedLoad(id: id, sentence: sentence))
+                    if id == chosen { failedLoads.append(FailedLoad(id: id, sentence: sentence)) }
+                    if index == 0 && id == candidates.last { return Plan(problem: sentence, failedLoads: failedLoads) }
                 }
             }
         }
