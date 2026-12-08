@@ -24,11 +24,15 @@ public struct USFMBook: Equatable, Sendable {
     public var name: String { shortName ?? header ?? code }
 }
 
-public enum USFMError: Error, Equatable {
+/// Why a USFM file can't be read: each names the file, and the line or chapter where it can.
+public enum USFMError: ExplainedError, Equatable, Sendable {
     /// A marker the reader doesn't know, or a known one where it can't stand (`\h` after `\c 1`).
     case unknownMarker(String, file: String, line: Int)
     /// A chapter or verse number that isn't a positive integer, with its marker (`\v 1-2`).
     case invalidNumber(String, file: String, line: Int)
+    /// A chapter number above 200 or a verse number above 300, with its marker (`\v 301`): no
+    /// real book has one, and a hostile file can't make the reader build a huge chapter.
+    case numberOutOfRange(String, file: String, line: Int)
     /// No `\id CODE` as the file's first marker.
     case missingBookID(file: String)
     case verseOutsideChapter(file: String, line: Int)
@@ -47,6 +51,27 @@ public enum USFMError: Error, Equatable {
     /// A character style (`\add`, on `line`) still open at the next verse, paragraph, heading or
     /// chapter, at the file's end, or at the end of the note it was opened in.
     case unclosedStyle(String, file: String, line: Int)
+
+    public var sentence: String {
+        func at(_ file: String, _ line: Int) -> String { "\"\(file)\", line \(line): " }
+        return switch self {
+        case .unknownMarker(let marker, let file, let line): at(file, line) + "the marker \(marker) isn't one the app reads here"
+        case .invalidNumber(let marker, let file, let line): at(file, line) + "\(marker) isn't a chapter or verse number the app reads"
+        case .numberOutOfRange(let marker, let file, let line):
+            at(file, line) + "\(marker) is above the numbers the app takes (\(NumberCaps.chapter) chapters, \(NumberCaps.verse) verses)"
+        case .missingBookID(let file): "\"\(file)\" doesn't start with \\id and its book's code"
+        case .verseOutsideChapter(let file, let line): at(file, line) + "a verse before any chapter"
+        case .duplicateVerse(let file, let chapter, let verse): "\"\(file)\": verse \(chapter):\(verse) is given twice"
+        case .duplicateBook(let code, let file): "\"\(file)\": the book \(code) is in another file too"
+        case .chapterOutOfOrder(let file, let chapter, let line): at(file, line) + "chapter \(chapter) doesn't follow the chapter before"
+        case .chapterWithoutVerses(let file, let chapter): "\"\(file)\": chapter \(chapter) has no verses"
+        case .unclosedNote(let file, let line): at(file, line) + "a note (\\f) doesn't end on its line"
+        case .styleNotOpen(let marker, let file, let line): at(file, line) + "\(marker) closes a style that isn't open"
+        case .unclosedStyle(let marker, let file, let line): at(file, line) + "\(marker) isn't closed"
+        }
+    }
+
+    public func sentence(themeFile: String) -> String { sentence }
 }
 
 /// Reads the USFM files of eBible.org's Synodal and KJV: exactly the markers those files use,
@@ -200,7 +225,7 @@ private struct BookBuilder {
         switch (marker, USFMReader.markers[marker]) {
         case (#"\c"#, _) where !inNote:
             try stylesAreClosed()
-            let next = try number(marker, piece.text, line: line)
+            let next = try number(marker, piece.text, line: line, cap: NumberCaps.chapter)
             guard next == chapter + 1 else { throw .chapterOutOfOrder(file: file, chapter: next, line: line) }
             chapter = next
             verse = 0
@@ -213,7 +238,7 @@ private struct BookBuilder {
             try stylesAreClosed()
             let words = piece.text.drop(while: \.isWhitespace)
             let numberEnd = words.firstIndex(where: \.isWhitespace) ?? words.endIndex
-            verse = try number(marker, words[..<numberEnd], line: line)
+            verse = try number(marker, words[..<numberEnd], line: line, cap: NumberCaps.verse)
             guard text[chapter]?[verse] == nil else {
                 throw .duplicateVerse(file: file, chapter: chapter, verse: verse)
             }
@@ -302,12 +327,13 @@ private struct BookBuilder {
         return USFMBook(code: code, chapters: chapters, shortName: shortName, header: header)
     }
 
-    /// A positive integer, or an error naming the marker and what follows it.
-    private func number(_ marker: String, _ text: Substring, line: Int) throws(USFMError) -> Int {
+    /// A positive integer up to `cap`, or an error naming the marker and what follows it.
+    private func number(_ marker: String, _ text: Substring, line: Int, cap: Int) throws(USFMError) -> Int {
         let digits = text.trimmingCharacters(in: .whitespaces)
         guard digits.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int(digits), value > 0 else {
             throw .invalidNumber(digits.isEmpty ? marker : "\(marker) \(digits)", file: file, line: line)
         }
+        guard value <= cap else { throw .numberOutOfRange("\(marker) \(digits)", file: file, line: line) }
         return value
     }
 

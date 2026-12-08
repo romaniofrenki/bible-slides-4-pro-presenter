@@ -293,4 +293,15 @@ import TestSupport
                                         (file: "a.usfm", text: "\\id GEN\n\\c 1\n\\v 1 Альфа.")])
         }
     }
+
+    /// A chapter above 200 or a verse above 300 is refused before any chapter is built for it.
+    @Test func numbersAboveTheCapsAreRefused() throws {
+        #expect(throws: USFMError.numberOutOfRange(#"\c 201"#, file: "gen.usfm", line: 2)) {
+            try USFMReader.book(from: "\\id GEN\n\\c 201\n\\v 1 Альфа.", file: "gen.usfm")
+        }
+        #expect(throws: USFMError.numberOutOfRange(#"\v 999999999"#, file: "gen.usfm", line: 3)) {
+            try USFMReader.book(from: "\\id GEN\n\\c 1\n\\v 999999999 Альфа.", file: "gen.usfm")
+        }
+        #expect(try USFMReader.book(from: "\\id GEN\n\\c 1\n\\v 300 Альфа.", file: "gen.usfm").chapters[0].count == 301)
+    }
 }

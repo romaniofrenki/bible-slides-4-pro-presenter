@@ -226,10 +226,6 @@ private struct OpenedCopy {
 
     // MARK: - The verses
 
-    /// The highest chapter and verse numbers taken (150 chapters in Psalms and 176 verses in Psalm
-    /// 119 are the largest real ones), so a damaged file can't make the reader build a huge chapter.
-    private static let maxChapter = 200, maxVerse = 300
-
     func bible() throws(RVBibleError) -> RVBible {
         let name = metadata.name
         var bookNames: [Int: (index: Int, name: String)] = [:]
@@ -246,13 +242,13 @@ private struct OpenedCopy {
             try database.rows("SELECT Z_PK, ZCHAPTER_NUMBER, ZTOBOOK FROM ZCHAPTER") { row in
                 guard let key = row.int(0), let book = row.int(2), let bookName = bookNames[book]?.name else { return }
                 let number = row.int(1) ?? 0
-                if number > Self.maxChapter { throw RVBibleError.numberOutOfRange(name: name, place: "\(bookName) \(number)") }
+                if number > NumberCaps.chapter { throw RVBibleError.numberOutOfRange(name: name, place: "\(bookName) \(number)") }
                 chapterRows[key] = (book, number)
             }
             try database.rows("SELECT ZVERSE_NUMBER, ZTOCHAPTER, ZVERSE_CONTENT FROM ZVERSE") { row in
                 guard let chapter = row.int(1), let place = chapterRows[chapter] else { return }
                 let number = row.int(0) ?? 0
-                if number > Self.maxVerse, place.number >= 1 {
+                if number > NumberCaps.verse, place.number >= 1 {
                     throw RVBibleError.numberOutOfRange(name: name, place: "\(bookNames[place.book]!.name) \(place.number):\(number)")
                 }
                 verseRows.append((number, chapter, row.text(2) ?? ""))
