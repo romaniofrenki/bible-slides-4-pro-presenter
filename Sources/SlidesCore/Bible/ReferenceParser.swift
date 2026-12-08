@@ -54,22 +54,62 @@ public struct ReferenceParser: Sendable {
         return (characters, origin)
     }
 
-    /// The entries of the list: split into lines on any line break and each line on `;`, trimmed,
-    /// empty ones skipped. `start` is where the entry starts in `characters`; `line` is 1-based.
+    /// The entries of the list: split into lines on any line break, each line on `;`, and on a
+    /// comma when the text after it, up to the next `,`, `;` or line end, holds a letter
+    /// (`Ин 3:16, Рим 8:28`, but `Ин 3:16, 18`). Each is trimmed, without a bullet at its start or
+    /// quotes or brackets around it; empty ones are skipped. `start` is where the entry starts in
+    /// `characters`; `line` is 1-based.
     private static func entries(in characters: [Character]) -> [(raw: String, line: Int, start: Int)] {
         var entries: [(raw: String, line: Int, start: Int)] = []
         var line = 1
         var pieceStart = 0
         for index in 0...characters.count {
             let isEnd = index == characters.count
-            guard isEnd || characters[index] == ";" || characters[index].isNewline else { continue }
-            let piece = trimmedRange(of: characters, in: pieceStart..<index)
+            guard isEnd || characters[index] == ";" || characters[index].isNewline
+                || (characters[index] == "," && letterFollows(index, in: characters)) else { continue }
+            let piece = entryRange(of: characters, in: pieceStart..<index)
             if !piece.isEmpty { entries.append((String(characters[piece]), line, piece.lowerBound)) }
             if !isEnd, characters[index].isNewline { line += 1 }
             pieceStart = index + 1
         }
         return entries
     }
+
+    /// Whether the text after the comma at `comma`, up to the next `,`, `;` or line end, holds a letter.
+    private static func letterFollows(_ comma: Int, in characters: [Character]) -> Bool {
+        for character in characters[(comma + 1)...] {
+            if character == "," || character == ";" || character.isNewline { return false }
+            if character.isLetter { return true }
+        }
+        return false
+    }
+
+    /// `range` trimmed, without a bullet at its start (`•`, `*`, or a dash and a space) and then
+    /// without quotes or brackets around all of it, as often as they come. A pair counts only when
+    /// neither of its marks is inside: `(Ин 3:16) (x)` keeps its brackets.
+    private static func entryRange(of characters: [Character], in range: Range<Int>) -> Range<Int> {
+        var range = trimmedRange(of: characters, in: range)
+        if let first = range.first {
+            let isDashBullet = dashes.contains(characters[first]) && range.count > 1 && characters[first + 1].isWhitespace
+            if characters[first] == "•" || characters[first] == "*" || isDashBullet {
+                range = trimmedRange(of: characters, in: (first + 1)..<range.upperBound)
+            }
+        }
+        while range.count >= 2, let closers = enclosing[characters[range.lowerBound]],
+              closers.contains(characters[range.upperBound - 1]) {
+            let inside = (range.lowerBound + 1)..<(range.upperBound - 1)
+            let marks = closers.union([characters[range.lowerBound]])
+            guard !characters[inside].contains(where: marks.contains) else { break }
+            range = trimmedRange(of: characters, in: inside)
+        }
+        return range
+    }
+
+    /// The quotes and brackets that can enclose an entry, each with the marks that close it.
+    private static let enclosing: [Character: Set<Character>] = [
+        "\"": ["\""], "'": ["'"], "«": ["»"], "“": ["”"], "„": ["“", "”"], "‘": ["’"],
+        "(": [")"], "[": ["]"], "{": ["}"],
+    ]
 
     // MARK: - One entry
 

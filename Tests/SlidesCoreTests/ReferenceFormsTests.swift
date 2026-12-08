@@ -142,17 +142,19 @@ struct ReferenceFormsTests {
 
     /// Numbers that are no form first, then a backwards range, then text after the numbers.
     @Test func problemsInOrderOfImportance() {
-        #expect(outcome("Ин 3:16,20-18 (x)") == .notAReference(.malformedNumbers, at: 11))
+        // Trailing text without a letter: after a comma, text with one is another entry (E07-T05).
+        #expect(outcome("Ин 3:16,20-18 (?)") == .notAReference(.malformedNumbers, at: 11))
         #expect(outcome("Ин 3:18-16,0") == .notAReference(.malformedNumbers, at: 11))
         #expect(outcome("Пс 22 (x)") == .notAReference(.trailingText, at: 6))
-        #expect(outcome("Ин 3:16,18 x") == .notAReference(.trailingText, at: 11))
+        #expect(outcome("Ин 3:16,18 !") == .notAReference(.trailingText, at: 11))
         #expect(outcome("Ин 3:16-4:2.") == .notAReference(.trailingText, at: 11))
     }
 
-    /// Several references on one line are E07-T05's: a comma followed by text with a letter
-    /// keeps today's outcome.
-    @Test func aCommaBeforeAnotherBooksNameIsStillMalformed() {
-        #expect(outcome("Ин 3:16, Рим 8:28") == .notAReference(.malformedNumbers, at: 9))
-        #expect(outcome("Ин 3:16, 1 Кор 13:4") == .notAReference(.trailingText, at: 11))
+    /// A comma followed by text with a letter ends the entry (E07-T05): the numbers before it
+    /// read alone. `ReferenceListTests` has the rest.
+    @Test func aCommaBeforeAnotherBooksNameEndsTheEntry() {
+        #expect(reads("Ин 3:16, Рим 8:28", "JHN", [verses(3, 16)]))
+        #expect(reads("Ин 3:16, 1 Кор 13:4", "JHN", [verses(3, 16)]))
+        #expect(parser.parse("Ин 3:16, 1 Кор 13:4").count == 2)
     }
 }

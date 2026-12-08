@@ -1,6 +1,6 @@
 # Bible
 
-The books of the Bible, the table that finds a book by its name (IN-4), the parser that reads the pasted list into references (IN-1 to IN-3), and the passages a reference gives in one or more translations, with their reference text (SRC-7). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The verse sources are in [translations](translations.md); how two numberings are mapped is in [numbering](numbering.md); what is still to come (several references on one line, choosing the list's numbering) is in the [references design](../designs/references-and-verses.md).
+The books of the Bible, the table that finds a book by its name (IN-4), the parser that reads the pasted list into references (IN-1 to IN-3, IN-5), and the passages a reference gives in one or more translations, with their reference text (SRC-7). Everything here is in `Sources/SlidesCore/Bible/` and is plain values. The verse sources are in [translations](translations.md); how two numberings are mapped is in [numbering](numbering.md); what is still to come (choosing the list's numbering) is in the [references design](../designs/references-and-verses.md).
 
 ## Books
 
@@ -93,7 +93,7 @@ Russian names the four books of Kingdoms: `1 Царств` and `2 Царств` 
 | `Reference` | What one entry of the list asks for: a `book` and one or more `spans`, in the order written. `Reference.verses(book, 3, 16)` is `3:16`; `verses(book, 3, 16, 18)` is `3:16-18` |
 | `Reference.Span` | From a `start` to an `end` point, both included. It may cross chapters |
 | `Reference.Point` | A `chapter` and a `verse`. A point without a verse is the start of the chapter when it starts a span (its title, where it has one) and the end of the chapter when it ends one: only a translation can fill that in |
-| `ParsedEntry` | One entry of the list as read: `raw` (the entry as typed, trimmed, without invisible format characters), `line` (1-based), the `outcome`, and `standaloneText`: the entry as it would be typed on a line of its own. That is `raw`, with the book name it took from the entry before it in front (`Ин 3:16; 4:1` → `Ин 4:1`; `1 Кор 13:4; 14:1` → `1 Кор 14:1`); for an entry with its own name, or with no book to take, it is `raw`. Parsed alone, `standaloneText` gives the same outcome, with any offset moved by the added name |
+| `ParsedEntry` | One entry of the list as read: `raw` (the entry as typed, trimmed, without invisible format characters, a bullet at its start, or quotes or brackets around it), `line` (1-based), the `outcome`, and `standaloneText`: the entry as it would be typed on a line of its own. That is `raw`, with the book name it took from the entry before it in front (`Ин 3:16; 4:1` → `Ин 4:1`; `1 Кор 13:4; 14:1` → `1 Кор 14:1`); for an entry with its own name, or with no book to take, it is `raw`. Parsed alone, `standaloneText` gives the same outcome, with any offset moved by the added name |
 
 Each item of the numbers the parser reads is one span: a verse or a range in one chapter, a range across chapters, a whole chapter or a run of whole chapters (points without a verse); a list is several spans, in the order written.
 
@@ -102,7 +102,14 @@ Each item of the numbers the parser reads is one span: a verse or a range in one
 `ReferenceParser(names:).parse(_ list:)` turns the pasted text into one `ParsedEntry` per entry, in order. `names` defaults to `BookNames.standard`. No entry is ever dropped, and the parser never asks whether a chapter or verse exists: that is the passage builder's question, so `Ин 99:99` is a reference.
 
 1. **Invisible format characters are dropped** from the whole list first: a BOM (U+FEFF, from a pasted file), zero-width spaces and joiners and direction marks (U+200B–U+200F), the word joiner (U+2060) and the soft hyphen (U+00AD).
-2. **The list** is split into lines on any line break (`\n`, `\r\n`, `\r`, U+2028), and each line into entries on `;`. Entries are trimmed of spaces, tabs and no-break spaces; empty lines and empty entries (`Ин 3:16;;`, a trailing `;`) are skipped.
+2. **The list** is split into lines on any line break (`\n`, `\r\n`, `\r`, U+2028), and each line into entries on `;`, and on a comma when the text after it, up to the next `,`, `;` or line end, holds a letter (IN-5):
+   - `Ин 3:16, Рим 8:28`, `Ин 3:16, 1 Кор 13:4` and `Ин 3:16,18, Рим 8:28` are two entries each; `Ин 3:16, 18` and `Ин 3:16, 4:1` are one, the comma inside the numbers;
+   - a comma at the end of a line has no text after it, so it stays in the numbers: `Ин 3:16, Рим 8:28,` is two entries, the second `malformedNumbers` like `Ин 3:16,`;
+   - the rule doesn't look inside brackets or at what the text is: `Ин 3:16,18 x` is two entries (`Ин 3:16` and `18 x`, no numbers after a name), and so is `Ин 3:16 (чтение, вечер)`.
+
+   An entry cut off by a comma is like any other: it is counted, it takes its book from the entry before it on the line when it has none (`Ин 3:16, Рим 8:28; 9:1` gives Romans 9:1), and `Job(name:list:)` makes it an entry of its own, so the command-line tool numbers it.
+
+   Entries are trimmed of spaces, tabs and no-break spaces. Then a **bullet** at the very start (`•`, `*`, or a dash followed by a space: `- Ин 3:16`, `– Ин 3:16`) is dropped, and then **quotes or brackets around the whole entry** (`"…"`, `'…'`, `«…»`, `“…”`, `„…“`, `„…”`, `‘…’`, `(…)`, `[…]`, `{…}`), as often as they come, each time trimmed again: `• «Ин 3:16»` is `Ин 3:16`. A pair counts only when neither of its marks is inside, so `(Ин 3:16) (x)` keeps its brackets (and its name `(Ин` is not found), and `Ин 3:16 (чтение)` is trailing text as before. A dash inside a name (`1-е Коринфянам`) and one with no space after it (`-Ин`) stay; list markers (`1.`, `(1)`) are read at the lookup, as before. Empty lines and empty entries (`Ин 3:16;;`, a trailing `;`) are skipped.
 3. **Dashes and spaces are evened out:** every dash (`-`, `‐`, `‒`, `–`, `—`, `―`, `−` and the small and fullwidth forms) becomes `-`, every space (tab, no-break space) a plain space. This is one character for one, so offsets point into `raw`. Everything else about spelling is `BookNames`' job.
 4. **Name and numbers:** the numbers start at the first digit that comes after a letter, and the name is the text before it, trimmed. So `1 Кор 13:4-7` has the name `1 Кор`, `2-е Коринфянам 1:3` the name `2-е Коринфянам`, `Ин3:16` the name `Ин`. A dash inside the name (`1-е`, `1–е`) is part of the name. An entry with no letter at all (`4:1`) is numbers only, and so is one that starts with `CH:` and has no digit after a letter (`4:1 (чтение)`: numbers, then text). A numbered book's name alone (`1 Кор`) is a name with no numbers.
 5. **The numbers** are items separated by commas, read in the order written; each item is a point or a range of two points (`P-P`), and a point is `N` or `N:N`. Spaces are allowed around `:`, `-` and `,` (`3 : 16 - 18`); numbers are ASCII digits. Each item becomes one span of the `Reference`:
@@ -133,11 +140,11 @@ Each item of the numbers the parser reads is one span: a verse or a range in one
 
 `Outcome.sentence(bookNamesFrom:)` says an outcome that gives no passage in one sentence (`no book called "Нечто"`, `"Ин" could be Иоанна or 1 Иоанна`), naming an ambiguous book's candidates by the given translation's own names, by code where it lacks one.
 
-`at` is an offset in `raw`, in characters, from 0 up to and including the length of `raw`: it equals the length when the problem is at the end (`Ин` has no numbers, `Ин 3:` lacks a verse). A backwards range (`3:18-16`) is never swapped. Bullets and quotes around a name, and a comma-separated list of references on one line, are not read yet: they come out as visible outcomes (`Ин 3:16, Рим 8:28` is `malformedNumbers` at the `Р`, where a number was expected), and are left to IN-5.
+`at` is an offset in `raw`, in characters, from 0 up to and including the length of `raw`: it equals the length when the problem is at the end (`Ин` has no numbers, `Ин 3:` lacks a verse). A backwards range (`3:18-16`) is never swapped.
 
 ### Partial reading
 
-`partialReading(of text:)` reads one entry's text as far as it has got, for the app's reference builder, by the parser's own steps: the same invisible characters dropped, the same splitting, the same name and numbers, the same lookup with a list marker's two readings, the same number forms. It gives a `PartialReading`:
+`partialReading(of text:)` reads one entry's text as far as it has got, for the app's reference builder, by the parser's own steps: the same invisible characters dropped, the same splitting (with the comma rule, bullets and quotes), the same name and numbers, the same lookup with a list marker's two readings, the same number forms. It gives a `PartialReading`:
 
 | Field | What it holds |
 |---|---|
@@ -146,7 +153,7 @@ Each item of the numbers the parser reads is one span: a verse or a range in one
 | `chapter`, `verses` | The first item's: its chapter once read (chapter 1 for a one-chapter book's bare verse, `Иуд 3`), and its verse or range within that chapter once read; nil for a whole chapter. Never a backwards range (`3:18-16` keeps `18`); a list or a range across chapters keeps only its first item's start (`3:16,18` and `3:16-4:2` keep `16`) |
 | `numbersRange` | Where the numbers that were read are, up to where their reading stopped (`Ин 3:16 (x)`: the `3:16`); nil without numbers |
 | `stage` | What the text waits for: `.name` (the name is no single book, or nothing is typed), `.chapter` (one book, no chapter), `.verse` (a chapter, not yet a reference), `.complete` |
-| `problem` | Why it isn't a reference when the stage alone doesn't say: `parse`'s own outcome for numbers that are no form, or text after the numbers; a second entry after `;` or a line break is text after the first. nil when the text only stops before the next number to type (`Ин`, `Ин 3:`, `Ин 3:16-`, `Ин 3:16,`) and when the name is no single book |
+| `problem` | Why it isn't a reference when the stage alone doesn't say: `parse`'s own outcome for numbers that are no form, or text after the numbers; a second entry after `;`, a line break or a comma before text with a letter (`Ин 3:16, Рим`) is text after the first, at the separator. nil when the text only stops before the next number to type (`Ин`, `Ин 3:`, `Ин 3:16-`, `Ин 3:16,`) and when the name is no single book |
 
 `stage` is `.complete` exactly when `parse` of the same text gives one entry, a `.reference` (`Ин 3` too: a whole chapter), and then `books` is that reference's book and `chapter` and `verses` its first span's, as above. Offsets are in the text as given, in characters, counting the spaces around the entry and any invisible characters `parse` drops; `problem`'s `at` is moved the same way. The numbers are read even when the name is no book, so `Нечто 3:16` keeps its chapter and verse.
 
