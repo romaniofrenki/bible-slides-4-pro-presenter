@@ -2,27 +2,11 @@
 
 Decides which verses go on which slide, using a check of whether text fits in the layout's box that matches ProPresenter's line wrapping. This is what the app adds over ProPresenter: ProPresenter either cuts verses mid-sentence or gives every verse its own slide ([current workflow](../research/2026-12-07-current-workflow.md)).
 
-The measurer (SPL-6), the planner with one per verse (SPL-1), join if it fits (SPL-2), break overrides and splitting a verse too long for an empty box (SPL-5) are built: [planning](../system/planning.md). This design keeps what is still open.
+The measurer (SPL-6), the planner with one per verse (SPL-1), join if it fits (SPL-2), join only one-line verses (SPL-3), break overrides and splitting a verse too long for an empty box (SPL-5) are built: [planning](../system/planning.md). So is a mode per entry (SPL-7), set from the command line ([cli](../system/cli.md)) and in the app ([app](../system/app.md#the-selected-entry-spl-7)). This design keeps what is still open.
 
-Covers: SPL-3, SPL-4, SPL-7.
+Covers: SPL-4.
 
 ## Design
-
-### One-line verses (SPL-3)
-
-A third `SplitMode`, `joinOneLiners`, next to `onePerVerse` and `joinIfFits`.
-
-- **A one-line unit** measures as one line, alone, in the verse box of every language that has a verse for it (its number counted, as on the slide). A language with no verse for the unit doesn't count against it.
-- **The rule:** a unit joins the slide before it exactly when it is a one-line unit, every unit already on that slide is one, and the join rule of `joinIfFits` holds for the slide with it. So a unit that isn't one-line starts a new slide, and so does the unit after it; a one-line unit that only fails the fit starts a new slide that the next one-line units may join. Short verses gather, and a longer verse always stands alone. The last part of a verse cut into parts is not a one-line slide: nothing joins it in this mode.
-- **Everything else is the planner's as built:** overrides apply on top (a forced join joins whatever the lines say), a verse too long for an empty box is still cut into parts, and the issues are the same.
-- **Cost:** one more measurement per unit and language, made only in this mode.
-
-### A mode per entry (SPL-7)
-
-`ListEntry.mode` is built and the job uses it over the list's ([the job](../system/planning.md#the-job)). Still to build are the two ways to set it:
-
-- **Command-line tool:** `--mode` takes the third mode's name, `lines`, and also an entry, `--mode 3=verse`; the entry form can be repeated, and an entry without one uses the list's. The report names the mode of an entry that has its own.
-- **App:** the entry's row menu, and the same choice in the inspector's section for the selected entry ([app](app.md#the-selected-entry-spl-7)).
 
 ### Breaks by hand (SPL-4)
 
@@ -34,12 +18,7 @@ Built: the measurer, its model and the planner's `overflow` and `tight` issues (
 
 ## Decisions
 
-| What | Why |
-|---|---|
-| A one-line unit is measured alone, in every language that has it | The mode's promise is "short verses share a slide": a verse that wraps in either language isn't short on screen |
-| A longer verse stands alone in `joinOneLiners`, also from the verse after it | Otherwise a long verse would open a slide that short ones then fill, which is `joinIfFits` again |
-
-The planner's other decisions are in [planning](../system/planning.md#decisions).
+The planner's decisions are in [planning](../system/planning.md#decisions).
 
 ## Open questions
 

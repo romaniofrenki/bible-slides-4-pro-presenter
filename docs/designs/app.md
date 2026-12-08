@@ -97,7 +97,7 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 Built: the rows and their states, an ambiguous book's candidates and their digits, the chapter's last verse in the sentence, fixing in place, the add field (one or several lines), removing, the attention count and `Next Issue`, the selection the preview follows ([app, the Review list](../system/app.md#the-review-list)), and the builder over the field being worked on ([§3](#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing)). Left to build:
 
-- **Later:** moving entries (IN-8); suggestions for a misspelled book (IN-5); a splitting mode per entry, in the row's menu (SPL-7).
+- **Later:** moving entries (IN-8); suggestions for a misspelled book (IN-5).
 
 #### 3. The reference builder (IN-10), a panel along the bottom while adding or fixing
 
@@ -122,9 +122,7 @@ Built: the marks between verses, the cursor and its keys, the pins, the join han
 
 #### The selected entry (SPL-7)
 
-- **In the inspector,** under the list's settings, a section for the selected entry: its `Verses per slide` (`List Default`, then the three modes), its color, `Clear Breaks`. With no entry selected the section isn't shown.
-- **The same choices** are in the row's context menu and in the `Entry` menu of the menu bar.
-- A row whose mode differs from the list's says so in its secondary line (`Verses per slide: One`).
+Built: the inspector's section for the selected entry, the row's context menu, the `Entry` menu and the row's line for a mode of its own ([app, the selected entry](../system/app.md#the-selected-entry-spl-7)). Nothing of it is left to build.
 
 #### Moving entries (IN-8)
 

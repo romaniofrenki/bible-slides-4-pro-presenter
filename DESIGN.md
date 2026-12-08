@@ -250,8 +250,9 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 
 ### Inspector form (`InspectorView`)
 
-- `Form` with `.formStyle(.grouped)` and titled `Section`s (`Theme`, `Translations`, `Slides`). Rows are settings controls.
+- `Form` with `.formStyle(.grouped)` and titled `Section`s (`Theme`, `Translations`, `Slides`, and while an entry is selected one titled with its reference). Rows are settings controls.
 - The `Theme` section's one row: the theme's name as its title, the presets in use as its subtitle (`One language: …` and `Two languages: …`, each saying when the chosen preset fell back) (the grouped form draws the second `Text` of a label in `.secondary`), and `Theme…` at the trailing edge.
+- The selected entry's section holds `EntryModePicker` (`Splitting`: `List Default`, a divider, the three modes), `Color` (the group header's color well in a `LabeledContent`) and `Clear Breaks` (a plain button, off while there is nothing to clear). The same picker, titled `Splitting`, is in the row's context menu and the `Entry` menu. The label is short on purpose: beside it the third mode's name must fit at 360 pt.
 - No custom row, padding or background. A new group of settings is a new `Section`.
 
 ### Paste area (`PasteTextArea`)
@@ -267,7 +268,7 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 ### Review row (`ReviewRowView`)
 
 - `HStack(alignment: .firstTextBaseline, spacing: 8)` in a system `List` row with the system selection, 2 above and below: the status mark in the 18 pt mark column; the title (body) and after it the slide marks (`MarkCountsView`: an icon and a number per kind); a `Spacer`; the slide count (`.secondary`, `.monospacedDigit()`, never truncated); a 10 pt circle of the group's color with a `.separator` edge, hidden from VoiceOver (the preview's color well names it).
-- Under the title, 2 apart, in `.callout`: the typed text when it wasn't read as typed (`.secondary`), and why the entry needs attention (primary: it is what to act on) (a problem sentence: `No book called "Нечто"`, `No verse 40 in Иоанна 3: the chapter ends at verse 36`).
+- Under the title, 2 apart, in `.callout`: the typed text when it wasn't read as typed (`.secondary`), the entry's own splitting mode when it differs from the list's (`one verse per slide`, `.secondary`: it repeats a setting), and why the entry needs attention (primary: it is what to act on) (a problem sentence: `No book called "Нечто"`, `No verse 40 in Иоанна 3: the chapter ends at verse 36`).
 - **States:** read (the check, `checkmark.circle` in `.secondary`, labeled `Was read`; the slide count and the dot); needs attention (the `WarningMark`, the typed text as the title, the sentence; no count, no dot); nothing planned (a blank mark column, the typed text alone); ambiguous (needs attention, and its candidate buttons); edited (the title is an entry field).
 - **Candidate buttons:** the system's bordered button at the small control size, the row's own controls, 6 apart in a `FlowLayout` (6 between rows), 4 under the sentence. The label is the key as the SF Symbol `N.square` (`keySymbol`, from the model; none from the tenth on, which no digit chooses), in primary, hidden from VoiceOver, then the book's name (`[1] Иоанна`). VoiceOver name `Read it as Иоанна`, hint `Press 1`; tooltip `Read it as Иоанна (1)`. The digit on the selected row does the same.
 - **Marks:** each kind's icon at the small image scale, no taller than the title's line, and its number only above 1 (`rowNumber`): a bare `1` would read as part of the reference. After them the entry's breaks by hand the same way: a `pin.fill` and the number above 1, `.secondary` (`PinCount`).
