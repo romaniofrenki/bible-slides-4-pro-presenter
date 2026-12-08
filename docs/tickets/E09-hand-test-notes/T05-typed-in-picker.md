@@ -1,5 +1,5 @@
 ---
-status: in-review
+status: done
 depends_on: [E09-T01]
 ---
 
@@ -37,9 +37,9 @@ Covers: —
 ## UI review
 
 - [ ] The line at 300 pt in light and dark: label and pop-up whole, aligned with the field's leading edge, no crowding of `Add`.
-- [ ] The inspector's `Translations` section reads complete without the row, on Paste and in the workspace.
+- [x] The inspector's `Translations` section reads complete without the row, on Paste and in the workspace.
 - [ ] Tab order and VoiceOver: the field, `Add`, then the pop-up; its name, value and hint read as the design words them.
-- [ ] Wording: `Typed in` against the other labels (DESIGN.md, Words); sentence case.
+- [x] Wording: `Typed in` against the other labels (DESIGN.md, Words); sentence case.
 
 ## Notes
 
@@ -47,3 +47,4 @@ Covers: —
 - No model code changed: the choice is the same `typedInChoiceID`, tested in `PasteTests`, `AppModelTests` and `TypedInChoiceTests` (added here; they passed at once, as the model was not changed). The control moved into `ListSettingsControls` as the `.typedIn` row; the pictures check its place (`review.add.typedIn`).
 - Not checked: the pop-up's keyboard order and VoiceOver reading in the real app, and whether changing the choice while the builder is open leaves the builder as before (the pop-up takes the focus from the field).
 - Also in this ticket: the large slide's note says why a verse was cut (E09-T04's review): by the box for a verse too long for an empty box, in the fill mode too.
+- **Gate UI review (2026-12-09):** `local/run/reviews/E09-gate-ui-1.md` read pictures 09 (smallest), 15b, 16, 16b and 17, and found nothing to fix in this picker. Two boxes stay open: the line at 300 pt (the review asks for a `16b` picture at the smallest window with `Typed in` showing) and Tab order and VoiceOver (a hand check, 65 in `local/out/for-user/app-check/CHECKLIST.md`).

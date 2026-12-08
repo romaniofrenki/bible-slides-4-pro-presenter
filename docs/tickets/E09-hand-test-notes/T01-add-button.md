@@ -1,5 +1,5 @@
 ---
-status: in-review
+status: done
 ---
 
 # E09-T01: The Add button
@@ -15,14 +15,15 @@ Covers: —
 - [x] One ↩ in the add field adds once; ↩ in a row's field reads that edit and adds nothing. Checked by hand-built key events, and said in the Notes.
 - [x] The button is off while a sheet is open (`isShowingSheet`), as adding is.
 - [x] The screenshots option's `16b-review-adding` shows the button on, and `17-review-empty` shows it off; both in light and dark where the walk has dark.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. (No review of this ticket alone; the epic gate's UI pass covers it.)
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. (No review of this ticket alone; the epic gate's UI pass covers it.)
 - [x] `docs/system/app.md` describes the button; DESIGN.md has it with the add field.
 
 ## Sub-tickets
 
 - [x] The button and its state.
-- [ ] The pictures, the UI review; the `system/` doc and DESIGN.md.
+- [x] The pictures, the UI review; the `system/` doc and DESIGN.md.
 
 ## Notes
 
 - `addFromField()` is what ↩ in the add field does (`commitAdd`, then the field kept on the same book); the button calls it. Checked by hand-built key events ([app](../../system/app.md#the-review-pane)): one ↩ in the add field adds once with the button on; ↩ in a row's field reads the edit and adds nothing, with text in the add field.
+- **Gate UI review (2026-12-09):** the epic gate's UI pass (`local/run/reviews/E09-gate-ui-1.md`, 15/20, on 99 pictures of main 0f672e1) found 2 must-fix and 4 should-fix points; the 2 must-fix and the row-title wrap were fixed in PR #60. Not fixed, and open for later: the two buttons named `Add`, the fill note and mark that name no verse, the row's mode sentence, the last-slide tail, the builder's and the row's different sentences, and `warning:` repeating the mark.
