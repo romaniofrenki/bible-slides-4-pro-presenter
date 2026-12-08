@@ -16,7 +16,8 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
     /// `2 slides`, or why it gives none; nil while nothing is planned.
     public var result: String?
     public var status: Status
-    /// Its group's color in the deck; nil while it gives no slides.
+    /// Its group's color: its own, or else the palette's for its place in the list as it is now
+    /// (a move shows the new one before the replan ends); nil while it gives no slides.
     public var color: RGBAColor?
     /// An ambiguous book's candidates, or an unknown book's suggestions, numbered from 1; empty for
     /// any other entry.
@@ -126,6 +127,9 @@ extension AppModel {
             if groups[entry] == nil { groups[entry] = group }
         }
         let typedIn = typedInTranslation
+        // The job's rule (OUT-6), over the list's order now: only a planned entry without a color
+        // of its own takes the palette's next one. The planner builds with the standard palette.
+        var paletteIndex = 0
         return workspace.job.entries.map { entry in
             let result = output?.results[entry.id]
             // An ambiguous book's candidates, or an unknown book's suggestions (IN-5, from the
@@ -149,6 +153,11 @@ extension AppModel {
             case .notRead, .failed: .needsAttention
             }
             let group = groups[entry.id]
+            var color: RGBAColor?
+            if case .planned = result {
+                color = entry.color ?? Palette.standard.color(at: paletteIndex)
+                if entry.color == nil { paletteIndex += 1 }
+            }
             let title = group?.name ?? entry.text
             let candidates: [ReviewRow.Candidate] = typedIn.map { typedIn in
                 books.books.enumerated().map { index, book in
@@ -159,7 +168,7 @@ extension AppModel {
             } ?? []
             return ReviewRow(id: entry.id, text: entry.text, title: title,
                              typedText: group != nil && Self.numbers(of: entry.text) != Self.numbers(of: title) ? entry.text : nil,
-                             result: words, status: status, color: group?.color, candidates: candidates,
+                             result: words, status: status, color: color, candidates: candidates,
                              modeText: entry.mode.flatMap { $0 == workspace.job.mode ? nil : $0.sentence },
                              isEditing: editingEntry == entry.id)
         }

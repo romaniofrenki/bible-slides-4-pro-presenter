@@ -162,6 +162,50 @@ extension AppModel {
         announce("Removed \(entries[index].text)")
     }
 
+    // MARK: - Moving (IN-8)
+
+    /// `Move Up` (⌥⌘↑): an entry is selected, it isn't the first, and no sheet is open.
+    public var canMoveSelectionUp: Bool { selectedIndex.map { $0 > 0 } ?? false }
+
+    /// `Move Down` (⌥⌘↓): an entry is selected, it isn't the last, and no sheet is open.
+    public var canMoveSelectionDown: Bool { selectedIndex.map { $0 < workspace.job.entries.count - 1 } ?? false }
+
+    /// ⌥⌘↑ (`delta` -1) or ⌥⌘↓ (+1): the selected entry moves `delta` places, as one undo step,
+    /// and stays selected. Nothing past the list's ends.
+    public func moveSelection(by delta: Int) {
+        guard let index = selectedIndex, workspace.job.entries.indices.contains(index + delta) else { return }
+        move(entries: [index], to: delta > 0 ? index + delta + 1 : index + delta)
+        if let moved = selection, let text = workspace.job.entries.first(where: { $0.id == moved })?.text {
+            announce("Moved \(text)")
+        }
+    }
+
+    /// A drag in the list (the shape of the list's `onMove`): the entries at `offsets` go, in
+    /// their order, before the entry that is at `destination` now (at the end for the count), as
+    /// one undo step. Each keeps its ID and all that hangs on it: its color, mode and breaks. The
+    /// moved entry is selected, unless the selection moved with it. Offsets outside the list are
+    /// ignored; a move that changes nothing is no step.
+    public func move(entries offsets: IndexSet, to destination: Int) {
+        let entries = workspace.job.entries
+        let moving = offsets.filter(entries.indices.contains)
+        guard !isShowingSheet, !moving.isEmpty else { return }
+        let destination = min(max(destination, 0), entries.count)
+        let moved = moving.map { entries[$0] }
+        change { workspace in
+            var rest = entries
+            for offset in moving.reversed() { rest.remove(at: offset) }
+            rest.insert(contentsOf: moved, at: destination - moving.count { $0 < destination })
+            workspace.job.entries = rest
+        }
+        if !moved.contains(where: { $0.id == selection }) { selection = moved[0].id }
+    }
+
+    /// The selected entry's place, while it can move: nil without one or behind a sheet.
+    private var selectedIndex: Int? {
+        guard let selection, !isShowingSheet else { return nil }
+        return workspace.job.entries.firstIndex { $0.id == selection }
+    }
+
     /// After an undo or a redo the selected entry may be gone (an addition undone): the nearest
     /// entry before it in `left`, the list as it was, that is still there is selected instead.
     func reselect(leaving left: Workspace) {
