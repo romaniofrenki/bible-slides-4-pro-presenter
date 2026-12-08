@@ -23,7 +23,7 @@ struct BreaksByHandTests {
 
     /// A model over a translation whose John 1:2 is too long for the fake measurer's box: it is
     /// cut into 2 parts. `Ин 1:1-4` plans `1`, `2` (part 1), `2-4` (part 2, then 3 and 4).
-    private func cutModel() async -> AppModel {
+    private func cutModel(_ list: String = "Ин 1:1-4", mode: SplitMode? = nil) async -> AppModel {
         let words = TranslationData(
             info: TranslationInfo(id: "one", name: "one", shortName: "one", language: "ru",
                                   numbering: Numbering(scheme: "rsc", corrections: [])),
@@ -31,7 +31,8 @@ struct BreaksByHandTests {
                           chapters: [[nil, "aa", "bbb ccc ddd eee fff ggg hhh iii", "jj", "kk"]])])
         try! harness.importTranslation(words)
         let model = await harness.model()
-        await model.read("Ин 1:1-4")
+        if let mode { model.setMode(mode) }
+        await model.read(list)
         return model
     }
 
@@ -266,7 +267,10 @@ struct BreaksByHandTests {
         #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand")
     }
 
-    @Test func aCutByTheBoxInAnotherModeKeepsTheBuiltNote() async {
+    /// The note says why the verse was cut, wherever the cut was made: a head on a slide that
+    /// holds other text, and its rest, are cut to fill; a verse too long for an empty box is cut by
+    /// the box, in the fill mode as in the others.
+    @Test func theNoteFollowsWhereTheCutWasMadeInEachMode() async {
         let model = await cutModel()
         model.setMode(.fillSlides, for: model.entries[0].id)
         await model.settled()
@@ -276,6 +280,24 @@ struct BreaksByHandTests {
         await model.settled()
         showLarge(model, 0, 1)
         #expect(model.cutByBoxNote == "A long verse is cut into parts by the box, not by hand")
+    }
+
+    @Test func aVerseTooLongForAnEmptyBoxIsCutByTheBoxEvenInTheFillMode() async {
+        // The long verse begins the list: no text before it on its slide, so no head is cut to fill.
+        let model = await cutModel("Ин 1:2", mode: .fillSlides)
+        #expect(model.preview.groups[0].slides.count >= 2)
+        showLarge(model, 0, 0)
+        #expect(model.cutByBoxNote == "A long verse is cut into parts by the box, not by hand")
+        showLarge(model, 0, 1)
+        #expect(model.cutByBoxNote == "A long verse is cut into parts by the box, not by hand")
+    }
+
+    @Test func aHeadAndItsRestAreCutToFillTheSlides() async {
+        let model = await cutModel(mode: .fillSlides)
+        showLarge(model, 0, 0)
+        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand", "the head, after verse 1")
+        showLarge(model, 0, 1)
+        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand", "its rest")
     }
 
     @Test func aNewSlideIsIdleOnlyWhereTheVerseStartedASlideAnyway() async {

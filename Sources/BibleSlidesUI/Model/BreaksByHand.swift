@@ -196,14 +196,32 @@ extension AppModel {
         preview.verses(of: slide)?.marks ?? []
     }
 
-    /// The line above the slide shown large when it holds a part of a verse cut by the box (or, in
-    /// the fill mode, to fill the slides): no break goes inside a verse; nil otherwise. The
-    /// entry's mode decides the words: its own, else the list's.
+    /// The line above the slide shown large when it holds a part of a verse: no break goes inside
+    /// a verse. It says why the verse was cut, wherever the cut was made, whatever the entry's
+    /// mode: to fill the slides (SPL-8) when a part is the head of a verse after other text on its
+    /// slide, or the rest after such a head; by the box (SPL-5) otherwise, as a verse too long for
+    /// an empty box is, in every mode. Nil when the slide holds no part.
     public var cutByBoxNote: String? {
-        guard let large = preview.largeSlide, preview.verses(of: large.id)?.cutByBox == true else { return nil }
-        let mode = workspace.job.entries.first { $0.id == large.id.entry }?.mode ?? workspace.job.mode
-        return mode == .fillSlides ? "A verse is cut to fill the slides, not by hand"
-                                   : "A long verse is cut into parts by the box, not by hand"
+        guard let large = preview.largeSlide, preview.verses(of: large.id)?.cutByBox == true,
+              let slide = preview.slide(large.id) else { return nil }
+        let parts = slide.slide.boxes.values.flatMap(\.text.segments).filter { $0.part != nil }
+        let toFill = parts.contains { part in
+            guard let unit = part.unitID, let index = part.part?.index, index <= 2 else { return false }
+            return headIsCutToFill(unit, in: large.id.entry)
+        }
+        return toFill ? "A verse is cut to fill the slides, not by hand"
+                      : "A long verse is cut into parts by the box, not by hand"
+    }
+
+    /// The verse's first part follows other text on its slide: it was cut there to fill the slide
+    /// (SPL-8); on an empty slide the box cut it.
+    private func headIsCutToFill(_ unit: VerseUnitID, in entry: ListEntry.ID) -> Bool {
+        guard let group = preview.groups.first(where: { $0.id == entry }) else { return false }
+        return group.slides.contains { slide in
+            slide.slide.boxes.values.contains { box in
+                box.text.segments.enumerated().contains { $0.offset > 0 && $0.element.unitID == unit && $0.element.part?.index == 1 }
+            }
+        }
     }
 
     /// The large view has the keys, with a verse under the cursor; no sheet is open, no row is
