@@ -29,6 +29,18 @@ struct DeckPrinterTests {
         }
     }
 
+    /// IN-5: a book the table doesn't know adds the suggestions, in the typed-in translation's own
+    /// names (by code where it lacks the book); a name with none adds nothing.
+    @Test func anUnknownBookSaysWhatWasProbablyMeant() throws {
+        let source = try synodal.get()
+        #expect(DeckPrinter.reason(.notRead(.bookNotFound(name: "Иоана")), source: source)
+            == "not read: no book called \"Иоана\"; did you mean Иоанна or Иона?")
+        #expect(DeckPrinter.reason(.notRead(.bookNotFound(name: "Матфеи")), source: source)
+            == "not read: no book called \"Матфеи\"; did you mean Матфея?")
+        #expect(DeckPrinter.reason(.notRead(.bookNotFound(name: "Мл")), source: source)
+            == "not read: no book called \"Мл\"")
+    }
+
     @Test func failedReasons() throws {
         let source = try synodal.get()
         let cases: [(PassageError, String)] = [

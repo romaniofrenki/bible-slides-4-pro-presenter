@@ -18,7 +18,8 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
     public var status: Status
     /// Its group's color in the deck; nil while it gives no slides.
     public var color: RGBAColor?
-    /// An ambiguous book's candidates, numbered from 1; empty for any other entry.
+    /// An ambiguous book's candidates, or an unknown book's suggestions, numbered from 1; empty for
+    /// any other entry.
     public var candidates: [Candidate]
     /// The entry's own mode in words (`one verse per slide`), when it differs from the list's; nil
     /// otherwise.
@@ -127,10 +128,19 @@ extension AppModel {
         let typedIn = typedInTranslation
         return workspace.job.entries.map { entry in
             let result = output?.results[entry.id]
+            // An ambiguous book's candidates, or an unknown book's suggestions (IN-5, from the
+            // names table the list is read with): the same numbered buttons.
+            let books: (name: String, books: [Book]) = switch result {
+            case .notRead(.bookAmbiguous(let name, let books)): (name, books)
+            case .notRead(.bookNotFound(let name)): (name, BookNames.standard.suggestions(for: name))
+            default: ("", [])
+            }
+            let suggested: Bool = if case .notRead(.bookNotFound) = result, !books.books.isEmpty { true } else { false }
             let words: String? = switch result {
             case nil: nil
             case .planned: Self.counted(slides[entry.id] ?? 0, "slide")
-            case .notRead(let outcome): typedIn.map { outcome.sentence(bookNamesFrom: $0).capitalizedSentence }
+            case .notRead(let outcome):
+                typedIn.map { outcome.sentence(bookNamesFrom: $0).capitalizedSentence + (suggested ? ". Did you mean:" : "") }
             case .failed(let error): (typedIn.map { error.sentence(chapterEndsFrom: $0) } ?? error.sentence).capitalizedSentence
             }
             let status: ReviewRow.Status = switch result {
@@ -140,14 +150,13 @@ extension AppModel {
             }
             let group = groups[entry.id]
             let title = group?.name ?? entry.text
-            var candidates: [ReviewRow.Candidate] = []
-            if case .notRead(.bookAmbiguous(let name, let books)) = result, let typedIn {
-                candidates = books.enumerated().map { index, book in
+            let candidates: [ReviewRow.Candidate] = typedIn.map { typedIn in
+                books.books.enumerated().map { index, book in
                     let bookName = typedIn.bookName(book) ?? book.code
                     return ReviewRow.Candidate(number: index + 1, name: bookName,
-                                               text: Self.text(entry.text, withBook: name, as: bookName))
+                                               text: Self.text(entry.text, withBook: books.name, as: bookName))
                 }
-            }
+            } ?? []
             return ReviewRow(id: entry.id, text: entry.text, title: title,
                              typedText: group != nil && Self.numbers(of: entry.text) != Self.numbers(of: title) ? entry.text : nil,
                              result: words, status: status, color: group?.color, candidates: candidates,

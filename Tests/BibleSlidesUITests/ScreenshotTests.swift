@@ -105,6 +105,10 @@ struct ScreenshotTests {
             // Every entry removed: the list's empty text, the add field.
             "17-review-empty": ["toolbar", "review", "preview", "review.add"],
             "17-review-empty-dark": ["toolbar", "review", "preview", "review.add"],
+            // A misspelled book (IN-5): its suggestions as numbered candidates (row 2 selected), and
+            // a row with none.
+            "39-review-suggestions": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
+                                      "review.row.3"],
             // The densest rows at the pane's 300 pt, two languages: typed text under a read row,
             // 12 slides with marks, a cut verse, five candidates, a forced overflow.
             "15b-review-dense": review,

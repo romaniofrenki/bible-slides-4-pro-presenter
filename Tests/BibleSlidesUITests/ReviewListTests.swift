@@ -71,6 +71,37 @@ struct ReviewListTests {
         #expect(candidates[0].help == "Read it as Иоанна (1)")
     }
 
+    /// IN-5: a book the table doesn't know offers its suggestions as the same numbered candidates,
+    /// under `No book called "…". Did you mean:`; none of them is read without being chosen.
+    @Test func anUnknownBookOffersItsSuggestionsAsCandidates() async {
+        let model = await model("Иоана 3:16")
+        let row = model.reviewRows[0]
+        #expect(row.message == "No book called \"Иоана\". Did you mean:")
+        #expect(row.candidates.first?.name == "Иоанна")
+        #expect(row.candidates.first?.text == "Иоанна 3:16")
+        #expect(row.candidates.count == 2)
+        #expect(row.candidates.first?.keySymbol == "1.square")
+        #expect(row.status == .needsAttention)
+        #expect(model.entries[0].text == "Иоана 3:16", "nothing is read as a suggested book unchosen")
+    }
+
+    /// With no near match the row shows the sentence alone.
+    @Test func anUnknownBookWithoutSuggestionsShowsTheSentenceAlone() async {
+        let model = await model("Нечто 1:1")
+        #expect(model.reviewRows[0].candidates.isEmpty)
+        #expect(model.reviewRows[0].message == "No book called \"Нечто\"")
+    }
+
+    /// A suggested book the translation lacks is named by its code, as an ambiguous one is: the
+    /// made-up translations have only John and Proverbs.
+    @Test func aSuggestedBookTheTranslationLacksIsNamedByItsCode() async {
+        let model = await model("Иоана 3:16")
+        let candidates = model.reviewRows[0].candidates
+        #expect(candidates.map(\.name) == ["Иоанна", "JON"])
+        #expect(candidates.map(\.text) == ["Иоанна 3:16", "JON 3:16"])
+        #expect(candidates.map(\.number) == [1, 2])
+    }
+
     /// Only 1 to 9 have a key: a tenth candidate is chosen by a click.
     @Test func aCandidateFromTheTenthOnHasNoKey() {
         let tenth = ReviewRow.Candidate(number: 10, name: "Иоанна", text: "Иоанна 3:16")
@@ -108,6 +139,38 @@ struct ReviewListTests {
         #expect(model.entries[1].text == "1. Ин 3:16")
         model.redo()
         #expect(model.entries[1].text == "Иоанна 3:16")
+    }
+
+    /// Choosing a suggestion rewrites the typed name only: the numbers, the ID, the color and the
+    /// breaks stay, and it is one undo step.
+    @Test func choosingASuggestionRewritesTheEntryAndKeepsItsOwn() async {
+        let model = await model("Ин 4:1\nИоана 3:16-18")
+        let entry = model.entries[1].id
+        model.setColor(red, for: entry)
+        let breaks = [VerseUnitID: BreakDecision]()
+        model.setOverrides(breaks, for: entry)
+        model.chooseCandidate(1, for: entry)
+        await model.settled()
+        #expect(model.entries[1].id == entry)
+        #expect(model.entries[1].text == "Иоанна 3:16-18")
+        #expect(model.entries[1].color == red)
+        #expect(model.entries[1].overrides == breaks)
+        #expect(model.reviewRows[1].status == .read)
+        #expect(model.attentionCount == 0)
+
+        model.undo()
+        await model.settled()
+        #expect(model.entries.map(\.text) == ["Ин 4:1", "Иоана 3:16-18"])
+        #expect(model.entries[1].color == red)
+        #expect(model.reviewRows[1].status == .needsAttention)
+    }
+
+    @Test func aDigitChoosesASuggestionOnTheSelectedRow() async {
+        let model = await model("Иоана 3:16")
+        model.reviewFocus = .list
+        model.selection = model.entries[0].id
+        #expect(model.handleListKey(.digit(1)))
+        #expect(model.entries[0].text == "Иоанна 3:16")
     }
 
     @Test func aNumberThatIsNoCandidateChoosesNothing() async {

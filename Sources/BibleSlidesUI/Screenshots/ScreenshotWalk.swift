@@ -18,6 +18,9 @@ public final class ScreenshotWalk {
     /// The list of the Review pictures: a passage, a psalm, a book that doesn't exist, an
     /// ambiguous book, and a verse past its chapter's end.
     static let reviewList = "Ин 3:16-17\nПс 22:1-6\nНечто 1:1\n1. Ин 3:16\nИн 3:40"
+    /// The Review list with a misspelled book (IN-5): a read row, one with its suggestions
+    /// (`Иоана` could be John or Jonah) and one with none.
+    static let suggestionsList = "Ин 3:16-17\nИоана 3:16\nНечто 1:1"
     /// The densest rows: a typed text under a read row, a psalm of 12 slides (one verse a slide)
     /// with verses the KJV has no counterpart for, a verse cut into parts, five candidates, and a
     /// passage joined by force into a slide that overflows.
@@ -221,6 +224,13 @@ public final class ScreenshotWalk {
             model.removeSelection()
         }
         try await shootLightAndDark("17-review-empty", window)
+
+        // A misspelled book offers its suggestions as candidates; its row selected: its digits choose.
+        model.newList()
+        try await read(Self.suggestionsList)
+        model.selection = model.workspace.job.entries[1].id
+        model.reviewFocus = .list
+        try await shoot("39-review-suggestions", window)
 
         // The densest rows at the pane's 300 pt: two languages, one verse a slide.
         model.newList()
