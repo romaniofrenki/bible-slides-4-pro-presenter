@@ -8,9 +8,9 @@ What the user's first hand test of the app asked for: adding, editing and deleti
 
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
-| [E09-T01](T01-add-button.md) | A visible `Add` button by the add field, doing what ↩ does (extends IN-8) | — | todo |
-| [E09-T02](T02-edit-and-delete.md) | Edit and delete within reach: double-click, `Edit Reference` and `Delete` in the row's context menu and the `Entry` menu, ⌫ after a click (extends IN-6, IN-8) | — | todo |
-| [E09-T03](T03-issues.md) | Issues are what's counted and visited: the count, `Next Issue` and `Before you save` agree (extends PRV-2, IN-6) | — | todo |
+| [E09-T01](T01-add-button.md) | A visible `Add` button by the add field, doing what ↩ does (extends IN-8) | — | in-review |
+| [E09-T02](T02-edit-and-delete.md) | Edit and delete within reach: double-click, `Edit Reference` and `Delete` in the row's context menu and the `Entry` menu, ⌫ after a click (extends IN-6, IN-8) | — | in-review |
+| [E09-T03](T03-issues.md) | Issues are what's counted and visited: the count, `Next Issue` and `Before you save` agree (extends PRV-2, IN-6) | — | in-review |
 | [E09-T04](T04-fill-slides.md) | The fill mode: every slide filled, a verse broken at the last word that fits, in one or two languages | SPL-8 | todo |
 
 The order is T01, T02, T03, T04. T01 and T02 change the Review pane and its menus, so they are merged one after the other. T03 changes the model's count, the toolbar and the Export sheet; it comes before T04, whose slides carry the mark `split` on most slides, which T03 stops counting. T04's planner part could be built beside the others. T04 is risky (the planner): it is reviewed alone, and its plan is reviewed before it is built.

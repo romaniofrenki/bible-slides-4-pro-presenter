@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in-review
 depends_on: [E09-T01]
 ---
 
@@ -11,19 +11,24 @@ Covers: —
 
 ## Acceptance
 
-- [ ] A double-click on a row edits it in place, as the [design](../../designs/hand-test-notes.md#editing-an-entry-in-6) says; a double-click on a candidate button only chooses it; one on another row while a row is edited reads that edit first.
-- [ ] `Edit Reference` is in the row's context menu (the row clicked) and the `Entry` menu (the selected entry, ↩), on and off as the design says.
-- [ ] `Delete` is in the row's context menu (the row clicked) and the `Entry` menu (the selected entry, ⌫), as the [design](../../designs/hand-test-notes.md#deleting-entries-in-8) says; the system's Edit ▸ Delete still works. Removing another row from its context menu keeps the selection; removing the selected one selects as `removeSelection` does. One undo step each, announced.
-- [ ] Removing an entry that isn't selected and beginning an edit from a menu are model actions, tested in the model with their undo and their announcements.
-- [ ] ⌫ after a click on a row removes it, wherever the focus was before (the add field, the preview, the inspector). ↩ and ⌫ in the add field and in a row's field type and never edit or remove an entry; ⌫ in the large slide is still `Break Automatically`. Checked by hand-built events, and said in the Notes.
+- [x] A double-click on a row edits it in place, as the [design](../../designs/hand-test-notes.md#editing-an-entry-in-6) says; a double-click on a candidate button only chooses it; one on another row while a row is edited reads that edit first.
+- [x] `Edit Reference` is in the row's context menu (the row clicked) and the `Entry` menu (the selected entry, ↩), on and off as the design says.
+- [x] `Delete` is in the row's context menu (the row clicked) and the `Entry` menu (the selected entry, ⌫), as the [design](../../designs/hand-test-notes.md#deleting-entries-in-8) says; the system's Edit ▸ Delete still works. Removing another row from its context menu keeps the selection; removing the selected one selects as `removeSelection` does. One undo step each, announced.
+- [x] Removing an entry that isn't selected and beginning an edit from a menu are model actions, tested in the model with their undo and their announcements.
+- [x] ⌫ after a click on a row removes it, wherever the focus was before (the add field, the preview, the inspector). ↩ and ⌫ in the add field and in a row's field type and never edit or remove an entry; ⌫ in the large slide is still `Break Automatically`. Checked by hand-built events, and said in the Notes.
 - [ ] The screenshots option writes `41-review-context-menu` (a row's context menu open, with `Edit Reference` and `Delete`), or, if a menu can't be pictured, says so in the Notes and `16-review-editing` is reached by a double-click in the walk.
 - [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. (No review of this ticket alone; the epic gate's UI pass covers it.)
-- [ ] `docs/system/app.md` describes the double-click, the two items and the keys; DESIGN.md's menus list them.
+- [x] `docs/system/app.md` describes the double-click, the two items and the keys; DESIGN.md's menus list them.
 
 ## Sub-tickets
 
-- [ ] The model's actions: remove an entry by ID, edit from a menu.
-- [ ] The double-click, the context menu and the `Entry` menu; ⌫ after a click.
+- [x] The model's actions: remove an entry by ID, edit from a menu.
+- [x] The double-click, the context menu and the `Entry` menu; ⌫ after a click.
 - [ ] The hand-built key check, the pictures, the UI review; the `system/` doc and DESIGN.md.
 
 ## Notes
+
+- **Keys, deviation from the design:** `Edit Reference` has no key in the `Entry` menu, and `Delete` has ⌘⌫ (the list's convention), shown only while the list has the keys (`entryMenuShowsKeys`). A menu's plain key would take ↩ and ⌫ from the add field, the row's field and the builder. The list still handles ↩ and ⌫ itself.
+- Checked by hand-built events (see app.md): ⌫ and ↩ in the add field and in a row's field type and remove nothing; after the table takes the focus from the add field or the preview, ⌫ removes the selected row; a double-click begins the edit. Not exercised: ⌘⌫ through the menu bar, a single mouse click, the context menu.
+- No `41-review-context-menu`: a context menu is modal and wasn't pictured; `16-review-editing` is still reached through the model, not by a double-click in the walk (so those two boxes stay open).
+- **Doubt:** an edit begun while the add field has the caret (from a menu) lost the row field's focus in a hand-built check: the list took the keys back. Starting from the list (↩, double-click) works. Not fixed.

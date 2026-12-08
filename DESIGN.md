@@ -159,7 +159,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **A sentence that reports a problem** names the thing, has no full stop, and uses straight quotes: `Can't find the theme file "Theme"`, `The file "Notes.rtf" isn't plain text: paste the list instead`, `No book called "Нечто"`.
 - **Empty texts and dialog messages** are full sentences with a full stop: `Nothing planned yet.`, `The list is empty. Add a reference below.`, `The current list will be cleared.`
 - **Tooltips** say the action and its shortcut: `Start a new list (⌘N)`.
-- **Counts** are worded by the model: `1 slide`, `2 slides`, `1 needs attention`, `2 need attention`, `1 slide overflows`, `2 slides are a tight fit`, `3 slides hold a part of a verse`, `1 slide has a verse without a counterpart`.
+- **Counts** are worded by the model: `1 slide`, `2 slides`, `1 issue`, `2 issues`, `1 slide overflows`, `2 slides are a tight fit`, `3 slides hold a part of a verse`, `1 slide has a verse without a counterpart`.
 - **A mark names its box:** `Language 2 verse box: no counterpart`, `Verse box: overflow, 2 lines hidden`.
 - **Views compute no text.** Every string a rule decides comes from `AppModel` (`Model/ScreenText.swift`). Error sentences are written where the error is defined, in the core or the format module.
 
@@ -201,7 +201,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ### Toolbar
 
 - `.windowToolbarStyle(.unified(showsTitle: false))`. The window keeps its name for the Window menu.
-- Leading (`.navigation`): `New List`, `Add`. Middle (`.principal`): the warning mark (hidden from VoiceOver: the count says it) and the attention count in primary text, while an entry needs attention; `Next Issue` while there is any issue (an entry that needs attention or a slide with a mark). Trailing (`.automatic`, after a `Spacer` item): `Inspector`, `Export…`.
+- Leading (`.navigation`): `New List`, `Add`. Middle (`.principal`): the warning mark (hidden from VoiceOver: the count says it), the issue count in primary text and `Next Issue`, together, while there is an issue (an entry that needs attention, a slide that overflows or has a verse without a counterpart; a tight fit and a part of a verse aren't issues). Trailing (`.automatic`, after a `Spacer` item): `Inspector`, `Export…`.
 - Each button shows its name and its SF Symbol (`.labelStyle(.titleAndIcon)` on the button, so the style doesn't reach the panes) and has a `.help` with its shortcut.
 - The toolbar is attached outside `.inspector`, so the trailing items stay at the window's edge.
 - An action not built yet is in place and disabled, in the toolbar and in the menu.
@@ -209,7 +209,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ### Menus (`AppCommands`)
 
 - The app menu holds `Theme…` ⇧⌘T and `Translations…` ⌥⌘L after `Settings`: the theme sheet and the Translations sheet.
-- Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y, the `Slide` menu's four breaks by hand ⌥⌘B, ⌥⌘J, ⌥⌘A, ⌥⌘⌫ (their plain keys act only in the large view). `Entry` ▸ `Move Up` ⌥⌘↑ and `Move Down` ⌥⌘↓ move the selected entry; `Entry` ▸ `Clear Breaks` has no shortcut. Undo and Redo are the system's.
+- Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y, the `Slide` menu's four breaks by hand ⌥⌘B, ⌥⌘J, ⌥⌘A, ⌥⌘⌫ (their plain keys act only in the large view). `Entry` ▸ `Move Up` ⌥⌘↑ and `Move Down` ⌥⌘↓ move the selected entry; `Entry` ▸ `Edit Reference` has no shortcut (↩ stays the list's) and `Entry` ▸ `Delete` shows ⌘⌫ while the list has the keys; `Entry` ▸ `Clear Breaks` has no shortcut. The row's context menu holds `Edit Reference` and `Delete` too. Undo and Redo are the system's.
 - Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So the Review list removes an entry with the system's Edit ▸ Delete (`.onDeleteCommand`): ⌫ and the menu item act only while the list has the focus, and the app adds no item of its own.
 
 ### Problem bar (`ProblemBar`)
@@ -285,7 +285,7 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 
 - The system's text field (`NSTextField`, rounded bezel, body text style), used for the add field and for a row edited in place; the builder writes into it, as one change of the field's own, the caret after it.
 - ↩ reads the text, Esc gives it up, ↑ ↓ move the builder's highlight and Tab writes it (or moves on when there is nothing to write). Pasted lines keep their line breaks. No spelling correction or substitution. The caret goes after the text when it takes the focus.
-- **The add field:** at the foot of the Review list, after a `Divider()`, 8 above and below and 10 at the sides; placeholder `Add a reference…`, VoiceOver name `Add a reference`, tooltip `Add references after the selected entry (⌘L)`. ⌘L puts the caret in it; Esc empties it, and in an empty field gives the list the focus.
+- **The add field:** at the foot of the Review list, after a `Divider()`, 8 above and below and 10 at the sides; placeholder `Add a reference…`, VoiceOver name `Add a reference`, tooltip `Add references after the selected entry (⌘L)`; the `Add` button (regular size, tooltip `Add the references after the selected entry (↩)`) stands at its trailing end, the default button while the field has text and off while it is blank. ⌘L puts the caret in it; Esc empties it, and in an empty field gives the list the focus.
 - **In a row:** in place of the title, VoiceOver name `Reference`.
 
 ### Builder panel (`BuilderPanel`, `BuilderColumns.swift`)
