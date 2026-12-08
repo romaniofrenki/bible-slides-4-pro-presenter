@@ -53,7 +53,9 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           31-theme-guessed-dark 32b-theme-not-a-theme 32c-theme-dense-smallest 32c-theme-dense-dark-smallest
           32d-theme-name 32e-theme-delete 32f-theme-file-gone 32g-theme-long-names
           18-builder-filter 19-builder-chapter 20-builder-range 20-builder-range-dark 21-builder-fixing
-          21-builder-fixing-smallest)
+          21-builder-fixing-smallest
+          33-breaks-large 33-breaks-large-dark 33-breaks-large-smallest 34-breaks-grid 34-breaks-grid-dark
+          35-breaks-cut-verse)
 LIMIT=120   # seconds a run may take
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"

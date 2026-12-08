@@ -94,7 +94,7 @@ One window for one job: the operator prepares the slides alone, shortly before a
 - No decoration. No animation of the app's own. Nothing hidden behind a hover.
 - State is said in words and marks, never by color alone.
 
-**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen, the Preview pane, the Export sheet and the theme sheet in full, the Review list and the reference builder.
+**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen, the Preview pane with breaks by hand, the Export sheet and the theme sheet in full, the Review list and the reference builder.
 
 ## Colors
 
@@ -119,6 +119,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **`NSColor.keyboardFocusIndicatorColor`**: also the 2 pt ring of the builder's highlighted number cell.
 - **`.quaternary`**: the fill of a number cell that isn't selected.
 - **`Color.red`** (the system red): the overflow's icon in the app's chrome (under a slide, in a header, on a row).
+- **`NSColor.systemGray`**: on the slide shown large, the marks between verses, the cursor's outline while the preview hasn't the focus (the accent color while it has), and the circle of a pin that changes nothing (a pin that counts is on the accent color); the join handle's circle in the grid. It reads on the slide's black and on the pane in both modes.
 
 ### Data
 
@@ -186,7 +187,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ## Shapes
 
 - The system's control shapes, unchanged.
-- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring and the 3 pt bar of a group's color.
+- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring, the 3 pt bar of a group's color, and on the slide shown large a mark between verses (a 2 pt line) and the cursor's outline (2 pt, 3 radius, one per line of the verse).
 - The color well's swatch: a 14 pt circle with a 1 pt `.separator` edge.
 - The selection ring: a 4 radius rounded rectangle, 3 pt, 3 pt outside the slide.
 - Icons are SF Symbols by name. No custom drawing.
@@ -204,7 +205,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ### Menus (`AppCommands`)
 
 - The app menu holds `Theme…` ⇧⌘T after `Settings`: the theme sheet.
-- Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y. Undo and Redo are the system's.
+- Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y, the `Slide` menu's four breaks by hand ⌥⌘B, ⌥⌘J, ⌥⌘A, ⌥⌘⌫ (their plain keys act only in the large view). `Entry` ▸ `Clear Breaks` has no shortcut. Undo and Redo are the system's.
 - Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So the Review list removes an entry with the system's Edit ▸ Delete (`.onDeleteCommand`): ⌫ and the menu item act only while the list has the focus, and the app adds no item of its own.
 
 ### Problem bar (`ProblemBar`)
@@ -269,7 +270,7 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 - Under the title, 2 apart, in `.callout`: the typed text when it wasn't read as typed (`.secondary`), and why the entry needs attention (primary: it is what to act on) (a problem sentence: `No book called "Нечто"`, `No verse 40 in Иоанна 3: the chapter ends at verse 36`).
 - **States:** read (the check, `checkmark.circle` in `.secondary`, labeled `Was read`; the slide count and the dot); needs attention (the `WarningMark`, the typed text as the title, the sentence; no count, no dot); nothing planned (a blank mark column, the typed text alone); ambiguous (needs attention, and its candidate buttons); edited (the title is an entry field).
 - **Candidate buttons:** the system's bordered button at the small control size, the row's own controls, 6 apart in a `FlowLayout` (6 between rows), 4 under the sentence. The label is the key as the SF Symbol `N.square` (`keySymbol`, from the model; none from the tenth on, which no digit chooses), in primary, hidden from VoiceOver, then the book's name (`[1] Иоанна`). VoiceOver name `Read it as Иоанна`, hint `Press 1`; tooltip `Read it as Иоанна (1)`. The digit on the selected row does the same.
-- **Marks:** each kind's icon at the small image scale, no taller than the title's line, and its number only above 1 (`rowNumber`): a bare `1` would read as part of the reference.
+- **Marks:** each kind's icon at the small image scale, no taller than the title's line, and its number only above 1 (`rowNumber`): a bare `1` would read as part of the reference. After them the entry's breaks by hand the same way: a `pin.fill` and the number above 1, `.secondary` (`PinCount`).
 - **Accessibility:** a row is one element (`.combine`); a row with candidate buttons or a field keeps them reachable (`.contain`). The list is named `List of references`. Each change made in the pane (added, changed, removed) is announced (`reviewAnnouncement`, counted).
 - **Editing in place:** the field takes the title's place with negative padding (3 above and below, 4 at the leading edge), so the row keeps its height.
 
@@ -304,7 +305,8 @@ The reference builder along the window's bottom while an entry is fixed or added
 ### Slide thumbnail (Preview)
 
 - The slide's picture at its proportions, nothing drawn on it but an overflow. Until it is drawn, the black slide shape; no spinner.
-- 8 under it, the label line: the label (`.callout`, leading, one line, truncated in the middle) and the slide's marks (trailing, fixed size: each kind's icon once, a part as `2/3` in `.secondary` digits). 4 under that, a 3 pt bar of the group's color.
+- 8 under it, the label line: the label (`.callout`, leading, one line, truncated in the middle) and the slide's marks (trailing, fixed size: each kind's icon once, a part as `2/3` in `.secondary` digits), then its pins counted (`PinCount`). 4 under that, a 3 pt bar of the group's color.
+- **Join handle:** before a slide whose first verse can join the slide before (none before a group's first slide or between the parts of a cut verse), an 18 pt `link.circle.fill` button (the link in `textBackgroundColor`, on `systemGray`) centred in the gap before it, at the picture's middle: `Join with the slide before`, its help naming the verse.
 - Selected: the selection ring. A click selects; a double click shows it large.
 - One element for VoiceOver: `Slide 5, <label>`, its marks in words as the value, the actions `Show Large` and select.
 
@@ -316,6 +318,8 @@ The reference builder along the window's bottom while an entry is fixed or added
 
 - In place of the grid: the slide as large as the pane allows (20 at the edges), and 12 under it its label, `Slide 2 of 3` (`.secondary`), and each mark in words with its icon (`.callout`).
 - ← → move on; Space, Esc, a double click or `Show All Slides` go back.
+- **Breaks by hand**, over the picture at the model's places (fractions of the slide): a **mark** at each place where one verse ends and the next begins, a 2 pt `systemGray` line as high as the line, in a plain button at least 24 high and 16 wide (`Start a new slide at verse 3`); the **cursor**, the verse's lines outlined; a **pin**, an 18 pt `pin.circle.fill` (the pin white, on the accent color, or on `systemGray` when the decision changes nothing, which its help says), at the verse's start a little above its line. A verse's lines take a click (the cursor) and a secondary click (the system context menu with the four choices). Nothing animates, nothing shows on hover.
+- 12 above the slide when it holds a part of a cut verse, the note (`.callout`, with the split mark). Under the marks in words, the plain keys' line `B new slide · J join · A alone · ⌫ automatic` (`.callout`, `.secondary`).
 
 ### Preview footer
 

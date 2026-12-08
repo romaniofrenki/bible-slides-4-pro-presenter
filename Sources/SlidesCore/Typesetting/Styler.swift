@@ -23,12 +23,13 @@ public enum Styler {
     /// The string as ProPresenter draws it, for measuring and previewing: verse numbers at
     /// `verseNumberScale` × the font size without superscript, and the box's capitalization
     /// applied to the letters. Each number's run carries `.verseNumber`, which TextKit ignores,
-    /// so that `TextLayout` can draw it raised.
+    /// so that `TextLayout` can draw it raised; each segment's runs carry `.segment`, its index in
+    /// `text.segments`, so that `TextLayout` can say where it starts.
     public static func drawnString(for text: BoxText, style: BoxStyle) throws(StylerError) -> NSAttributedString {
         let base = try baseAttributes(for: style)
         var number = try baseAttributes(for: style, fontSize: style.fontSize * verseNumberScale)
         number[.verseNumber] = true
-        return join(text, base: base, number: number, letters: capitalize(style.capitalization))
+        return join(text, base: base, number: number, letters: capitalize(style.capitalization), marksSegments: true)
     }
 
     // MARK: - Building
@@ -36,17 +37,21 @@ public enum Styler {
     private typealias Attributes = [NSAttributedString.Key: Any]
 
     private static func join(
-        _ text: BoxText, base: Attributes, number: Attributes, letters: (String) -> String
+        _ text: BoxText, base: Attributes, number: Attributes, letters: (String) -> String, marksSegments: Bool = false
     ) -> NSAttributedString {
         let result = NSMutableAttributedString()
         // A segment with neither text nor number adds nothing, not even a space.
-        let segments = text.segments.filter { !$0.text.isEmpty || $0.verseNumber != nil }
-        for (index, segment) in segments.enumerated() {
+        let segments = text.segments.enumerated().filter { !$0.element.text.isEmpty || $0.element.verseNumber != nil }
+        for (place, (index, segment)) in segments.enumerated() {
+            let start = result.length
             if let verseNumber = segment.verseNumber {
                 result.append(NSAttributedString(string: String(verseNumber), attributes: number))
             }
-            let isLast = index == segments.count - 1
+            let isLast = place == segments.count - 1
             result.append(NSAttributedString(string: letters(segment.text) + (isLast ? "" : " "), attributes: base))
+            if marksSegments {
+                result.addAttribute(.segment, value: index, range: NSRange(location: start, length: result.length - start))
+            }
         }
         return result
     }
@@ -119,6 +124,9 @@ public enum Styler {
 extension NSAttributedString.Key {
     /// Marks a verse number's run in the drawn string. Not a layout attribute: it changes no line.
     static let verseNumber = NSAttributedString.Key("SlidesCore.verseNumber")
+    /// Marks a segment's runs in the drawn string with its index in the box text's segments. Not a
+    /// layout attribute either.
+    static let segment = NSAttributedString.Key("SlidesCore.segment")
 }
 
 public enum StylerError: ExplainedError, Equatable {

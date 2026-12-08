@@ -12,7 +12,8 @@ struct ArgumentError: Error, Equatable {
 /// What `slides-cli make` was asked to do, read by hand from its arguments (no parser package).
 /// Values are only read here; whether a file exists or an entry has a verse is the command's job.
 struct MakeArguments: Equatable {
-    /// One `--break`: new slides before these verses of the entry.
+    /// One `--break`, `--join` or `--alone` (SPL-4): a decision on these verses of the entry: a new
+    /// slide before each, each joined to the slide before, or each on a slide of its own.
     struct Break: Equatable {
         struct Verse: Equatable {
             /// Nil when written without one (`5`).
@@ -23,6 +24,14 @@ struct MakeArguments: Equatable {
         /// From 1, across the whole list.
         var entry: Int
         var verses: [Verse]
+        var decision: BreakDecision = .newSlide
+
+        /// The option that gives this decision: `--break`, `--join`, `--alone`.
+        var option: String { Self.options.first { $0.value == decision }!.key }
+
+        /// The three options and their decisions.
+        static let options: KeyValuePairs<String, BreakDecision> = ["--break": .newSlide, "--join": .joinPrevious,
+                                                                    "--alone": .alone]
     }
 
     /// One `--mode <entry>=<mode>`: that entry's own mode (SPL-7).
@@ -50,7 +59,8 @@ struct MakeArguments: Equatable {
         usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>] \
         [--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>] \
         [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>] \
-        [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
+        [--break <entry>=<verse>[,<verse>…]]… [--join <entry>=<verse>[,<verse>…]]… \
+        [--alone <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
         """
 
     var list: String
@@ -75,7 +85,7 @@ struct MakeArguments: Equatable {
     var showVerseNumbers = true
     /// Nil takes the list file's name.
     var name: String?
-    /// In the order given.
+    /// `--break`, `--join` and `--alone`, in the order given.
     var breaks: [Break] = []
     /// In the order given.
     var colors: [Color] = []
@@ -129,7 +139,8 @@ struct MakeArguments: Equatable {
                 read.referenceMode = referenceMode
             case "--no-verse-numbers": read.showVerseNumbers = false
             case "--name": read.name = try value(of: argument)
-            case "--break": read.breaks.append(try Self.break(try value(of: argument)))
+            case "--break", "--join", "--alone":
+                read.breaks.append(try Self.break(try value(of: argument), option: argument))
             case "--color": read.colors.append(try Self.color(try value(of: argument)))
             case "--fixed-reference": read.referenceFollowsText = false
             case "--force": read.force = true
@@ -154,9 +165,9 @@ struct MakeArguments: Equatable {
         self.list = list
     }
 
-    /// `2=3,5` or `4=6:1`.
-    private static func `break`(_ text: String) throws(ArgumentError) -> Break {
-        let error = ArgumentError("--break \(text): write it as <entry>=<verse>[,<verse>…], a verse as 5 or 6:1, counted from 1")
+    /// `2=3,5` or `4=6:1`, after `--break`, `--join` or `--alone`.
+    private static func `break`(_ text: String, option: String) throws(ArgumentError) -> Break {
+        let error = ArgumentError("\(option) \(text): write it as <entry>=<verse>[,<verse>…], a verse as 5 or 6:1, counted from 1")
         guard let (entry, list) = entryAndValue(text) else { throw error }
         var verses: [Break.Verse] = []
         for item in list.split(separator: ",", omittingEmptySubsequences: false) {
@@ -171,7 +182,7 @@ struct MakeArguments: Equatable {
             default: throw error
             }
         }
-        return Break(entry: entry, verses: verses)
+        return Break(entry: entry, verses: verses, decision: Break.options.first { $0.key == option }!.value)
     }
 
     /// `3=verse`.

@@ -22,6 +22,8 @@ public final class ScreenshotWalk {
     /// with verses the KJV has no counterpart for, a verse cut into parts, five candidates, and a
     /// passage joined by force into a slide that overflows.
     static let denseReviewList = "Ин 3:16-16\nПс 50:1-12\nНав 21:42\nJo 3:16\nИн 3:16-20"
+    /// The list of the breaks by hand (PRV-3): a psalm of short verses, several to a slide, and a passage.
+    static let breaksList = "Пс 22:1-6\nИн 3:16-17"
     /// The window's size in every picture but one: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
@@ -101,6 +103,7 @@ public final class ScreenshotWalk {
             model.newList()
             try await shootLightAndDark("06-paste-no-theme", window)
             try await walkThePreview(window, theme: theme)
+            try await walkTheBreaks(window)
             try await walkTheReview(window)
             try await walkTheBuilder(window)
             finish(status: 0)
@@ -123,7 +126,7 @@ public final class ScreenshotWalk {
         model.preview.select(second.id)
         try await shootLightAndDark("08-preview-one-language", window)
 
-        // Until breaks can be set by hand (PRV-3): every verse of the psalm joins the one before.
+        // Every verse of the psalm joins the one before, set at once.
         let psalm = model.output?.deck.groups[1].slides.flatMap(\.unitIDs) ?? []
         model.setOverrides(Dictionary(psalm.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
                            for: groups[1].id)
@@ -143,6 +146,41 @@ public final class ScreenshotWalk {
         model.inspectorIsOpen = false
         model.preview.toggleLargeSlide()
         try await shootLightAndDark("11-preview-large", window)
+        // The part shown large says why it has no marks between its parts (PRV-3).
+        try await shoot("35-breaks-cut-verse", window)
+    }
+
+    /// Breaks by hand (PRV-3), one language: a slide shown large with its marks, the cursor and
+    /// two pins (one set by `B` at the cursor, which the slide now starts with, and a join that
+    /// changes nothing, dimmed), also at the smallest window; then the grid with the join handles
+    /// and the pins counted on the thumbnails and the entry's row. The large view is given the
+    /// keys in the model: the walk's window never takes them.
+    private func walkTheBreaks(_ window: NSWindow) async throws {
+        model.newList()
+        model.language2ID = nil
+        try await read(Self.breaksList)
+        guard let group = model.preview.groups.first,
+              let slide = group.slides.first(where: { $0.slide.unitIDs.count >= 2 }) else {
+            throw Failure(description: "the breaks list gave no slide of two verses")
+        }
+        model.preview.focusChanged(true)
+        model.preview.showLarge(slide.id)
+        for _ in slide.slide.unitIDs.dropFirst() { model.preview.moveVerseCursor(by: 1) }
+        model.breakHere()
+        await model.settled()
+        // The verse after it joins its slide anyway: a dimmed pin. The cursor stays on the first.
+        if let large = model.preview.largeSlide, let cursor = model.preview.verseCursor,
+           let next = large.slide.unitIDs.dropFirst().first {
+            model.setDecision(.joinPrevious, unit: next, entry: large.id.entry)
+            await model.settled()
+            model.preview.setVerseCursor(cursor)
+        }
+        try await shootLightAndDark("33-breaks-large", window)
+        try await shoot("33-breaks-large-smallest", window, size: Self.smallestWindowSize)
+        model.preview.closeLargeSlide()
+        model.preview.focusChanged(false)
+        model.selection = model.workspace.job.entries.first?.id
+        try await shootLightAndDark("34-breaks-grid", window)
     }
 
     /// The Review list: each kind of row (read, not found, an ambiguous book with its candidates,
@@ -258,7 +296,7 @@ public final class ScreenshotWalk {
         await model.settled()
 
         // An overflow, as `10-preview-marks` forces one: every verse of the psalm joins the one
-        // before, until breaks can be set by hand (PRV-3).
+        // before, set at once.
         if let psalm = model.output?.deck.groups.dropFirst().first, let entry = psalm.entryID {
             let units = psalm.slides.flatMap(\.unitIDs)
             model.setOverrides(Dictionary(units.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),

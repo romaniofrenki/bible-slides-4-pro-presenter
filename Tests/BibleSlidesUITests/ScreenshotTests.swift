@@ -42,6 +42,13 @@ struct ScreenshotTests {
         // E06-T04: the builder along the bottom, its line and its three columns, under the list.
         let builder = ["toolbar", "review", "preview", "builder", "builder.line", "builder.books", "builder.chapters",
                        "builder.verses", "review.row.1"]
+        // E07-T01: the slide shown large with a mark, the cursor, a pin set by hand and one that
+        // changes nothing, and the keys' line; the grid with the join handle before slide 2.
+        let breaksRows = ["toolbar", "review", "preview", "review.row.1", "review.row.2"]
+        let breaksLarge = breaksRows + ["preview.large", "preview.footer", "preview.large.mark.1", "preview.large.cursor",
+                                        "preview.large.pin.1", "preview.large.pin.2", "preview.large.keys"]
+        let breaksGrid = breaksRows + ["preview.grid", "preview.footer", "preview.header.1", "preview.group.1",
+                                       "preview.slide.1", "preview.slide.2", "preview.join.2"]
         return [
             "01-paste-empty": paste,
             "02-paste-text": paste,
@@ -127,6 +134,13 @@ struct ScreenshotTests {
             // An entry being fixed with the builder open, at the smallest window too.
             "21-builder-fixing": builder,
             "21-builder-fixing-smallest": builder,
+            "33-breaks-large": breaksLarge,
+            "33-breaks-large-dark": breaksLarge,
+            "33-breaks-large-smallest": breaksLarge,
+            "34-breaks-grid": breaksGrid,
+            "34-breaks-grid-dark": breaksGrid,
+            // The cut verse's part shown large: the note says the box cut it.
+            "35-breaks-cut-verse": large + ["preview.large.note", "preview.large.keys"],
         ]
     }()
 

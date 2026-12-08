@@ -7,7 +7,8 @@ import SwiftUI
 /// Its keys act only while it has the focus (a click on a slide gives it, and taking it selects
 /// the first slide when none is): Space shows the selected slide large or the grid again, ← and
 /// → move from slide to slide across groups, Esc goes back to the grid. Selecting an entry in
-/// the list scrolls to its group.
+/// the list scrolls to its group. While a slide is shown large, ↑ ↓ move its verse cursor and
+/// `B`, `J`, `A` and ⌫ set the verse's break (PRV-3): the model says when they are its own.
 struct PreviewPane: View {
     @Environment(AppModel.self) private var model
     @FocusState private var hasFocus: Bool
@@ -27,7 +28,8 @@ struct PreviewPane: View {
             } else {
                 Group {
                     if let large = preview.largeSlide {
-                        LargeSlideView(slide: large, position: preview.position(of: large.id) ?? "") {
+                        LargeSlideView(slide: large, position: preview.position(of: large.id) ?? "",
+                                       takeFocus: { hasFocus = true }, hasFocus: hasFocus) {
                             preview.closeLargeSlide()
                         }
                     } else {
@@ -38,7 +40,7 @@ struct PreviewPane: View {
                 .focusable()
                 .focused($hasFocus)
                 .focusEffectDisabled()
-                .onChange(of: hasFocus) { if hasFocus { preview.focused() } }
+                .onChange(of: hasFocus) { preview.focusChanged(hasFocus) }
                 // `Next Issue` went to a slide: the preview takes the keys.
                 .onChange(of: preview.focusRequestCount) { hasFocus = true }
                 .onKeyPress(.space) {
@@ -52,6 +54,14 @@ struct PreviewPane: View {
                 .onKeyPress(.leftArrow) {
                     preview.selectPreviousSlide()
                     return .handled
+                }
+                // The large view's keys: the model takes plain ones only, never with ⌘, ⌥ or ⌃ (the menu's).
+                .onKeyPress(keys: [.upArrow, .downArrow, .delete], phases: .down) { press in
+                    slideKey(press.key == .upArrow ? .up : press.key == .downArrow ? .down : .automatic, press)
+                }
+                .onKeyPress(phases: .down) { press in
+                    guard let key = press.characters.first.flatMap(SlideKey.init(character:)) else { return .ignored }
+                    return slideKey(key, press)
                 }
                 .onKeyPress(.escape) {
                     guard preview.largeSlide != nil else { return .ignored }
@@ -76,6 +86,15 @@ struct PreviewPane: View {
         }
         .screenRegion("preview")
     }
+
+    private func slideKey(_ key: SlideKey, _ press: KeyPress) -> KeyPress.Result {
+        var modifiers: KeyModifiers = []
+        if press.modifiers.contains(.command) { modifiers.insert(.command) }
+        if press.modifiers.contains(.option) { modifiers.insert(.option) }
+        if press.modifiers.contains(.control) { modifiers.insert(.control) }
+        if press.modifiers.contains(.shift) { modifiers.insert(.shift) }
+        return model.handleSlideKey(key, modifiers: modifiers) ? .handled : .ignored
+    }
 }
 
 /// The groups in one lazy scrolling column: each group's header pinned over its slides, which
@@ -98,10 +117,11 @@ private struct SlideGrid: View {
                     LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
                         ForEach(Array(preview.groups.enumerated()), id: \.element.id) { place, group in
                             Section {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: 12, alignment: .top)],
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: SlideGridGap.across, alignment: .top)],
                                           alignment: .leading, spacing: 20) {
                                     ForEach(group.slides) { slide in
                                         SlideThumbnail(slide: slide, width: width, color: group.color,
+                                                       pinCount: model.pins(for: slide.id).count,
                                                        isSelected: preview.selectedSlide == slide.id, previewHasFocus: hasFocus,
                                                        select: { takeFocus(); preview.select(slide.id) },
                                                        showLarge: { takeFocus(); preview.showLarge(slide.id) })

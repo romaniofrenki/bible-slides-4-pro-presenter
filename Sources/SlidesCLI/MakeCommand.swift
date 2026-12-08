@@ -209,16 +209,17 @@ enum MakeCommand {
         }
     }
 
-    /// Sets a `--break`'s verses to start new slides on its entry, which the first build planned.
-    /// Returns a note for a verse that starts the entry, where the break changes nothing.
+    /// Sets the decision of a `--break`, `--join` or `--alone` on its verses of its entry, which the
+    /// first build planned. A verse another of the three options already named is an error.
+    /// Returns a note for a `--break` or `--join` at the entry's first verse, where it changes nothing.
     static func apply(_ request: MakeArguments.Break, to job: inout Job,
                       results: [ListEntry.ID: Job.EntryResult]) throws -> [String] {
-        let written = "\(request.entry)=" + request.verses.map(written).joined(separator: ",")
-        let index = try entryIndex(request.entry, of: job, option: "--break \(written)")
+        let option = "\(request.option) \(request.entry)=" + request.verses.map(written).joined(separator: ",")
+        let index = try entryIndex(request.entry, of: job, option: option)
         let entry = job.entries[index]
         let named = "entry \(request.entry) \"\(entry.text)\""
         guard case .planned(let passage) = results[entry.id] else {
-            throw Failure(message: "--break \(written): \(named) gives no slides, so it has no verse to break at")
+            throw Failure(message: "\(option): \(named) gives no slides, so it has no verse to break at")
         }
         var notes: [String] = []
         for verse in request.verses {
@@ -227,16 +228,28 @@ enum MakeCommand {
                 let chapters = passage.units.compactMap { $0.verses.first?.first?.location }
                 let candidates = chapters.filter { $0.verse == verse.verse }.map(\.chapter)
                 if verse.chapter == nil, let chapter = candidates.first, Set(chapters.map(\.chapter)).count > 1 {
-                    throw Failure(message: "--break \(written): \(named) spans chapters; "
+                    throw Failure(message: "\(option): \(named) spans chapters; "
                         + "write the verse with its chapter, as \(chapter):\(verse.verse)")
                 }
-                throw Failure(message: "--break \(written): \(named) has no verse \(self.written(verse))")
+                throw Failure(message: "\(option): \(named) has no verse \(self.written(verse))")
+            }
+            if let earlier = job.entries[index].overrides[unitID], earlier != request.decision {
+                let other = MakeArguments.Break(entry: request.entry, verses: [], decision: earlier).option
+                throw Failure(message: "\(option): verse \(self.written(verse)) of \(named) is also given to \(other)")
             }
             if unitID == passage.units.first?.id {
-                notes.append("note: --break \(written): verse \(self.written(verse)) is the first verse of \(named), "
-                    + "which starts a slide anyway")
+                switch request.decision {
+                case .newSlide:
+                    notes.append("note: \(option): verse \(self.written(verse)) is the first verse of \(named), "
+                        + "which starts a slide anyway")
+                case .joinPrevious:
+                    notes.append("note: \(option): verse \(self.written(verse)) is the first verse of \(named), "
+                        + "which has no slide before it to join")
+                case .alone:
+                    break
+                }
             }
-            job.entries[index].overrides[unitID] = .newSlide
+            job.entries[index].overrides[unitID] = request.decision
         }
         return notes
     }

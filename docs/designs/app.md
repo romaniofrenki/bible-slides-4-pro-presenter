@@ -107,7 +107,7 @@ Built: the panel with its line and three columns, what it shows from the core's 
 
 #### 4. Preview (PRV-1, PRV-2), the right side of the workspace
 
-Built: the groups in list order with their color well, the slides drawn from the deck with the core's own layout, the marks, the sizes and the slide shown large ([app, the preview](../system/app.md#the-preview)). The issues are marked beside the slide, not on it: only an overflow is drawn on the picture (a red outline, the lines that won't show dimmed); a slide's other marks are on the line under its thumbnail, in words under the slide shown large, and counted in the group's header and on the entry's row. Left to build: breaks by hand in the large view ([below](#breaks-by-hand-in-the-preview-prv-3)).
+Built: the groups in list order with their color well, the slides drawn from the deck with the core's own layout, the marks, the sizes and the slide shown large ([app, the preview](../system/app.md#the-preview)). The issues are marked beside the slide, not on it: only an overflow is drawn on the picture (a red outline, the lines that won't show dimmed); a slide's other marks are on the line under its thumbnail, in words under the slide shown large, and counted in the group's header and on the entry's row. Breaks by hand are built too ([below](#breaks-by-hand-in-the-preview-prv-3)). Nothing of it is left to build.
 
 #### 5. Export, a sheet over the workspace
 
@@ -120,14 +120,7 @@ Built: the name, the folder and its refusal (PL-2), what will be written, "Befor
 
 #### Breaks by hand in the preview (PRV-3)
 
-- **Job:** move a verse to the next slide, or pull it back, without leaving the slides.
-- **Where:** the slide shown large (Space). Its verses are marked off: a thin mark at each place where one verse ends and the next begins, in the verse box of the first language that has both verses. The core's text layout gives the place: for each segment of a box's text, its range and where it starts on its line. The preview's grid shows the result at once.
-- **With the mouse:** a click on the mark between two verses starts a new slide at the second one. Between two slides of a group in the grid, a small join handle sits in the gap; a click pulls the next slide's first verse back onto the slide before it. There is no handle between the parts of a cut verse. A verse's context menu has all four choices.
-- **With the keyboard,** in the large view: ↑ ↓ move a verse cursor through the slide's verses, and on from the last verse to the next slide's first. `B` starts a new slide at the verse under the cursor, `J` joins it to the slide before (it is off unless the verse is its slide's first), `A` gives it a slide of its own, and ⌫ gives the verse back to the automatic rule. These plain keys act only while the large view has the focus; a line under the slide names them. The same four are in the `Slide` menu, with ⌥⌘B, ⌥⌘J, ⌥⌘A and ⌥⌘⌫; its items are off unless the large view has the focus.
-- **What is shown:** a verse with a decision of its own carries a small pin, in the large view and as a count on the thumbnail and on the entry's row. A decision that changes nothing (a new slide where one starts anyway) shows its pin dimmed. `Clear Breaks` in the entry's menu removes all of an entry's decisions.
-- **What it can't do** is said where the operator would try: a verse cut into parts shows its parts without lines between them, and the line above the slide says that a long verse is cut by the box, not by hand.
-- **A forced join that doesn't fit** is flagged `overflow` as built; the join is still made, because the operator asked for it.
-- Every decision is one undo step and stays with its entry through fixes.
+Built: the marks between verses, the cursor and its keys, the pins, the join handle, the context menu, the `Slide` menu and `Clear Breaks` ([app, breaks by hand](../system/app.md#breaks-by-hand-prv-3)). Nothing of it is left to build.
 
 #### The selected entry (SPL-7)
 

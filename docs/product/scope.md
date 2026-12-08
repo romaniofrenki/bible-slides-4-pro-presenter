@@ -41,7 +41,7 @@ All splitting modes are optional settings.
 | SPL-1 | One verse per slide, in one or two languages | user | now | [planning](../system/planning.md) |
 | SPL-2 | Join if it fits: the next verse joins the current slide only if all of it fits in the box. With two languages, it must fit in both | user | now | [planning](../system/planning.md) |
 | SPL-3 | Join only verses that each fit on one line (in both languages) | user | now | [splitting](../designs/slide-splitting.md) |
-| SPL-4 | Manual: for each verse, choose a new slide, join the previous slide, or a slide of its own | user | now | [splitting](../designs/slide-splitting.md) |
+| SPL-4 | Manual: for each verse, choose a new slide, join the previous slide, or a slide of its own | user | now | [planning](../system/planning.md), [app](../system/app.md#breaks-by-hand-prv-3), [cli](../system/cli.md) |
 | SPL-5 | A verse too long for an empty box is split at the last word that fits and continues on the next slide | user | now | [planning](../system/planning.md#a-verse-too-long-for-an-empty-box) |
 | SPL-6 | The fit check uses the layout's real box size and font, and matches how ProPresenter wraps text | assumption | now | [planning](../system/planning.md) |
 | SPL-7 | Set the splitting mode per reference, overriding the list's default | assumption | now | [splitting](../designs/slide-splitting.md) |
@@ -84,7 +84,7 @@ All splitting modes are optional settings.
 |---|---|---|---|---|
 | PRV-1 | Preview the slides before export, at their real size, with groups, labels and colors | user | now | [app](../system/app.md) |
 | PRV-2 | Highlight overflow and split verses | assumption | now | [app](../system/app.md) |
-| PRV-3 | Split and join slides by hand in the preview (the screen for SPL-4) | assumption | now | [app](../designs/app.md) |
+| PRV-3 | Split and join slides by hand in the preview (the screen for SPL-4) | assumption | now | [app](../system/app.md#breaks-by-hand-prv-3) |
 
 ## Platform
 

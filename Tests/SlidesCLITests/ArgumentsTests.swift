@@ -105,6 +105,36 @@ struct ArgumentsTests {
         }
     }
 
+    @Test func joinAndAloneAreReadLikeBreakInTheOrderGiven() throws {
+        let arguments = try MakeArguments([
+            "list.txt", "--print-deck", "--join", "2=3,5", "--break", "1=4", "--alone", "4=6:1,7", "--join", "1=2",
+        ])
+        #expect(arguments.breaks == [
+            MakeArguments.Break(entry: 2, verses: [.init(chapter: nil, verse: 3), .init(chapter: nil, verse: 5)],
+                                decision: .joinPrevious),
+            MakeArguments.Break(entry: 1, verses: [.init(chapter: nil, verse: 4)]),
+            MakeArguments.Break(entry: 4, verses: [.init(chapter: 6, verse: 1), .init(chapter: nil, verse: 7)],
+                                decision: .alone),
+            MakeArguments.Break(entry: 1, verses: [.init(chapter: nil, verse: 2)], decision: .joinPrevious),
+        ])
+        #expect(arguments.breaks.map(\.option) == ["--join", "--break", "--alone", "--join"])
+    }
+
+    @Test func badJoinAndBadAloneAreErrorsNamingTheirOption() {
+        for option in ["--join", "--alone"] {
+            for bad in ["2", "2=", "=3", "0=3", "2=3,", "2=a", "2=:4", "2=1:2:3"] {
+                expectError(["list.txt", "--print-deck", option, bad],
+                            "\(option) \(bad): write it as <entry>=<verse>[,<verse>…], a verse as 5 or 6:1, counted from 1")
+            }
+            expectError(["list.txt", "--print-deck", option], "\(option) needs a value")
+        }
+    }
+
+    @Test func theUsageNamesJoinAndAlone() {
+        #expect(MakeArguments.usage.contains("[--join <entry>=<verse>[,<verse>…]]…"))
+        #expect(MakeArguments.usage.contains("[--alone <entry>=<verse>[,<verse>…]]…"))
+    }
+
     private func expectError(_ arguments: [String], _ message: String, sourceLocation: SourceLocation = #_sourceLocation) {
         #expect(throws: ArgumentError(message), sourceLocation: sourceLocation) { try MakeArguments(arguments) }
     }

@@ -128,6 +128,9 @@ public final class AppModel {
     private(set) var typedInTranslation: (any VerseSource)?
     /// Each box's language in the newest plan, with two translations: an issue's sentence names it.
     private(set) var boxLanguages: [Box.ID: Slot.Language] = [:]
+    /// Per entry, the units whose decision by hand changes nothing in the newest plan: their pins
+    /// are dimmed (PRV-3).
+    private(set) var idleDecisions: [ListEntry.ID: Set<VerseUnitID>] = [:]
     /// The theme file in use: the chosen one, else the default.
     public private(set) var themeFile: URL
     /// Where files are exported to (E06-T06); remembered.
@@ -198,6 +201,8 @@ public final class AppModel {
     @ObservationIgnored private var generation = 0
     /// The plans still running, by their change's number.
     @ObservationIgnored private var plans: [Int: Task<Void, Never>] = [:]
+    /// The idle decisions still worked out after their plan's deck was shown, by its change's number.
+    @ObservationIgnored private var idlePlans: [Int: Task<Void, Never>] = [:]
     /// The newest theme read's number; an older read is dropped when it ends.
     @ObservationIgnored private var themeGeneration = 0
     /// The theme reads still running, by their number.
@@ -398,15 +403,6 @@ public final class AppModel {
         }
     }
 
-    /// The entry's breaks set by hand, as one undo step. Internal: the screenshot walk forces a
-    /// join with it until breaks can be set in the preview (PRV-3).
-    func setOverrides(_ overrides: [VerseUnitID: BreakDecision], for entry: ListEntry.ID) {
-        change { workspace in
-            guard let index = workspace.job.entries.firstIndex(where: { $0.id == entry }) else { return }
-            workspace.job.entries[index].overrides = overrides
-        }
-    }
-
     /// Reads `file` instead of the theme in use, off the main actor, and remembers it when it can
     /// be read. A file chosen while another is read wins over it. Not undone.
     public func chooseThemeFile(_ file: URL) {
@@ -441,7 +437,7 @@ public final class AppModel {
     /// Returns once no theme read and no plan is running, whichever change it is of. For tests
     /// and the screenshot walk.
     public func settled() async {
-        while let task = themeReads.values.first ?? plans.values.first {
+        while let task = themeReads.values.first ?? plans.values.first ?? idlePlans.values.first {
             await task.value
         }
     }
@@ -561,6 +557,16 @@ public final class AppModel {
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,
                          ownColors: workspace.job.entries.reduce(into: [:]) { $0[$1.id] = $1.color })
             isPlanning = false
+            // Then, as a second update, which decisions change nothing (their pins are dimmed).
+            guard let output = plan.output, let resources = plan.resources else { return }
+            idlePlans[number] = Task {
+                let idle = await Task.detached {
+                    planner.idleDecisions(of: workspace.job, output: output, resources: resources)
+                }.value
+                idlePlans[number] = nil
+                guard number == generation else { return }
+                idleDecisions = idle
+            }
         }
     }
 }

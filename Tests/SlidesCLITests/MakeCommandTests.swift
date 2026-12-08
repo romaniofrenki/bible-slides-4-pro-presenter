@@ -256,6 +256,67 @@ struct MakeCommandTests {
                 == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17", "1 Фессалоникийцам 5:18"])
     }
 
+    @Test func joinPullsAVerseBackAndAloneGivesItASlide() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
+        defer { sandbox.remove() }
+        let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
+        func labels() throws -> [String] {
+            try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile)).cues.map { $0.actions.first?.label.text ?? "" }
+        }
+
+        // One line of 30: 16 (19 characters with its number) and 17 (23) each fit alone, not
+        // together; joined by hand, 17 overflows 16's slide and is still joined.
+        let narrow = FakeMeasurer(charactersPerLine: 30, linesPerBox: 1)
+        #expect(sandbox.make(["-o", "Sunday.pro"], measurer: narrow).exitCode == 0)
+        #expect(try labels().prefix(3) == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17"])
+        let joined = sandbox.make(["-o", "Sunday.pro", "--force", "--join", "2=17"], measurer: narrow)
+        #expect(joined.exitCode == 0)
+        #expect(try labels().prefix(2) == ["Иоанна 11:35", "1 Фессалоникийцам 5:16-17"])
+
+        // In a wide box all three share a slide; 17 alone splits it in three.
+        let alone = sandbox.make(["-o", "Sunday.pro", "--force", "--alone", "2=17"], measurer: wide)
+        #expect(alone.exitCode == 0)
+        #expect(try labels() == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17",
+                                 "1 Фессалоникийцам 5:18"])
+    }
+
+    @Test func aVerseInTwoOfTheOptionsIsAnError() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", "Sunday.pro", "--break", "2=17", "--join", "2=5:17"])
+
+        #expect(result == CommandResult(exitCode: 2, stdout: "", stderr:
+            "error: --join 2=5:17: verse 5:17 of entry 2 \"1 Фес 5:16-18\" is also given to --break\n"))
+        #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
+        // The same verse twice in one option is no conflict.
+        #expect(sandbox.make(["-o", "Sunday.pro", "--alone", "2=17", "--alone", "2=17"]).exitCode == 0)
+    }
+
+    @Test func joinOnAnEntrysFirstVerseSaysSo() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", "Sunday.pro", "--join", "2=16"])
+
+        #expect(result.exitCode == 0)
+        #expect(result.stdout.split(separator: "\n").contains(
+            "note: --join 2=16: verse 16 is the first verse of entry 2 \"1 Фес 5:16-18\", which has no slide before it to join"))
+    }
+
+    @Test(arguments: [
+        ("Нечто 1:1\nИн 11:35", "--join", "1=3",
+         "error: --join 1=3: entry 1 \"Нечто 1:1\" gives no slides, so it has no verse to break at\n"),
+        ("Нечто 1:1\nИн 11:35", "--alone", "2=36", "error: --alone 2=36: entry 2 \"Ин 11:35\" has no verse 36\n"),
+        ("Нечто 1:1\nИн 11:35", "--alone", "3=1", "error: --alone 3=1: there is no entry 3; the list has 2 entries\n"),
+    ])
+    func joinAndAloneErrorsNameTheirOption(list: String, option: String, value: String, message: String) throws {
+        let sandbox = try Sandbox(list: list)
+        defer { sandbox.remove() }
+
+        #expect(sandbox.make(["-o", "Sunday.pro", option, value]) == CommandResult(exitCode: 2, stdout: "", stderr: message))
+    }
+
     @Test(arguments: [
         ("Нечто 1:1\nИн 11:35", "1=3", "error: --break 1=3: entry 1 \"Нечто 1:1\" gives no slides, so it has no verse to break at\n"),
         ("Нечто 1:1\nИн 11:35", "3=1", "error: --break 3=1: there is no entry 3; the list has 2 entries\n"),

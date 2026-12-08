@@ -36,6 +36,10 @@ public struct PreviewSlide: Identifiable, Equatable, Sendable {
     public var number: Int
     public var label: String
     public var marks: SlideMarks
+    /// The verse the join handle before this slide pulls back onto the slide before it (PRV-3):
+    /// its first unit, when the slide isn't its group's first and doesn't go on with a verse cut
+    /// into parts (no handle between the parts); nil otherwise.
+    public var joinUnit: VerseUnitID?
     /// The deck's slide and the layout it is copied from: all its picture depends on.
     public let slide: DeckSlide
     public let layout: Layout
@@ -154,7 +158,12 @@ public final class PreviewModel {
     /// Grows each time the pane should take the keys (`Next Issue` went to a slide); the pane
     /// takes the focus when it changes.
     public private(set) var focusRequestCount = 0
+    /// The pane has the window's focus, as it last said (`focusChanged`): the large view's keys
+    /// and the `Slide` menu act only then.
+    public private(set) var isFocused = false
     private var showsLargeSlide = false
+    /// The verse the cursor was put on (PRV-3); counts only while it is on the selected slide.
+    private var cursorUnit: VerseUnitID?
 
     /// Selects an entry in the list; set by the owner.
     @ObservationIgnored var selectEntry: (ListEntry.ID?) -> Void = { _ in }
@@ -166,6 +175,10 @@ public final class PreviewModel {
     @ObservationIgnored private var groupIndex: [ListEntry.ID: Int] = [:]
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored let renderer: SlideRenderer
+    /// Each box's slot in the newest plan's preset: which boxes are verse boxes, in which language.
+    @ObservationIgnored private var slots: [Box.ID: Slot] = [:]
+    /// The last slide's verses, so a redraw of the large slide doesn't lay its boxes out again.
+    @ObservationIgnored private var lastVerses: (slide: PreviewSlide, verses: SlideVerses)?
 
     init(preferences: Preferences, renderer: SlideRenderer) {
         self.preferences = preferences
@@ -199,6 +212,23 @@ public final class PreviewModel {
     /// The marks of the entry's slides, counted: for its row in the Review pane.
     public func markCounts(for entry: ListEntry.ID) -> MarkCounts {
         groupIndex[entry].map { groups[$0].markCounts } ?? MarkCounts()
+    }
+
+    /// Where the slide's verses are and the places between them (PRV-3), from the core's layout
+    /// of its verse boxes; nil for a slide that isn't there.
+    public func verses(of id: PreviewSlide.ID) -> SlideVerses? {
+        guard let slide = slide(id) else { return nil }
+        if let last = lastVerses, last.slide == slide { return last.verses }
+        let verses = SlideVerses(slide: slide.slide, layout: slide.layout, slots: slots, measurer: renderer.measurer)
+        lastVerses = (slide, verses)
+        return verses
+    }
+
+    /// The verse the large view's cursor is on: the one put there, while it is on the selected
+    /// slide, else the slide's first; nil without a selected slide.
+    public var verseCursor: VerseUnitID? {
+        guard let units = selectedSlide.flatMap(slide)?.slide.unitIDs else { return nil }
+        return cursorUnit.flatMap { units.contains($0) ? $0 : nil } ?? units.first
     }
 
     /// The size items (⌘+ ⌘−) are on only while the grid shows slides, and within the bounds.
@@ -254,6 +284,7 @@ public final class PreviewModel {
     public func select(_ slide: PreviewSlide.ID) {
         guard self.slide(slide) != nil else { return }
         selectedSlide = slide
+        cursorUnit = nil
         selectEntry(slide.entry)
     }
 
@@ -289,6 +320,35 @@ public final class PreviewModel {
         showsLargeSlide = true
     }
 
+    /// ↓ and ↑ in the large view: the cursor to the next or previous verse of the slide, and on
+    /// from its last verse to the next slide's first (from its first to the previous slide's
+    /// last), across groups; a verse cut into parts is on each of its slides. Nothing at the
+    /// deck's ends.
+    public func moveVerseCursor(by step: Int) {
+        guard let current = selectedSlide, let place = places[current], let units = slide(current)?.slide.unitIDs,
+              let cursor = verseCursor, let index = units.firstIndex(of: cursor) else { return }
+        if units.indices.contains(index + step) {
+            cursorUnit = units[index + step]
+            return
+        }
+        let next = place + (step > 0 ? 1 : -1)
+        guard order.indices.contains(next), let nextUnits = slide(order[next])?.slide.unitIDs else { return }
+        reveal(order[next])
+        cursorUnit = step > 0 ? nextUnits.first : nextUnits.last
+    }
+
+    /// A click on a verse of the large slide: the cursor goes to it, when it is on the slide.
+    public func setVerseCursor(_ unit: VerseUnitID) {
+        guard let units = selectedSlide.flatMap(slide)?.slide.unitIDs, units.contains(unit) else { return }
+        cursorUnit = unit
+    }
+
+    /// The pane took the window's focus or lost it.
+    public func focusChanged(_ focused: Bool) {
+        isFocused = focused
+        if focused { self.focused() }
+    }
+
     /// The pane takes the keys.
     func requestFocus() {
         focusRequestCount += 1
@@ -298,6 +358,7 @@ public final class PreviewModel {
     func reveal(_ slide: PreviewSlide.ID) {
         guard self.slide(slide) != nil else { return }
         selectedSlide = slide
+        cursorUnit = nil
         scrollTarget = .slide(slide)
         selectEntry(slide.entry)
     }
@@ -320,6 +381,10 @@ public final class PreviewModel {
     /// its entry, else the first slide of an entry selected before it had any.
     func show(_ deck: Deck?, theme: Theme? = nil, slots: [Box.ID: Slot] = [:],
               ownColors: [ListEntry.ID: RGBAColor] = [:]) {
+        // The large view's cursor stays on its verse, on whichever slide the new plan puts it.
+        let cursor = showsLargeSlide ? verseCursor : nil
+        self.slots = slots
+        lastVerses = nil
         var groups: [PreviewGroup] = []
         var number = 0
         for group in deck?.groups ?? [] {
@@ -332,7 +397,8 @@ public final class PreviewModel {
                 counts.add(marks)
                 number += 1
                 return PreviewSlide(id: PreviewSlide.ID(entry: entry, index: index), number: number, label: slide.label,
-                                    marks: marks, slide: slide, layout: layout)
+                                    marks: marks, joinUnit: Self.joinUnit(of: slide, after: index > 0 ? group.slides[index - 1] : nil),
+                                    slide: slide, layout: layout)
             }
             let colorName = ownColors[entry].map { color in Self.colorChoices.first { $0.color == color }?.name ?? "Custom" }
             groups.append(PreviewGroup(id: entry, name: group.name, color: group.color, colorName: colorName ?? "Automatic",
@@ -353,6 +419,12 @@ public final class PreviewModel {
         } else {
             selectedSlide = nil
         }
+        if let cursor, let selected = selectedSlide, let group = groupIndex[selected.entry],
+           slide(selected)?.slide.unitIDs.contains(cursor) != true,
+           let holding = groups[group].slides.first(where: { $0.slide.unitIDs.contains(cursor) }) {
+            selectedSlide = holding.id
+        }
+        cursorUnit = cursor
         if selectedSlide == nil { showsLargeSlide = false }
     }
 
@@ -362,11 +434,19 @@ public final class PreviewModel {
         selectedEntry = entry
         guard selectedSlide?.entry != entry || entry == nil else { return }
         selectedSlide = entry.flatMap { firstSlide(of: $0) }
+        cursorUnit = nil
         if let entry, selectedSlide != nil { scrollTarget = .group(entry) }
         if selectedSlide == nil { showsLargeSlide = false }
     }
 
     // MARK: - Helpers
+
+    /// The first unit of `slide`, when there is a slide before it in the group that doesn't end
+    /// with that same unit (a verse cut into parts).
+    private static func joinUnit(of slide: DeckSlide, after previous: DeckSlide?) -> VerseUnitID? {
+        guard let previous, let first = slide.unitIDs.first, previous.unitIDs.last != first else { return nil }
+        return first
+    }
 
     private func firstSlide(of entry: ListEntry.ID) -> PreviewSlide.ID? {
         groupIndex[entry].flatMap { groups[$0].slides.first?.id }
