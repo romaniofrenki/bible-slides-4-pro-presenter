@@ -179,6 +179,98 @@ struct FillModeTests {
         #expect(slides.allSatisfy { $0.boxes["v1"]?.text.segments.allSatisfy { $0.verseNumber == nil } == true })
     }
 
+    // MARK: - Two languages
+
+    @Test func theDesignsTwoLanguageExample() throws {
+        // Language 1's head is 2 of verse 2's 4 words; language 2 could take 5 of 8, so language 1
+        // decides and language 2 takes 4: `¹aa ²bb cc dd ee` (16).
+        let passage = try passage(example, second: ["aa", "bb cc dd ee ff gg hh ii", "jj"])
+        let slides = try plan(passage)
+        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
+        #expect(texts(slides, box: "v2") == [["aa", "bb cc dd ee"], ["ff gg hh ii", "jj"]])
+        #expect(slides.map { $0.boxes["v2"]?.text.segments.map(\.part) }
+                == [[nil, Part(index: 1, count: 2)], [Part(index: 2, count: 2), nil]])
+        #expect(slides.map(\.issues) == [[split1, split2], [split1, split2]])
+        #expect(references(slides, box: "r2") == [BoxText(plain: "Pr 9:1-2"), BoxText(plain: "Pr 9:2-3")])
+    }
+
+    @Test func language2CanDecide() throws {
+        // The design's example with the languages swapped: language 2 takes 2 of 4, language 1 4 of 8.
+        let slides = try plan(passage(["aa", "bb cc dd ee ff gg hh ii", "jj"], second: example))
+        #expect(texts(slides) == [["aa", "bb cc dd ee"], ["ff gg hh ii", "jj"]])
+        #expect(texts(slides, box: "v2") == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
+    }
+
+    @Test func aShareThatRoundsToNothingIsOneWord() throws {
+        // Language 1 fits 1 of 6 words (`¹aaaaaaaaaaaaa ²bb` 18); language 2's 2 words would fit
+        // whole, and a sixth of 2 rounds to 0: it takes 1.
+        let slides = try plan(passage(["aaaaaaaaaaaaa", "bb cc dd ee ff gg"], second: ["a", "bbbb ccccc"]))
+        #expect(texts(slides) == [["aaaaaaaaaaaaa", "bb"], ["cc dd ee ff gg"]])
+        #expect(texts(slides, box: "v2") == [["a", "bbbb"], ["ccccc"]])
+    }
+
+    @Test func aLanguageWithoutTheVerseNeverDecidesAndHasEmptySegments() throws {
+        let passage = try passage(example, second: ["aa", nil, "jj"])
+        let ids = passage.units.map(\.id)
+        let slides = try plan(passage)
+        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
+        #expect(slides.map { $0.boxes["v2"]?.text } == [
+            BoxText([Segment(text: "aa", verseNumber: 1, unitID: ids[0]), Segment(text: "", unitID: ids[1])]),
+            BoxText([Segment(text: "", unitID: ids[1]), Segment(text: "jj", verseNumber: 3, unitID: ids[2])]),
+        ])
+        let noCounterpart2 = SlideIssue(kind: .noCounterpart, boxID: "v2")
+        #expect(slides.map(\.issues) == [[split1, noCounterpart2], [split1, noCounterpart2]])
+    }
+
+    @Test func aOneWordVerseLeavesAnEmptyRestWithNoIssue() throws {
+        // Language 2's verse 2 is one word: its head takes it, and its rest draws nothing.
+        let passage = try passage(example, second: ["aa", "bb", "jj"])
+        let ids = passage.units.map(\.id)
+        let slides = try plan(passage)
+        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
+        #expect(slides.map { $0.boxes["v2"]?.text } == [
+            BoxText([Segment(text: "aa", verseNumber: 1, unitID: ids[0]),
+                     Segment(text: "bb", verseNumber: 2, unitID: ids[1], part: Part(index: 1, count: 2))]),
+            BoxText([Segment(text: "", unitID: ids[1]), Segment(text: "jj", verseNumber: 3, unitID: ids[2])]),
+        ])
+        #expect(slides.map(\.issues) == [[split1, split2], [split1]])
+    }
+
+    @Test func aRestTooLongIsCutEvenlyInTheOtherLanguage() throws {
+        // Language 1 decides (2 of 9) and its rest needs 2 parts; language 2 takes 2 of 9, and its
+        // rest `dd ee ff gg hh ii jj` (20) is cut evenly into 4 and 3 words.
+        let passage = try passage(["aaa bbb", "ccc ddd eee fff ggg hhh iii jjj kkk", "ll"],
+                                  second: ["aa", "bb cc dd ee ff gg hh ii jj", "kk"])
+        let slides = try plan(passage)
+        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff ggg hhh iii"], ["jjj kkk", "ll"]])
+        #expect(texts(slides, box: "v2") == [["aa", "bb cc"], ["dd ee ff gg"], ["hh ii jj", "kk"]])
+        #expect(slides.map { $0.boxes["v2"]?.text.segments.compactMap(\.part) } == [
+            [Part(index: 1, count: 3)], [Part(index: 2, count: 3)], [Part(index: 3, count: 3)],
+        ])
+        #expect(slides.map(\.issues) == Array(repeating: [split1, split2], count: 3))
+    }
+
+    @Test func aRestThatCantBeCutEvenlyKeepsItsOwnCutsAndEndsEmpty() throws {
+        // Language 1 decides (2 of 13); its rest of 11 words needs 3 parts. Language 2 takes 1 of 9
+        // (`bb`); its rest needs 2 own parts (`cc x16`, six y's), and 3 even ones (3, 3, 2 words)
+        // don't fit: its own cuts, then an empty part, which verse 3 follows.
+        let x16 = String(repeating: "x", count: 16)
+        let passage = try passage(["aaa bbb", "ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo", "ll"],
+                                  second: ["aa", "bb cc \(x16) y y y y y y", "kk"])
+        let slides = try plan(passage)
+        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff ggg hhh iii"], ["jjj kkk lll mmm nnn"], ["ooo", "ll"]])
+        #expect(texts(slides, box: "v2") == [["aa", "bb"], ["cc \(x16)"], ["y y y y y y"], ["", "kk"]])
+        #expect(slides.map(\.issues) == Array(repeating: [split1, split2], count: 3) + [[split1]])
+    }
+
+    @Test func noHeadWhenSomeLanguageWithTheVerseCantFitItsFirstWord() throws {
+        // Language 2's slide is full (`¹aaaaaaaa bbbbbbbb` 18; with `²cc` 22): no head in either.
+        let passage = try passage(example, second: ["aaaaaaaa bbbbbbbb", "cc dd", "ee"])
+        let slides = try plan(passage)
+        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff"], ["hhh iii jjj"]])
+        #expect(texts(slides, box: "v2") == [["aaaaaaaa bbbbbbbb"], ["cc dd"], ["ee"]])
+    }
+
     // MARK: - References
 
     @Test func theReferenceNamesEveryUnitTheSlideHoldsAPartOf() throws {
