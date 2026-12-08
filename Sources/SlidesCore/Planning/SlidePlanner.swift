@@ -17,7 +17,7 @@ public enum SlidePlannerError: ExplainedError, Equatable {
     }
 }
 
-/// Decides which verse units of a passage share a slide (SPL-1, SPL-2, SPL-4), cuts a unit too long
+/// Decides which verse units of a passage share a slide (SPL-1, SPL-2, SPL-3, SPL-4), cuts a unit too long
 /// for an empty verse box into parts on slides of their own (SPL-5), and gives each slide
 /// its texts (OUT-8, OUT-9, OUT-10), its label (OUT-7), a `Fit` per box and its issues. No state,
 /// no side effects: the same passage, input, boxes and measurer always give the same slides.
@@ -29,8 +29,8 @@ public enum SlidePlanner {
     /// - Throws: `SlidePlannerError` when a slot is missing; the measurer's error.
     public static func plan(_ passage: Passage, input: SlidePlanInput, boxes: [Slot: Box],
                             measurer: any Measurer) throws -> [DeckSlide] {
-        let planner = Planner(passage: passage, input: input, languages: try languages(of: passage, in: boxes),
-                              measurer: measurer)
+        let planner = try Planner(passage: passage, input: input, languages: try languages(of: passage, in: boxes),
+                                  measurer: measurer)
         return try planner.slides()
     }
 
@@ -77,6 +77,23 @@ private struct Planner {
     let input: SlidePlanInput
     let languages: [Language]
     let measurer: any Measurer
+    /// In `joinOneLiners` (SPL-3), per unit: whether it is one line alone in the verse box of every
+    /// language that has a verse for it. Empty in the other modes, which never measure a unit alone.
+    private(set) var oneLine: [Bool] = []
+
+    init(passage: Passage, input: SlidePlanInput, languages: [Language], measurer: any Measurer) throws {
+        self.passage = passage
+        self.input = input
+        self.languages = languages
+        self.measurer = measurer
+        guard input.mode == .joinOneLiners else { return }
+        oneLine = try passage.units.map { unit in
+            try languages.allSatisfy { language in
+                try unit.verses[language.index].isEmpty
+                    || measurer.measure(BoxText(segments(of: unit, in: language)), in: language.verse).lines <= 1
+            }
+        }
+    }
 
     /// Walks the units in order: each one joins the open slide or starts its own slides.
     func slides() throws -> [DeckSlide] {
@@ -115,7 +132,7 @@ private struct Planner {
     private func join(_ index: Int, to open: OpenSlide) throws -> OpenSlide? {
         var run = open.run
         run.units = run.units.lowerBound..<(index + 1)
-        switch step(before: index) {
+        switch step(before: index, on: open.run) {
         case .breaks:
             return nil
         case .joinsIfItFits:
@@ -130,8 +147,10 @@ private struct Planner {
 
     private enum Step { case breaks, joins, joinsIfItFits }
 
-    /// What happens before unit `index`: the overrides first, then the mode.
-    private func step(before index: Int) -> Step {
+    /// What happens before unit `index`, with `run` on the open slide: the overrides first, then
+    /// the mode. In `joinOneLiners` the unit may join only when it and every unit on the slide is
+    /// one line; the last part of a cut unit isn't, so nothing joins it.
+    private func step(before index: Int, on run: Run) -> Step {
         let override = input.overrides[passage.units[index].id]
         if override == .newSlide || override == .alone || input.overrides[passage.units[index - 1].id] == .alone {
             return .breaks
@@ -140,6 +159,9 @@ private struct Planner {
         switch input.mode {
         case .onePerVerse: return .breaks
         case .joinIfFits: return .joinsIfItFits
+        case .joinOneLiners:
+            let oneLiners = run.firstPart == nil && oneLine[index] && run.units.allSatisfy { oneLine[$0] }
+            return oneLiners ? .joinsIfItFits : .breaks
         }
     }
 
@@ -172,13 +194,7 @@ private struct Planner {
             // without a verse in this language gets an empty one that draws nothing.
             let verses = BoxText(units.enumerated().flatMap { offset, unit in
                 if offset == 0, let part = run.firstPart { return part[language.index].segments }
-                let verses = unit.verses[language.index]
-                guard !verses.isEmpty else { return [BoxText.Segment(text: "", unitID: unit.id)] }
-                return verses.map { verse in
-                    BoxText.Segment(text: verse.text,
-                                    verseNumber: input.showVerseNumbers && verse.location.verse != 0 ? verse.location.verse : nil,
-                                    unitID: unit.id)
-                }
+                return segments(of: unit, in: language)
             })
             let missesAVerse = units.contains { $0.verses[language.index].isEmpty }
             let holdsAPart = verses.segments.contains { $0.part != nil }
@@ -199,6 +215,19 @@ private struct Planner {
             }
         }
         return DeckSlide(label: label(run.units), boxes: boxes, issues: issues)
+    }
+
+    /// A whole unit's segments in a language's verse box: one per verse, with its number when
+    /// numbers are on (a Psalm's title, verse 0, never has one), or one empty segment, which draws
+    /// nothing, when the language has no verse for it.
+    private func segments(of unit: VerseUnit, in language: Language) -> [BoxText.Segment] {
+        let verses = unit.verses[language.index]
+        guard !verses.isEmpty else { return [BoxText.Segment(text: "", unitID: unit.id)] }
+        return verses.map { verse in
+            BoxText.Segment(text: verse.text,
+                            verseNumber: input.showVerseNumbers && verse.location.verse != 0 ? verse.location.verse : nil,
+                            unitID: unit.id)
+        }
     }
 
     /// Where a language's reference box goes when it follows its verse text (OUT-18): up by the

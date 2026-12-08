@@ -4,6 +4,17 @@ public enum SplitMode: String, Sendable, Codable, CaseIterable {
     case onePerVerse
     /// The next unit joins the slide while everything still fits (SPL-2).
     case joinIfFits
+    /// Like `joinIfFits`, but only units that are one line alone join, and only a slide of such units (SPL-3).
+    case joinOneLiners
+
+    /// The mode in a few words, lowercase, to stand in a sentence: `one verse per slide`.
+    public var sentence: String {
+        switch self {
+        case .onePerVerse: "one verse per slide"
+        case .joinIfFits: "as many verses as fit"
+        case .joinOneLiners: "one-line verses together"
+        }
+    }
 }
 
 /// A break chosen by hand for one verse unit, on top of the mode (SPL-4).

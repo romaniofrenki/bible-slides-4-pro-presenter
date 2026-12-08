@@ -153,6 +153,70 @@ struct SlidePlannerRealTests {
         }
     }
 
+    /// SPL-3 with the bundled translations, in the 90 pt box alone and in the two-language
+    /// layout's boxes with the Synodal over the KJV: five verses, short, short, longer, short,
+    /// short, plan as two short ones together, the longer one alone, two short ones together.
+    /// The passage is the first in book order (Synodal numbering) that measures so. Prints
+    /// locations and counts, never words.
+    @Test func oneLineVersesJoinAndALongerOneStandsAlone() throws {
+        let measurer = TextKitMeasurer()
+        let synodal = try BundledTranslations.load("russyn"), kjv = try BundledTranslations.load("kjv")
+        var twoLanguages = Self.boxes(verse: Self.doubleVerse("bibleVerse_main"))
+        twoLanguages[Slot(role: .verse, language: .second)] = Self.doubleVerse("bibleVerse_de")
+        twoLanguages[Slot(role: .reference, language: .second)] = Box(
+            id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
+        let cases = [("one language", [synodal], Self.boxes(verse: Self.bibleVerse)),
+                     ("two languages", [synodal, kjv], twoLanguages)]
+        for (name, sources, boxes) in cases {
+            let found = try Self.shortShortLongShortShort(sources, boxes: boxes, measurer: measurer)
+            let (location, passage) = try #require(found, "\(name): no such five verses")
+            let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .joinOneLiners), boxes: boxes,
+                                               measurer: measurer)
+            print("One-line verses, \(name): \(location), slides of \(slides.map(\.unitIDs.count)) units")
+            #expect(slides.map(\.unitIDs.count) == [2, 1, 2], "\(name): \(location)")
+            #expect(slides.count == 3 && slides[1].unitIDs == [passage.units[2].id], "\(name): the longer verse not alone")
+            #expect(!slides.contains { $0.issues.contains { $0.kind == .overflow } }, "\(name): \(location)")
+        }
+    }
+
+    /// The first five consecutive verses of `sources[0]` in book order whose units are one line
+    /// alone in every language (each having a verse), but the middle one, which is 2 to 4 lines in
+    /// some language and fits alone. Its location (`GEN 1:1-5`) and passage.
+    private static func shortShortLongShortShort(_ sources: [TranslationData], boxes: [Slot: Box],
+                                                 measurer: TextKitMeasurer) throws -> (String, Passage)? {
+        let verseBoxes = sources.indices.compactMap { boxes[Slot(role: .verse, language: Slot.Language(rawValue: $0 + 1)!)] }
+        /// Each language's fit of the unit alone, its numbers on as on the slide.
+        func fits(_ unit: VerseUnit) throws -> [Fit] {
+            try zip(unit.verses, verseBoxes).map { verses, box in
+                try measurer.measure(BoxText(verses.map {
+                    BoxText.Segment(text: $0.text, verseNumber: $0.location.verse == 0 ? nil : $0.location.verse,
+                                    unitID: unit.id)
+                }), in: box)
+            }
+        }
+        for book in sources[0].books {
+            guard let code = Book(code: book.code) else { continue }
+            for (chapter, verses) in zip(1..., book.chapters) where verses.count > 5 {
+                let lengths = verses.map { $0?.count ?? 0 }
+                for first in 1...(verses.count - 5) {
+                    // A cheap filter before measuring: short, short, longer, short, short.
+                    let window = Array(lengths[first..<(first + 5)])
+                    guard [0, 1, 3, 4].allSatisfy({ (1...45).contains(window[$0]) }), (70...200).contains(window[2]),
+                          let passage = try? PassageBuilder.passage(
+                              for: .verses(code, chapter, first, first + 4), typedIn: sources[0], from: sources),
+                          passage.units.count == 5,
+                          passage.units.allSatisfy({ $0.verses.allSatisfy { !$0.isEmpty } })
+                    else { continue }
+                    let units = try passage.units.map(fits)
+                    let short = [0, 1, 3, 4].allSatisfy { units[$0].allSatisfy { $0.lines == 1 } }
+                    let long = units[2].allSatisfy(\.fits) && (2...4).contains(units[2].map(\.lines).max() ?? 0)
+                    if short && long { return ("\(book.code) \(chapter):\(first)-\(first + 4)", passage) }
+                }
+            }
+        }
+        return nil
+    }
+
     /// E04-T02: runs only where the oracle folder exists; skips with this reason elsewhere.
     @Test(.enabled(if: OracleFiles.folder != nil, "no oracle folder at ORACLE_DIR or local/oracle (E04-T02)"))
     func replannedOracleVersesAlwaysFit() throws {

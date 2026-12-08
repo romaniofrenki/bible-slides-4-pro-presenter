@@ -10,8 +10,8 @@ import SlidesCore
 enum DeckPrinter {
     /// One line per entry, in list order and numbered from 1 as `--break` and `--color` count
     /// them, under one line about the ProPresenter version. A planned entry whose translations
-    /// number its verses differently says so on its line; its slides with issues follow it, one
-    /// line each.
+    /// number its verses differently says so on its line, and so does an entry with a mode of
+    /// its own; its slides with issues follow it, one line each.
     /// `languages`: each box's language when the deck has two; empty for one.
     static func report(job: Job, output: Job.Output, theme: Theme, languages: [Box.ID: Slot.Language] = [:],
                        source: any VerseSource, installed: ProPresenterVersion.Check) -> String {
@@ -28,6 +28,7 @@ enum DeckPrinter {
                 line += "; numbering differs: " + passage.translations.indices.map { passage.referenceText(translation: $0) }
                     .joined(separator: " / ")
             }
+            if let mode = entry.mode { line += "; mode: " + mode.sentence }
             lines.append(line)
             let layout = theme.layout(id: group.layoutID)
             for (number, slide) in zip(1..., group.slides) where !slide.issues.isEmpty {

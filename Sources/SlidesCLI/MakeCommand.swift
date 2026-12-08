@@ -55,6 +55,10 @@ enum MakeCommand {
         var job = Job(name: arguments.name ?? listFile.deletingPathExtension().lastPathComponent, list: list,
                       names: translations.names)
         job.mode = arguments.mode
+        for request in arguments.entryModes {
+            let option = "--mode \(request.entry)=\(MakeArguments.name(of: request.mode))"
+            job.entries[try entryIndex(request.entry, of: job, option: option)].mode = request.mode
+        }
         job.referenceMode = arguments.referenceMode
         job.showVerseNumbers = arguments.showVerseNumbers
         job.referenceFollowsText = arguments.referenceFollowsText

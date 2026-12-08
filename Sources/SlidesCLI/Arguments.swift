@@ -25,6 +25,21 @@ struct MakeArguments: Equatable {
         var verses: [Verse]
     }
 
+    /// One `--mode <entry>=<mode>`: that entry's own mode (SPL-7).
+    struct EntryMode: Equatable {
+        var entry: Int
+        var mode: SplitMode
+    }
+
+    /// `--mode`'s values, as written.
+    static let modeNames: KeyValuePairs<String, SplitMode> = ["join": .joinIfFits, "verse": .onePerVerse,
+                                                               "lines": .joinOneLiners]
+
+    /// A mode's value as written: `verse`.
+    static func name(of mode: SplitMode) -> String {
+        modeNames.first { $0.value == mode }!.key
+    }
+
     /// One `--color`.
     struct Color: Equatable {
         var entry: Int
@@ -34,7 +49,7 @@ struct MakeArguments: Equatable {
     static let usage = """
         usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>] \
         [--translation <id>] [--translation2 <id>] [--typed-in <id>] \
-        [--mode join|verse] [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>] \
+        [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>] \
         [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
         """
 
@@ -52,7 +67,10 @@ struct MakeArguments: Equatable {
     var translation2: String?
     /// The translation whose numbering the list is typed in; nil takes `translation`.
     var typedIn: String?
+    /// The list's mode.
     var mode = SplitMode.joinIfFits
+    /// In the order given: for one entry given more than once, the last one counts.
+    var entryModes: [EntryMode] = []
     var referenceMode = ReferenceMode.slide
     var showVerseNumbers = true
     /// Nil takes the list file's name.
@@ -94,11 +112,14 @@ struct MakeArguments: Equatable {
             case "--translation2": read.translation2 = try once(argument)
             case "--typed-in": read.typedIn = try once(argument)
             case "--mode":
-                let mode = try value(of: argument)
-                switch mode {
-                case "join": read.mode = .joinIfFits
-                case "verse": read.mode = .onePerVerse
-                default: throw ArgumentError("--mode is join or verse, not \(mode)")
+                let text = try value(of: argument)
+                if text.contains("=") {
+                    read.entryModes.append(try Self.entryMode(text))
+                } else {
+                    guard let mode = Self.mode(named: text) else {
+                        throw ArgumentError("--mode is join, verse or lines, not \(text)")
+                    }
+                    read.mode = mode
                 }
             case "--reference":
                 let mode = try value(of: argument)
@@ -151,6 +172,18 @@ struct MakeArguments: Equatable {
             }
         }
         return Break(entry: entry, verses: verses)
+    }
+
+    /// `3=verse`.
+    private static func entryMode(_ text: String) throws(ArgumentError) -> EntryMode {
+        guard let (entry, name) = entryAndValue(text), let mode = mode(named: name) else {
+            throw ArgumentError("--mode \(text): write it as <entry>=join|verse|lines, entries counted from 1")
+        }
+        return EntryMode(entry: entry, mode: mode)
+    }
+
+    private static func mode(named name: some StringProtocol) -> SplitMode? {
+        modeNames.first { $0.key == name }?.value
     }
 
     /// `2=#3A7BD5`.
