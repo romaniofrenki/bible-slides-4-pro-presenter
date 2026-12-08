@@ -8,6 +8,7 @@ Parts of the app that are not built yet, and the roadmap for building them. Once
 | [references-and-verses.md](references-and-verses.md) | Reading the pasted list, verse text, translations, verse numbering |
 | [slide-splitting.md](slide-splitting.md) | The splitting modes and the "fits in the box" check |
 | [presentation-output.md](presentation-output.md) | Writing the `.pro` file: theme layouts, groups, colors, labels, references |
+| [hand-test-notes.md](hand-test-notes.md) | The user's hand-test notes: the `Add` button, editing and deleting entries, what an issue is, the fill mode |
 
 ## Roadmap
 
@@ -60,6 +61,14 @@ Paste a list into a text file, get a `.pro` file, and import it.
 - **References:** OUT-13 (the translation's short name in parentheses after the reference, an option in the app and the tool).
 - **The final check:** the Mac mini, every import and the look on screen, by you (E08-T05).
 
+### Phase 5: hand-test notes
+
+What your first hand test of the app asked for ([design](hand-test-notes.md)).
+
+- **Slides:** SPL-8, the fill mode.
+- **The Review list:** an `Add` button (extends IN-8); editing and deleting from the row's context menu and the `Entry` menu (extends IN-6, IN-8).
+- **Issues:** the count, `Next Issue` and the Export sheet cover the same issues (extends PRV-2, IN-6).
+
 ## Building it in one run
 
 The whole scope is `now`, and the goal is to build it in one autonomous run. The run breaks these phases into epics and tickets on the [board](../tickets/README.md). The phases above are that run's order: each phase ends at a gate (tests, the fit check against ProPresenter's own splits, the `.pro` validator), and a later phase starts only after the earlier gate passes.
@@ -69,4 +78,4 @@ What stays manual:
 
 Phase 0 is closed ([results](../tickets/E01-spikes/README.md#gate-result)). S2 closed on its fallback, and S5 on a decision: the bundled Synodal is eBible's edition, which differs from the one ProPresenter shows.
 
-Phase 1 is closed ([results](../tickets/E04-slides-cli/README.md#gate-result)). Of phase 2, the two languages, the long verses and the reference box under the text are built ([results](../tickets/E05-two-languages/README.md#gate-result)); the app (phase 2) and the control around it (phase 3) are built too ([app check gate](../tickets/E06-app/README.md#gate-result), [control gate](../tickets/E07-control/README.md#gate-result)); only the app check by hand, E06-T07, is waiting for you. Phase 4 is built too, with the sources (SRC-4, SRC-5) and the translation name (OUT-13) ([gate](../tickets/E08-extras/README.md#gate-result)); only the final check by hand, E08-T05, is waiting for you.
+Phase 1 is closed ([results](../tickets/E04-slides-cli/README.md#gate-result)). Of phase 2, the two languages, the long verses and the reference box under the text are built ([results](../tickets/E05-two-languages/README.md#gate-result)); the app (phase 2) and the control around it (phase 3) are built too ([app check gate](../tickets/E06-app/README.md#gate-result), [control gate](../tickets/E07-control/README.md#gate-result)); only the app check by hand, E06-T07, is waiting for you. Phase 4 is built too, with the sources (SRC-4, SRC-5) and the translation name (OUT-13) ([gate](../tickets/E08-extras/README.md#gate-result)); only the final check by hand, E08-T05, is waiting for you. Phase 5, your hand-test notes, is on the board as [E09](../tickets/E09-hand-test-notes/README.md).
