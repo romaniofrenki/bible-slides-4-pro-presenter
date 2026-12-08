@@ -215,7 +215,7 @@ Why nothing can be planned. Not a dialog: the rest of the window stays usable.
 - **Content:** `WarningMark(label: "Problem")`, the sentence in body text, an optional detail line (`.callout`, primary color, one line, truncated in the middle, selectable, the whole text as its `.help`), and at the trailing edge an optional default bordered button (`Choose Theme File…`, or `Edit Mapping…` when the preset in use doesn't fit the theme).
 - **Inset** (on Paste): 12 padding, yellow fill, 8 radius, 1 pt yellow border.
 - **Edge to edge** (`edgeToEdge: true`, across the top of a pane): 20 horizontal and 12 vertical padding, yellow fill, a `Divider()` under it. Its content lines up with the pane's 20 pt edge.
-- **Accessibility:** a container (`.accessibilityElement(children: .contain)`); the mark reads `Problem`.
+- **Accessibility:** a container (`.accessibilityElement(children: .contain)`); the mark reads `Problem`; the sentence is announced (`AccessibilityNotification.Announcement`) when the bar appears and whenever the sentence changes.
 
 ### Warning mark (`WarningMark`)
 

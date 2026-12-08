@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 /// Why nothing can be planned (`AppModel.problemNotice`): the sentence, the file it looked for,
 /// and `Choose Theme File…` when another theme file would help. Not a dialog: the rest of the
 /// window stays usable. Inset with rounded corners on Paste; edge to edge across the top of the
-/// preview, with a divider under it.
+/// preview, with a divider under it. It is announced to VoiceOver when it appears and when its
+/// sentence changes.
 struct ProblemBar: View {
     let notice: ProblemNotice
     var edgeToEdge = false
@@ -62,5 +63,8 @@ struct ProblemBar: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+        // The bar appears, or says another thing, away from what caused it: VoiceOver is told.
+        .onAppear { AccessibilityNotification.Announcement(notice.sentence).post() }
+        .onChange(of: notice.sentence) { AccessibilityNotification.Announcement(notice.sentence).post() }
     }
 }
