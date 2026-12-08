@@ -260,7 +260,9 @@ private struct Planner {
 
     /// The reference box's text in a language (OUT-8, OUT-9): the slide's own verses, the whole
     /// passage's, the whole passage's on the passage's last slide only, or none. In `last` the
-    /// last slide is the one with the last unit, or with its last part when it is cut.
+    /// last slide is the one with the last unit, or with its last part when it is cut. With
+    /// `showTranslationName` a reference ends with its translation's name (OUT-13); an empty one
+    /// stays empty.
     private func referenceText(_ run: Run, language index: Int) -> BoxText {
         let endsPassage = run.units.upperBound == passage.units.count && !run.partsFollow
         let text = switch input.referenceMode {
@@ -269,6 +271,7 @@ private struct Planner {
         case .last: endsPassage ? passage.referenceText(translation: index) : ""
         case .none: ""
         }
-        return text.isEmpty ? .empty : BoxText(plain: text)
+        guard !text.isEmpty else { return .empty }
+        return BoxText(plain: input.showTranslationName ? text + passage.translations[index].nameAfterReference : text)
     }
 }

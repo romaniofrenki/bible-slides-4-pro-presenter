@@ -1,3 +1,5 @@
+import Foundation
+
 /// How a translation numbers its verses: a scheme of the versification tables (`rsc`, `eng`)
 /// plus this edition's own corrections, where it differs from the scheme's table.
 public struct Numbering: Hashable, Sendable, Codable {
@@ -45,5 +47,16 @@ public struct TranslationInfo: Equatable, Sendable, Codable {
         self.shortName = shortName
         self.language = language
         self.numbering = numbering
+    }
+}
+
+extension TranslationInfo {
+    /// What follows a reference when the translation is named (OUT-13): a space and `shortName`
+    /// in brackets, ` (KJV)`. A short name that already is in brackets keeps its own; an empty one
+    /// (spaces only, too) gives the empty string, so nothing is appended.
+    var nameAfterReference: String {
+        let name = shortName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return "" }
+        return name.hasPrefix("(") && name.hasSuffix(")") ? " \(name)" : " (\(name))"
     }
 }
