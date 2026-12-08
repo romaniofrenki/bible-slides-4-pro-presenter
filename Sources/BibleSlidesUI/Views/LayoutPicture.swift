@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The layout being mapped, at the slide's proportions: every text box as a thin outline, the
-/// mapped ones in the accent color; then, in a second pass over all outlines, each mapped box's
-/// slots named on a small plate in the primary color, legible whatever the accent color. One
-/// element for VoiceOver, whose value says the mapping in words.
+/// mapped ones in the accent color; then, in a second pass over all outlines, each box named on a
+/// small plate: a mapped box's slots in the primary color on an accent edge (legible whatever the
+/// accent color), an unmapped box's own name in the secondary color on a gray edge. One element
+/// for VoiceOver, whose value says the mapping in words.
 struct LayoutPictureView: View {
     let picture: ThemeSheet.LayoutPicture
     let width: Double
@@ -27,15 +28,17 @@ struct LayoutPictureView: View {
                     .frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY)
             }
-            ForEach(plates(outlines, scale), id: \.outline.id) { outline, origin in
-                Text(outline.slots ?? "")
+            // Placed with the mapped boxes' first, drawn with them last.
+            ForEach(plates(outlines, scale).reversed(), id: \.outline.id) { outline, origin in
+                let mapped = outline.slots != nil
+                Text(outline.slots ?? outline.name)
                     .font(.caption)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(mapped ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
                     .padding(.horizontal, 4)
                     .frame(height: Self.plateHeight)
                     .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 3))
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.accentColor, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(mapped ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary), lineWidth: 1))
                     .fixedSize()
                     .offset(x: origin.x, y: origin.y)
             }
@@ -48,12 +51,12 @@ struct LayoutPictureView: View {
         .accessibilityValue(picture.spokenMapping)
     }
 
-    /// Where each mapped box's plate goes: 4 in from its top leading corner, centred on a box
-    /// lower than a plate, and moved down under an earlier plate it would cover.
+    /// Where each box's plate goes, the mapped boxes' first: 4 in from its top leading corner,
+    /// centred on a box lower than a plate, and moved down under an earlier plate it would cover.
     private func plates(_ outlines: [ThemeSheet.LayoutPicture.Outline], _ scale: Double)
         -> [(outline: ThemeSheet.LayoutPicture.Outline, origin: CGPoint)] {
         var placed: [(outline: ThemeSheet.LayoutPicture.Outline, origin: CGPoint)] = []
-        for outline in outlines where outline.slots != nil {
+        for outline in outlines.filter({ $0.slots != nil }) + outlines.filter({ $0.slots == nil }) {
             let frame = scaled(outline.frame, scale)
             let low = frame.height < Self.plateHeight + 6
             var origin = CGPoint(x: frame.minX + 4, y: low ? frame.midY - Self.plateHeight / 2 : frame.minY + 4)
