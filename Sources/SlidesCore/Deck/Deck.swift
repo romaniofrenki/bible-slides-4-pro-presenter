@@ -75,7 +75,7 @@ public struct SlideIssue: Equatable, Sendable {
         /// A verse unit of the slide has no verse in this box's language (SRC-9).
         case noCounterpart
         /// The box holds a part of a verse unit that was cut because it doesn't fit an empty
-        /// box (SPL-5).
+        /// box (SPL-5), or to fill a slide (SPL-8).
         case split
 
         /// `overflow`, `tight`, `no counterpart`, `split`.

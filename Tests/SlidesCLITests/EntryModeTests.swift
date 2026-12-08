@@ -24,16 +24,23 @@ struct EntryModeTests {
         #expect(try MakeArguments(["list.txt", "--print-deck"]).entryModes.isEmpty)
     }
 
+    @Test func readsFillInBothForms() throws {
+        let arguments = try MakeArguments(["list.txt", "--print-deck", "--mode", "fill", "--mode", "2=fill"])
+        #expect(arguments.mode == .fillSlides)
+        #expect(arguments.entryModes == [MakeArguments.EntryMode(entry: 2, mode: .fillSlides)])
+        #expect(MakeArguments.name(of: .fillSlides) == "fill")
+    }
+
     @Test func badEntryModesAreErrors() {
         for bad in ["2=fast", "2=", "=verse", "0=verse", "x=join", "2=verse=join"] {
-            #expect(throws: ArgumentError("--mode \(bad): write it as <entry>=join|verse|lines, entries counted from 1")) {
+            #expect(throws: ArgumentError("--mode \(bad): write it as <entry>=join|verse|lines|fill, entries counted from 1")) {
                 try MakeArguments(["list.txt", "--print-deck", "--mode", bad])
             }
         }
     }
 
     @Test func usageNamesBothForms() {
-        #expect(MakeArguments.usage.contains("[--mode join|verse|lines] [--mode <entry>=join|verse|lines]…"))
+        #expect(MakeArguments.usage.contains("[--mode join|verse|lines|fill] [--mode <entry>=join|verse|lines|fill]…"))
     }
 
     // MARK: - Running
@@ -83,6 +90,23 @@ struct EntryModeTests {
             3. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 2 slides; mode: one-line verses together
 
             """))
+    }
+
+    @Test func anEntryInFillModeFillsItsSlidesAndTheReportNamesIt() throws {
+        // The same passage twice: the second entry, filled, needs fewer slides.
+        let sandbox = try Sandbox(list: "Ин 1:1-5\nИн 1:1-5")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["--print-deck", "--mode", "2=fill"])
+        #expect(result.exitCode == 0)
+        let counts = result.stderr.split(separator: "\n").filter { $0.contains("Ин 1:1-5 →") }.map { line in
+            Int(line.split(separator: ", ")[1].split(separator: " ")[0]) ?? 0
+        }
+        #expect(counts.count == 2 && counts[1] < counts[0], "slides per entry: \(counts)")
+        let lines = result.stderr.split(separator: "\n").filter { $0.contains("Ин 1:1-5 →") }
+        #expect(lines.count == 2 && !lines[0].contains("mode:") && lines[1].hasSuffix("; mode: slides filled, verses run on"))
+        // A slide of the filled entry holds a part: the printed deck marks it.
+        #expect(result.stdout.contains("split"))
     }
 
     @Test func anEntrysOwnModeIsNamedEvenWhenItIsTheLists() throws {

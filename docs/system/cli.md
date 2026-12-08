@@ -18,7 +18,7 @@ Run it with `swift run slides-cli …`, or build it with `swift build -c release
 
 ```
 slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>]
-  [--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>] [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--translation-name] [--name <text>]
+  [--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>] [--mode join|verse|lines|fill] [--mode <entry>=join|verse|lines|fill]… [--reference slide|passage|last|none] [--no-verse-numbers] [--translation-name] [--name <text>]
   [--break <entry>=<verse>[,<verse>…]]… [--join <entry>=<verse>[,<verse>…]]… [--alone <entry>=<verse>[,<verse>…]]…
   [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
 ```
@@ -33,8 +33,8 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--pr
 | `--translation <id\|path>` | Language 1's translation: a bundled one (`russyn`, `kjv`), or by its path an installed ProPresenter Bible or the app's own translation file ([below](#a-translation-by-its-path)) | `russyn` |
 | `--translation2 <id\|path>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled one or path, also the same as `--translation` (two boxes with the same text) | none: one language |
 | `--typed-in <id\|path>` | The translation whose numbering the list is typed in (IN-9): every reference, `--break`, `--join` and `--alone` verse and check of a verse's existence is in its numbering. It need not be shown | `--translation`'s |
-| `--mode join\|verse\|lines` | The list's mode: join verses while they fit (SPL-2), one verse per slide (SPL-1), or join only verses that are one line each (SPL-3, [planning](planning.md#one-line-verses-joinoneliners)). Another value ends the run with `--mode is join, verse or lines, not <value>` | `join` |
-| `--mode <entry>=join\|verse\|lines` | That entry's own mode, over the list's (SPL-7); repeatable. Given more than once for one entry, the last one counts, as with `--color` | the list's |
+| `--mode join\|verse\|lines\|fill` | The list's mode: join verses while they fit (SPL-2), one verse per slide (SPL-1), join only verses that are one line each (SPL-3, [planning](planning.md#one-line-verses-joinoneliners)), or fill every slide, a verse that doesn't fit whole running on to the next slide (SPL-8). Another value ends the run with `--mode is join, verse, lines or fill, not <value>` | `join` |
+| `--mode <entry>=join\|verse\|lines\|fill` | That entry's own mode, over the list's (SPL-7); repeatable. Given more than once for one entry, the last one counts, as with `--color` | the list's |
 | `--reference slide\|passage\|last\|none` | The reference box shows the slide's verses, or the whole passage (OUT-8); or the whole passage on each group's last slide only, or nothing (OUT-9): the other reference boxes are empty ([planning](planning.md#what-a-slide-holds)). Another value ends the run with `--reference is slide, passage, last or none, not <value>` | `slide` |
 | `--no-verse-numbers` | Leave the verse numbers out (OUT-10) | numbers on |
 | `--translation-name` | Each reference ends with its translation's short name in parentheses, in each language (`John 3:16 (KJV)`), in the reference modes that show a reference ([planning](planning.md#what-a-slide-holds), OUT-13); `--print-deck` prints it too | no name |
@@ -56,7 +56,7 @@ A `.rvbible` path is an installed ProPresenter Bible, read with [`RVBibleReader.
 
 A file that can't be read ends the run (exit 2) with its sentence ([sources](sources.md#what-a-file-that-cant-be-read-gives)), after `--translation2: ` or `--typed-in: ` when one of those names it: `error: "broken.rvbible" isn't a ProPresenter Bible file`, `error: "other.json" isn't a translation file: no "info"`; a file that isn't there, `error: can't copy "gone.rvbible": ` or `error: can't read "gone.json": ` and the system's reason. `TranslationPathTests` run it over made-up Bibles and files.
 
-**Entries** are counted from 1 across the whole list, each `;` part being one, as the report numbers them. A `--break`, `--join`, `--alone`, `--color` or `--mode <entry>=…` for an entry the list doesn't have is an error that names the option (`--mode 3=lines: there is no entry 3; the list has 2 entries`); a badly written entry form is `--mode <value>: write it as <entry>=join|verse|lines, entries counted from 1`.
+**Entries** are counted from 1 across the whole list, each `;` part being one, as the report numbers them. A `--break`, `--join`, `--alone`, `--color` or `--mode <entry>=…` for an entry the list doesn't have is an error that names the option (`--mode 3=lines: there is no entry 3; the list has 2 entries`); a badly written entry form is `--mode <value>: write it as <entry>=join|verse|lines|fill, entries counted from 1`.
 
 **What it does, in order:**
 

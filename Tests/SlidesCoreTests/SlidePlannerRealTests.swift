@@ -179,6 +179,58 @@ struct SlidePlannerRealTests {
         }
     }
 
+    /// SPL-8 with the bundled translations: John 1:1-14 in the fill mode, in the 90 pt box with the
+    /// Synodal alone and in the two-language layout's boxes with the Synodal over the KJV. Some
+    /// unit is cut to fill a slide, no box overflows, every slide but the last is filled (its
+    /// next word wouldn't fit in some language), and every language's words are kept. Prints
+    /// locations and counts (each cut unit's words per part), never words.
+    @Test func fillModeFillsEverySlideWithRealText() throws {
+        let measurer = TextKitMeasurer()
+        let synodal = try BundledTranslations.load("russyn"), kjv = try BundledTranslations.load("kjv")
+        let main = Self.doubleVerse("bibleVerse_main"), second = Self.doubleVerse("bibleVerse_de")
+        var twoLanguages = Self.boxes(verse: main)
+        twoLanguages[Slot(role: .verse, language: .second)] = second
+        twoLanguages[Slot(role: .reference, language: .second)] = Box(
+            id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
+        let cases = [("one language", [synodal], [Self.bibleVerse], Self.boxes(verse: Self.bibleVerse)),
+                     ("two languages", [synodal, kjv], [main, second], twoLanguages)]
+        for (name, sources, verseBoxes, boxes) in cases {
+            let passage = try PassageBuilder.passage(for: .verses(Book(code: "JHN")!, 1, 1, 14), typedIn: synodal, from: sources)
+            let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .fillSlides), boxes: boxes,
+                                               measurer: measurer)
+            #expect(unitsInOrder(slides) == passage.units.map(\.id), "\(name): units lost, repeated or out of order")
+            let heads = slides.filter { slide in
+                slide.unitIDs.count > 1 && verseBoxes.contains { Self.verseText(slide, $0).segments.last?.part?.index == 1 }
+            }
+            print("Fill mode, \(name): JHN 1:1-14, \(slides.count) slides, \(heads.count) ending with a head")
+            for unit in passage.units {
+                let parts = verseBoxes.map { box in
+                    slides.compactMap { slide in
+                        Self.verseText(slide, box).segments.first { $0.unitID == unit.id && $0.part != nil }
+                    }.map { $0.text.split(whereSeparator: \.isWhitespace).count }
+                }
+                if parts.contains(where: { !$0.isEmpty }) { print("  cut JHN 1:\(unit.id.verse): words per part \(parts)") }
+            }
+            #expect(!heads.isEmpty, "\(name): nothing filled, the test would prove nothing")
+            for (index, slide) in slides.enumerated() {
+                #expect(!slide.issues.contains { $0.kind == .overflow }, "\(name), slide \(index + 1)")
+                guard index + 1 < slides.count else { continue }
+                let full = try verseBoxes.contains { box in
+                    guard var next = Self.verseText(slides[index + 1], box).segments.first, !next.text.isEmpty else { return false }
+                    next.text = String(next.text.split(whereSeparator: \.isWhitespace)[0])
+                    return try !measurer.measure(BoxText(Self.verseText(slide, box).segments + [next]), in: box).fits
+                }
+                #expect(full, "\(name), slide \(index + 1): the next word would fit")
+            }
+            for (language, box) in verseBoxes.enumerated() {
+                // A Bool, so a failure prints no verse text.
+                let wordsKept = Self.words(slides, box)
+                    == passage.units.flatMap { $0.verses[language].flatMap { $0.text.split(whereSeparator: \.isWhitespace) } }
+                #expect(wordsKept, "\(name), \(box.name): words lost, repeated or reordered")
+            }
+        }
+    }
+
     /// The first five consecutive verses of `sources[0]` in book order whose units are one line
     /// alone in every language (each having a verse), but the middle one, which is 2 to 4 lines in
     /// some language and fits alone. Its location (`GEN 1:1-5`) and passage.
