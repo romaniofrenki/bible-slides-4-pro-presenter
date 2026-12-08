@@ -57,7 +57,7 @@ Paste a list into a text file, get a `.pro` file, and import it.
 ### Phase 4: extras
 
 - **More sources:** SRC-4 (reading ProPresenter's installed Bibles in the older ZIP + SQLite format, through copies; the route to the New Russian Translation), SRC-5 (a translation from a file you supply: the app's own JSON or a USFM archive), both on the Translations sheet.
-- **References:** OUT-13 (the translation's abbreviation after the reference).
+- **References:** OUT-13 (the translation's short name in parentheses after the reference, an option in the app and the tool).
 - **The final check:** the Mac mini, every import and the look on screen, by you (E08-T05).
 
 ## Building it in one run
@@ -69,4 +69,4 @@ What stays manual:
 
 Phase 0 is closed ([results](../tickets/E01-spikes/README.md#gate-result)). S2 closed on its fallback, and S5 on a decision: the bundled Synodal is eBible's edition, which differs from the one ProPresenter shows.
 
-Phase 1 is closed ([results](../tickets/E04-slides-cli/README.md#gate-result)). Of phase 2, the two languages, the long verses and the reference box under the text are built ([results](../tickets/E05-two-languages/README.md#gate-result)); the app (phase 2) and the control around it (phase 3) are built too ([app check gate](../tickets/E06-app/README.md#gate-result), [control gate](../tickets/E07-control/README.md#gate-result)); only the app check by hand, E06-T07, is waiting for you.
+Phase 1 is closed ([results](../tickets/E04-slides-cli/README.md#gate-result)). Of phase 2, the two languages, the long verses and the reference box under the text are built ([results](../tickets/E05-two-languages/README.md#gate-result)); the app (phase 2) and the control around it (phase 3) are built too ([app check gate](../tickets/E06-app/README.md#gate-result), [control gate](../tickets/E07-control/README.md#gate-result)); only the app check by hand, E06-T07, is waiting for you. Phase 4 is built too, with the sources (SRC-4, SRC-5) and the translation name (OUT-13) ([gate](../tickets/E08-extras/README.md#gate-result)); only the final check by hand, E08-T05, is waiting for you.
