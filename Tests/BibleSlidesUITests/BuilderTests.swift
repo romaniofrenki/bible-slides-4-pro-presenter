@@ -389,8 +389,37 @@ struct BuilderTests {
         #expect(builder("Ин 3:16,18").acceptingHighlight() == nil)
         #expect(builder("Ин 3:16-4:2").acceptingHighlight() == nil)
         #expect(builder("Ин 3:16,18", memory: Builder.Memory(text: "Ин 3:16,18", highlight: .verse(16))).acceptingHighlight() == nil)
-        #expect(builder("Ин 3").acceptingHighlight()?.text == "Иоанна 3:1")
+        #expect(builder("Ин 3", memory: Builder.Memory(text: "Ин 3", highlight: .verse(1))).acceptingHighlight()?.text == "Иоанна 3:1")
         #expect(builder("Ин 3:16-").acceptingHighlight() == nil)
+    }
+
+    /// Tab narrows a whole chapter only when the keys moved the highlight onto a verse; a chapter
+    /// typed to be added (`Пс 22`), or a run of chapters, stays as typed.
+    @Test func tabKeepsAWholeChapterAndARunOfChapters() throws {
+        let synodal = try BundledTranslations.load("russyn")
+        #expect(builder("Ин 3").acceptingHighlight() == nil)
+        #expect(builder("Пс 22", in: synodal).acceptingHighlight() == nil)
+        #expect(builder("Пс 22-23", in: synodal).acceptingHighlight() == nil)
+        let moved = Builder.Memory(text: "Пс 22-23", highlight: .verse(1))
+        #expect(builder("Пс 22-23", in: synodal, memory: moved).acceptingHighlight() == nil)
+    }
+
+    /// A range waiting for its end, in a chapter before the start, is no click on a verse.
+    @Test func aVerseClickNeverWritesARangeBackwards() {
+        #expect(builder("Ин 3:16-2:").choosing(.verse(5)) == nil)
+        #expect(builder("Ин 3:16-4:").choosing(.verse(5))?.text == "Иоанна 3:16-4:5")
+    }
+
+    /// `3` is a verse of a one-chapter book and a whole chapter of the others: a book click between
+    /// the two kinds writes the chapter, so the numbers keep what they meant.
+    @Test func aBookClickKeepsTheMeaningBetweenOneChapterAndManyChapterBooks() throws {
+        let synodal = try BundledTranslations.load("russyn")
+        #expect(builder("Иуд 3", in: synodal).choosing(.book(john))?.text == "Иоанна 1:3")
+        #expect(builder("Иуд 3,5", in: synodal).choosing(.book(john))?.text == "Иоанна 1:3,5")
+        #expect(builder("Ин 1:5", in: synodal).choosing(.book(book("JUD")))?.text == "Иуды 1:5")
+        #expect(builder("Ин 1", in: synodal).choosing(.book(book("JUD"))) == nil)
+        #expect(builder("Ин 1:30", in: synodal).choosing(.book(book("JUD")))
+                == Builder.Edit(text: "Иуды ", notice: "No verse 30 in Иуды 1, so only the chapter is kept"))
     }
 
     @Test func aDragMakesTheRangeFromItsEnds() {

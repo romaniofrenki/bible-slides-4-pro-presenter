@@ -107,6 +107,8 @@ public struct Builder {
     private let shownChapter: Int?
     /// What the keys can move through, in order.
     private let items: [Item]
+    /// The highlight is one the keys moved (kept in the memory), not the one the text implies.
+    private let highlightFromKeys: Bool
 
     /// `names`: the table the list is read with. `memory` counts only when it was made for `text`.
     public init(text: String, source: any VerseSource, names: BookNames = .standard, memory: Memory? = nil) {
@@ -164,6 +166,7 @@ public struct Builder {
             items.first
         }
         self.highlight = highlight
+        highlightFromKeys = memory?.highlight != nil && memory?.highlight == highlight
 
         let spans = Self.shownSpans(of: reading)
         books = shown.map { book in
@@ -233,11 +236,15 @@ public struct Builder {
     /// unless the last item is a whole chapter): Tab then leaves a typed range or list as it is.
     public func acceptingHighlight() -> Edit? {
         guard let highlight else { return nil }
+        // A whole chapter (not a run of them) is narrowed only to a verse the keys moved onto.
+        let narrowsWholeChapter = highlightFromKeys && reading.lastItem.map {
+            $0.start != nil && $0.start?.verse == nil && ($0.end == nil || $0.end == $0.start)
+        } == true
         let said = switch highlight {
         case .book(let book): books.contains { $0.book == book && $0.isChosen }
         case .chapter(let chapter): chapters.contains { $0.number == chapter && $0.isSelected }
         case .verse(let verse):
-            verses.contains { $0.number == verse && $0.isSelected } && reading.lastItem?.start?.verse != nil
+            verses.contains { $0.number == verse && $0.isSelected } && !narrowsWholeChapter
         }
         return said ? nil : choosing(highlight)
     }
@@ -254,8 +261,11 @@ public struct Builder {
     }
 
     /// A book click: the numbers as typed when `book` has all they name; else, for one item in one
-    /// chapter, what the book has of it with a notice; else nothing.
+    /// chapter, what the book has of it with a notice; else nothing. Between a one-chapter book and
+    /// another the numbers are rewritten to mean the same (`3` of Jude, `1:3` of John); a whole
+    /// chapter has no such form in a one-chapter book, so there the click does nothing.
     private func renaming(to book: Book) -> Edit? {
+        let typedBook: Book? = if case .book(let typed) = reading.books { typed } else { nil }
         guard let numbers = reading.numbersRange else { return Edit(text: written(book, nil), notice: nil) }
         let points = reading.itemsBefore.flatMap { [$0.start, $0.end] }
             + [reading.lastItem?.start, reading.lastItem?.end].compactMap { $0 }
@@ -263,7 +273,13 @@ public struct Builder {
                 if case .verse(let chapter) = waiting { Reference.Point(chapter: chapter, verse: nil) } else { nil }
             }
         if points.allSatisfy({ Self.has($0, in: book, source) }) {
-            return Edit(text: written(book, String(Array(text)[numbers]), keepingAfter: numbers.upperBound), notice: nil)
+            guard let typedBook, typedBook.hasOneChapter != book.hasOneChapter else {
+                return Edit(text: written(book, String(Array(text)[numbers]), keepingAfter: numbers.upperBound), notice: nil)
+            }
+            // `3` is a verse in a book of one chapter and a chapter in the others: write the chapter.
+            let spans = Self.shownSpans(of: reading)
+            guard !book.hasOneChapter || spans.allSatisfy({ $0.start.verse != nil }) else { return nil }
+            return Edit(text: written(book, Self.numbersText(spans), keepingAfter: numbers.upperBound), notice: nil)
         }
         guard reading.itemsBefore.isEmpty, Set(points.map(\.chapter)).count <= 1 else { return nil }
         return keeping(reading.chapter, reading.verses, of: book)
@@ -310,6 +326,7 @@ public struct Builder {
         if let from = start.verse, item.waiting != nil || isSingle {
             // A second verse: the range within the chapter, or across into the chapter shown.
             if chapter == start.chapter { return lastItem(Self.span(chapter, min(from, verse), max(from, verse)), after: before) }
+            guard chapter > start.chapter else { return nil }
             return lastItem(Reference.Span(start: start, end: Reference.Point(chapter: chapter, verse: verse)), after: before)
         }
         return lastItem(Self.span(chapter, verse, verse), after: before)
@@ -340,7 +357,7 @@ public struct Builder {
         }
         let offered = Self.verses(of: book, chapter, in: source)
         if let verses, let missing = [verses.lowerBound, verses.upperBound].first(where: { !offered.contains($0) }) {
-            return Edit(text: written(book, "\(chapter)"), notice: "No verse \(missing) in \(name) \(chapter), so only the chapter is kept")
+            return Edit(text: written(book, book.hasOneChapter ? nil : "\(chapter)"), notice: "No verse \(missing) in \(name) \(chapter), so only the chapter is kept")
         }
         return Edit(text: written(book, Self.itemText(Self.span(chapter, verses), after: nil)), notice: nil)
     }
