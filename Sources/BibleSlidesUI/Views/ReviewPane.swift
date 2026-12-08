@@ -49,8 +49,7 @@ struct ReviewPane: View {
             EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
                            isFocused: model.reviewFocus == .addField,
                            onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
-                           onCommit: { model.commitAdd() },
-                           onCancel: { model.cancelAdd() },
+                           onKey: { model.handleEntryKey($0) },
                            onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
                 .help("Add references after the selected entry (⌘L)")
                 .padding(.horizontal, 10)

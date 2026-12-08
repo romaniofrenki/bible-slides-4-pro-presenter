@@ -15,6 +15,9 @@ public struct BookNames: Sendable {
     }
 
     private var index: [String: Set<Book>] = [:]
+    /// `index`'s keys in the order of their UTF-8 bytes, so the keys that begin with a prefix
+    /// are one run, found by a binary search.
+    private var sortedKeys: [String] = []
     private let preferred: [String: Book]
 
     /// `books`: every name and short form of each book. `preferred`: the usual meaning of a name
@@ -29,6 +32,7 @@ public struct BookNames: Sendable {
             for name in names { insert(name, for: book) }
         }
         for (name, book) in preferred { insert(name, for: book) }
+        sortKeys()
     }
 
     /// The table in the core's resources (`book-names.json`).
@@ -57,7 +61,10 @@ public struct BookNames: Sendable {
     }()
 
     public func match(_ text: String) -> Match {
-        let key = Self.normalize(text)
+        match(key: Self.normalize(text))
+    }
+
+    private func match(key: String) -> Match {
         guard let books = index[key], !books.isEmpty else { return .notFound }
         if books.count == 1 { return .book(books.first!) }
         if let book = preferred[key] { return .book(book) }
@@ -69,12 +76,40 @@ public struct BookNames: Sendable {
     public func adding(_ names: [Book: String]) -> BookNames {
         var result = self
         for (book, name) in names { result.insert(name, for: book) }
+        result.sortKeys()
         return result
     }
 
     /// Every book name of a loaded translation, added as `adding(_ names:)` adds them.
     public func adding(_ source: any VerseSource) -> BookNames {
         adding(Dictionary(uniqueKeysWithValues: Book.all.compactMap { book in source.bookName(book).map { (book, $0) } }))
+    }
+
+    /// The books that have a name beginning with `prefix`, normalized like every name, each once,
+    /// best first: the book `match` gives for `prefix` itself, then by the length of the book's
+    /// shortest such name, then in canon order. Empty and digits-only text gives none.
+    public func books(withNamePrefix prefix: String) -> [Book] {
+        let key = Self.normalize(prefix)
+        guard !key.allSatisfy(\.isWholeNumber) else { return [] }
+        let bytes = Array(key.utf8)
+        var (low, high) = (0, sortedKeys.count)
+        while low < high {
+            let middle = (low + high) / 2
+            if sortedKeys[middle].utf8.lexicographicallyPrecedes(bytes) { low = middle + 1 } else { high = middle }
+        }
+        var shortest: [Book: Int] = [:]
+        for name in sortedKeys[low...] {
+            guard name.utf8.starts(with: bytes) else { break }
+            for book in index[name, default: []] { shortest[book] = min(shortest[book] ?? .max, name.count) }
+        }
+        let exact: Book? = if case .book(let book) = match(key: key) { book } else { nil }
+        return shortest.keys.sorted { a, b in
+            (a == exact ? 0 : 1, shortest[a]!, a.number) < (b == exact ? 0 : 1, shortest[b]!, b.number)
+        }
+    }
+
+    private mutating func sortKeys() {
+        sortedKeys = index.keys.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
     }
 
     private mutating func insert(_ name: String, for book: Book) {

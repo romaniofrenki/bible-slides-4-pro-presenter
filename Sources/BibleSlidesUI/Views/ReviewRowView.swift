@@ -20,8 +20,7 @@ struct ReviewRowView: View {
                     EntryTextField(text: $model.editText, placeholder: row.text, label: "Reference",
                                    isFocused: model.reviewFocus == .editing,
                                    onFocus: { model.reviewFocusChanged(.editing, isFocused: true) },
-                                   onCommit: { model.commitEditing() },
-                                   onCancel: { model.cancelEditing() },
+                                   onKey: { model.handleEntryKey($0) },
                                    onBlur: { model.reviewFocusChanged(.editing, isFocused: false) })
                         // In the title's place, its text where the title's was: the bezel's
                         // insets don't move the row.
