@@ -297,10 +297,18 @@ extension ReferenceParser {
         if problem == nil, entries.count > 1 {
             problem = .notAReference(.trailingText, at: place(entry.raw.count))
         }
+        // The last item runs to where the reading of the numbers stopped.
+        let lastItem = reading.numbers?.lastItem.map { item in
+            var item = item
+            let end = max(item.range.lowerBound, reading.numbersRange?.upperBound ?? 0)
+            item.range = place(item.range.lowerBound..<end)
+            return item
+        }
         return PartialReading(
             name: reading.name, nameRange: place(reading.nameRange), books: reading.match,
             chapter: reading.numbers?.chapter, verses: reading.numbers?.verses,
-            numbersRange: reading.numbersRange.map(place), stage: stage, problem: problem)
+            numbersRange: reading.numbersRange.map(place), stage: stage, problem: problem,
+            itemsBefore: reading.numbers?.itemsBefore ?? [], lastItem: lastItem)
     }
 }
 
@@ -329,6 +337,11 @@ private struct NumberReader {
     /// chapters).
     private(set) var chapter: Int?
     private(set) var verses: ClosedRange<Int>?
+    /// What `read` got to in the items, also when it threw: the spans of those before the last,
+    /// and the last one as far as it was read. Its range runs from where it starts to where the
+    /// reading stopped.
+    private(set) var itemsBefore: [Reference.Span] = []
+    private(set) var lastItem: PartialReading.Item?
 
     /// Whether the first point has been read.
     private var begun = false
@@ -341,13 +354,20 @@ private struct NumberReader {
         var current: Int?  // the chapter the item before ended in, once a `:` has been read
         var backwards: Int?
         repeat {
+            itemsBefore = spans
+            lastItem = PartialReading.Item(range: position..<position, chapterBefore: current, start: nil, end: nil,
+                                           waiting: nil)
             let start = try point(versesOf: current)
+            lastItem?.start = start.point
             var end = start
             if separator("-") {
+                lastItem?.waiting = .end
                 end = try point(versesOf: start.point.verse == nil ? nil : start.point.chapter,
                                 colonAllowed: start.point.verse != nil)
-                if backwards == nil, (end.point.chapter, end.point.verse ?? 0) < (start.point.chapter, start.point.verse ?? 0) {
-                    backwards = end.at
+                if (end.point.chapter, end.point.verse ?? 0) < (start.point.chapter, start.point.verse ?? 0) {
+                    if backwards == nil { backwards = end.at }
+                } else {
+                    lastItem?.end = end.point
                 }
             }
             if spans.isEmpty, let from = start.point.verse, let to = end.point.verse,
@@ -377,6 +397,7 @@ private struct NumberReader {
         if separator(":") {
             guard colonAllowed else { throw Stop(problem: .malformedNumbers, at: colon) }
             if isFirst { self.chapter = first.value }
+            lastItem?.waiting = .verse(chapter: first.value)
             point = Reference.Point(chapter: first.value, verse: try number().value)
         } else if let chapter = chapter ?? (oneChapter ? 1 : nil) {
             point = Reference.Point(chapter: chapter, verse: first.value)
@@ -384,6 +405,7 @@ private struct NumberReader {
             point = Reference.Point(chapter: first.value, verse: nil)
         }
         if isFirst { (self.chapter, verses) = (point.chapter, point.verse.map { $0...$0 }) }
+        lastItem?.waiting = nil
         return (point, first.at)
     }
 

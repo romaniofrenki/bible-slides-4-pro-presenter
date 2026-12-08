@@ -267,6 +267,34 @@ public final class ScreenshotWalk {
         try await shoot("21-builder-fixing", window)
         try await shoot("21-builder-fixing-smallest", window, size: Self.smallestWindowSize)
         model.cancelEditing()
+
+        // E07-T04: a whole chapter typed into the add field lights its grid; a range waiting for
+        // its end, a click on the next chapter and one on its verse make the range across.
+        model.focusAddField()
+        model.addText = "Пс 22"
+        try await waitForBuilder("36-builder-whole-chapter") { !$0.verses.isEmpty && $0.verses.allSatisfy(\.isSelected) }
+        try await shoot("36-builder-whole-chapter", window)
+        model.addText = "Ин 3:16-"
+        model.builderChoose(.chapter(4))
+        model.builderChoose(.verse(2))
+        try await waitForBuilder("37-builder-across-chapters") {
+            $0.text == "Иоанна 3:16-4:2" && $0.verses.filter(\.isSelected).map(\.number) == [1, 2]
+        }
+        try await shoot("37-builder-across-chapters", window)
+        model.cancelAdd()
+    }
+
+    /// Waits until the builder is open and `arrived` holds for it, as long as `settleTries` looks,
+    /// and stops the walk naming the picture otherwise.
+    private func waitForBuilder(_ picture: String, until arrived: (Builder) -> Bool) async throws {
+        var tries = 0
+        while !(model.builder.map(arrived) ?? false) {
+            tries += 1
+            guard tries <= Self.settleTries else {
+                throw Failure(description: "\(picture): the builder never showed it (\"\(model.addText)\")")
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Pastes `list` and reads it, once the theme has been read.

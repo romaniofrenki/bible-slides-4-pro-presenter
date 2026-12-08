@@ -80,9 +80,24 @@ struct BookNamesPrefixTests {
     }
 
     @Test func emptyDigitsOnlyAndUnknownGiveNone() {
-        for prefix in ["", " ", "1", "12", "1.", "1 ", "Нечто", "qqq"] {
+        for prefix in ["", " ", "12", "Нечто", "qqq"] {
             #expect(codes(prefix).isEmpty, "\(prefix)")
         }
+    }
+
+    /// A number alone is the start of a numbered book's name (`1`, the start of `1 Кор`): the
+    /// books with a name of that number and a letter after it, by the same order.
+    @Test func aNumberAloneGivesTheNumberedBooks() {
+        for prefix in ["1", "1 ", "1."] {
+            let first = codes(prefix)
+            for code in ["1SA", "1KI", "1CO", "1JN", "1PE"] { #expect(first.contains(code), "\(prefix): \(code)") }
+            for code in ["GEN", "2CO", "JHN"] { #expect(!first.contains(code), "\(prefix): \(code)") }
+            #expect(Set(first).count == first.count, "\(prefix)")
+        }
+        // `3 Царств` is 1 Kings; `3 Ин` is 3 John.
+        #expect(codes("3").contains("1KI"))
+        #expect(codes("3").contains("3JN"))
+        #expect(!codes("3").contains("1JN"))
     }
 
     @Test func addedNamesAreFound() {

@@ -180,6 +180,116 @@ struct PartialReadingTests {
         #expect(johnOne.chapter == 1)
     }
 
+    // MARK: - The items: those before the last, and the last one as far as it was read
+
+    private func point(_ chapter: Int, _ verse: Int? = nil) -> Reference.Point { Reference.Point(chapter: chapter, verse: verse) }
+    private func span(_ start: Reference.Point, _ end: Reference.Point? = nil) -> Reference.Span {
+        Reference.Span(start: start, end: end ?? start)
+    }
+    private typealias Item = PartialReading.Item
+
+    @Test func oneItemIsTheLastItem() {
+        let chapter = reading("Пс 22")
+        #expect(chapter.itemsBefore.isEmpty)
+        #expect(chapter.lastItem == Item(range: 3..<5, chapterBefore: nil, start: point(22), end: nil, waiting: nil))
+        #expect(chapter.lastItem?.span == span(point(22)))
+        #expect(reading("Ин 3:16-18").lastItem
+                == Item(range: 3..<10, chapterBefore: nil, start: point(3, 16), end: point(3, 18), waiting: nil))
+        #expect(reading("Ин").lastItem == nil)
+        #expect(reading("").lastItem == nil)
+    }
+
+    @Test func aRangeAcrossChaptersAndARunOfChaptersHaveTheirEnd() {
+        let across = reading("Ин 3:16-4:2")
+        #expect(across.lastItem == Item(range: 3..<11, chapterBefore: nil, start: point(3, 16), end: point(4, 2), waiting: nil))
+        #expect(across.lastItem?.span == span(point(3, 16), point(4, 2)))
+        let chapters = reading("Пс 22-23")
+        #expect(chapters.lastItem?.start == point(22))
+        #expect(chapters.lastItem?.end == point(23))
+    }
+
+    @Test func aListKeepsItsItemsBeforeAndTheLastOneWithItsChapter() {
+        let list = reading("Ин 3:16,18-20")
+        #expect(list.itemsBefore == [span(point(3, 16))])
+        #expect(list.lastItem == Item(range: 8..<13, chapterBefore: 3, start: point(3, 18), end: point(3, 20), waiting: nil))
+        // The current chapter is the one the item before ended in.
+        let after = reading("Мф 5:3,5:5-6:2,4")
+        #expect(after.itemsBefore == [span(point(5, 3)), span(point(5, 5), point(6, 2))])
+        #expect(after.lastItem?.chapterBefore == 6)
+        #expect(after.lastItem?.start == point(6, 4))
+        // After a whole chapter a bare number is a chapter again: no chapter before.
+        let chapters = reading("Пс 22, 23")
+        #expect(chapters.itemsBefore == [span(point(22))])
+        #expect(chapters.lastItem == Item(range: 7..<9, chapterBefore: nil, start: point(23), end: nil, waiting: nil))
+        // A one-chapter book's bare numbers are verses of chapter 1.
+        #expect(reading("Иуд 3,5").lastItem?.start == point(1, 5))
+        #expect(reading("Иуд 3,5").lastItem?.chapterBefore == 1)
+    }
+
+    @Test func whatTheLastItemWaitsFor() {
+        // A verse of the chapter after its `:`.
+        let colon = reading("Ин 3:")
+        #expect(colon.lastItem == Item(range: 3..<5, chapterBefore: nil, start: nil, end: nil, waiting: .verse(chapter: 3)))
+        #expect(colon.lastItem?.span == nil)
+        // The range's end.
+        #expect(reading("Ин 3:16-").lastItem
+                == Item(range: 3..<8, chapterBefore: nil, start: point(3, 16), end: nil, waiting: .end))
+        #expect(reading("Пс 22-").lastItem?.waiting == .end)
+        #expect(reading("Пс 22-").lastItem?.start == point(22))
+        // A verse of the chapter the range runs into.
+        #expect(reading("Ин 3:16-4:").lastItem
+                == Item(range: 3..<10, chapterBefore: nil, start: point(3, 16), end: nil, waiting: .verse(chapter: 4)))
+        // Nothing yet after a comma: an empty item where the next one will be, with its chapter.
+        let comma = reading("Ин 3:16,")
+        #expect(comma.itemsBefore == [span(point(3, 16))])
+        #expect(comma.lastItem == Item(range: 8..<8, chapterBefore: 3, start: nil, end: nil, waiting: nil))
+    }
+
+    @Test func aBackwardsEndIsNotKept() {
+        let backwards = reading("Ин 3:18-16")
+        #expect(backwards.lastItem?.start == point(3, 18))
+        #expect(backwards.lastItem?.end == nil)
+        #expect(backwards.lastItem?.waiting == nil)
+        // `3:16-4` is verse 4 of chapter 3, backwards, while `4:2` is being typed.
+        #expect(reading("Ин 3:16-4").lastItem?.end == nil)
+    }
+
+    @Test func theItemsOffsetsAreInTheTextAsGiven() {
+        #expect(reading("  Ин\u{200B} 3:16,18 (x)").lastItem?.range == 11..<13)
+        #expect(reading("Ин 3:16 (чтение)").lastItem?.range == 3..<7)
+    }
+
+    /// A reading made by hand is one item, the one `chapter` and `verses` describe.
+    @Test func aReadingMadeByHandIsTheItemItsChapterAndVersesSay() {
+        let made = PartialReading(name: "Ин", nameRange: 0..<2, books: .book(john), chapter: 3, verses: 16...18,
+                                  numbersRange: 3..<10, stage: .complete, problem: nil)
+        #expect(made.itemsBefore.isEmpty)
+        #expect(made.lastItem == Item(range: 3..<10, chapterBefore: nil, start: point(3, 16), end: point(3, 18), waiting: nil))
+        #expect(made == reading("Ин 3:16-18"))
+    }
+
+    /// The ticket's texts and the forms being typed on the way to them.
+    static let forms: [String] = [
+        "Пс 22", "Пс 22-23", "Пс 22,23", "Пс 22,23:1", "Ин 3:16-4:2", "Ин 3:16,18,20-22", "Мф 5:3,5:5-6:2,6:4",
+        "3:16-18,4:1-5:2,7", "Иуд 3", "Иуд 1", "Иуд 3-5", "Иуд 3,5", "Иуд 1:3", "2 Ин 5", "Пс 22-", "Пс 22,",
+        "Ин 3:16-4", "Ин 3:16-4:", "Ин 3:16,18-", "Ин 3:16,4:", "Мф 5:3,5:5-6:", "3-4:2", "3:16-", "3:16,",
+        "Ин 3:18-16", "Пс 9-8", "Ин 9:1-8:5", "Пс 22,0", "Ин 3 : 16 , 18 - 20",
+    ]
+
+    /// The spans `parse` gives are the items before the last and the last one, exactly when complete.
+    @Test func completeFormsAreTheirItems() {
+        for text in Self.forms {
+            let partial = reading(text)
+            let parsed = parser.parse(text)
+            if parsed.count == 1, case .reference(let reference) = parsed[0].outcome {
+                #expect(partial.stage == .complete, "\(text)")
+                #expect(partial.itemsBefore + [partial.lastItem?.span].compactMap { $0 } == reference.spans, "\(text)")
+            } else {
+                #expect(partial.stage != .complete, "\(text)")
+            }
+        }
+    }
+
     // MARK: - One set of rules
 
     static let texts: [String] = [
