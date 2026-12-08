@@ -147,8 +147,14 @@ struct ReviewListTests {
         let model = await model("Ин 4:1\nИоана 3:16-18")
         let entry = model.entries[1].id
         model.setColor(red, for: entry)
-        let breaks = [VerseUnitID: BreakDecision]()
+        // Real breaks: a decision on verse 17 and one on verse 18 (the entry is not planned
+        // yet, so nothing but the entry itself holds them).
+        let breaks: [VerseUnitID: BreakDecision] = [
+            VerseUnitID(translationID: "", book: 0, chapter: 3, verse: 17): .newSlide,
+            VerseUnitID(translationID: "", book: 0, chapter: 3, verse: 18): .joinPrevious,
+        ]
         model.setOverrides(breaks, for: entry)
+        #expect(model.entries[1].overrides == breaks)
         model.chooseCandidate(1, for: entry)
         await model.settled()
         #expect(model.entries[1].id == entry)
@@ -162,6 +168,7 @@ struct ReviewListTests {
         await model.settled()
         #expect(model.entries.map(\.text) == ["Ин 4:1", "Иоана 3:16-18"])
         #expect(model.entries[1].color == red)
+        #expect(model.entries[1].overrides == breaks)
         #expect(model.reviewRows[1].status == .needsAttention)
     }
 

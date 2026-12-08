@@ -25,6 +25,14 @@ struct SentenceTests {
             == "there is text after the reference")
     }
 
+    /// The one join of names every sentence uses, the command-line tool's suggestions too.
+    @Test func namesAreJoinedWithCommasAndALastOr() {
+        #expect(Explanation.alternatives([]) == "")
+        #expect(Explanation.alternatives(["A"]) == "A")
+        #expect(Explanation.alternatives(["A", "B"]) == "A or B")
+        #expect(Explanation.alternatives(["A", "B", "C"]) == "A, B or C")
+    }
+
     @Test func aPassageErrorSaysWhichVerseIsMissing() {
         #expect(PassageError.noSuchVerse(book: "Иоанна", chapter: 3, verse: 99).sentence == "no verse 99 in Иоанна 3")
         #expect(PassageError.bookMissing(book("JHN"), translation: "x").sentence == "the translation x has no book JHN")

@@ -40,11 +40,15 @@ struct PreviewScaleTests {
 
     @Test func theStateOf300SlidesIsBuiltWithoutDrawingThem() {
         let deck = Self.deck(slides: 300)
-        let model = PreviewModel(preferences: Preferences(store: MemorySettings()), renderer: PreviewFixtures.renderer)
         // The fastest of five runs of each side, taken in turn so one busy moment slows both: load
-        // slows a run, never speeds one up, so a minimum is the work itself.
+        // slows a run, never speeds one up, so a minimum is the work itself. Each run builds with
+        // a model and a renderer of its own, so no picture cached by an earlier run (or test) can
+        // stand in for drawing: a build that drew would pay for it every time.
         var building = Double.infinity, drawing = Double.infinity
+        var model = PreviewModel(preferences: Preferences(store: MemorySettings()), renderer: PreviewFixtures.renderer)
         for _ in 0..<5 {
+            model = PreviewModel(preferences: Preferences(store: MemorySettings()),
+                                 renderer: SlideRenderer(measurer: PreviewFixtures.measurer))
             building = min(building, Self.seconds { model.show(deck, theme: PreviewFixtures.theme, slots: [:]) })
             drawing = min(drawing, Self.seconds {
                 for slide in model.groups.flatMap(\.slides) { _ = Self.onePicture(slide.slide, width: 200) }

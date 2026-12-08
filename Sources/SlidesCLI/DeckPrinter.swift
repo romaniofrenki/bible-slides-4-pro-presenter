@@ -85,8 +85,7 @@ enum DeckPrinter {
     private static func didYouMean(_ outcome: ParsedEntry.Outcome, source: any VerseSource, names: BookNames) -> String {
         guard case .bookNotFound(let name) = outcome else { return "" }
         let books = names.suggestions(for: name).map { source.bookName($0) ?? $0.code }
-        guard let last = books.last else { return "" }
-        return "; did you mean " + (books.count > 1 ? books.dropLast().joined(separator: ", ") + " or " + last : last) + "?"
+        return books.isEmpty ? "" : "; did you mean " + Explanation.alternatives(books) + "?"
     }
 
     /// `#RRGGBB`, opacity left out.

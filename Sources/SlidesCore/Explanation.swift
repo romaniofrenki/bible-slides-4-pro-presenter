@@ -23,8 +23,9 @@ public enum Explanation {
         "the theme file \"\(name)\""
     }
 
-    /// `A`, `A or B`, `A, B or C`.
-    static func alternatives(_ names: [String]) -> String {
+    /// `A`, `A or B`, `A, B or C`: the one way every sentence of the tool joins names, in the
+    /// core's own sentences and in the command-line tool's `did you mean …?`. Empty for none.
+    public static func alternatives(_ names: [String]) -> String {
         guard let last = names.last, names.count > 1 else { return names.first ?? "" }
         return names.dropLast().joined(separator: ", ") + " or " + last
     }
