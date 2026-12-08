@@ -30,6 +30,15 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
         case read
         /// It wasn't read or found: it needs fixing, removing or leaving out.
         case needsAttention
+
+        /// What VoiceOver says for the row's mark; nil for the blank one.
+        public var spokenLabel: String? {
+            switch self {
+            case .notPlanned: nil
+            case .read: "Was read"
+            case .needsAttention: "Needs attention"
+            }
+        }
     }
 
     /// A book an ambiguous name could be, as the row offers it: its digit chooses it.
@@ -41,10 +50,17 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
         /// The entry's text once it is chosen: the typed name replaced by `name`.
         public var text: String
 
-        /// The digit, as the button shows it.
-        public var key: String { String(number) }
-        /// The button's tooltip and VoiceOver's name.
-        public var help: String { "Read it as \(name) (\(number))" }
+        /// The SF Symbol of its digit (`1.square`), as the button shows it; nil from 10 on, which
+        /// no digit chooses.
+        public var keySymbol: String? { hasKey ? "\(number).square" : nil }
+        /// VoiceOver's name for the button.
+        public var label: String { "Read it as \(name)" }
+        /// VoiceOver's hint: the key; nil without one.
+        public var hint: String? { hasKey ? "Press \(number)" : nil }
+        /// The button's tooltip: its name and its key.
+        public var help: String { hasKey ? "\(label) (\(number))" : label }
+
+        private var hasKey: Bool { (1...9).contains(number) }
     }
 
     public var needsAttention: Bool { status == .needsAttention }
@@ -65,11 +81,12 @@ public enum ReviewFocus: Equatable, Sendable {
 }
 
 /// A plain key pressed while the list has the focus. The arrows aren't among them: the list moves
-/// its selection itself, and scrolls to it.
+/// its selection itself, and scrolls to it. Nor is ⌫: it is the list's delete command (the
+/// system's Edit ▸ Delete), which the pane hands over as `delete`.
 public enum ListKey: Equatable, Sendable {
     /// Chooses the selected row's candidate of that number.
     case digit(Int)
-    /// ⌫: removes the selected entry.
+    /// ⌫, the list's delete command: removes the selected entry.
     case delete
     /// ↩: edits the selected entry in place.
     case `return`
@@ -81,7 +98,6 @@ public enum ListKey: Equatable, Sendable {
     public init?(_ character: Character) {
         switch character {
         case "\r", "\n", "\u{3}": self = .return
-        case "\u{7F}", "\u{8}": self = .delete
         default:
             if character.isASCII, let digit = character.wholeNumberValue {
                 self = .digit(digit)

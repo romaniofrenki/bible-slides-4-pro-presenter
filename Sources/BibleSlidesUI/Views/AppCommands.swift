@@ -37,12 +37,8 @@ struct AppCommands: Commands {
                 .keyboardShortcut("'")
                 .disabled(!model.canGoToNextIssue)
         }
-        CommandGroup(after: .pasteboard) {
-            // ⌫ does it while the list has the focus: a plain key is never a menu shortcut, so
-            // typing in a field never removes an entry.
-            Button("Remove") { model.removeSelection() }
-                .disabled(!model.canRemoveSelection || model.reviewFocus != .list)
-        }
+        // Edit ▸ Delete is the system's: the list's delete command (⌫ while it has the focus)
+        // removes the selected entry, so the item is on only then (`ReviewPane`).
         CommandGroup(before: .toolbar) {
             Button(model.inspectorMenuTitle) { model.inspectorIsOpen.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])

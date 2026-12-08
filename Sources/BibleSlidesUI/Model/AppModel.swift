@@ -147,6 +147,10 @@ public final class AppModel {
     public var editText = ""
     /// The add field's text, as typed so far; never stored, never undone.
     public var addText = ""
+    /// What VoiceOver says after the last change of the list from the Review pane (`Added
+    /// Притчи 9:1`); `reviewAnnouncementCount` grows each time, so the same words are said again.
+    public internal(set) var reviewAnnouncement: String?
+    public internal(set) var reviewAnnouncementCount = 0
     /// Not undone.
     public var inspectorIsOpen = false
     /// `New List` was asked for while the workspace has entries: the window asks before it
@@ -275,6 +279,8 @@ public final class AppModel {
     /// `New List` (⌘N): straight away on Paste or with no entries; otherwise the window asks first.
     public func requestNewList() {
         guard canStartNewList else { return }
+        // An edit in progress is read first: `Cancel` keeps the list as it shows.
+        commitEditing()
         if screen == .workspace && !workspace.job.entries.isEmpty {
             pendingNewList = true
         } else {
@@ -401,7 +407,9 @@ public final class AppModel {
     public func undo() {
         guard let previous = undoStack.popLast() else { return }
         redoStack.append(workspace)
+        let left = workspace
         show(previous)
+        reselect(leaving: left)
         // Called by the undo manager while it undoes: this registers the redo.
         register { $0.redo() }
     }
@@ -409,7 +417,9 @@ public final class AppModel {
     public func redo() {
         guard let next = redoStack.popLast() else { return }
         undoStack.append(workspace)
+        let left = workspace
         show(next)
+        reselect(leaving: left)
         register { $0.undo() }
     }
 

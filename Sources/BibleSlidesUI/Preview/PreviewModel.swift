@@ -79,6 +79,10 @@ public struct MarkCounts: Equatable, Sendable {
         public var kind: SlideIssue.Kind
         public var count: Int
         public var label: String
+
+        /// The number beside its icon on an entry's row: only above 1, where a bare `1` would
+        /// read as part of the reference.
+        public var rowNumber: String? { count > 1 ? String(count) : nil }
     }
 
     /// The kinds counted above 0, in `kinds` order.
@@ -147,6 +151,9 @@ public final class PreviewModel {
     public private(set) var thumbnailWidth: Double
     public private(set) var selectedSlide: PreviewSlide.ID?
     public private(set) var scrollTarget: ScrollTarget?
+    /// Grows each time the pane should take the keys (`Next Issue` went to a slide); the pane
+    /// takes the focus when it changes.
+    public private(set) var focusRequestCount = 0
     private var showsLargeSlide = false
 
     /// Selects an entry in the list; set by the owner.
@@ -280,6 +287,11 @@ public final class PreviewModel {
         guard self.slide(slide) != nil else { return }
         select(slide)
         showsLargeSlide = true
+    }
+
+    /// The pane takes the keys.
+    func requestFocus() {
+        focusRequestCount += 1
     }
 
     /// `Next Issue` stopped at the slide: selects it and its entry, and scrolls to it.

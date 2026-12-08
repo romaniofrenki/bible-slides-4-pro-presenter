@@ -60,15 +60,23 @@ private struct WindowToolbar: ToolbarContent {
                 .disabled(!model.canAddReference)
         }
         ToolbarItem(placement: .principal) {
-            if let attention = model.attentionText {
+            // The count while an entry needs attention; `Next Issue` while there is any issue,
+            // slides with marks alone included.
+            if model.attentionText != nil || model.hasIssues {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    WarningMark()
-                    Text(attention)
-                    Button("Next Issue", systemImage: "arrow.down.circle") { model.nextIssue() }
-                        .labelStyle(.titleAndIcon)
-                        .help("Go to the next entry that needs attention or slide with a mark (⌘')")
-                        .disabled(!model.canGoToNextIssue)
-                        .padding(.leading, 4)
+                    if let attention = model.attentionText {
+                        // The count says it.
+                        WarningMark()
+                            .accessibilityHidden(true)
+                        Text(attention)
+                    }
+                    if model.hasIssues {
+                        Button("Next Issue", systemImage: "arrow.down.circle") { model.nextIssue() }
+                            .labelStyle(.titleAndIcon)
+                            .help("Go to the next entry that needs attention or slide with a mark (⌘')")
+                            .disabled(!model.canGoToNextIssue)
+                            .padding(.leading, 4)
+                    }
                 }
                 .fixedSize()
             }

@@ -67,12 +67,13 @@ enum DeckPrinter {
     }
 
     /// Why an entry gives no slides, as the report says it: `not read: ` or `failed: ` and the
-    /// outcome's or error's own sentence; nil for a planned one.
+    /// outcome's or error's own sentence (a verse past its chapter's end says where the chapter
+    /// ends, by `source`'s data, as the app says it); nil for a planned one.
     static func reason(_ result: Job.EntryResult, source: any VerseSource) -> String? {
         switch result {
         case .planned: nil
         case .notRead(let outcome): "not read: " + outcome.sentence(bookNamesFrom: source)
-        case .failed(let error): "failed: " + error.sentence
+        case .failed(let error): "failed: " + error.sentence(chapterEndsFrom: source)
         }
     }
 

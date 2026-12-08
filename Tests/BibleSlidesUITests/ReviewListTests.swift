@@ -65,8 +65,24 @@ struct ReviewListTests {
         #expect(candidates.map(\.number) == [1, 2])
         #expect(candidates.map(\.name) == ["Иоанна", "1JN"])
         #expect(candidates.map(\.text) == ["Иоанна 3:16", "1JN 3:16"])
-        #expect(candidates.map(\.key) == ["1", "2"])
+        #expect(candidates.map(\.keySymbol) == ["1.square", "2.square"])
+        #expect(candidates[0].label == "Read it as Иоанна")
+        #expect(candidates[0].hint == "Press 1")
         #expect(candidates[0].help == "Read it as Иоанна (1)")
+    }
+
+    /// Only 1 to 9 have a key: a tenth candidate is chosen by a click.
+    @Test func aCandidateFromTheTenthOnHasNoKey() {
+        let tenth = ReviewRow.Candidate(number: 10, name: "Иоанна", text: "Иоанна 3:16")
+        #expect(tenth.keySymbol == nil)
+        #expect(tenth.hint == nil)
+        #expect(tenth.help == "Read it as Иоанна")
+    }
+
+    @Test func eachStatusSaysItselfToVoiceOver() {
+        #expect(ReviewRow.Status.read.spokenLabel == "Was read")
+        #expect(ReviewRow.Status.needsAttention.spokenLabel == "Needs attention")
+        #expect(ReviewRow.Status.notPlanned.spokenLabel == nil)
     }
 
     @Test func aRowSaysWhetherItIsEdited() async {
@@ -245,6 +261,13 @@ struct ReviewListTests {
         #expect(!model.canUndo)
     }
 
+    @Test func escapeInAnEmptyAddFieldGoesBackToTheList() async {
+        let model = await model("Ин 3:16")
+        model.focusAddField()
+        model.cancelAdd()
+        #expect(model.reviewFocus == .list)
+    }
+
     @Test func escapeInTheAddFieldClearsIt() async {
         let model = await model("Ин 3:16")
         model.focusAddField()
@@ -296,8 +319,9 @@ struct ReviewListTests {
     @Test func keysAreReadFromTheirCharacters() {
         #expect(ListKey("1") == .digit(1))
         #expect(ListKey("0") == .digit(0))
-        #expect(ListKey("\u{7F}") == .delete)
-        #expect(ListKey("\u{8}") == .delete)
+        // ⌫ is the list's delete command (Edit ▸ Delete), not a typed character.
+        #expect(ListKey("\u{7F}") == nil)
+        #expect(ListKey("\u{8}") == nil)
         #expect(ListKey("\r") == .return)
         #expect(ListKey("a") == .other)
         #expect(ListKey(" ") == .other)
@@ -454,6 +478,156 @@ struct ReviewListTests {
 
         model.closeExport()
         #expect(model.canAddReference && model.canRemoveSelection && model.canGoToNextIssue)
+    }
+
+    // MARK: - After the reviews
+
+    /// Choosing a candidate of the row being edited ends the edit: the field's old text would
+    /// otherwise be read back over the choice.
+    @Test func choosingACandidateWhileItsRowIsEditedEndsTheEdit() async {
+        let model = await model("1. Ин 3:16")
+        let entry = model.entries[0].id
+        model.beginEditing(entry)
+        model.editText = "1. Ин 3:1"
+        model.chooseCandidate(1, for: entry)
+        #expect(model.editingEntry == nil)
+        #expect(model.entries[0].text == "Иоанна 3:16")
+        model.commitEditing()
+        #expect(model.entries[0].text == "Иоанна 3:16")
+        model.undo()
+        #expect(model.entries[0].text == "1. Ин 3:16")
+    }
+
+    /// An edit in progress is read before the Export sheet reads the list, before `New List`
+    /// asks, and before `Next Issue` moves on.
+    @Test func anEditInProgressIsReadBeforeTheSheetNewListOrNextIssue() async {
+        let model = await model("Ин 3:16\nНечто 1:1")
+        model.beginEditing(model.entries[0].id)
+        model.editText = "Ин 4:1"
+        model.openExport()
+        #expect(model.editingEntry == nil)
+        #expect(model.entries[0].text == "Ин 4:1")
+        model.closeExport()
+
+        model.beginEditing(model.entries[0].id)
+        model.editText = "Ин 4:2"
+        model.requestNewList()
+        #expect(model.entries[0].text == "Ин 4:2")
+        model.cancelNewList()
+
+        model.beginEditing(model.entries[0].id)
+        model.editText = "Ин 4:3"
+        model.nextIssue()
+        #expect(model.entries[0].text == "Ин 4:3")
+        #expect(model.editingEntry == nil)
+    }
+
+    /// The pane reports each part's focus; the model keeps `reviewFocus`. Leaving a row's field
+    /// reads the edit but claims no focus: whatever took it (a slide, the inspector) keeps it.
+    @Test func leavingTheRowsFieldReadsTheEditWithoutTakingTheFocus() async {
+        let model = await model("Ин 3:16")
+        model.beginEditing(model.entries[0].id)
+        model.reviewFocusChanged(.editing, isFocused: true)
+        model.editText = "Ин 4:1"
+        model.reviewFocusChanged(.editing, isFocused: false)
+        #expect(model.entries[0].text == "Ин 4:1")
+        #expect(model.editingEntry == nil)
+        #expect(model.reviewFocus == nil)
+    }
+
+    @Test func eachPartSaysWhenItTakesAndLosesTheFocus() async {
+        let model = await model("Ин 3:16")
+        model.reviewFocusChanged(.list, isFocused: true)
+        #expect(model.reviewFocus == .list)
+        model.reviewFocusChanged(.addField, isFocused: true)
+        #expect(model.reviewFocus == .addField)
+        // The list's loss, told after the field took the focus, changes nothing.
+        model.reviewFocusChanged(.list, isFocused: false)
+        #expect(model.reviewFocus == .addField)
+        model.reviewFocusChanged(.addField, isFocused: false)
+        #expect(model.reviewFocus == nil)
+    }
+
+    /// `Next Issue` gives the keys to where it went: the list for an entry (so a digit chooses at
+    /// once), the preview for a slide.
+    @Test func nextIssueGivesTheKeysToWhereItWent() async {
+        let model = await model("Ин 4:1\n1. Ин 3:16")
+        model.focusAddField()
+        model.nextIssue()
+        #expect(model.selection == model.entries[1].id)
+        #expect(model.reviewFocus == .list)
+        #expect(model.handleListKey(.digit(1)))
+        #expect(model.entries[1].text == "Иоанна 3:16")
+
+        let marked = await modelWithIssues()
+        marked.focusAddField()
+        let requests = marked.preview.focusRequestCount
+        marked.selection = marked.entries[1].id
+        marked.nextIssue()
+        #expect(marked.preview.selectedSlide?.entry == marked.entries[2].id)
+        #expect(marked.reviewFocus == nil)
+        #expect(marked.preview.focusRequestCount == requests + 1)
+    }
+
+    /// Undoing an addition gives the selection back to the entry it was added after.
+    @Test func undoingAnAdditionSelectsTheEntryBeforeIt() async {
+        let model = await model("Ин 3:16\nИн 4:1")
+        model.selection = model.entries[0].id
+        model.addText = "Притчи 9:1\nПритчи 9:2"
+        model.commitAdd()
+        model.undo()
+        #expect(model.selection == model.entries[0].id)
+        model.redo()
+        #expect(model.selection == model.entries[0].id)
+    }
+
+    /// `Next Issue` is offered for slides with marks alone, with no entry needing attention.
+    @Test func nextIssueIsOfferedForMarkedSlidesAlone() async {
+        let model = await model("Ин 3:16-18")
+        let units = model.groups[0].slides.flatMap(\.unitIDs)
+        model.setOverrides(Dictionary(uniqueKeysWithValues: units.dropFirst().map { ($0, BreakDecision.joinPrevious) }),
+                           for: model.entries[0].id)
+        await model.settled()
+        #expect(model.attentionText == nil)
+        #expect(model.canGoToNextIssue)
+    }
+
+    /// What VoiceOver says after each change of the list, counted so the same words are said again.
+    @Test func eachChangeOfTheListIsAnnounced() async {
+        let model = await model("Ин 3:16\n1. Ин 3:16")
+        #expect(model.reviewAnnouncementCount == 0)
+        model.addText = "Притчи 9:1"
+        model.commitAdd()
+        #expect(model.reviewAnnouncement == "Added Притчи 9:1")
+        model.addText = "Притчи 9:2\nПритчи 9:3"
+        model.commitAdd()
+        #expect(model.reviewAnnouncement == "Added 2 entries")
+        await model.settled()
+
+        model.chooseCandidate(1, for: model.entries[1].id)
+        #expect(model.reviewAnnouncement == "Changed to Иоанна 3:16")
+        model.beginEditing(model.entries[0].id)
+        model.editText = "Ин 4:1"
+        model.commitEditing()
+        #expect(model.reviewAnnouncement == "Changed to Ин 4:1")
+        model.selection = model.entries[0].id
+        model.removeSelection()
+        #expect(model.reviewAnnouncement == "Removed Ин 4:1")
+        #expect(model.reviewAnnouncementCount == 5)
+
+        // An edit that changes nothing says nothing.
+        model.beginEditing(model.entries[0].id)
+        model.commitEditing()
+        #expect(model.reviewAnnouncementCount == 5)
+    }
+
+    /// A row's mark shows its number only above 1: a bare `1` would read as part of the reference.
+    @Test func aRowsMarkShowsItsNumberOnlyAboveOne() {
+        var counts = MarkCounts()
+        counts.add(.overflow)
+        counts.add(.split)
+        counts.add(.split)
+        #expect(counts.shown.map(\.rowNumber) == [nil, "2"])
     }
 
     @Test func theAddItemIsOnInTheWorkspace() async {

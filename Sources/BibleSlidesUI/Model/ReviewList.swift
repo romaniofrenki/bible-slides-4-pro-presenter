@@ -20,7 +20,10 @@ extension AppModel {
 
     /// `Next Issue` (⌘'): an entry needs attention or a slide has a mark, and the Export sheet
     /// isn't open.
-    public var canGoToNextIssue: Bool { exportSheet == nil && !issueStops.isEmpty }
+    public var canGoToNextIssue: Bool { exportSheet == nil && hasIssues }
+
+    /// An entry needs attention or a slide has a mark: the toolbar shows `Next Issue`.
+    public var hasIssues: Bool { !issueStops.isEmpty }
 
     // MARK: - Focus and keys
 
@@ -29,10 +32,23 @@ extension AppModel {
         reviewFocus = workspace.job.entries.isEmpty ? .addField : .list
     }
 
+    /// A part of the pane took the window's focus or lost it, as the pane sees it. The part that
+    /// takes it has the keys; a loss counts only for the part that has them (another may have
+    /// taken them first). Leaving the row's field reads the edit and claims no focus: whatever
+    /// took it (a slide, the inspector) keeps it.
+    public func reviewFocusChanged(_ part: ReviewFocus, isFocused: Bool) {
+        if isFocused {
+            reviewFocus = part
+            return
+        }
+        if part == .editing { endEditing(reading: true, focusingList: false) }
+        if reviewFocus == part { reviewFocus = nil }
+    }
+
     /// A plain key pressed in the Review pane. It acts only while the list has the focus, and
     /// then every plain key is the list's, so none selects a row by typing: a digit chooses the
-    /// selected row's candidate of that number (nothing when it has none), ⌫ removes the selected
-    /// entry, ↩ edits it in place, any other character does nothing. Returns whether the key was
+    /// selected row's candidate of that number (nothing when it has none), ⌫ (the list's delete
+    /// command) removes the selected entry, ↩ edits it in place, any other character does nothing. Returns whether the key was
     /// the list's; elsewhere (a field, the preview) it isn't, and it types.
     public func handleListKey(_ key: ListKey) -> Bool {
         guard reviewFocus == .list, exportSheet == nil else { return false }
@@ -48,11 +64,14 @@ extension AppModel {
     // MARK: - Fixing
 
     /// The entry's text rewritten with its candidate `number`'s book name, as one undo step;
-    /// nothing when the entry has no such candidate.
+    /// nothing when the entry has no such candidate. An edit of that entry in progress ends
+    /// unread: its text would be read back over the choice.
     public func chooseCandidate(_ number: Int, for entry: ListEntry.ID) {
         guard let row = reviewRows.first(where: { $0.id == entry }),
               let candidate = row.candidates.first(where: { $0.number == number }) else { return }
+        if editingEntry == entry { cancelEditing() }
         fix(entry, text: candidate.text)
+        announce("Changed to \(candidate.text)")
     }
 
     /// ↩ on a row: its text becomes editable in place, the row selected. Another entry being
@@ -69,24 +88,30 @@ extension AppModel {
     /// ↩ in the row's field, or the field left: the text is read. The entry keeps its ID, color
     /// and breaks; when the text holds several references, the first is the entry's and the
     /// others are added after it, all as one undo step. Blank text leaves the entry as it was.
+    /// The list takes the focus back.
     public func commitEditing() {
+        endEditing(reading: true, focusingList: true)
+    }
+
+    /// Esc in the row's field: the entry keeps its text, and the list takes the focus back.
+    public func cancelEditing() {
+        endEditing(reading: false, focusingList: true)
+    }
+
+    private func endEditing(reading: Bool, focusingList: Bool) {
         guard let entry = editingEntry else { return }
         editingEntry = nil
-        reviewFocus = .list
+        if focusingList { reviewFocus = .list }
+        guard reading else { return }
         let texts = Job(name: workspace.job.name, list: editText).entries.map(\.text)
         guard let first = texts.first else { return }
+        let before = workspace
         change { workspace in
             guard let index = workspace.job.entries.firstIndex(where: { $0.id == entry }) else { return }
             workspace.job.entries[index].text = first
             workspace.job.entries.insert(contentsOf: texts.dropFirst().map { ListEntry(text: $0) }, at: index + 1)
         }
-    }
-
-    /// Esc in the row's field: the entry keeps its text.
-    public func cancelEditing() {
-        guard editingEntry != nil else { return }
-        editingEntry = nil
-        reviewFocus = .list
+        if workspace != before { announce("Changed to \(first)") }
     }
 
     // MARK: - Adding
@@ -107,11 +132,17 @@ extension AppModel {
         addText = ""
         selection = last
         reviewFocus = .addField
+        let text = workspace.job.entries.first { $0.id == last }?.text ?? ""
+        announce(added.count == 1 ? "Added \(text)" : "Added \(added.count) entries")
     }
 
-    /// Esc in the add field: its text goes.
+    /// Esc in the add field: its text goes; in an empty field, the list takes the focus back.
     public func cancelAdd() {
-        addText = ""
+        if addText.isEmpty, !workspace.job.entries.isEmpty {
+            reviewFocus = .list
+        } else {
+            addText = ""
+        }
     }
 
     // MARK: - Removing
@@ -125,6 +156,22 @@ extension AppModel {
         remove(selected)
         selection = next
         if workspace.job.entries.isEmpty { reviewFocus = .addField }
+        announce("Removed \(entries[index].text)")
+    }
+
+    /// After an undo or a redo the selected entry may be gone (an addition undone): the nearest
+    /// entry before it in `left`, the list as it was, that is still there is selected instead.
+    func reselect(leaving left: Workspace) {
+        let entries = workspace.job.entries
+        guard let selected = selection, !entries.contains(where: { $0.id == selected }) else { return }
+        let before = left.job.entries.prefix { $0.id != selected }
+        selection = before.last { entry in entries.contains { $0.id == entry.id } }?.id ?? entries.first?.id
+    }
+
+    /// Says `sentence` to VoiceOver, even when it is the same as the last.
+    private func announce(_ sentence: String) {
+        reviewAnnouncement = sentence
+        reviewAnnouncementCount += 1
     }
 
     // MARK: - Next Issue
@@ -150,13 +197,24 @@ extension AppModel {
 
     /// ⌘': the next entry that needs attention or slide with a mark after the selected entry
     /// (and its selected slide), in list order, round to the first after the last; a slide is
-    /// selected in the preview, with its entry, and scrolled to. Nothing when there is none.
+    /// selected in the preview, with its entry, and scrolled to. An edit in progress is read
+    /// first. The list takes the keys for an entry, the preview for a slide. Nothing when there
+    /// is none.
     public func nextIssue() {
         guard canGoToNextIssue else { return }
+        commitEditing()
         let stops = issueStops
         let entryIndex = selection.flatMap { id in workspace.job.entries.firstIndex { $0.id == id } } ?? -1
         let slideIndex = preview.selectedSlide.flatMap { $0.entry == selection ? $0.index : nil } ?? -1
         guard let next = stops.first(where: { $0.place > (entryIndex, slideIndex) }) ?? stops.first else { return }
         reveal(next.stop)
+        // The keys go where it went: the list, so a digit chooses at once, or the preview.
+        switch next.stop {
+        case .entry:
+            reviewFocus = .list
+        case .slide:
+            reviewFocus = nil
+            preview.requestFocus()
+        }
     }
 }

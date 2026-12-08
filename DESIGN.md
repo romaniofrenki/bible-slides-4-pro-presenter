@@ -84,7 +84,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 ### Neutral
 
 - **Primary text** (the default foreground; `NSColor.textColor` in the text view): everything the operator reads first. Also the problem bar's `Looked for …` line: `.secondary` is too faint on the yellow tint.
-- **`.secondary`**: text that repeats or supports something else: the `⌘↩` hint, the placeholder example, empty texts, counts (`4 slides`), the reason and the typed text under a row, a candidate button's digit, the theme-reading line, the check mark of a read entry.
+- **`.secondary`**: text that repeats or supports something else: the `⌘↩` hint, the placeholder example, empty texts, counts (`4 slides`), the typed text under a row, the theme-reading line, the check mark of a read entry.
 - **`.tertiary`**: the `⌘↩` hint while its button is off. Nothing else.
 - **`NSColor.textBackgroundColor`**: the paste area and the Preview pane.
 - **`.separator`**: the paste area's 1 pt border. `Divider()` between stacked regions.
@@ -119,7 +119,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 
 - **`.headline`**: a screen's or a group's heading (`Paste the list of references`, a group's name). Form section headers (`Translations`, `Slides`) get theirs from the grouped form.
 - **`.body`** (the default; `NSFont.preferredFont(forTextStyle: .body)` in the text view): all other text, the pasted list, labels, sentences.
-- **`.callout`**: a second line under a body line: the bar's `Looked for …`, the reason and the typed text under a row, a slide's label under its thumbnail, a group header's marks line, the marks in words under the large slide.
+- **`.callout`**: a second line under a body line: the bar's `Looked for …`, the reason (primary: it is what to act on) and the typed text under a row, a slide's label under its thumbnail, a group header's marks line, the marks in words under the large slide.
 - **`.monospacedDigit()`**: on counts that stack in a column (`1 slide`, `4 slides`).
 
 ### Words
@@ -172,7 +172,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ### Toolbar
 
 - `.windowToolbarStyle(.unified(showsTitle: false))`. The window keeps its name for the Window menu.
-- Leading (`.navigation`): `New List`, `Add`. Middle (`.principal`): the warning mark, the attention count in primary text, `Next Issue`; shown only while an entry needs attention. Trailing (`.automatic`, after a `Spacer` item): `Inspector`, `Export…`.
+- Leading (`.navigation`): `New List`, `Add`. Middle (`.principal`): the warning mark (hidden from VoiceOver: the count says it) and the attention count in primary text, while an entry needs attention; `Next Issue` while there is any issue (an entry that needs attention or a slide with a mark). Trailing (`.automatic`, after a `Spacer` item): `Inspector`, `Export…`.
 - Each button shows its name and its SF Symbol (`.labelStyle(.titleAndIcon)` on the button, so the style doesn't reach the panes) and has a `.help` with its shortcut.
 - The toolbar is attached outside `.inspector`, so the trailing items stay at the window's edge.
 - An action not built yet is in place and disabled, in the toolbar and in the menu.
@@ -180,7 +180,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ### Menus (`AppCommands`)
 
 - Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y. Undo and Redo are the system's.
-- Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So Edit ▸ `Remove` has no shortcut: ⌫ removes the selected entry only while the list has the focus.
+- Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So the Review list removes an entry with the system's Edit ▸ Delete (`.onDeleteCommand`): ⌫ and the menu item act only while the list has the focus, and the app adds no item of its own.
 
 ### Problem bar (`ProblemBar`)
 
@@ -240,16 +240,18 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 ### Review row (`ReviewRowView`)
 
 - `HStack(alignment: .firstTextBaseline, spacing: 8)` in a system `List` row with the system selection, 2 above and below: the status mark in the 18 pt mark column; the title (body) and after it the slide marks (`MarkCountsView`: an icon and a number per kind); a `Spacer`; the slide count (`.secondary`, `.monospacedDigit()`, never truncated); a 10 pt circle of the group's color with a `.separator` edge, hidden from VoiceOver (the preview's color well names it).
-- Under the title, 2 apart, in `.callout` and `.secondary`: the typed text when it wasn't read as typed, and why the entry needs attention (a problem sentence: `No book called "Нечто"`, `No verse 40 in Иоанна 3: the chapter ends at verse 36`).
-- **States:** read (the check, `checkmark.circle` in `.secondary`, labeled `Read`; the slide count and the dot); needs attention (the `WarningMark`, the typed text as the title, the sentence; no count, no dot); nothing planned (a blank mark column, the typed text alone); ambiguous (needs attention, and its candidate buttons); edited (the title is an entry field).
-- **Candidate buttons:** the system's bordered button at the small control size, the row's own controls, 6 apart in a `FlowLayout` (6 between rows), 4 under the sentence. The label is the digit in `.secondary` digits, then the book's name in primary text (`1 Иоанна`). Tooltip and VoiceOver name: `Read it as Иоанна (1)`. The digit on the selected row does the same.
-- **Accessibility:** a row is one element (`.combine`); a row with candidate buttons or a field keeps them reachable (`.contain`). The list is named `List of references`.
+- Under the title, 2 apart, in `.callout`: the typed text when it wasn't read as typed (`.secondary`), and why the entry needs attention (primary: it is what to act on) (a problem sentence: `No book called "Нечто"`, `No verse 40 in Иоанна 3: the chapter ends at verse 36`).
+- **States:** read (the check, `checkmark.circle` in `.secondary`, labeled `Was read`; the slide count and the dot); needs attention (the `WarningMark`, the typed text as the title, the sentence; no count, no dot); nothing planned (a blank mark column, the typed text alone); ambiguous (needs attention, and its candidate buttons); edited (the title is an entry field).
+- **Candidate buttons:** the system's bordered button at the small control size, the row's own controls, 6 apart in a `FlowLayout` (6 between rows), 4 under the sentence. The label is the key as the SF Symbol `N.square` (`keySymbol`, from the model; none from the tenth on, which no digit chooses), in primary, hidden from VoiceOver, then the book's name (`[1] Иоанна`). VoiceOver name `Read it as Иоанна`, hint `Press 1`; tooltip `Read it as Иоанна (1)`. The digit on the selected row does the same.
+- **Marks:** each kind's icon at the small image scale, no taller than the title's line, and its number only above 1 (`rowNumber`): a bare `1` would read as part of the reference.
+- **Accessibility:** a row is one element (`.combine`); a row with candidate buttons or a field keeps them reachable (`.contain`). The list is named `List of references`. Each change made in the pane (added, changed, removed) is announced (`reviewAnnouncement`, counted).
+- **Editing in place:** the field takes the title's place with negative padding (3 above and below, 4 at the leading edge), so the row keeps its height.
 
 ### Entry field (`EntryTextField`)
 
 - The system's text field (`NSTextField`, rounded bezel, body text style), used for the add field and for a row edited in place; the builder writes into it.
 - ↩ reads the text, Esc gives it up. Pasted lines keep their line breaks. No spelling correction or substitution. The caret goes after the text when it takes the focus.
-- **The add field:** at the foot of the Review list, after a `Divider()`, 8 above and below and 10 at the sides; placeholder `Add a reference…`, VoiceOver name `Add a reference`, a tooltip that says what ↩ does and ⌘L. ⌘L puts the caret in it.
+- **The add field:** at the foot of the Review list, after a `Divider()`, 8 above and below and 10 at the sides; placeholder `Add a reference…`, VoiceOver name `Add a reference`, tooltip `Add references after the selected entry (⌘L)`. ⌘L puts the caret in it; Esc empties it, and in an empty field gives the list the focus.
 - **In a row:** in place of the title, VoiceOver name `Reference`.
 
 ### Group header (Preview)

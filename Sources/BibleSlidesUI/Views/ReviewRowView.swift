@@ -19,10 +19,14 @@ struct ReviewRowView: View {
                 if row.isEditing {
                     EntryTextField(text: $model.editText, placeholder: row.text, label: "Reference",
                                    isFocused: model.reviewFocus == .editing,
-                                   onFocus: { model.reviewFocus = .editing },
+                                   onFocus: { model.reviewFocusChanged(.editing, isFocused: true) },
                                    onCommit: { model.commitEditing() },
                                    onCancel: { model.cancelEditing() },
-                                   onBlur: { model.commitEditing() })
+                                   onBlur: { model.reviewFocusChanged(.editing, isFocused: false) })
+                        // In the title's place, its text where the title's was: the bezel's
+                        // insets don't move the row.
+                        .padding(.vertical, -3)
+                        .padding(.leading, -4)
                 } else {
                     // The marks follow the reference; the slide count stands alone at the trailing edge.
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -30,16 +34,16 @@ struct ReviewRowView: View {
                         MarkCountsView(counts: marks)
                     }
                 }
-                Group {
-                    if let typed = row.typedText {
-                        Text(typed)
-                    }
-                    if let message = row.message {
-                        Text(message)
-                    }
+                if let typed = row.typedText {
+                    Text(typed)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                // What to act on: primary.
+                if let message = row.message {
+                    Text(message)
+                        .font(.callout)
+                }
                 if !row.candidates.isEmpty {
                     FlowLayout(spacing: 6, rowSpacing: 6) {
                         ForEach(row.candidates, id: \.number) { candidate in
@@ -80,15 +84,17 @@ private struct CandidateButton: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 4) {
-                Text(candidate.key)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                if let symbol = candidate.keySymbol {
+                    Image(systemName: symbol)
+                        .accessibilityHidden(true)
+                }
                 Text(candidate.name)
             }
         }
         .controlSize(.small)
         .help(candidate.help)
-        .accessibilityLabel(candidate.help)
+        .accessibilityLabel(candidate.label)
+        .accessibilityHint(candidate.hint ?? "")
     }
 }
 
@@ -103,7 +109,7 @@ private struct StatusMark: View {
             Image(systemName: "checkmark.circle")
                 .foregroundStyle(.secondary)
                 .frame(width: WarningMark.width)
-                .accessibilityLabel("Read")
+                .accessibilityLabel(status.spokenLabel ?? "")
         case .needsAttention:
             WarningMark()
         case .notPlanned:

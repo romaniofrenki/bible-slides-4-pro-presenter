@@ -28,20 +28,17 @@ public final class ExportSheet {
         public init() {}
     }
 
-    /// Where a "Before you save" item goes: an entry that wasn't read or found, or a slide that
-    /// overflows.
-    public typealias Place = ListPlace
 
     /// One thing to look at before saving, a link to its place.
     public struct Item: Identifiable, Equatable, Sendable {
-        public var id: Place { place }
+        public var id: ListPlace { place }
         /// The entry as typed, or the slide's label.
         public var text: String
         /// Why it needs a look: the entry's review sentence, or the core's sentence for the
         /// slide's overflow (`SlideIssue.sentence(in:languages:)`: the box as the theme names it,
         /// with its language when there are two), capitalized.
         public var sentence: String
-        public var place: Place
+        public var place: ListPlace
 
         /// What the link does, for its help.
         public var help: String {
@@ -345,6 +342,8 @@ extension AppModel {
     /// Opens the Export sheet, over the remembered folder. Nothing on Paste.
     public func openExport() {
         guard canOpenExport else { return }
+        // The sheet reads the list: an edit in progress is read first.
+        commitEditing()
         exportSheet = ExportSheet(model: self, folder: exportFolder, dependencies: exporting)
     }
 

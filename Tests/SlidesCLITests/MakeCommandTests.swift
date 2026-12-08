@@ -188,7 +188,7 @@ struct MakeCommandTests {
         let result = sandbox.make(["-o", sandbox.outFile.path])
 
         #expect(result.exitCode == 1)
-        #expect(result.stdout.contains("2. Ин 11:99 → failed: no verse 99 in Иоанна 11\n"))
+        #expect(result.stdout.contains("2. Ин 11:99 → failed: no verse 99 in Иоанна 11: the chapter ends at verse 57\n"))
         #expect(result.stdout.hasSuffix("wrote Sunday.pro: 2 groups, 2 slides; 1 entry left out\n"))
         let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
         #expect(presentation.cueGroups.map(\.group.name) == ["Иоанна 11:35", "Иоанна 11:35"])

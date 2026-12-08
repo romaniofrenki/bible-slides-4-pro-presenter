@@ -30,6 +30,8 @@ struct ReviewPane: View {
                         }
                     }
                     .focused($listHasFocus)
+                    // ⌫ and the system's Edit ▸ Delete, only while the list has the focus.
+                    .onDeleteCommand { _ = model.handleListKey(.delete) }
                     .onKeyPress(phases: .down) { press in
                         // Shortcuts with ⌘, ⌃ or ⌥ are the menus'.
                         guard press.modifiers.isDisjoint(with: [.command, .control, .option]),
@@ -46,22 +48,20 @@ struct ReviewPane: View {
             Divider()
             EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
                            isFocused: model.reviewFocus == .addField,
-                           onFocus: { model.reviewFocus = .addField },
+                           onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
                            onCommit: { model.commitAdd() },
                            onCancel: { model.cancelAdd() },
-                           onBlur: { if model.reviewFocus == .addField { model.reviewFocus = nil } })
-                .help("Type a reference, or paste several lines, and press Return to add them after the selected entry (⌘L)")
+                           onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
+                .help("Add references after the selected entry (⌘L)")
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .screenRegion("review.add")
         }
         .onAppear { model.reviewAppeared() }
-        .onChange(of: listHasFocus) {
-            if listHasFocus {
-                model.reviewFocus = .list
-            } else if model.reviewFocus == .list {
-                model.reviewFocus = nil
-            }
+        .onChange(of: listHasFocus) { model.reviewFocusChanged(.list, isFocused: listHasFocus) }
+        // Each change of the list made here is said to VoiceOver.
+        .onChange(of: model.reviewAnnouncementCount) {
+            if let sentence = model.reviewAnnouncement { AccessibilityNotification.Announcement(sentence).post() }
         }
         // The model moves the focus to the list (an edit read or given up); the fields take it
         // themselves.

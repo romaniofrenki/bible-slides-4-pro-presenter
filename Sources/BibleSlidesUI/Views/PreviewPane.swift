@@ -39,6 +39,8 @@ struct PreviewPane: View {
                 .focused($hasFocus)
                 .focusEffectDisabled()
                 .onChange(of: hasFocus) { if hasFocus { preview.focused() } }
+                // `Next Issue` went to a slide: the preview takes the keys.
+                .onChange(of: preview.focusRequestCount) { hasFocus = true }
                 .onKeyPress(.space) {
                     preview.toggleLargeSlide()
                     return .handled

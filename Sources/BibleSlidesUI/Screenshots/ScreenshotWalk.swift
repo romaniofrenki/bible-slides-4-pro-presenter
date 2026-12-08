@@ -18,6 +18,10 @@ public final class ScreenshotWalk {
     /// The list of the Review pictures: a passage, a psalm, a book that doesn't exist, an
     /// ambiguous book, and a verse past its chapter's end.
     static let reviewList = "Ин 3:16-17\nПс 22:1-6\nНечто 1:1\n1. Ин 3:16\nИн 3:40"
+    /// The densest rows: a typed text under a read row, a psalm of 12 slides (one verse a slide)
+    /// with verses the KJV has no counterpart for, a verse cut into parts, five candidates, and a
+    /// passage joined by force into a slide that overflows.
+    static let denseReviewList = "Ин 3:16-16\nПс 50:1-12\nНав 21:42\nJo 3:16\nИн 3:16-20"
     /// The window's size in every picture but one: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
@@ -164,6 +168,25 @@ public final class ScreenshotWalk {
             model.removeSelection()
         }
         try await shootLightAndDark("17-review-empty", window)
+
+        // The densest rows at the pane's 300 pt: two languages, one verse a slide.
+        model.newList()
+        model.language2ID = "kjv"
+        model.setMode(.onePerVerse)
+        try await read(Self.denseReviewList)
+        // The last passage's verses joined by force: a slide that overflows.
+        let entries = model.workspace.job.entries
+        if let last = entries.last, let group = model.output?.deck.groups.first(where: { $0.entryID == last.id }) {
+            let joined = group.slides.flatMap(\.unitIDs).dropFirst()
+            model.setOverrides(Dictionary(joined.map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }), for: last.id)
+        }
+        model.selection = entries[3].id
+        model.reviewFocus = .list
+        try await shoot("15b-review-dense", window)
+        // The add field holding a reference not yet added.
+        model.focusAddField()
+        model.addText = "Притчи 9:1-6"
+        try await shoot("16b-review-adding", window)
     }
 
     /// Pastes `list` and reads it, once the theme has been read.
