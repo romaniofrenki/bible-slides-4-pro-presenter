@@ -10,7 +10,7 @@ struct BooksColumn: View {
     let choose: (Book) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             ColumnTitle(text: "Books")
             ScrollViewReader { scroller in
                 ScrollView {
@@ -22,7 +22,7 @@ struct BooksColumn: View {
                         }
                     }
                     .padding(.horizontal, 8)
-                    .padding(.bottom, 8)
+                    .padding(.vertical, 4)
                 }
                 // A turn later: the rows shown may not be laid out yet. Also when the rows change
                 // around the same target (the filter gives way to every book once numbers follow).
@@ -111,7 +111,7 @@ struct NumberGrid: View {
     @State private var dragging: (from: Int, to: Int)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             ColumnTitle(text: title)
             GeometryReader { geometry in
                 let columns = max(1, Int((geometry.size.width - 2 * Self.inset + Self.gap) / (Self.cell.width + Self.gap)))
@@ -211,16 +211,20 @@ private struct NumberCellView: View {
     }
 }
 
-/// A column's name over it.
+/// A column's name over it, a hairline under it: a row scrolled under the name is cut by a line,
+/// not by the name's own edge.
 private struct ColumnTitle: View {
     let text: String
 
     var body: some View {
-        Text(text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+            Divider()
+        }
+        .accessibilityHidden(true)
     }
 }

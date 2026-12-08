@@ -89,7 +89,8 @@ public struct Builder {
     public let column: Column
     /// The books shown: every one while no name is typed, or once numbers follow a name that is
     /// one book; otherwise the books the name could be, then those with a name beginning with it,
-    /// best first. Empty when no book begins with the name.
+    /// best first. When no book begins with the name, every one again, none picked (the line says
+    /// why), so the operator can still choose.
     public let books: [BookRow]
     /// The chosen book's chapters; empty until the text names one book the translation has.
     public let chapters: [NumberCell]
@@ -169,7 +170,7 @@ public struct Builder {
         highlightFromKeys = memory?.highlight != nil && memory?.highlight == highlight
 
         let spans = Self.shownSpans(of: reading)
-        books = shown.map { book in
+        books = (shown.isEmpty ? Book.all : shown).map { book in
             BookRow(book: book, name: Self.name(of: book, in: source), isAvailable: Self.has(book, source),
                     isChosen: book == single, isCandidate: candidates.contains(book),
                     isHighlighted: highlight == .book(book))
@@ -499,6 +500,10 @@ public struct Builder {
                 "Choose the range's last verse"
             } else {
                 "Choose a verse"
+            }
+            // A range already in the next chapter (`3:16-4:`) is shown as typed, not as the narrower `3:16`.
+            if item.start?.verse != nil, case .verse(let end) = item.waiting, end != item.start?.chapter {
+                return Line(reference: "\(typed)-\(end):", prompt: notice ?? prompt)
             }
             return Line(reference: typed, prompt: notice ?? prompt)
         }

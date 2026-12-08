@@ -174,7 +174,7 @@ All values in points.
 - **Lines:** 4 between the bar's sentence and its detail; 2 between a row's text and its reason; 4 more above a row's candidate buttons.
 - **Alignment:** a row of controls sits on `.lastTextBaseline`; a mark and its text on `.firstTextBaseline`. The settings row starts at the paste area's leading edge and the button ends at its trailing edge.
 - **Mark column:** every mark in a row is 18 wide, a blank one included, so texts start at the same x.
-- **Builder:** under the workspace's split view, full width, 240 high at first, its top edge dragged between 160 and 420. The line 20 in, 8 above and below; a `Divider()`; then the books (240 wide), a `Divider()`, the chapters and a `Divider()` and the verses, the two grids sharing the rest. Each column: its name 12 in and 8 from the top, 4 above its scroll area; the grids 8 in, 4 between cells.
+- **Builder:** under the workspace's split view, full width, 240 high at first, its top edge dragged between 160 and 420. The line 20 in, 8 above and below; a `Divider()`; then the books (240 wide), a `Divider()`, the chapters and a `Divider()` and the verses, the two grids sharing the rest. Each column: its name 12 in and 8 from the top, a `Divider()` 4 under it (a row scrolled under the name is cut by that line), then its scroll area with 4 above its first row; the grids 8 in, 4 between cells.
 
 - **Preview:** a group header's 12 above it, 12 between it and its slides, 24 between a group's last row and the next header. Thumbnails 20 apart across (the join handle's 18 fits in the gap, off every slide's text), 20 between rows (so a color bar isn't read as the next row's top). A thumbnail is never wider than the pane less its 20 pt edges.
 
