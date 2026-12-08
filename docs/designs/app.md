@@ -101,9 +101,7 @@ Built: the rows and their states, an ambiguous book's candidates and their digit
 
 #### 3. The reference builder (IN-10), a panel along the bottom while adding or fixing
 
-Built: the panel with its line and three columns, what it shows from the core's partial reading and prefix search, clicks and drags that write into the field, the keys, adding and fixing through it ([app, the reference builder](../system/app.md#the-reference-builder), [the builder panel](../system/app.md#the-builder-panel)). Left to build:
-
-- **Later:** a whole chapter and a range across chapters, when the parser reads them ([below](#the-builder-with-in-3), IN-3).
+Built: the panel with its line and three columns, what it shows from the core's partial reading and prefix search, clicks and drags that write into the field, the keys, adding and fixing through it, and the other forms of IN-3: a whole chapter, a run of chapters, a list and a range into the next chapter ([app, the reference builder](../system/app.md#the-reference-builder), [the builder panel](../system/app.md#the-builder-panel)). Nothing of it is left to build.
 
 #### 4. Preview (PRV-1, PRV-2), the right side of the workspace
 
@@ -138,10 +136,6 @@ Built: the marks between verses, the cursor and its keys, the pins, the join han
 
 - An entry whose book isn't known shows up to three suggested books as the numbered buttons an ambiguous name already has, under the sentence `No book called "Иоана". Did you mean:`. A digit on the selected row, or a click, rewrites the entry with that book's name and reads it again; nothing is chosen without that.
 - With no suggestion the row shows the sentence alone, and ↩ opens it for editing with the builder.
-
-#### The builder with IN-3
-
-- Once the parser reads whole chapters and ranges across chapters, the builder follows the text into them: a chapter typed without a verse lights the whole verse grid and the line above reads `Псалом 22`; a range that runs into the next chapter shows that chapter's grid with the range's end, and a click on a verse of another chapter while a first verse is set makes the range across.
 
 #### The Translations sheet (SRC-4, SRC-5)
 
