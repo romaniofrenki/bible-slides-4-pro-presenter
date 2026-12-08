@@ -49,6 +49,14 @@ struct AppCommands: Commands {
         }
         // The selected entry: its place in the list (IN-8), its splitting mode (SPL-7) and its breaks.
         CommandMenu("Entry") {
+            // ↩ and ⌫ stay the list's: a menu's plain key would take them from the fields. `Delete`
+            // shows ⌘⌫ (the list's convention) only while the list has the keys.
+            Button("Edit Reference") { model.editSelection() }
+                .disabled(!model.canEditSelection)
+            Button("Delete") { model.removeSelection() }
+                .modifier(ShortcutWhile(model.entryMenuShowsKeys, KeyboardShortcut(.delete, modifiers: .command)))
+                .disabled(!model.canRemoveSelection)
+            Divider()
             Button("Move Up") { model.moveSelection(by: -1) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
                 .disabled(!model.canMoveSelectionUp)
@@ -116,5 +124,20 @@ struct AppCommands: Commands {
         } else {
             open(panel.runModal())
         }
+    }
+}
+
+/// A menu item's shortcut, only while `isOn`.
+private struct ShortcutWhile: ViewModifier {
+    let isOn: Bool
+    let shortcut: KeyboardShortcut
+
+    init(_ isOn: Bool, _ shortcut: KeyboardShortcut) {
+        self.isOn = isOn
+        self.shortcut = shortcut
+    }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if isOn { content.keyboardShortcut(shortcut) } else { content }
     }
 }

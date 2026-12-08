@@ -80,10 +80,29 @@ extension AppModel {
         announce("Changed to \(candidate.text)")
     }
 
-    /// ↩ on a row: its text becomes editable in place, the row selected. Another entry being
-    /// edited is committed first.
+    /// `Edit Reference` on a row (its context menu, a double-click, ↩): the entry is there, no sheet
+    /// is open, and it isn't being edited already.
+    public func canBeginEditing(_ entry: ListEntry.ID) -> Bool {
+        !isShowingSheet && editingEntry != entry && workspace.job.entries.contains { $0.id == entry }
+    }
+
+    /// `Edit Reference` in the `Entry` menu: the selected entry can be edited.
+    public var canEditSelection: Bool { selection.map(canBeginEditing) ?? false }
+
+    /// The `Entry` menu's `Edit Reference`: the selected entry is edited in place.
+    public func editSelection() {
+        if let selection { beginEditing(selection) }
+    }
+
+    /// The `Entry` menu shows ⌘⌫ on `Delete` only while the list has the keys: in a field it deletes
+    /// to the start of the line, and a menu's key equivalent would take it from the field.
+    public var entryMenuShowsKeys: Bool { reviewFocus == .list }
+
+    /// ↩ on a row, a double-click, `Edit Reference`: its text becomes editable in place, the row
+    /// selected. Another entry being edited is committed first.
     public func beginEditing(_ entry: ListEntry.ID) {
-        guard let text = workspace.job.entries.first(where: { $0.id == entry })?.text else { return }
+        guard canBeginEditing(entry),
+              let text = workspace.job.entries.first(where: { $0.id == entry })?.text else { return }
         commitEditing()
         editingEntry = entry
         editText = text
@@ -168,14 +187,27 @@ extension AppModel {
 
     // MARK: - Removing
 
-    /// ⌫ on the list: the selected entry goes, as one undo step, and the next one is selected
-    /// (the previous one at the end). With the last entry gone, the add field takes the focus.
+    /// `Delete` is on for the entry: it is there, and no sheet is open.
+    public func canRemoveEntry(_ entry: ListEntry.ID) -> Bool {
+        !isShowingSheet && workspace.job.entries.contains { $0.id == entry }
+    }
+
+    /// ⌫ on the list, `Delete` in the `Entry` menu: the selected entry goes.
     public func removeSelection() {
+        if let selection { removeEntry(selection) }
+    }
+
+    /// `Delete` in a row's context menu, and ⌫: the entry goes, as one undo step, announced. When it
+    /// is the selected one the next is selected (the previous at the end), and with none left the
+    /// add field takes the focus; another row removed leaves the selection where it is.
+    public func removeEntry(_ entry: ListEntry.ID) {
         let entries = workspace.job.entries
-        guard canRemoveSelection, let selected = selection, let index = entries.firstIndex(where: { $0.id == selected }) else { return }
+        guard canRemoveEntry(entry), let index = entries.firstIndex(where: { $0.id == entry }) else { return }
+        let wasSelected = selection == entry
+        if editingEntry == entry { editingEntry = nil }
         let next = index + 1 < entries.count ? entries[index + 1].id : index > 0 ? entries[index - 1].id : nil
-        remove(selected)
-        selection = next
+        remove(entry)
+        if wasSelected { selection = next }
         if workspace.job.entries.isEmpty { reviewFocus = .addField }
         announce("Removed \(entries[index].text)")
     }

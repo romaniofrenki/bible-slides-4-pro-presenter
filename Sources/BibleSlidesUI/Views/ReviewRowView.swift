@@ -13,9 +13,16 @@ struct ReviewRowView: View {
 
     var body: some View {
         @Bindable var model = model
+        // A double-click edits the row in place, as ↩ does: on every part but the candidates' buttons
+        // (a double-click there only chooses). A simultaneous gesture keeps the list's own click,
+        // which selects the row.
+        let editsInPlace = TapGesture(count: 2).onEnded { model.beginEditing(row.id) }
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             StatusMark(status: row.status)
+                .contentShape(Rectangle())
+                .simultaneousGesture(editsInPlace)
             VStack(alignment: .leading, spacing: 2) {
+              VStack(alignment: .leading, spacing: 2) {
                 if row.isEditing {
                     EntryTextField(text: $model.editText, placeholder: row.text, label: "Reference",
                                    isFocused: model.reviewFocus == .editing,
@@ -49,6 +56,9 @@ struct ReviewRowView: View {
                     Text(message)
                         .font(.callout)
                 }
+              }
+              .contentShape(Rectangle())
+              .simultaneousGesture(editsInPlace)
                 if !row.candidates.isEmpty {
                     FlowLayout(spacing: 6, rowSpacing: 6) {
                         ForEach(row.candidates, id: \.number) { candidate in
@@ -59,24 +69,33 @@ struct ReviewRowView: View {
                 }
             }
             Spacer(minLength: 8)
-            if let count = row.slideCount {
-                Text(count)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .fixedSize()
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let count = row.slideCount {
+                    Text(count)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .fixedSize()
+                }
+                if let color = row.color {
+                    // The group's color, as its thumbnails' bar shows it; the preview's well names it.
+                    Circle()
+                        .fill(Color(rgba: color))
+                        .overlay(Circle().strokeBorder(.separator))
+                        .frame(width: 10, height: 10)
+                        .accessibilityHidden(true)
+                }
             }
-            if let color = row.color {
-                // The group's color, as its thumbnails' bar shows it; the preview's well names it.
-                Circle()
-                    .fill(Color(rgba: color))
-                    .overlay(Circle().strokeBorder(.separator))
-                    .frame(width: 10, height: 10)
-                    .accessibilityHidden(true)
-            }
+            .contentShape(Rectangle())
+            .simultaneousGesture(editsInPlace)
         }
         .padding(.vertical, 2)
-        // The same choices as the `Entry` menu, on this row whichever is selected.
+        // The same items as the `Entry` menu, on this row whichever is selected.
         .contextMenu {
+            Button("Edit Reference") { model.beginEditing(row.id) }
+                .disabled(!model.canBeginEditing(row.id))
+            Button("Delete") { model.removeEntry(row.id) }
+                .disabled(!model.canRemoveEntry(row.id))
+            Divider()
             EntryModePicker(model: model, entry: row.id, title: "Splitting")
             Divider()
             Button("Clear Breaks") { model.clearBreaks(entry: row.id) }
