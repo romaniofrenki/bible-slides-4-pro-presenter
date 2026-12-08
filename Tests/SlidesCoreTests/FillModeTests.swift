@@ -78,7 +78,7 @@ private func run(_ count: Int, _ letter: String) -> String {
 /// `j`, 21), its rest `j k l m n` (9), and verse 3 joins the rest (16).
 private let example = ["a b c d e", "f g h i j k l m n", "o p q"]
 
-/// The design's one-language example: `¹aaa bbb` 8, `²ccc ddd eee fff` 16, `³hhh iii jjj` 12.
+/// The design's first example (2-word head, before the minimum of 3): `¹aaa bbb` 8, `²ccc ddd eee fff` 16, `³hhh iii jjj` 12.
 private let designExample = ["aaa bbb", "ccc ddd eee fff", "hhh iii jjj"]
 
 /// Counts its measurements (verse boxes of 2 lines of 10 characters).
@@ -103,6 +103,7 @@ struct FillModeTests {
 
     // MARK: - The head and the rest, one language
 
+    // The design's one-language example.
     @Test func aHeadFillsTheSlideAndItsRestOpensTheNext() throws {
         let passage = try passage(example)
         let ids = passage.units.map(\.id)
@@ -121,7 +122,7 @@ struct FillModeTests {
         #expect(texts(try plan(passage, mode: .joinIfFits)) == [["a b c d e"], ["f g h i j k l m n"], ["o p q"]])
     }
 
-    @Test func theDesignsOneLanguageExampleHasAHeadOfTwoWordsSoNothingIsCut() throws {
+    @Test func aHeadOfTwoWordsMeansNothingIsCut() throws {
         // Verse 2's head would be `ccc ddd` (2 words, under the minimum of 3): it starts the next
         // slide whole, as with as many as fit.
         let passage = try passage(designExample)
@@ -217,6 +218,7 @@ struct FillModeTests {
 
     // MARK: - Two languages
 
+    // The design's two-language example.
     @Test func language1Decides() throws {
         // Language 1's head is 4 of verse 2's 9 words; language 2 could take 5 of 9, so language 1
         // decides and language 2 takes 4: `¹aa ²bb cc dd ee` (16).
@@ -236,7 +238,7 @@ struct FillModeTests {
         #expect(texts(slides, box: "v2") == [["a b c d e", "f g h i"], ["j k l m n", "o p q"]])
     }
 
-    @Test func theDesignsTwoLanguageExampleHasAHeadOfTwoWordsSoNothingIsCut() throws {
+    @Test func aHeadOfTwoWordsInTwoLanguagesMeansNothingIsCut() throws {
         let passage = try passage(designExample, second: ["aa", "bb cc dd ee ff gg hh ii", "jj"])
         #expect(try plan(passage) == plan(passage, mode: .joinIfFits))
     }

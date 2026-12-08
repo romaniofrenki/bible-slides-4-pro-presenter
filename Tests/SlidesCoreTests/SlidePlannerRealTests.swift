@@ -268,6 +268,39 @@ struct SlidePlannerRealTests {
         #expect(heads > 10, "only \(heads) units cut to fill a slide: the test would prove little")
     }
 
+    /// SPL-8's cost (review of E09-T04): the fill mode measures about one head per word, so it costs
+    /// several times as much as joining. A long chapter (Psalm 118 in the Synodal, 176 verses) in two languages,
+    /// planned with the real measurer. The best of five runs of each mode, taken in turn so one
+    /// busy moment slows both: load slows a run, never speeds one up, so a minimum is the work
+    /// itself. Prints the times, never words.
+    @Test func fillingALongChapterInTwoLanguagesStaysQuick() throws {
+        let measurer = TextKitMeasurer()
+        let synodal = try BundledTranslations.load("russyn"), kjv = try BundledTranslations.load("kjv")
+        var boxes = Self.boxes(verse: Self.doubleVerse("bibleVerse_main"))
+        boxes[Slot(role: .verse, language: .second)] = Self.doubleVerse("bibleVerse_de")
+        boxes[Slot(role: .reference, language: .second)] = Box(
+            id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
+        let passage = try PassageBuilder.passage(for: .verses(Book(code: "PSA")!, 118, 1, 176), typedIn: synodal,
+                                                 from: [synodal, kjv])
+        let clock = ContinuousClock()
+        var joining = Duration.seconds(1_000), filling = Duration.seconds(1_000)
+        var slides: [DeckSlide] = []
+        for _ in 1...5 {
+            joining = min(joining, try clock.measure {
+                _ = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .joinIfFits), boxes: boxes, measurer: measurer)
+            })
+            filling = min(filling, try clock.measure {
+                slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .fillSlides), boxes: boxes, measurer: measurer)
+            })
+        }
+        print("Fill mode, PSA 118 in two languages: \(slides.count) slides, joining took \(joining), filling \(filling)")
+        #expect(unitsInOrder(slides) == passage.units.map(\.id))
+        // Measured in a debug build: 53 slides, joining about 0.09 s, filling about 0.28 s (3 times
+        // as long). The bounds leave room for a busy machine: 10 times the joining, and 3 s in all.
+        #expect(filling < joining * 10, "filling took \(filling), joining \(joining)")
+        #expect(filling < .seconds(3), "filling took \(filling)")
+    }
+
     /// The first five consecutive verses of `sources[0]` in book order whose units are one line
     /// alone in every language (each having a verse), but the middle one, which is 2 to 4 lines in
     /// some language and fits alone. Its location (`GEN 1:1-5`) and passage.
