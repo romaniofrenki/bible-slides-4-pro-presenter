@@ -35,6 +35,9 @@ public final class TranslationsSheet {
         /// The abbreviation; empty until the listing has read it.
         public let shortName: String
         public let language: String
+        /// The line under the name: `Синод. · ru`; whatever of the two is known and isn't the name
+        /// again (a file that can't be read is named after its file).
+        public var detail: String { [shortName, language].filter { !$0.isEmpty && $0 != name }.joined(separator: " · ") }
         /// The numbering in words (`Synodal (rsc)`); nil while the row shows its warning, and
         /// until the listing has read it.
         public let numbering: String?

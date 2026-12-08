@@ -95,6 +95,18 @@ struct TranslationsSheetTests {
         #expect(other.warning == nil)
     }
 
+    /// The line under a name: the abbreviation and the language, each only once it is known.
+    @Test func aRowsDetailLineHoldsTheAbbreviationAndTheLanguage() async throws {
+        let model = keep(AppModel(harness.dependencies()))
+        model.openTranslationsSheet()
+        let sheet = try #require(model.translationsSheet)
+        #expect(try row(sheet, "russyn").detail == "", "the bundled rows are by name only until the listing ends")
+        await model.settled()
+        #expect(try row(sheet, "russyn").detail == "\(try row(sheet, "russyn").shortName) · ru")
+        #expect(try row(sheet, "one").detail == "ru", "the abbreviation is the name again")
+        #expect(try row(sheet, "broken").detail == "", "a file that can't be read is named after its file")
+    }
+
     @Test func aFileThatCantBeReadShowsItsSentenceInsteadOfTheNumbering() async throws {
         let sheet = try await opened(await model())
         let broken = try row(sheet, "broken")

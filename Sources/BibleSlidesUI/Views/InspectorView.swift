@@ -21,6 +21,11 @@ struct InspectorView: View {
             }
             Section("Translations") {
                 ListSettingsControls(rows: .translations)
+                // The sources the pickers offer, and how to add or remove one (SRC-4, SRC-5).
+                Button("Translations…") { model.openTranslationsSheet() }
+                    .help("See the translations the app can use, import one or remove one (⌥⌘L)")
+                    .disabled(!model.canOpenTranslationsSheet)
+                    .screenRegion("inspector.translations")
             }
             Section("Slides") {
                 ListSettingsControls(rows: [.mode, .slideText], modeLabel: "Splitting")
