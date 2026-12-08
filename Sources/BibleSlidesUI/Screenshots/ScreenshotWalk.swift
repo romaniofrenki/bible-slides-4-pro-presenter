@@ -216,7 +216,12 @@ public final class ScreenshotWalk {
         model.cancelAdd()
         model.selection = model.workspace.job.entries[0].id
         model.cancelAdd()
-        for _ in 0..<Self.settleTries where !(window.firstResponder is NSTableView) {
+        var tries = 0
+        while !(window.firstResponder is NSTableView) {
+            tries += 1
+            guard tries <= Self.settleTries else {
+                throw Failure(description: "21-builder-fixing: the list never took the keys, so no entry can be edited as the operator does")
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
         model.beginEditing(model.workspace.job.entries[0].id)

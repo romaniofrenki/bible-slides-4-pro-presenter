@@ -251,6 +251,37 @@ struct BuilderTests {
         #expect(builder("Ин").choosing(.verse(1)) == nil)
     }
 
+    /// Review 5: text that is only a number is the start of a numbered book's name, not a chapter.
+    @Test func aNumberAloneStartsANumberedBooksName() throws {
+        let synodal = try BundledTranslations.load("russyn")
+        for text in ["1", "1 ", " 1"] {
+            let typed = builder(text, in: synodal)
+            let books = typed.books.map(\.book)
+            #expect(books.contains(book("1CO")), "\(text)")
+            #expect(books.contains(book("1SA")), "\(text): 1 Царств")
+            #expect(!books.contains(book("GEN")), "\(text)")
+            #expect(!books.contains(book("2CO")), "\(text)")
+            #expect(typed.column == .books, "\(text)")
+            #expect(typed.chapters.isEmpty, "\(text)")
+            #expect(typed.line == Builder.Line(reference: nil, prompt: "Choose a book"), "\(text)")
+            // What stands before the name stays, as for any name.
+            #expect(typed.choosing(.book(book("1CO")))?.text == (text.hasPrefix(" ") ? " " : "") + "1 Коринфянам ", "\(text)")
+        }
+        #expect(builder("3", in: synodal).books.map(\.book).contains(book("1KI")))
+        // A number with a separator is numbers: a book clicked keeps them.
+        #expect(builder("3:16", in: synodal).choosing(.book(john))?.text == "Иоанна 3:16")
+    }
+
+    /// Review 2: Tab writes nothing for an item the text already says.
+    @Test func acceptingWhatTheTextAlreadySaysIsNothing() {
+        #expect(builder("Ин 3:16-18").acceptingHighlight() == nil)
+        #expect(builder("Ин 3:16").acceptingHighlight() == nil)
+        #expect(builder("Ин 3:16", memory: Builder.Memory(text: "Ин 3:16", highlight: .verse(18))).acceptingHighlight()?.text
+                == "Иоанна 3:16-18")
+        #expect(builder("от иоа").acceptingHighlight()?.text == "Иоанна ")
+        #expect(builder("Ин").acceptingHighlight()?.text == "Иоанна 1")
+    }
+
     // MARK: - The keys' highlight
 
     @Test func theHighlightMovesWithinTheColumnTheTextHasReached() {
@@ -353,6 +384,23 @@ struct BuilderInTheModelTests {
         model.closeExport()
     }
 
+    /// Behind the theme sheet too: nothing in it reaches the field.
+    @Test func itIsClosedAndInertBehindTheThemeSheet() async {
+        let model = await model("Ин 3:16")
+        model.focusAddField()
+        model.addText = "Ин 3"
+        model.openThemeSheet()
+        #expect(model.themeSheet != nil)
+        #expect(model.builder == nil)
+        model.builderChoose(.verse(2))
+        model.builderDragVerses(from: 2, to: 4)
+        #expect(!model.handleEntryKey(.tab))
+        #expect(!model.handleEntryKey(.down))
+        #expect(model.addText == "Ин 3")
+        model.closeThemeSheet()
+        #expect(model.builder?.text == "Ин 3")
+    }
+
     // MARK: - Clicks
 
     @Test func aClickWritesIntoTheAddField() async {
@@ -424,6 +472,16 @@ struct BuilderInTheModelTests {
         #expect(model.builder?.highlight == .verse(2))
         model.addText = "Ин 3:"
         #expect(model.builder?.highlight == .verse(1))
+    }
+
+    /// Review 2: Tab on what the text already says writes nothing: a typed range stays.
+    @Test func tabOnWhatTheTextAlreadySaysKeepsIt() async {
+        let model = await model("Ин 3:16")
+        model.focusAddField()
+        model.addText = "Ин 3:16-18"
+        #expect(model.builder?.highlight == .verse(18))
+        #expect(!model.handleEntryKey(.tab))
+        #expect(model.addText == "Ин 3:16-18")
     }
 
     @Test func tabWithNothingToWriteIsLeftToTheWindow() async {

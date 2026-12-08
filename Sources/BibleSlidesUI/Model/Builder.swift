@@ -80,7 +80,8 @@ public struct Builder {
     }
 
     public let text: String
-    /// The core's reading of `text`, as far as it has got.
+    /// The core's reading of `text`, as far as it has got; a text that is only a number (`1`, the
+    /// start of `1 Кор`) is read as the start of a name, not as a chapter without a book.
     public let reading: PartialReading
     public let column: Column
     /// The books shown: every one while no name is typed, or once numbers follow a name that is
@@ -104,7 +105,9 @@ public struct Builder {
     /// `names`: the table the list is read with. `memory` counts only when it was made for `text`.
     public init(text: String, source: any VerseSource, names: BookNames = .standard, memory: Memory? = nil) {
         let memory = memory?.text == text ? memory : nil
-        let reading = ReferenceParser(names: names).partialReading(of: text)
+        let parsed = ReferenceParser(names: names).partialReading(of: text)
+        let numberedPrefix = Self.numberAlone(in: text, read: parsed)
+        let reading = numberedPrefix.map { Self.nameStart($0, in: text) } ?? parsed
         self.text = text
         self.reading = reading
         self.source = source
@@ -121,7 +124,10 @@ public struct Builder {
         self.column = column
 
         let shown: [Book]
-        if reading.name.isEmpty || (single != nil && reading.numbersRange != nil) {
+        if let numberedPrefix {
+            // The core finds no book for digits alone: the translation's numbered books are shown.
+            shown = Book.all.filter { source.bookName($0)?.hasPrefix(numberedPrefix + " ") == true }
+        } else if reading.name.isEmpty || (single != nil && reading.numbersRange != nil) {
             shown = Book.all
         } else {
             var list = candidates
@@ -196,6 +202,19 @@ public struct Builder {
 
     /// The highlight moved `step` items along its column, kept within it; nil when the column
     /// offers nothing.
+    /// Tab: the text with the highlighted item written in; nil without one, and when the text
+    /// already says it (the chosen book, the typed chapter, a typed verse or a verse of the range):
+    /// Tab then leaves a typed range as it is.
+    public func acceptingHighlight() -> Edit? {
+        guard let highlight else { return nil }
+        let said = switch highlight {
+        case .book(let book): books.contains { $0.book == book && $0.isChosen }
+        case .chapter(let chapter): chapters.contains { $0.number == chapter && $0.isSelected }
+        case .verse(let verse): verses.contains { $0.number == verse && $0.isSelected }
+        }
+        return said ? nil : choosing(highlight)
+    }
+
     public func movingHighlight(by step: Int) -> Item? {
         guard let highlight, let index = items.firstIndex(of: highlight) else { return items.first }
         return items[min(max(index + step, 0), items.count - 1)]
@@ -240,6 +259,25 @@ public struct Builder {
     private static func numbers(_ chapter: Int, _ verses: ClosedRange<Int>?) -> String {
         guard let verses else { return "\(chapter)" }
         return verses.count > 1 ? "\(chapter):\(verses.lowerBound)-\(verses.upperBound)" : "\(chapter):\(verses.lowerBound)"
+    }
+
+    // MARK: - A number alone
+
+    /// The digits of a text that is only a number (spaces around it), which the parser reads as a
+    /// chapter without a book; nil for any other text.
+    private static func numberAlone(in text: String, read reading: PartialReading) -> String? {
+        let digits = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard reading.name.isEmpty, reading.numbersRange != nil, !digits.isEmpty,
+              digits.allSatisfy({ $0.isASCII && $0.isWholeNumber }) else { return nil }
+        return digits
+    }
+
+    /// `digits` read as a name being typed: no book yet, no numbers.
+    private static func nameStart(_ digits: String, in text: String) -> PartialReading {
+        let characters = Array(text)
+        let start = characters.firstIndex { !$0.isWhitespace } ?? 0
+        return PartialReading(name: digits, nameRange: start..<(start + digits.count), books: .notFound, chapter: nil,
+                              verses: nil, numbersRange: nil, stage: .name, problem: nil)
     }
 
     // MARK: - The line
@@ -323,9 +361,9 @@ public enum EntryKey: Equatable, Sendable {
 /// the Review list's actions.
 extension AppModel {
     /// The builder over the field being worked on, in the translation the list is typed in; nil
-    /// while it is closed, behind the Export sheet, and before a plan has loaded the translation.
+    /// while it is closed, behind a sheet (Export, theme), and before a plan has loaded the translation.
     public var builder: Builder? {
-        guard screen == .workspace, exportSheet == nil, let source = typedInTranslation, let text = builderText else { return nil }
+        guard screen == .workspace, !isShowingSheet, let source = typedInTranslation, let text = builderText else { return nil }
         return Builder(text: text, source: source, memory: builderMemory)
     }
 
@@ -358,7 +396,7 @@ extension AppModel {
             let notice = builderMemory?.text == builder.text ? builderMemory?.notice : nil
             builderMemory = Builder.Memory(text: builder.text, highlight: next, notice: notice)
         case .tab:
-            guard let edit = builder.flatMap({ builder in builder.highlight.flatMap(builder.choosing) }) else { return false }
+            guard let edit = builder?.acceptingHighlight() else { return false }
             write(edit)
         case .return:
             if editingEntry != nil { commitEditing() } else { addFromBuilder() }

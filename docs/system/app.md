@@ -260,7 +260,7 @@ Nothing changes the list behind an open sheet (the Export sheet reads it; the th
 
 The builder (IN-10) helps pick a reference in the field being worked on: the row's field while an entry is fixed in place, else the add field. `Model/Builder.swift`, with view-free tests (`BuilderTests`, `BuilderInTheModelTests`).
 
-**`Builder`** is a plain value made from one field's text and the translation the list is typed in (`typedInTranslation`, the newest plan's), over the names table the list is read with (`BookNames.standard`). It has no rules of its own: it reads the text with the parser's `partialReading(of:)` and finds books with the names table's `books(withNamePrefix:)` ([bible](bible.md)), and it asks the translation for its books, chapters (`verseCounts(in:)`) and verses (those it has text for, from 1: a Psalm's title, verse 0, is never offered).
+**`Builder`** is a plain value made from one field's text and the translation the list is typed in (`typedInTranslation`, the newest plan's), over the names table the list is read with (`BookNames.standard`). It has no rules of its own: it reads the text with the parser's `partialReading(of:)` (a text that is only a number, `1` or `2 `, is taken as the start of a numbered book's name, not as a chapter without a book: the books column then shows the translation's books whose name begins with that number and a space, since the core's prefix search finds nothing for digits alone, and a click writes `1 Коринфянам `) and finds books with the names table's `books(withNamePrefix:)` ([bible](bible.md)), and it asks the translation for its books, chapters (`verseCounts(in:)`) and verses (those it has text for, from 1: a Psalm's title, verse 0, is never offered).
 
 | Property | What it gives |
 |---|---|
@@ -279,13 +279,13 @@ The builder (IN-10) helps pick a reference in the field being worked on: the row
 
 So the builder writes no chapter or verse the translation lacks, and what it writes reads as that reference: a test builds a passage from every book of both bundled translations through clicks.
 
-**In the model.** `builder` is open while an entry is edited in place, or while the add field has text, or the caret until Esc closes it (`builderClosed`; text typed, `focusAddField` or the field taking the caret open it again), and never on Paste, behind the Export sheet or before a plan has loaded the translation. `builderMemory` keeps the highlight moved by the keys and the last click's notice, for the text they were made for; typing drops them.
+**In the model.** `builder` is open while an entry is edited in place, or while the add field has text, or the caret until Esc closes it (`builderClosed`; text typed, `focusAddField` or the field taking the caret open it again), and never on Paste, behind a sheet (`isShowingSheet`: the Export sheet or the theme sheet; clicks and keys then write nothing) or before a plan has loaded the translation. `builderMemory` keeps the highlight moved by the keys and the last click's notice, for the text they were made for; typing drops them.
 
 | Action | What it does |
 |---|---|
 | `builderChoose(_:)` | a click on a book, chapter or verse: the field's text becomes `choosing`'s, the notice kept for the line; nothing for an item not offered |
 | `builderDragVerses(from:to:)` | a drag across the verse grid: the range from its ends |
-| `handleEntryKey(_:)` | a key in a reference field (`EntryKey`): ↑ ↓ move the highlight within its column (false when it offers nothing); Tab writes the highlighted item (false with none, so Tab moves on); ↩ reads the text: `commitEditing` when fixing (the ID, color and breaks kept), else `commitAdd`, and then the add field starts the next entry on the same book (`Притчи ` after `Притчи 9:1-6`; empty when the text named no one book); Esc: `cancelEditing` (the old text, also after several clicks), or `cancelAdd` (the field emptied, the builder closed) |
+| `handleEntryKey(_:)` | a key in a reference field (`EntryKey`): ↑ ↓ move the highlight within its column (false when it offers nothing); Tab writes the highlighted item (`acceptingHighlight`; false with none, or when the text already says it, so Tab moves on and a typed range stays); ↩ reads the text: `commitEditing` when fixing (the ID, color and breaks kept), else `commitAdd`, and then the add field starts the next entry on the same book (`Притчи ` after `Притчи 9:1-6`; empty when the text named no one book); Esc: `cancelEditing` (the old text, also after several clicks), or `cancelAdd` (the field emptied, the builder closed) |
 
 ↩ adds or fixes whatever the text is: an incomplete reference goes into the list marked as needing attention, as typed.
 
