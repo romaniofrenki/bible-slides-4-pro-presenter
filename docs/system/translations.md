@@ -1,6 +1,6 @@
 # Translations
 
-Where verse text comes from (SRC-2, SRC-6, SRC-8): the `VerseSource` interface, the bundled data files, the cleaner, and the tool that builds the files. The books and verse locations are in [bible](bible.md); how numberings are mapped is in [numbering](numbering.md); the parts not built yet (ProPresenter's installed Bibles, your own files) are in the [references design](../designs/references-and-verses.md).
+Where verse text comes from (SRC-2, SRC-6, SRC-8): the `VerseSource` interface, the bundled data files, the cleaner, and the tool that builds the files. The books and verse locations are in [bible](bible.md); how numberings are mapped is in [numbering](numbering.md); ProPresenter's installed Bibles are read in [sources](sources.md); your own files are still to come in the [references design](../designs/references-and-verses.md).
 
 ## Verse sources
 
@@ -73,6 +73,8 @@ A hyphen with a letter on both sides (`что-нибудь`, `Ецион-Гав�
 | `collapseWhitespace` | the spaces the markup leaves: the source's second space after an opening marker (`\wj  ` 1,876 times, `\add  ` 27, `\+add  ` 4, `\nd  ` 1), the spaces around a footnote, the lines' ends | |
 
 The paragraph mark is printed in the 1769 text, so removing it stretches SRC-8 by decision: it is treated as the printed page's layout, like its line breaks ([references design](../designs/references-and-verses.md#decisions)). Nothing else is touched: the 1769 spellings, `æ` (`Cæsar`, `Judæa`: 96), the `’` of possessives (1,997), the one bracket pair the text prints (`[but]`, 1 John 2:23) and the one dash (`sin—;`, Exodus 32:32) stay as they are. After cleaning, no verse or title holds `¶`, a backslash, a `|`, `strong=`, an asterisk after a letter, a double space, or a space at either end (a test over the committed file checks it).
+
+Three more rules serve ProPresenter's installed Bibles: `removeTitleMarks` (`^^`), `doubleHyphenIsDash` (the RST's `--`, a hyphen where it joins a particle) and `asciiQuotesAreCurly` (the RST's `` ` `` and `'`). Their sets, `TextCleaner.proPresenter` and `.proPresenterRST`, are kept with the reader: [sources](sources.md#the-cleaner-sets).
 
 ## The bundled Synodal
 
