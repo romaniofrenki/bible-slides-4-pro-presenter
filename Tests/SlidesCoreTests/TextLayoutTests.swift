@@ -148,6 +148,89 @@ struct TextLayoutTests {
         #expect(layout.lines[0].baseline == Self.margins.top + 86)
     }
 
+    // MARK: - Where each segment starts (PRV-3)
+
+    /// Each place lies on its line: its y is the line's top, its x inside the line's used width,
+    /// and the line's range holds the segment's first character.
+    private static func expectOnItsLines(_ layout: TextLayout, _ note: String) {
+        for place in layout.segmentPlaces {
+            let line = layout.lines[place.line]
+            #expect(Double(place.start.y) == Double(line.rect.minY), "\(note): segment \(place.segment)")
+            #expect(place.start.x >= line.rect.minX - 0.001 && place.start.x < line.rect.maxX, "\(note): segment \(place.segment)")
+            #expect(line.range.contains(place.range.lowerBound), "\(note): segment \(place.segment)")
+        }
+    }
+
+    @Test func segmentPlacesCoverTheStringInOrder() throws {
+        let cases: [(String, BoxText, Box)] = [
+            ("numbered", Self.numbered, Self.box(alignment: .center, margins: Self.margins)),
+            ("numbers off", BoxText((1...9).map { _ in Segment(text: "lorem ipsum dolor sit amet") }), Self.box()),
+            ("right", Self.numbered, Self.box(alignment: .right, vertical: .bottom)),
+        ]
+        for (note, text, box) in cases {
+            let layout = try measurer.layout(text, in: box)
+            #expect(layout.segmentPlaces.map(\.segment) == Array(text.segments.indices), "\(note)")
+            #expect(layout.segmentPlaces.first?.range.lowerBound == 0, "\(note)")
+            #expect(layout.segmentPlaces.last?.range.upperBound == layout.string.length, "\(note)")
+            for (earlier, later) in zip(layout.segmentPlaces, layout.segmentPlaces.dropFirst()) {
+                #expect(earlier.range.upperBound == later.range.lowerBound, "\(note)")
+            }
+            Self.expectOnItsLines(layout, note)
+        }
+    }
+
+    @Test func aSegmentStartsWithItsNumberWhereItsFirstGlyphIs() throws {
+        let layout = try measurer.layout(Self.numbered, in: Self.box(margins: Self.margins))
+        let numberStarts = layout.runs.filter(\.isVerseNumber).map { $0.positions[0] }
+
+        // Every segment's start is its number's first glyph: the same x, on the same line.
+        #expect(numberStarts.count == Self.numbered.segments.count)
+        for (place, glyph) in zip(layout.segmentPlaces, numberStarts) {
+            #expect(abs(place.start.x - glyph.x) < 0.001)
+            #expect(Double(glyph.y) == layout.lines[place.line].baseline)
+        }
+        // 14 segments over several lines: some start mid-line, and more than one line is used.
+        #expect(Set(layout.segmentPlaces.map(\.line)).count > 1)
+        #expect(layout.segmentPlaces.contains { $0.start.x > layout.lines[$0.line].rect.minX + 1 })
+    }
+
+    @Test func emptySegmentsHaveNoPlaceAndKeepTheOthersIndices() throws {
+        // A unit with no verse in the language is an empty segment: it draws nothing.
+        let text = BoxText([Segment(text: "lorem", verseNumber: 1), Segment(text: ""),
+                            Segment(text: "ipsum", verseNumber: 3), Segment(text: "dolor")])
+        let layout = try measurer.layout(text, in: Self.box())
+
+        #expect(layout.segmentPlaces.map(\.segment) == [0, 2, 3])
+        Self.expectOnItsLines(layout, "with an empty segment")
+    }
+
+    @Test func aSplitPartHasItsPlace() throws {
+        // A later part of a cut verse: no number, a `part`, the next verse after it.
+        let part = BoxText.Segment.Part(index: 2, count: 3)
+        let text = BoxText([Segment(text: String(repeating: "lorem ipsum ", count: 12), part: part),
+                            Segment(text: "dolor sit", verseNumber: 5)])
+        let layout = try measurer.layout(text, in: Self.box())
+
+        #expect(layout.segmentPlaces.map(\.segment) == [0, 1])
+        #expect(layout.segmentPlaces[0].start.x == layout.lines[0].rect.minX)
+        Self.expectOnItsLines(layout, "a part")
+    }
+
+    @Test func allCapsKeepsTheRangesOfTheDrawnString() throws {
+        var box = Self.box()
+        box.style.capitalization = .allCaps
+        // `ß` is drawn as `SS`: the ranges are the drawn string's, not the typed text's.
+        let text = BoxText([Segment(text: "straße", verseNumber: 1), Segment(text: "fuß", verseNumber: 2)])
+        let layout = try measurer.layout(text, in: box)
+
+        // `1STRASSE ` and `2FUSS`.
+        #expect(layout.segmentPlaces.map(\.range) == [0..<9, 9..<14])
+    }
+
+    @Test func emptyTextHasNoPlaces() throws {
+        #expect(try measurer.layout(.empty, in: Self.box()).segmentPlaces.isEmpty)
+    }
+
     // MARK: - Verse numbers raised
 
     /// TextKit's own raise of a full-size superscript in the styler's written string: the

@@ -23,6 +23,9 @@ final class Planner: @unchecked Sendable {
         /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
         /// issue's sentence names it; empty with one.
         var boxLanguages: [Box.ID: Slot.Language] = [:]
+        /// Per entry, the units whose decision by hand changes nothing (SPL-4): the entry's
+        /// slides are the same without it. Only decisions on units its passage has.
+        var idleDecisions: [ListEntry.ID: Set<VerseUnitID>] = [:]
     }
 
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
@@ -64,7 +67,9 @@ final class Planner: @unchecked Sendable {
             plan.slots = resources.boxSlots
             plan.boxLanguages = resources.boxLanguages
             do {
-                plan.output = try workspace.job.build(with: resources)
+                let output = try workspace.job.build(with: resources)
+                plan.output = output
+                plan.idleDecisions = Self.idleDecisions(of: workspace.job, output: output, resources: resources)
             } catch {
                 plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
                 plan.failedOnMapping = switch error {
@@ -74,6 +79,29 @@ final class Planner: @unchecked Sendable {
             }
         }
         return plan
+    }
+
+    /// Each decision that changes nothing: the entry planned again without it gives the same
+    /// slides. One plan of one entry per decision, only for the units that have one.
+    private static func idleDecisions(of job: Job, output: Job.Output,
+                                      resources: Job.Resources) -> [ListEntry.ID: Set<VerseUnitID>] {
+        var idle: [ListEntry.ID: Set<VerseUnitID>] = [:]
+        for entry in job.entries where !entry.overrides.isEmpty {
+            guard case .planned(let passage) = output.results[entry.id],
+                  let group = output.deck.groups.first(where: { $0.entryID == entry.id }) else { continue }
+            let planned = group.slides.map(\.unitIDs)
+            for unit in entry.overrides.keys where passage.units.contains(where: { $0.id == unit }) {
+                var alone = job
+                alone.entries = [entry]
+                alone.entries[0].overrides[unit] = nil
+                // The same resources built this entry once already; a failure counts as a change.
+                if let slides = try? alone.build(with: resources).deck.groups.first?.slides,
+                   slides.map(\.unitIDs) == planned {
+                    idle[entry.id, default: []].insert(unit)
+                }
+            }
+        }
+        return idle
     }
 
     private func source(_ id: String) throws -> any VerseSource {

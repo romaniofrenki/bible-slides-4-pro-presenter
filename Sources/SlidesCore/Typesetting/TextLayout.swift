@@ -17,7 +17,23 @@ public struct TextLayout: @unchecked Sendable {
         public let baseline: Double
     }
 
+    /// Where one segment of the box's text (`BoxText.segments`) is in the layout: what the
+    /// preview places a verse's marks by (PRV-3), so it computes no text geometry of its own.
+    public struct SegmentPlace: Equatable, Sendable {
+        /// Its index in the box text's segments. A segment that draws nothing (no text, no
+        /// number) has no place.
+        public var segment: Int
+        /// UTF-16 offsets into `string`: its number, its text and the space after it.
+        public var range: Range<Int>
+        /// Where it starts: the x of its first glyph, and the top of its line, in the box.
+        public var start: CGPoint
+        /// The line it starts on, an index into `lines`.
+        public var line: Int
+    }
+
     public let lines: [Line]
+    /// Each segment that draws something, in order.
+    public let segmentPlaces: [SegmentPlace]
     public let fit: Fit
     /// The styler's drawn string (`Styler.drawnString`), as an immutable copy.
     public let string: NSAttributedString
@@ -72,6 +88,7 @@ extension TextLayout {
     /// The layout of an empty string: no lines.
     init(empty string: NSAttributedString) {
         self.lines = []
+        self.segmentPlaces = []
         self.fit = Fit(height: 0, lines: 0, fits: true, tight: false)
         self.string = NSAttributedString(attributedString: string)
         self.runs = []
@@ -108,10 +125,28 @@ extension TextLayout {
             lines.append(Line(range: end..<end, rect: used, baseline: used.minY + last.baseline - last.rect.minY))
         }
         self.lines = lines
+        self.segmentPlaces = Self.segmentPlaces(of: string, lines: lines, layoutManager: layoutManager, origin: origin)
         self.fit = fit
         self.string = NSAttributedString(attributedString: string)
         self.runs = runs
         self.verseNumberRaise = runs.contains(where: \.isVerseNumber) ? verseNumberRaise : 0
+    }
+
+    /// Each segment's range (the styler's `.segment` runs) and where its first glyph is.
+    private static func segmentPlaces(
+        of string: NSAttributedString, lines: [Line], layoutManager: NSLayoutManager, origin: CGPoint
+    ) -> [SegmentPlace] {
+        var places: [SegmentPlace] = []
+        string.enumerateAttribute(.segment, in: NSRange(location: 0, length: string.length)) { value, range, _ in
+            guard let segment = value as? Int, range.length > 0,
+                  let line = lines.firstIndex(where: { $0.range.contains(range.location) }) else { return }
+            let glyph = layoutManager.glyphIndexForCharacter(at: range.location)
+            let fragment = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let x = origin.x + fragment.minX + layoutManager.location(forGlyphAt: glyph).x
+            places.append(SegmentPlace(segment: segment, range: range.location..<NSMaxRange(range),
+                                       start: CGPoint(x: x, y: lines[line].rect.minY), line: line))
+        }
+        return places
     }
 
     /// The drawable glyphs of one line, grouped by attribute run.
