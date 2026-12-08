@@ -73,7 +73,7 @@ public final class ScreenshotWalk {
     /// The made-up ProPresenter Bibles the Translations sheet's pictures show, by file name in
     /// `--bibles <folder>`: one that can be read, one in the newer format, one with notes once it
     /// is loaded. The walk fails when one isn't there.
-    static let madeUpBibles = ["readable", "newer", "notes"]
+    static let madeUpBibles = ["readable", "newer", "notes", "empty"]
 
     init(model: AppModel, folder: URL, cacheFolder: URL, madeUpBibles: URL? = nil) {
         self.model = model
@@ -117,6 +117,7 @@ public final class ScreenshotWalk {
             try await shootExport(window)
             try await shootThemeSheet(window)
             try await shootTranslationsSheet(window)
+            try await shootTranslationThatCantLoad(window)
             let theme = model.themeFile
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
             try await shootLightAndDark("05-nothing-planned", window)
@@ -494,7 +495,8 @@ public final class ScreenshotWalk {
     /// only: no Bible in ProPresenter's folder (the empty group), then a made-up one it can read
     /// (`--bibles`), one in the newer format, one that was loaded and has notes; the import step
     /// over a made-up translation file, with an ID already used, a file that can't be read, and
-    /// the imported translation chosen as language 2 with the inspector beside the sheet.
+    /// the imported translation chosen as language 2 with the inspector beside the sheet. Then
+    /// (`shootTranslationThatCantLoad`) a chosen Bible that can't be loaded.
     private func shootTranslationsSheet(_ window: NSWindow) async throws {
         model.language2ID = nil
         try await openAndShoot("53-translations-empty", window)
@@ -555,6 +557,31 @@ public final class ScreenshotWalk {
         model.inspectorIsOpen = false
         model.language2ID = nil
         await model.settled()
+    }
+
+    /// A chosen translation that can't be loaded (E08 gate): a made-up Bible that lists as
+    /// available and holds no verses, chosen as language 2. The problem bar over the one-language
+    /// preview, then the Export sheet saying the file holds language 1 only (the two entries that
+    /// need attention removed, then put back by undo, as for `12-export`).
+    private func shootTranslationThatCantLoad(_ window: NSWindow) async throws {
+        try installMadeUpBible("empty")
+        // Listed first, so the bar names the Bible, not its ID.
+        model.openTranslationsSheet()
+        await model.settled()
+        model.closeTranslationsSheet()
+        model.language2ID = "propresenter:empty"
+        await model.settled()
+        try await shootLightAndDark("59-translation-cant-load", window)
+
+        let attention = model.reviewRows.filter(\.needsAttention).map(\.id)
+        for entry in attention { model.remove(entry) }
+        _ = try openExport(in: cacheFolder.appendingPathComponent("Exports", isDirectory: true))
+        try await shootLightAndDark("59b-export-one-language", window)
+        model.closeExport()
+        for _ in attention { model.undo() }
+        model.language2ID = nil
+        await model.settled()
+        try installMadeUpBible("empty", present: false)
     }
 
     private func openAndShoot(_ name: String, _ window: NSWindow) async throws {

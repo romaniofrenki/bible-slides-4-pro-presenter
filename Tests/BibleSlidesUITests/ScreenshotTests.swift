@@ -73,6 +73,10 @@ struct ScreenshotTests {
             // The imported translation kept, chosen for language 2: its row selected, the pickers beside the sheet.
             "57-translations-imported": translations + ["inspector", "translations.row.made-up-import"],
         ]
+        // E08 gate: a chosen Bible that can't be loaded: the problem bar over the one-language
+        // preview; and the Export sheet with its first item saying the file holds language 1 only.
+        all["59-translation-cant-load"] = workspace + ["problem"]
+        all["59b-export-one-language"] = clean + ["export.look", "export.item.1"]
         for (name, regions) in all { all[name + "-dark"] = regions }
         let translationsSheet = all
         return translationsSheet.merging([
@@ -298,13 +302,17 @@ struct ScreenshotTests {
     }
 
     /// The made-up ProPresenter Bibles the Translations sheet's pictures show (`ScreenshotWalk.madeUpBibles`):
-    /// one that can be read, one in the newer format, one whose chapter 0 and missing chapters are notes.
+    /// one that can be read, one in the newer format, one whose chapter 0 and missing chapters are
+    /// notes, and one that lists as available and holds no verses (it can't be loaded).
     static func writeMadeUpBibles(to folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let texts = (1...20).map { "Made-up text 3:\($0)" }
         var readable = RVBibleFixture(books: [.init(43, "Made-up John", [.init(3, texts: texts)])])
         readable.metadata = ("Made-up Readable", "MUR")
         try readable.data().write(to: folder.appendingPathComponent("readable.rvbible"))
+        var empty = RVBibleFixture(books: [.init(43, "Made-up John", [.init(1, [] as [(Int, String?)])])])
+        empty.metadata = ("Made-up Empty", "MUE")
+        try empty.data().write(to: folder.appendingPathComponent("empty.rvbible"))
         var notes = RVBibleFixture(books: [.init(43, "Made-up John", [.init(0, [(0, "\n")]), .init(3, texts: texts)])])
         notes.metadata = ("Made-up Notes", "MUN")
         try notes.data().write(to: folder.appendingPathComponent("notes.rvbible"))
@@ -321,7 +329,7 @@ struct ScreenshotTests {
     func writeTheMadeUpBiblesWhereAsked() throws {
         let folder = try #require(try Self.keptFolder(ProcessInfo.processInfo.environment["BIBLE_SLIDES_MADE_UP_BIBLES"]))
         try Self.writeMadeUpBibles(to: folder)
-        for name in ["readable", "newer", "notes"] {
+        for name in ["readable", "newer", "notes", "empty"] {
             #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(name + ".rvbible").path))
         }
     }

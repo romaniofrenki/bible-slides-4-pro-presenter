@@ -10,7 +10,9 @@
 # app found its resources inside the bundle (the bundled translations and the book names). The
 # Translations sheet's pictures need made-up ProPresenter Bibles (`--bibles`): a test of the
 # package writes them into a temporary folder (never ProPresenter's), and pictures 50 to 52 must
-# name each one's row in their region file, so an empty ProPresenter section fails the run. The
+# name each one's row in their region file, so an empty ProPresenter section fails the run; 59
+# and 59b (a chosen Bible that can't be loaded) must name the problem bar and the Export sheet's
+# first item. The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -52,7 +54,7 @@ BIBLES="$LAUNCHED/bibles"
   cat "$WORK/bibles.log" >&2
   exit 1
 }
-for name in readable newer notes; do
+for name in readable newer notes empty; do
   if [ ! -s "$BIBLES/$name.rvbible" ]; then
     echo "error: no made-up Bible $name.rvbible in $BIBLES" >&2
     exit 1
@@ -79,17 +81,22 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           38-inspector-entry 38b-inspector-list-mode 39-review-suggestions 40-review-moved
           50-translations-readable 51-translations-newer-format 52-translations-notes 53-translations-empty
           54-translations-import-step 55-translations-import-id-used 56-translations-import-refused
-          57-translations-imported
+          57-translations-imported 59-translation-cant-load 59b-export-one-language
           50-translations-readable-dark 51-translations-newer-format-dark 52-translations-notes-dark
           53-translations-empty-dark 54-translations-import-step-dark 55-translations-import-id-used-dark
-          56-translations-import-refused-dark 57-translations-imported-dark)
+          56-translations-import-refused-dark 57-translations-imported-dark
+          59-translation-cant-load-dark 59b-export-one-language-dark)
 # Pictures whose region file must name a region: the state they show is the one asked for.
 REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "50-translations-readable-dark translations.row.propresenter:readable"
          "51-translations-newer-format translations.row.propresenter:newer"
          "51-translations-newer-format-dark translations.row.propresenter:newer"
          "52-translations-notes translations.row.propresenter:notes"
-         "52-translations-notes-dark translations.row.propresenter:notes")
+         "52-translations-notes-dark translations.row.propresenter:notes"
+         "59-translation-cant-load problem"
+         "59-translation-cant-load-dark problem"
+         "59b-export-one-language export.item.1"
+         "59b-export-one-language-dark export.item.1")
 LIMIT=120   # seconds a run may take
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"
