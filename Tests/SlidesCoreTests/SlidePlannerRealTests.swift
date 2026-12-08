@@ -179,11 +179,13 @@ struct SlidePlannerRealTests {
         }
     }
 
-    /// SPL-8 with the bundled translations: John 1:1-14 in the fill mode, in the 90 pt box with the
-    /// Synodal alone and in the two-language layout's boxes with the Synodal over the KJV. Some
-    /// unit is cut to fill a slide, no box overflows, every slide but the last is filled (its
-    /// next word wouldn't fit in some language), and every language's words are kept. Prints
-    /// locations and counts (each cut unit's words per part), never words.
+    /// SPL-8 with the bundled translations: a sample of passages in the fill mode, in the 90 pt box
+    /// with the Synodal alone and in the two-language layout's boxes with the Synodal over the KJV.
+    /// Some unit is cut to fill a slide; every cut unit's head and rest hold at least
+    /// `fewestWordsInAFillPart` (3) words in every language; no box overflows; every slide but the
+    /// last is filled (its next word wouldn't fit in some language), unless the next slide begins a
+    /// whole verse or the cut was moved earlier to keep the rest's words; every language's words
+    /// are kept. Prints locations and counts (each cut unit's words per part), never words.
     @Test func fillModeFillsEverySlideWithRealText() throws {
         let measurer = TextKitMeasurer()
         let synodal = try BundledTranslations.load("russyn"), kjv = try BundledTranslations.load("kjv")
@@ -194,41 +196,63 @@ struct SlidePlannerRealTests {
             id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
         let cases = [("one language", [synodal], [Self.bibleVerse], Self.boxes(verse: Self.bibleVerse)),
                      ("two languages", [synodal, kjv], [main, second], twoLanguages)]
+        let sample: [(String, Int, Int, Int)] = [("JHN", 1, 1, 14), ("ROM", 8, 28, 39), ("MAT", 5, 1, 16),
+                                                 ("PSA", 102, 1, 22), ("1CO", 13, 1, 13), ("ISA", 53, 1, 12)]
+        var heads = 0
         for (name, sources, verseBoxes, boxes) in cases {
-            let passage = try PassageBuilder.passage(for: .verses(Book(code: "JHN")!, 1, 1, 14), typedIn: synodal, from: sources)
-            let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .fillSlides), boxes: boxes,
-                                               measurer: measurer)
-            #expect(unitsInOrder(slides) == passage.units.map(\.id), "\(name): units lost, repeated or out of order")
-            let heads = slides.filter { slide in
-                slide.unitIDs.count > 1 && verseBoxes.contains { Self.verseText(slide, $0).segments.last?.part?.index == 1 }
-            }
-            print("Fill mode, \(name): JHN 1:1-14, \(slides.count) slides, \(heads.count) ending with a head")
-            for unit in passage.units {
-                let parts = verseBoxes.map { box in
-                    slides.compactMap { slide in
-                        Self.verseText(slide, box).segments.first { $0.unitID == unit.id && $0.part != nil }
-                    }.map { $0.text.split(whereSeparator: \.isWhitespace).count }
+            for (code, chapter, first, last) in sample {
+                let at = "\(name), \(code) \(chapter):\(first)-\(last)"
+                let passage = try PassageBuilder.passage(for: .verses(Book(code: code)!, chapter, first, last),
+                                                         typedIn: synodal, from: sources)
+                let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .fillSlides), boxes: boxes,
+                                                   measurer: measurer)
+                #expect(unitsInOrder(slides) == passage.units.map(\.id), "\(at): units lost, repeated or out of order")
+                /// A unit's words per part in each language, from its slides.
+                func parts(_ unit: VerseUnit) -> [[Int]] {
+                    verseBoxes.map { box in
+                        slides.compactMap { slide in
+                            Self.verseText(slide, box).segments.first { $0.unitID == unit.id && $0.part != nil }
+                        }.map { $0.text.split(whereSeparator: \.isWhitespace).count }
+                    }
                 }
-                if parts.contains(where: { !$0.isEmpty }) { print("  cut JHN 1:\(unit.id.verse): words per part \(parts)") }
-            }
-            #expect(!heads.isEmpty, "\(name): nothing filled, the test would prove nothing")
-            for (index, slide) in slides.enumerated() {
-                #expect(!slide.issues.contains { $0.kind == .overflow }, "\(name), slide \(index + 1)")
-                guard index + 1 < slides.count else { continue }
-                let full = try verseBoxes.contains { box in
-                    guard var next = Self.verseText(slides[index + 1], box).segments.first, !next.text.isEmpty else { return false }
-                    next.text = String(next.text.split(whereSeparator: \.isWhitespace)[0])
-                    return try !measurer.measure(BoxText(Self.verseText(slide, box).segments + [next]), in: box).fits
+                for unit in passage.units {
+                    // Cut to fill a slide: its first slide holds an earlier unit.
+                    guard let firstSlide = slides.first(where: { $0.unitIDs.contains(unit.id) }),
+                          firstSlide.unitIDs.first != unit.id, parts(unit).contains(where: { !$0.isEmpty }) else { continue }
+                    heads += 1
+                    let words = parts(unit)
+                    print("Fill mode, \(at): cut \(code) \(chapter):\(unit.id.verse), words per part \(words)")
+                    for language in words where !language.isEmpty {
+                        #expect(language[0] >= 3 && language.dropFirst().reduce(0, +) >= 3,
+                                "\(at), verse \(unit.id.verse): \(language)")
+                    }
                 }
-                #expect(full, "\(name), slide \(index + 1): the next word would fit")
-            }
-            for (language, box) in verseBoxes.enumerated() {
-                // A Bool, so a failure prints no verse text.
-                let wordsKept = Self.words(slides, box)
-                    == passage.units.flatMap { $0.verses[language].flatMap { $0.text.split(whereSeparator: \.isWhitespace) } }
-                #expect(wordsKept, "\(name), \(box.name): words lost, repeated or reordered")
+                for (index, slide) in slides.enumerated() {
+                    #expect(!slide.issues.contains { $0.kind == .overflow }, "\(at), slide \(index + 1)")
+                    guard index + 1 < slides.count else { continue }
+                    let full = try verseBoxes.contains { box in
+                        guard var next = Self.verseText(slides[index + 1], box).segments.first, !next.text.isEmpty else { return false }
+                        next.text = String(next.text.split(whereSeparator: \.isWhitespace)[0])
+                        return try !measurer.measure(BoxText(Self.verseText(slide, box).segments + [next]), in: box).fits
+                    }
+                    let nextBeginsAVerse = verseBoxes.allSatisfy { box in
+                        (Self.verseText(slides[index + 1], box).segments.first?.part?.index ?? 1) == 1
+                    } && slides[index + 1].unitIDs.first != slide.unitIDs.last
+                    // A head shortened so that its rest keeps 3 words: some language's rest is short.
+                    let movedCut = slide.unitIDs.last.flatMap { id in passage.units.first { $0.id == id } }.map { unit in
+                        parts(unit).contains { $0.count > 1 && $0.dropFirst().reduce(0, +) <= 5 }
+                    } ?? false
+                    #expect(full || nextBeginsAVerse || movedCut, "\(at), slide \(index + 1): the next word would fit")
+                }
+                for (language, box) in verseBoxes.enumerated() {
+                    // A Bool, so a failure prints no verse text.
+                    let wordsKept = Self.words(slides, box)
+                        == passage.units.flatMap { $0.verses[language].flatMap { $0.text.split(whereSeparator: \.isWhitespace) } }
+                    #expect(wordsKept, "\(at), \(box.name): words lost, repeated or reordered")
+                }
             }
         }
+        #expect(heads > 10, "only \(heads) units cut to fill a slide: the test would prove little")
     }
 
     /// The first five consecutive verses of `sources[0]` in book order whose units are one line

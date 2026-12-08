@@ -116,7 +116,7 @@ A word too wide for the box is never cut inside: it stays whole on a part of its
 - **Kept:** a fourth choice, after `Fill Slides`. Nothing else changes.
 - **Removed:** SPL-3's scope becomes `never` (the user's change). `One-Line Verses Together` leaves every picker and menu, `--mode lines` is refused like any unknown value, and the planner loses the mode. A list mode stored as one-line verses (preferences store the list's mode, never an entry's) opens as the default, `As Many as Fit`.
 
-**Known edge cases of the first version.** A head or a rest of one or two words (a line left almost empty) is planned as the rule says; the operator moves the whole verse with `Start New Slide Here` (SPL-4). No later row fixes it yet.
+**Fewest words in a head or a rest.** A head and a rest each hold at least 3 words in every language with a verse (one named constant). A head that would hold fewer means no head: the unit starts the next slide whole, as in SPL-2. A rest that would hold fewer moves the cut earlier, by the same share in every language, while the head keeps 3; when it can't, the unit isn't cut. So a verse with fewer than 6 words in some language is never filled, and the worked examples above, with their 2-word heads and rests, now plan as SPL-2 does. SPL-5's cut on an empty slide has no minimum.
 
 ## Decisions
 

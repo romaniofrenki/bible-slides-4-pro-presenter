@@ -37,11 +37,11 @@ private struct Seeded {
     }
 }
 
-/// A made-up verse: 1 to 9 words of 1 to 9 letters, now and then one of 22 (too wide for the box).
+/// A made-up verse: 1 to 14 words of 1 to 5 letters, now and then one of 22 (too wide for the box).
 private func verse(_ random: inout Seeded) -> String {
     let letters = Array("abcdefghijklmnopqrstuvwxyz")
-    return (0..<random.next(1...9)).map { _ in
-        String(repeating: letters[random.next(0...25)], count: random.next(1...30) == 1 ? 22 : random.next(1...9))
+    return (0..<random.next(1...14)).map { _ in
+        String(repeating: letters[random.next(0...25)], count: random.next(1...30) == 1 ? 22 : random.next(1...5))
     }.joined(separator: " ")
 }
 
@@ -117,13 +117,30 @@ struct FillModePropertyTests {
         }
     }
 
-    @Test func everySlideButTheLastIsFilled() throws {
+    @Test func everySlideButTheLastIsFilledUnlessTheNextBeginsAVerse() throws {
         // Slide i is full when, in at least one language whose next slide begins with a word, that
         // word added to slide i's verse box (as the next slide writes it, with its number if any)
-        // doesn't fit.
+        // doesn't fit. A slide may stay unfilled only when the next one begins a whole unit: the
+        // unit wasn't cut, its head or rest being under the minimum of words.
         for (name, passage, input) in try cases() {
             let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: measurer)
             for index in slides.indices.dropLast() {
+                let next = slides[index + 1].boxes.values.compactMap { $0.text.segments.first }
+                if next.allSatisfy({ $0.part == nil || $0.part?.index == 1 }), slides[index + 1].unitIDs.first != slides[index].unitIDs.last {
+                    continue
+                }
+                // Or the cut was moved earlier so that the rest keeps its 3 words: in one language the
+                // rest then holds exactly 3, in two the other language's share may round to a few more.
+                if let unit = slides[index].unitIDs.last, slides[index].boxes.values.contains(where: {
+                    $0.text.segments.last.map { $0.unitID == unit && $0.part?.index == 1 } ?? false
+                }) {
+                    let rests: [Int] = ["v1", "v2"].prefix(passage.translations.count).map { (box: String) -> Int in
+                        let segments: [BoxText.Segment] = slides.flatMap { $0.boxes[box]?.text.segments ?? [] }
+                        let later = segments.filter { $0.unitID == unit && ($0.part?.index ?? 1) > 1 }
+                        return later.map { words($0.text).count }.reduce(0, +)
+                    }.filter { $0 > 0 }
+                    if passage.translations.count == 1 ? rests == [3] : rests.contains(where: { $0 <= 5 }) { continue }
+                }
                 let full = try ["v1", "v2"].prefix(passage.translations.count).contains { name in
                     guard let text = slides[index].boxes[name]?.text,
                           var next = slides[index + 1].boxes[name]?.text.segments.first, !next.text.isEmpty
@@ -134,6 +151,30 @@ struct FillModePropertyTests {
                 #expect(full, "\(name), slide \(index + 1) of \(slides.count)")
             }
         }
+    }
+
+    @Test func everyHeadAndRestHoldsAtLeastThreeWords() throws {
+        // A unit cut to fill a slide (its first part isn't its slide's first unit): in every
+        // language with a verse, its head and its rest (all its later parts) hold 3 words or more.
+        var heads = 0
+        for (name, passage, input) in try cases() {
+            let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: measurer)
+            for unit in passage.units {
+                guard let first = slides.firstIndex(where: { $0.unitIDs.contains(unit.id) }),
+                      slides[first].unitIDs.first != unit.id,
+                      slides[first].boxes.values.contains(where: { $0.text.segments.contains { $0.unitID == unit.id && $0.part != nil } })
+                else { continue }
+                heads += 1
+                for box in ["v1", "v2"].prefix(passage.translations.count) {
+                    let parts = slides.flatMap { $0.boxes[box]?.text.segments ?? [] }.filter { $0.unitID == unit.id }
+                    let head = parts.filter { $0.part?.index == 1 }.flatMap { words($0.text) }.count
+                    let rest = parts.filter { ($0.part?.index ?? 1) > 1 }.flatMap { words($0.text) }.count
+                    guard head + rest > 0 else { continue }
+                    #expect(head >= 3 && rest >= 3, "\(name), verse \(unit.id.verse), \(box): head \(head), rest \(rest)")
+                }
+            }
+        }
+        #expect(heads > 20, "only \(heads) heads: the property would prove little")
     }
 
     @Test func labelsNameEveryUnitASlideHoldsAPartOf() throws {

@@ -68,8 +68,18 @@ private let split1 = SlideIssue(kind: .split, boxID: "v1")
 private let split2 = SlideIssue(kind: .split, boxID: "v2")
 private let overflow1 = SlideIssue(kind: .overflow, boxID: "v1")
 
+
+/// `count` words of one letter: `x x x`.
+private func run(_ count: Int, _ letter: String) -> String {
+    Array(repeating: letter, count: count).joined(separator: " ")
+}
+
+/// `¹a b c d e` 10, `²f g h i j k l m n` 18, `³o p q` 6. Verse 2's head is `f g h i` (19; with
+/// `j`, 21), its rest `j k l m n` (9), and verse 3 joins the rest (16).
+private let example = ["a b c d e", "f g h i j k l m n", "o p q"]
+
 /// The design's one-language example: `¹aaa bbb` 8, `²ccc ddd eee fff` 16, `³hhh iii jjj` 12.
-private let example = ["aaa bbb", "ccc ddd eee fff", "hhh iii jjj"]
+private let designExample = ["aaa bbb", "ccc ddd eee fff", "hhh iii jjj"]
 
 /// Counts its measurements (verse boxes of 2 lines of 10 characters).
 private final class CountingMeasurer: Measurer, @unchecked Sendable {
@@ -93,24 +103,31 @@ struct FillModeTests {
 
     // MARK: - The head and the rest, one language
 
-    @Test func theDesignsOneLanguageExample() throws {
-        // Verse 2 doesn't join verse 1 whole (25): its head is `ccc ddd` (17; with `eee`, 21), its
-        // rest `eee fff` (7) opens slide 2, and verse 3 joins it (20).
+    @Test func aHeadFillsTheSlideAndItsRestOpensTheNext() throws {
         let passage = try passage(example)
         let ids = passage.units.map(\.id)
         let slides = try plan(passage)
         #expect(slides.map { $0.boxes["v1"]?.text } == [
-            BoxText([Segment(text: "aaa bbb", verseNumber: 1, unitID: ids[0]),
-                     Segment(text: "ccc ddd", verseNumber: 2, unitID: ids[1], part: Part(index: 1, count: 2))]),
-            BoxText([Segment(text: "eee fff", unitID: ids[1], part: Part(index: 2, count: 2)),
-                     Segment(text: "hhh iii jjj", verseNumber: 3, unitID: ids[2])]),
+            BoxText([Segment(text: "a b c d e", verseNumber: 1, unitID: ids[0]),
+                     Segment(text: "f g h i", verseNumber: 2, unitID: ids[1], part: Part(index: 1, count: 2))]),
+            BoxText([Segment(text: "j k l m n", unitID: ids[1], part: Part(index: 2, count: 2)),
+                     Segment(text: "o p q", verseNumber: 3, unitID: ids[2])]),
         ])
         #expect(slides.map(\.label) == ["Пр 9:1-2", "Пр 9:2-3"])
         #expect(slides.map(\.unitIDs) == [[ids[0], ids[1]], [ids[1], ids[2]]])
         #expect(slides.map(\.issues) == [[split1], [split1]])
         #expect(slides.allSatisfy { $0.boxes["v1"]?.fit?.fits == true })
         // As many as fit: three slides.
-        #expect(texts(try plan(passage, mode: .joinIfFits)) == [["aaa bbb"], ["ccc ddd eee fff"], ["hhh iii jjj"]])
+        #expect(texts(try plan(passage, mode: .joinIfFits)) == [["a b c d e"], ["f g h i j k l m n"], ["o p q"]])
+    }
+
+    @Test func theDesignsOneLanguageExampleHasAHeadOfTwoWordsSoNothingIsCut() throws {
+        // Verse 2's head would be `ccc ddd` (2 words, under the minimum of 3): it starts the next
+        // slide whole, as with as many as fit.
+        let passage = try passage(designExample)
+        let slides = try plan(passage)
+        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff"], ["hhh iii jjj"]])
+        #expect(slides == (try plan(passage, mode: .joinIfFits)))
     }
 
     @Test func aUnitThatFitsWholeJoinsWhole() throws {
@@ -121,35 +138,53 @@ struct FillModeTests {
     }
 
     @Test func noHeadWhenNotEvenTheFirstWordFits() throws {
-        // `¹aaaaaaaa bbbbbbbb` 18; with `²cc`, 22: verse 2 starts the next slide whole.
-        let passage = try passage(["aaaaaaaa bbbbbbbb", "cc dd"])
+        // `¹aaaaaaaa bbbbbbbb` 18; with `²c`, 21: verse 2 starts the next slide whole.
+        let passage = try passage(["aaaaaaaa bbbbbbbb", "c d e f g h"])
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaaaaaaa bbbbbbbb"], ["cc dd"]])
+        #expect(texts(slides) == [["aaaaaaaa bbbbbbbb"], ["c d e f g h"]])
         #expect(slides == (try plan(passage, mode: .joinIfFits)))
     }
 
+    @Test func noHeadWhenFewerThanThreeWordsFit() throws {
+        // `¹aaaaaaa bbbbbbb` 16: `²c` (19) fits, `d` doesn't: a head of one word.
+        let passage = try passage(["aaaaaaa bbbbbbb", "c d e f g h i"])
+        #expect(texts(try plan(passage)) == [["aaaaaaa bbbbbbb"], ["c d e f g h i"]])
+    }
+
+    @Test func aRestUnderThreeWordsMovesTheCutEarlier() throws {
+        // On slide 2, `³o p q r s` (20 with the rest) would leave `t u`: the head gives up `s`.
+        let slides = try plan(passage(["a b c d e", "f g h i j k l m n", "o p q r s t u"]))
+        #expect(texts(slides) == [["a b c d e", "f g h i"], ["j k l m n", "o p q r"], ["s t u"]])
+    }
+
+    @Test func noCutWhenTheRestCanOnlyReachThreeWordsByAHeadUnderThree() throws {
+        // Verse 2 has 5 words: a head of 4 leaves 1, a head of 3 leaves 2.
+        let passage = try passage(["a b c d e", "f g h i j"])
+        #expect(texts(try plan(passage)) == [["a b c d e"], ["f g h i j"]])
+    }
+
     @Test func aSlideCanBeginWithARestAndEndWithAHead() throws {
-        // Slide 2: the rest `eee fff` (7), then verse 3's head `³hhh iii jjj` (20; with `kkk`, 24).
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff", "hhh iii jjj kkk"])
+        // Slide 2: the rest `j k l m n` (9), then verse 3's head `³o p q r s` (20), its rest `t u v`.
+        let passage = try passage(["a b c d e", "f g h i j k l m n", "o p q r s t u v"])
         let ids = passage.units.map(\.id)
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"], ["kkk"]])
+        #expect(texts(slides) == [["a b c d e", "f g h i"], ["j k l m n", "o p q r s"], ["t u v"]])
         #expect(slides[1].boxes["v1"]?.text == BoxText([
-            Segment(text: "eee fff", unitID: ids[1], part: Part(index: 2, count: 2)),
-            Segment(text: "hhh iii jjj", verseNumber: 3, unitID: ids[2], part: Part(index: 1, count: 2)),
+            Segment(text: "j k l m n", unitID: ids[1], part: Part(index: 2, count: 2)),
+            Segment(text: "o p q r s", verseNumber: 3, unitID: ids[2], part: Part(index: 1, count: 2)),
         ]))
-        #expect(slides[2].boxes["v1"]?.text == BoxText([Segment(text: "kkk", unitID: ids[2], part: Part(index: 2, count: 2))]))
+        #expect(slides[2].boxes["v1"]?.text == BoxText([Segment(text: "t u v", unitID: ids[2], part: Part(index: 2, count: 2))]))
         #expect(slides.map(\.label) == ["Пр 9:1-2", "Пр 9:2-3", "Пр 9:3"])
         #expect(slides.map(\.issues) == [[split1], [split1], [split1]])
     }
 
     @Test func aRestTooLongForAnEmptyBoxIsCutAsSPL5Cuts() throws {
-        // Head `ccc ddd` (17); the rest `eee fff ggg hhh iii jjj kkk` (27) is cut greedily: 19 and
-        // 7, the last part open: `³ll` joins it (11). One unit, a head and two parts.
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff ggg hhh iii jjj kkk", "ll"])
+        // Head 4 words (19); the rest of 14 words (27) is cut greedily: 10 (19) and 4, the last part
+        // open: `³x y z` joins it (14). One unit, a head and two parts.
+        let passage = try passage(["a b c d e", run(18, "f"), "x y z"])
         let ids = passage.units.map(\.id)
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff ggg hhh iii"], ["jjj kkk", "ll"]])
+        #expect(texts(slides) == [["a b c d e", run(4, "f")], [run(10, "f")], [run(4, "f"), "x y z"]])
         #expect(slides.map { $0.boxes["v1"]?.text.segments.compactMap(\.part) } == [
             [Part(index: 1, count: 3)], [Part(index: 2, count: 3)], [Part(index: 3, count: 3)],
         ])
@@ -160,34 +195,35 @@ struct FillModeTests {
 
     @Test func aWordTooWideInTheRestStaysWholeAndIsFlagged() throws {
         let wide = String(repeating: "w", count: 25)
-        let slides = try plan(passage(["aaa bbb", "ccc ddd \(wide) ee"]))
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], [wide], ["ee"]])
+        let slides = try plan(passage(["a b c d e", "f g h i \(wide) j k"]))
+        #expect(texts(slides) == [["a b c d e", "f g h i"], [wide], ["j k"]])
         #expect(slides.map(\.issues) == [[split1], [overflow1, split1], [split1]])
     }
 
     @Test func aUnitTooLongForAnEmptyBoxOnAnEmptySlideIsCutAsInTheOtherModes() throws {
-        // SPL-5 on an empty slide is the same in every mode: the first unit has no slide to fill.
+        // SPL-5 on an empty slide is the same in every mode, parts of one word or two included.
         let passage = try passage(["aaa bbb ccc ddd eee fff ggg"])
         #expect(try plan(passage) == plan(passage, mode: .joinIfFits))
+        #expect(texts(try plan(passage)).last == ["fff ggg"])
     }
 
     @Test func withoutNumbersTheHeadHasNone() throws {
-        // `aaa bbb` 7; `ccc ddd eee` (19 with the slide) fits, `fff` doesn't.
+        // `a b c d e` 9; `f g h i j` (19 with the slide) fits, `k` doesn't.
         let passage = try passage(example)
         let slides = try plan(passage, showVerseNumbers: false)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd eee"], ["fff", "hhh iii jjj"]])
+        #expect(texts(slides) == [["a b c d e", "f g h i j"], ["k l m n", "o p q"]])
         #expect(slides.allSatisfy { $0.boxes["v1"]?.text.segments.allSatisfy { $0.verseNumber == nil } == true })
     }
 
     // MARK: - Two languages
 
-    @Test func theDesignsTwoLanguageExample() throws {
-        // Language 1's head is 2 of verse 2's 4 words; language 2 could take 5 of 8, so language 1
+    @Test func language1Decides() throws {
+        // Language 1's head is 4 of verse 2's 9 words; language 2 could take 5 of 9, so language 1
         // decides and language 2 takes 4: `¹aa ²bb cc dd ee` (16).
-        let passage = try passage(example, second: ["aa", "bb cc dd ee ff gg hh ii", "jj"])
+        let passage = try passage(example, second: ["aa", "bb cc dd ee ff gg hh ii jj", "kk"])
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
-        #expect(texts(slides, box: "v2") == [["aa", "bb cc dd ee"], ["ff gg hh ii", "jj"]])
+        #expect(texts(slides) == [["a b c d e", "f g h i"], ["j k l m n", "o p q"]])
+        #expect(texts(slides, box: "v2") == [["aa", "bb cc dd ee"], ["ff gg hh ii jj", "kk"]])
         #expect(slides.map { $0.boxes["v2"]?.text.segments.map(\.part) }
                 == [[nil, Part(index: 1, count: 2)], [Part(index: 2, count: 2), nil]])
         #expect(slides.map(\.issues) == [[split1, split2], [split1, split2]])
@@ -195,55 +231,58 @@ struct FillModeTests {
     }
 
     @Test func language2CanDecide() throws {
-        // The design's example with the languages swapped: language 2 takes 2 of 4, language 1 4 of 8.
-        let slides = try plan(passage(["aa", "bb cc dd ee ff gg hh ii", "jj"], second: example))
-        #expect(texts(slides) == [["aa", "bb cc dd ee"], ["ff gg hh ii", "jj"]])
-        #expect(texts(slides, box: "v2") == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
+        let slides = try plan(passage(["aa", "bb cc dd ee ff gg hh ii jj", "kk"], second: example))
+        #expect(texts(slides) == [["aa", "bb cc dd ee"], ["ff gg hh ii jj", "kk"]])
+        #expect(texts(slides, box: "v2") == [["a b c d e", "f g h i"], ["j k l m n", "o p q"]])
     }
 
-    @Test func aShareThatRoundsToNothingIsOneWord() throws {
-        // Language 1 fits 1 of 6 words (`¹aaaaaaaaaaaaa ²bb` 18); language 2's 2 words would fit
-        // whole, and a sixth of 2 rounds to 0: it takes 1.
-        let slides = try plan(passage(["aaaaaaaaaaaaa", "bb cc dd ee ff gg"], second: ["a", "bbbb ccccc"]))
-        #expect(texts(slides) == [["aaaaaaaaaaaaa", "bb"], ["cc dd ee ff gg"]])
-        #expect(texts(slides, box: "v2") == [["a", "bbbb"], ["ccccc"]])
+    @Test func theDesignsTwoLanguageExampleHasAHeadOfTwoWordsSoNothingIsCut() throws {
+        let passage = try passage(designExample, second: ["aa", "bb cc dd ee ff gg hh ii", "jj"])
+        #expect(try plan(passage) == plan(passage, mode: .joinIfFits))
+    }
+
+    @Test func aShareUnderThreeWordsInTheOtherLanguageMeansNoHead() throws {
+        // Language 1 decides with 4 of 9; 4/9 of language 2's 6 words is 2: verse 2 starts the next
+        // slide whole in both.
+        let slides = try plan(passage(example, second: ["aa", "bb cc dd ee ff gg", "hh ii jj"]))
+        #expect(texts(slides) == [["a b c d e"], ["f g h i j k l m n"], ["o p q"]])
+        #expect(texts(slides, box: "v2") == [["aa"], ["bb cc dd ee ff gg"], ["hh ii jj"]])
+    }
+
+    @Test func aRestUnderThreeWordsMovesTheCutEarlierByTheSameShare() throws {
+        // Language 1 decides with 4 of 6, which leaves 2: it takes 3 of 6, and language 2 the same
+        // half of its 11 words, rounded down: 5.
+        let slides = try plan(passage(["a b c d e", "f g h i j k", "x y z"], second: ["a", run(11, "d"), "x y z"]))
+        #expect(texts(slides) == [["a b c d e", "f g h"], ["i j k", "x y z"]])
+        #expect(texts(slides, box: "v2") == [["a", run(5, "d")], [run(6, "d"), "x y z"]])
     }
 
     @Test func aLanguageWithoutTheVerseNeverDecidesAndHasEmptySegments() throws {
-        let passage = try passage(example, second: ["aa", nil, "jj"])
+        let passage = try passage(example, second: ["aa", nil, "kk"])
         let ids = passage.units.map(\.id)
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
+        #expect(texts(slides) == [["a b c d e", "f g h i"], ["j k l m n", "o p q"]])
         #expect(slides.map { $0.boxes["v2"]?.text } == [
             BoxText([Segment(text: "aa", verseNumber: 1, unitID: ids[0]), Segment(text: "", unitID: ids[1])]),
-            BoxText([Segment(text: "", unitID: ids[1]), Segment(text: "jj", verseNumber: 3, unitID: ids[2])]),
+            BoxText([Segment(text: "", unitID: ids[1]), Segment(text: "kk", verseNumber: 3, unitID: ids[2])]),
         ])
         let noCounterpart2 = SlideIssue(kind: .noCounterpart, boxID: "v2")
         #expect(slides.map(\.issues) == [[split1, noCounterpart2], [split1, noCounterpart2]])
     }
 
-    @Test func aOneWordVerseLeavesAnEmptyRestWithNoIssue() throws {
-        // Language 2's verse 2 is one word: its head takes it, and its rest draws nothing.
-        let passage = try passage(example, second: ["aa", "bb", "jj"])
-        let ids = passage.units.map(\.id)
-        let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
-        #expect(slides.map { $0.boxes["v2"]?.text } == [
-            BoxText([Segment(text: "aa", verseNumber: 1, unitID: ids[0]),
-                     Segment(text: "bb", verseNumber: 2, unitID: ids[1], part: Part(index: 1, count: 2))]),
-            BoxText([Segment(text: "", unitID: ids[1]), Segment(text: "jj", verseNumber: 3, unitID: ids[2])]),
-        ])
-        #expect(slides.map(\.issues) == [[split1, split2], [split1]])
+    @Test func aVerseOfFewerThanSixWordsInSomeLanguageIsNotCut() throws {
+        // Language 2's verse 2 is one word: no head of 3 and rest of 3 there.
+        let slides = try plan(passage(example, second: ["aa", "bb", "kk"]))
+        #expect(texts(slides) == [["a b c d e"], ["f g h i j k l m n"], ["o p q"]])
     }
 
     @Test func aRestTooLongIsCutEvenlyInTheOtherLanguage() throws {
-        // Language 1 decides (2 of 9) and its rest needs 2 parts; language 2 takes 2 of 9, and its
-        // rest `dd ee ff gg hh ii jj` (20) is cut evenly into 4 and 3 words.
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff ggg hhh iii jjj kkk", "ll"],
-                                  second: ["aa", "bb cc dd ee ff gg hh ii jj", "kk"])
+        // Language 1 decides (8 of 22) and its rest of 14 needs 2 parts; language 2 takes 4 of 12,
+        // and its rest of 8 (15) is cut evenly into 4 and 4.
+        let passage = try passage(["a", run(22, "b"), "c c c"], second: ["a", run(12, "d"), "e e e"])
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff ggg hhh iii"], ["jjj kkk", "ll"]])
-        #expect(texts(slides, box: "v2") == [["aa", "bb cc"], ["dd ee ff gg"], ["hh ii jj", "kk"]])
+        #expect(texts(slides) == [["a", run(8, "b")], [run(10, "b")], [run(4, "b"), "c c c"]])
+        #expect(texts(slides, box: "v2") == [["a", run(4, "d")], [run(4, "d")], [run(4, "d"), "e e e"]])
         #expect(slides.map { $0.boxes["v2"]?.text.segments.compactMap(\.part) } == [
             [Part(index: 1, count: 3)], [Part(index: 2, count: 3)], [Part(index: 3, count: 3)],
         ])
@@ -251,24 +290,23 @@ struct FillModeTests {
     }
 
     @Test func aRestThatCantBeCutEvenlyKeepsItsOwnCutsAndEndsEmpty() throws {
-        // Language 1 decides (2 of 13); its rest of 11 words needs 3 parts. Language 2 takes 1 of 9
-        // (`bb`); its rest needs 2 own parts (`cc x16`, six y's), and 3 even ones (3, 3, 2 words)
-        // don't fit: its own cuts, then an empty part, which verse 3 follows.
-        let x16 = String(repeating: "x", count: 16)
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo", "ll"],
-                                  second: ["aa", "bb cc \(x16) y y y y y y", "kk"])
+        // Language 1 decides (8 of 31); its rest of 23 needs 3 parts. Language 2 takes 3 of 12; its
+        // rest `y x17 y y y y y y y` needs 2 own parts, and 3 even ones (3 words each) don't fit:
+        // its own cuts, then an empty part, which verse 3 follows.
+        let x17 = String(repeating: "x", count: 17)
+        let passage = try passage(["a", run(31, "b"), "c c c"], second: ["a", "d d d y \(x17) \(run(7, "y"))", "e e e"])
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff ggg hhh iii"], ["jjj kkk lll mmm nnn"], ["ooo", "ll"]])
-        #expect(texts(slides, box: "v2") == [["aa", "bb"], ["cc \(x16)"], ["y y y y y y"], ["", "kk"]])
+        #expect(texts(slides) == [["a", run(8, "b")], [run(10, "b")], [run(10, "b")], [run(3, "b"), "c c c"]])
+        #expect(texts(slides, box: "v2") == [["a", "d d d"], ["y \(x17)"], [run(7, "y")], ["", "e e e"]])
         #expect(slides.map(\.issues) == Array(repeating: [split1, split2], count: 3) + [[split1]])
     }
 
     @Test func noHeadWhenSomeLanguageWithTheVerseCantFitItsFirstWord() throws {
         // Language 2's slide is full (`¹aaaaaaaa bbbbbbbb` 18; with `²cc` 22): no head in either.
-        let passage = try passage(example, second: ["aaaaaaaa bbbbbbbb", "cc dd", "ee"])
+        let passage = try passage(example, second: ["aaaaaaaa bbbbbbbb", "cc dd ee ff gg hh", "ii jj kk"])
         let slides = try plan(passage)
-        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff"], ["hhh iii jjj"]])
-        #expect(texts(slides, box: "v2") == [["aaaaaaaa bbbbbbbb"], ["cc dd"], ["ee"]])
+        #expect(texts(slides) == [["a b c d e"], ["f g h i j k l m n"], ["o p q"]])
+        #expect(texts(slides, box: "v2") == [["aaaaaaaa bbbbbbbb"], ["cc dd ee ff gg hh"], ["ii jj kk"]])
     }
 
     // MARK: - References
@@ -282,8 +320,8 @@ struct FillModeTests {
     }
 
     @Test func inModeLastAHeadOfTheLastUnitIsNotTheLastSlide() throws {
-        let slides = try plan(passage(["aaa bbb", "ccc ddd eee fff"]), referenceMode: .last)
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd"], ["eee fff"]])
+        let slides = try plan(passage(["a b c d e", "f g h i j k l m n"]), referenceMode: .last)
+        #expect(texts(slides) == [["a b c d e", "f g h i"], ["j k l m n"]])
         #expect(references(slides) == [.empty, BoxText(plain: "Пр 9:1-2")])
     }
 
@@ -292,29 +330,33 @@ struct FillModeTests {
         let passage = try passage(example)
         let tight = measurer(reference: (6, 1))
         let slides = try plan(passage, measurer: tight)
-        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff"], ["hhh iii jjj"]])
+        #expect(texts(slides) == [["a b c d e"], ["f g h i j k l m n"], ["o p q"]])
         // In mode `passage` the reference doesn't depend on the slide's units: the head is there.
         let byPassage = try plan(passage, referenceMode: .passage, measurer: tight)
-        #expect(texts(byPassage) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj"]])
+        #expect(texts(byPassage) == [["a b c d e", "f g h i"], ["j k l m n", "o p q"]])
     }
 
     // MARK: - Breaks by hand
 
+    /// Verse 2 (`²f g h i j k l m` 16) would be filled: head `f g h i`, rest `j k l m`.
+    private let fillable = ["a b c d e", "f g h i j k l m", "o"]
+
     @Test func newSlideOnAUnitThatWouldBeFilledStartsTheNextSlideWhole() throws {
-        // The slide before isn't filled with its head; `³gg` joins verse 2 (20).
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff", "gg"])
+        // The slide before isn't filled with its head; `³o` joins verse 2 (19).
+        let passage = try passage(fillable)
+        #expect(texts(try plan(passage)) == [["a b c d e", "f g h i"], ["j k l m", "o"]])
         let slides = try plan(passage, overrides: [passage.units[1].id: .newSlide])
-        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff", "gg"]])
+        #expect(texts(slides) == [["a b c d e"], ["f g h i j k l m", "o"]])
         #expect(slides.allSatisfy { $0.issues.isEmpty })
     }
 
     @Test func aloneOnAUnitLeavesItsSlideUnfilled() throws {
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff", "gg"])
+        let passage = try passage(fillable)
         let slides = try plan(passage, overrides: [passage.units[1].id: .alone])
-        #expect(texts(slides) == [["aaa bbb"], ["ccc ddd eee fff"], ["gg"]])
+        #expect(texts(slides) == [["a b c d e"], ["f g h i j k l m"], ["o"]])
         // On the first unit: nothing fills its slide, the next unit starts fresh.
         let first = try plan(passage, overrides: [passage.units[0].id: .alone])
-        #expect(texts(first) == [["aaa bbb"], ["ccc ddd eee fff", "gg"]])
+        #expect(texts(first) == [["a b c d e"], ["f g h i j k l m", "o"]])
     }
 
     @Test func aloneOnAUnitTooLongForItsOwnSlideStillCutsIt() throws {
@@ -325,32 +367,32 @@ struct FillModeTests {
     }
 
     @Test func joinPreviousOnAUnitThatOverflowsWholeJoinsItAndFlagsIt() throws {
-        // 25 on slide 1; verse 3 has no room for a head there.
+        // 29 on slide 1; verse 3 has no room for a head there.
         let passage = try passage(example)
         let slides = try plan(passage, overrides: [passage.units[1].id: .joinPrevious])
-        #expect(texts(slides) == [["aaa bbb", "ccc ddd eee fff"], ["hhh iii jjj"]])
+        #expect(texts(slides) == [["a b c d e", "f g h i j k l m n"], ["o p q"]])
         #expect(slides.map(\.issues) == [[overflow1], []])
     }
 
     @Test func joinPreviousOnAUnitTooLongForItsOwnSlideChangesNothing() throws {
         // The mode plans it: its head on the slide.
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff ggg hhh iii jjj kkk", "ll"])
+        let passage = try passage(["a b c d e", run(18, "f"), "x y z"])
         let slides = try plan(passage, overrides: [passage.units[1].id: .joinPrevious])
         #expect(slides == (try plan(passage)))
-        #expect(texts(slides)[0] == ["aaa bbb", "ccc ddd"])
+        #expect(texts(slides)[0] == ["a b c d e", run(4, "f")])
     }
 
     @Test func overridesOnTheUnitAfterAHead() throws {
-        // Without overrides: `aaa bbb ccc ddd` | `eee fff hhh iii jjj` | `kkk`.
-        let passage = try passage(["aaa bbb", "ccc ddd eee fff", "hhh iii jjj kkk"])
+        // Without overrides: `a b c d e f g h i` | `j k l m n o p q r s` | `t u v`.
+        let passage = try passage(["a b c d e", "f g h i j k l m n", "o p q r s t u v"])
         let third = passage.units[2].id
         #expect(texts(try plan(passage, overrides: [third: .newSlide]))
-                == [["aaa bbb", "ccc ddd"], ["eee fff"], ["hhh iii jjj kkk"]])
+                == [["a b c d e", "f g h i"], ["j k l m n"], ["o p q r s t u v"]])
         #expect(texts(try plan(passage, overrides: [third: .alone]))
-                == [["aaa bbb", "ccc ddd"], ["eee fff"], ["hhh iii jjj kkk"]])
-        // Joined whole to the rest's slide (24), flagged.
+                == [["a b c d e", "f g h i"], ["j k l m n"], ["o p q r s t u v"]])
+        // Joined whole to the rest's slide (26), flagged.
         let joined = try plan(passage, overrides: [third: .joinPrevious])
-        #expect(texts(joined) == [["aaa bbb", "ccc ddd"], ["eee fff", "hhh iii jjj kkk"]])
+        #expect(texts(joined) == [["a b c d e", "f g h i"], ["j k l m n", "o p q r s t u v"]])
         #expect(joined.map(\.issues) == [[split1], [overflow1, split1]])
     }
 

@@ -33,17 +33,23 @@ enum VerseSplitter {
         }
     }
 
+    /// The fewest words a head or a rest holds in each language with a verse when a unit is cut to
+    /// fill a slide (SPL-8): a line of one or two words reads badly. SPL-5's parts have no minimum.
+    static let fewestWordsInAFillPart = 3
+
     /// The unit cut to fill a slide that already holds `earlier` (SPL-8), as `[language][part]`:
     /// part 1 is the head, which ends the slide, and the parts after it the rest, each on a slide
-    /// of its own; nil when there is no head, or nothing to cut (the whole unit fits).
+    /// of its own; nil when the unit isn't cut, and starts the next slide whole.
     ///
     /// The head, in each language that has a verse for the unit, takes the words that fit
     /// greedily in its verse box after `earlier`. The language whose head is the smallest share
-    /// of its words decides: every language takes that share of its own words, rounded down and
-    /// at least one, so no head is longer than what fits and every language stops at about the
-    /// same point of the verse. No head when some language with a verse can't fit its first word.
-    /// The rest, in each language the words after its head, is cut as `parts` cuts a whole unit:
-    /// one part when it fits, an empty one in a language whose head took every word.
+    /// of its words decides: every language takes that share of its own words, rounded down, so
+    /// no head is longer than what fits and every language stops at about the same point of the
+    /// verse. In every language with a verse, the head and the rest hold at least
+    /// `fewestWordsInAFillPart` words: when a rest would hold fewer, the deciding language gives up
+    /// words one at a time and the others follow by the same share; when a head would hold fewer,
+    /// the unit isn't cut. The rest, in each language the words after its head, is cut as `parts`
+    /// cuts a whole unit: one part when it fits.
     ///
     /// - Parameter earlier: each language's verse box text on the slide before the unit.
     static func fill(_ unit: VerseUnit, after earlier: [BoxText], verseBoxes: [Box], showVerseNumbers: Bool,
@@ -54,11 +60,16 @@ enum VerseSplitter {
             try cutter.head(words[language], after: earlier[language], in: verseBoxes[language])
         }
         let deciding = words.indices.filter { !words[$0].isEmpty }
+        let fewest = fewestWordsInAFillPart
         // The smallest share: fits / words, compared as a × d < c × b.
         guard let decider = deciding.min(by: { greedy[$0] * words[$1].count < greedy[$1] * words[$0].count }),
-              deciding.allSatisfy({ greedy[$0] > 0 }) else { return nil }
-        let heads = words.map { $0.isEmpty ? 0 : max(1, greedy[decider] * $0.count / words[decider].count) }
-        guard heads != words.map(\.count) else { return nil }
+              greedy[decider] >= fewest else { return nil }
+        let taken = stride(from: greedy[decider], through: fewest, by: -1).lazy.map { taken in
+            words.map { $0.isEmpty ? 0 : taken * $0.count / words[decider].count }
+        }
+        guard let heads = taken.first(where: { heads in
+            deciding.allSatisfy { heads[$0] >= fewest && words[$0].count - heads[$0] >= fewest }
+        }) else { return nil }
         let rest = zip(words, heads).map { Array($0[$1...]) }
         let cuts = try cutter.cut(rest, in: verseBoxes)
         let count = 1 + (cuts.first?.count ?? 0)
