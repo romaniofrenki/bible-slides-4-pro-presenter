@@ -133,7 +133,7 @@ public final class ExportSheet {
         guard let deck else { return nil }
         let slides = deck.groups.map(\.slides.count).reduce(0, +)
         let counts = AppModel.counted(deck.groups.count, "group") + ", " + AppModel.counted(slides, "slide")
-        return model?.language2WasLeftOut == true ? counts + " · one language" : counts
+        return model?.languageWasLeftOut == true ? counts + " · one language" : counts
     }
 
     /// The one sentence when there is nothing to write: why nothing can be planned (the problem
@@ -163,7 +163,7 @@ public final class ExportSheet {
                 return Item(text: slide.label, sentence: sentence, place: .slide(entry: entry, index: index))
             }
         }
-        return (model?.translationLoadItem).map { [$0] + entries + slides } ?? entries + slides
+        return (model?.translationLoadItems ?? []) + entries + slides
     }
 
     /// The question the sheet asks while `pendingReplace`: `Replace "Sunday.pro"?`.

@@ -42,6 +42,16 @@ extension AppModel {
     /// bundled translation.
     nonisolated static let defaultTranslationID = BundledTranslations.ids[0]
 
+    /// The default translation's name, as the sentences that name it give it.
+    nonisolated static let defaultTranslationName = BundledTranslations.names[defaultTranslationID] ?? defaultTranslationID
+
+    /// `"a"`, `"a" and "b"`, `"a", "b" and "c"`: names in straight quotes, as a sentence lists them.
+    nonisolated static func quotedList(_ names: [String]) -> String {
+        let quoted = names.map { "\"\($0)\"" }
+        guard let last = quoted.last, quoted.count > 1 else { return quoted.first ?? "" }
+        return quoted.dropLast().joined(separator: ", ") + " and " + last
+    }
+
     /// The pickers' sections, in order, each by name; a section with no choice is left out.
     /// Until the first listing ends only the bundled translations are offered; then every
     /// available source of the catalog. A chosen translation is always offered, in its group:
@@ -125,10 +135,7 @@ extension AppModel {
     /// `Can't find the translation "propresenter:gone": using "Синодальный перевод" instead`; with
     /// several, `Can't find the translations "a" and "b": …`. The ID is all that is known of it.
     private static func notice(missing: [String]) -> String {
-        let quoted = missing.map { "\"\($0)\"" }
-        let named = quoted.count == 1 ? quoted[0] : quoted.dropLast().joined(separator: ", ") + " and " + quoted[quoted.count - 1]
-        let fallback = BundledTranslations.names[defaultTranslationID] ?? defaultTranslationID
-        return "Can't find the translation\(missing.count == 1 ? "" : "s") \(named): using \"\(fallback)\" instead"
+        "Can't find the translation\(missing.count == 1 ? "" : "s") \(quotedList(missing)): using \"\(defaultTranslationName)\" instead"
     }
 
     /// A load of `id` failed and the newest listing may not show it as unavailable yet: it lists

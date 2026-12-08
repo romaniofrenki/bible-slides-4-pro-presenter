@@ -40,13 +40,15 @@ extension AppModel {
         isReadingTheme ? "Reading the theme file \"\(themeFile.lastPathComponent)\"…" : nil
     }
 
-    /// Why nothing can be planned, as the bar across a pane shows it; else the chosen translation
-    /// the plan went ahead without, with the catalog's reason under it; else the notice that a
+    /// Why nothing can be planned, as the bar across a pane shows it; else the chosen translations
+    /// the plan went ahead without, with the catalog's reasons under them; else the notice that a
     /// remembered translation wasn't found; nil when there is none.
     public var problemNotice: ProblemNotice? {
         guard let problem else {
-            if let failedLoad, workspace.translationIDs.contains(failedLoad.id) {
-                return ProblemNotice(sentence: loadNotice(failedLoad.id), detail: failedLoad.sentence, offersThemeChoice: false)
+            let failures = shownLoadFailures
+            if !failures.isEmpty {
+                return ProblemNotice(sentence: loadNotice(failures), detail: failures.map(\.sentence).joined(separator: "; "),
+                                     offersThemeChoice: false)
             }
             return fallbackNotice.map { ProblemNotice(sentence: $0, detail: nil, offersThemeChoice: false) }
         }
@@ -54,33 +56,47 @@ extension AppModel {
                              offersThemeChoice: themeProblem != nil, offersMapping: problemIsTheMapping)
     }
 
-    /// `Can't load the translation "Made-up Notes": showing language 1 only` for language 2;
-    /// `…: using "Синодальный перевод" instead` for language 1. Named as the listing names it,
-    /// else by its ID.
-    private func loadNotice(_ id: String) -> String {
-        let name = translationName(id)
-        let fallback = BundledTranslations.names[Self.defaultTranslationID] ?? Self.defaultTranslationID
-        let instead = id == language1ID ? "using \"\(fallback)\" instead" : "showing language 1 only"
-        return "Can't load the translation \"\(name)\": \(instead)"
+    /// The chosen translations the newest plan went without, in language order; none while
+    /// nothing can be planned.
+    private var shownLoadFailures: [Planner.FailedLoad] {
+        problem == nil ? failedLoads.filter { workspace.translationIDs.contains($0.id) } : []
     }
 
-    /// Language 2 was chosen and the newest plan went without it: the file holds language 1 only.
-    var language2WasLeftOut: Bool {
-        guard let failedLoad, let second = language2ID else { return false }
-        return failedLoad.id == second && problem == nil
+    /// `Can't load the translation "Made-up Notes": ` and what the plan did instead: `using
+    /// "Синодальный перевод" instead` when language 1's is replaced and two languages are still
+    /// planned; `showing language 1 only` when language 2's is left out; `showing "Синодальный
+    /// перевод" only` when language 1's is replaced and one language is left (language 2 was the
+    /// default already, or failed too). Named as the listing names them, else by their IDs.
+    private func loadNotice(_ failures: [Planner.FailedLoad]) -> String {
+        let names = Self.quotedList(failures.map { translationName($0.id) })
+        let outcome = if !languageWasLeftOut { "using \"\(Self.defaultTranslationName)\" instead" }
+            else if failures.contains(where: { $0.id == language1ID }) { "showing \"\(Self.defaultTranslationName)\" only" }
+            else { "showing language 1 only" }
+        return "Can't load the translation\(failures.count == 1 ? "" : "s") \(names): \(outcome)"
     }
 
-    /// The Export sheet's first thing to look at when the chosen translation couldn't be loaded:
-    /// `Language 2 "Made-up Notes"`, `Can't be loaded: the file holds language 1 only`; for
-    /// language 1, the one the file uses in its place. Not while nothing can be planned.
-    var translationLoadItem: ExportSheet.Item? {
-        guard problem == nil, let failedLoad, workspace.translationIDs.contains(failedLoad.id) else { return nil }
-        let name = translationName(failedLoad.id)
-        let isLanguage1 = failedLoad.id == language1ID
-        let fallback = BundledTranslations.names[Self.defaultTranslationID] ?? Self.defaultTranslationID
-        let outcome = isLanguage1 ? "the file uses \"\(fallback)\" in place of \"\(name)\"" : "the file holds language 1 only"
-        return ExportSheet.Item(text: "Language \(isLanguage1 ? 1 : 2) \"\(name)\"", sentence: "Can't be loaded: " + outcome,
-                                place: .translations)
+    /// The newest plan holds fewer languages than were chosen: a translation that couldn't be
+    /// loaded was left out, or language 1's stand-in is language 2 already.
+    var languageWasLeftOut: Bool {
+        problem == nil && !translations.isEmpty && translations.count < workspace.translationIDs.count
+    }
+
+    /// The Export sheet's first things to look at, one per chosen translation that couldn't be
+    /// loaded: `Language 2 "Made-up Notes"`, `Can't be loaded: the file holds language 1 only`;
+    /// for language 1, the one the file uses in its place (`…: the file holds "Синодальный
+    /// перевод" only` when that leaves one language). None while nothing can be planned.
+    var translationLoadItems: [ExportSheet.Item] {
+        let failures = shownLoadFailures
+        return failures.map { failed in
+            let name = translationName(failed.id)
+            let isLanguage1 = failed.id == language1ID
+            let fallback = Self.defaultTranslationName
+            let outcome = if !isLanguage1 { "the file holds language 1 only" }
+                else if languageWasLeftOut && failures.count == 1 { "the file holds \"\(fallback)\" only" }
+                else { "the file uses \"\(fallback)\" in place of \"\(name)\"" }
+            return ExportSheet.Item(text: "Language \(isLanguage1 ? 1 : 2) \"\(name)\"", sentence: "Can't be loaded: " + outcome,
+                                    place: .translations)
+        }
     }
 
     /// A translation's name as the listing names it, else its ID.

@@ -298,6 +298,35 @@ struct ExportSheetTests {
         #expect(sheet.summary?.contains("one language") == false, "one language was chosen and one is written")
     }
 
+    /// Language 1 can't be loaded and language 2 is the default already: one language is written,
+    /// and the item and the summary say so.
+    @Test func aLanguage1ReplacedByTheLanguage2AlreadyChosenWritesOneLanguage() async throws {
+        try installEmptyBible()
+        let model = await model("Ин 3:16")
+        model.setTranslations(["propresenter:empty", BundledTranslations.ids[0]], typedIn: nil)
+        await model.settled()
+        let sheet = try openSheet(model)
+        #expect(sheet.needsALook.map(\.text) == ["Language 1 \"Made-up Empty\""])
+        #expect(sheet.needsALook.first?.sentence == "Can't be loaded: the file holds \"Синодальный перевод\" only")
+        #expect(sheet.summary?.hasSuffix(" · one language") == true)
+    }
+
+    /// Both languages can't be loaded: each is an item, in language order, and one language is written.
+    @Test func bothLanguagesThatCantBeLoadedAreEachAnItem() async throws {
+        try installEmptyBible()
+        let model = await model("Ин 3:16")
+        model.setTranslations(["propresenter:empty", "broken"], typedIn: nil)
+        await model.settled()
+        let sheet = try openSheet(model)
+        #expect(sheet.needsALook.map(\.text) == ["Language 1 \"Made-up Empty\"", "Language 2 \"broken\""])
+        #expect(sheet.needsALook.map(\.sentence) == [
+            "Can't be loaded: the file uses \"Синодальный перевод\" in place of \"Made-up Empty\"",
+            "Can't be loaded: the file holds language 1 only",
+        ])
+        #expect(sheet.needsALook.allSatisfy { $0.place == .translations })
+        #expect(sheet.summary?.hasSuffix(" · one language") == true)
+    }
+
     @Test func nothingLeftOutSaysNothingOfIt() async throws {
         let sheet = try openSheet(await model("Ин 3:16"))
         #expect(sheet.needsALook.isEmpty)

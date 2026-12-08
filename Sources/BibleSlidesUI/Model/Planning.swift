@@ -20,10 +20,10 @@ final class Planner: @unchecked Sendable {
         /// The build failed on the mapping: the preset in use doesn't fit the theme (a layout or
         /// box it can't find, or no box for a language).
         var failedOnMapping = false
-        /// The chosen translation that couldn't be loaded (the first, when both failed) and why,
-        /// in one sentence; nil when all could. The plan went ahead without it (`plan`); the
-        /// catalog lists it as unavailable from then on.
-        var failedLoad: FailedLoad?
+        /// Each chosen translation that couldn't be loaded and why, in one sentence, in language
+        /// order; empty when all could. The plan went ahead without them (`plan`); the catalog
+        /// lists them as unavailable from then on.
+        var failedLoads: [FailedLoad] = []
         /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
         /// issue's sentence names it; empty with one.
         var boxLanguages: [Box.ID: Slot.Language] = [:]
@@ -59,7 +59,7 @@ final class Planner: @unchecked Sendable {
     }
 
     /// A chosen translation that can't be loaded doesn't stop the plan: language 2's is left out,
-    /// and language 1's is replaced by the default translation, for this plan only (`failedLoad`
+    /// and language 1's is replaced by the default translation, for this plan only (`failedLoads`
     /// says which). The workspace isn't changed. `theme`: nil while it is read, which plans
     /// nothing but loads the translations.
     /// `themeFile`: the theme file's name, for the sentences about the theme. `presets`: the
@@ -69,7 +69,7 @@ final class Planner: @unchecked Sendable {
         // The IDs planned, beside their sources: language 1's may be the default instead.
         var ids: [String] = []
         var sources: [any VerseSource] = []
-        var failedLoad: FailedLoad?
+        var failedLoads: [FailedLoad] = []
         for (index, chosen) in workspace.translationIDs.enumerated() {
             for id in index == 0 ? [chosen, AppModel.defaultTranslationID] : [chosen] where !ids.contains(id) {
                 do {
@@ -78,14 +78,14 @@ final class Planner: @unchecked Sendable {
                     break
                 } catch {
                     let sentence = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
-                    if id != chosen { return Plan(problem: sentence, failedLoad: failedLoad) }
-                    failedLoad = failedLoad ?? FailedLoad(id: id, sentence: sentence)
+                    if id != chosen { return Plan(problem: sentence, failedLoads: failedLoads) }
+                    failedLoads.append(FailedLoad(id: id, sentence: sentence))
                 }
             }
         }
         let translations = sources.map(\.translation)
         let typedIn = workspace.typedInID.flatMap { ids.firstIndex(of: $0) }.map { sources[$0] }
-        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first, failedLoad: failedLoad)
+        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first, failedLoads: failedLoads)
         switch theme {
         case nil:
             break

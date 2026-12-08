@@ -258,6 +258,37 @@ struct TranslationsSheetTests {
         #expect(model.problemNotice?.detail == "\"Made-up Empty\" holds no verses")
     }
 
+    /// Language 1 can't be loaded and language 2 is the default already: one language is planned,
+    /// and the bar says so rather than that the default stands in.
+    @Test func aLanguage1ReplacedByTheLanguage2AlreadyChosenShowsOneLanguage() async throws {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.setTranslations(["propresenter:empty", AppModel.defaultTranslationID], typedIn: nil)
+        await model.settled()
+        #expect(model.problem == nil)
+        #expect(model.translations.map(\.id) == [AppModel.defaultTranslationID])
+        #expect(model.languageWasLeftOut)
+        #expect(model.problemNotice == ProblemNotice(
+            sentence: "Can't load the translation \"Made-up Empty\": showing \"Синодальный перевод\" only",
+            detail: "\"Made-up Empty\" holds no verses", offersThemeChoice: false))
+    }
+
+    /// Neither language can be loaded: the bar names both, with both reasons, and one language is planned.
+    @Test func bothLanguagesThatCantBeLoadedAreNamedTogether() async throws {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.setTranslations(["propresenter:empty", "broken"], typedIn: nil)
+        await model.settled()
+        #expect(model.problem == nil)
+        #expect(model.translations.map(\.id) == [AppModel.defaultTranslationID])
+        #expect(model.languageWasLeftOut)
+        let notice = try #require(model.problemNotice)
+        #expect(notice.sentence == "Can't load the translations \"Made-up Empty\" and \"broken\": showing \"Синодальный перевод\" only")
+        #expect(notice.detail?.hasPrefix("\"Made-up Empty\" holds no verses; \"broken.json\"") == true)
+    }
+
     /// A load that fails on a source the listing already shows as unavailable asks for no new
     /// listing: every edit of a list that uses it would read every source again.
     @Test func aFailedLoadOfASourceListedUnavailableListsNoMore() async throws {
