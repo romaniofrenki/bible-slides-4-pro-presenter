@@ -90,7 +90,7 @@ A new library target, `BibleSources`, holds the readers, so `SlidesCore` never i
 
 **The older format, which the app reads.** What copies of both installed files show (2026-12-08; RST counts as in [bible sources](../research/2026-12-07-bible-sources.md#the-rvbible-format)):
 
-- **The archive:** a ZIP with two members, both deflated, neither encrypted: one SQLite file (`Russian Synodal Translation.sqlite3`, 8,540,160 bytes; `21st Century King James Version.sqlite3`, 5,910,528 bytes) and `rvmetadata.xml`. The metadata member has a data descriptor, so its sizes are read from the central directory, not its local header.
+- **The archive:** a ZIP with two members, both deflated, neither encrypted: one SQLite file named after the Bible (the RST's is 8,540,160 bytes, KJ21's 5,910,528 bytes) and `rvmetadata.xml`. The metadata member has a data descriptor, so its sizes are read from the central directory, not its local header.
 - **`rvmetadata.xml`:** the root element `RVBibleMetdata` (spelled so) with `name`, `abbreviation`, `version`, `revision`, `licenseType`, `license`. It has no language.
 - **The database:** UTF-8, a rollback journal (not WAL), Core Data's tables: `ZBIBLE` (one row: `ZBIBLE_NAME`, `ZBIBLE_ABBREVIATION`, `ZBIBLE_LANGUAGE`, publisher, copyright, checksum, registration name and number), `ZBOOK` (`Z_PK`, `ZBOOK_INDEX`, `ZBOOK_NAME`, `ZBOOK_TESTIMENT`, `ZTOBIBLE`), `ZCHAPTER` (`Z_PK`, `ZCHAPTER_NUMBER`, `ZTOBOOK`, which is a book's `Z_PK`), `ZVERSE` (`ZVERSE_NUMBER`, `ZTOCHAPTER`, a chapter's `Z_PK`, `ZVERSE_CONTENT`), and Core Data's `Z_PRIMARYKEY` and `Z_METADATA`. The two files have the same columns in different orders, so every column is read by name.
 
