@@ -151,11 +151,10 @@ public final class ScreenshotWalk {
         model.preview.select(second.id)
         try await shootLightAndDark("08-preview-one-language", window)
 
-        // Every verse of the psalm joins the one before, set at once.
-        let psalm = model.output?.deck.groups[1].slides.flatMap(\.unitIDs) ?? []
-        model.setOverrides(Dictionary(psalm.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
-                           for: groups[1].id)
-        try await shootLightAndDark("10-preview-marks", window)
+        // The sample's own words never fit "only just" (4 pt of a 1826 pt line), so the picture
+        // is drawn over a made-up translation holding such a verse beside the same overflow: the
+        // tight fit's mark sits next to a count that leaves it out.
+        try await shootMarksWithATightFit(window)
 
         model.newList()
         model.language2ID = "kjv"
@@ -180,6 +179,74 @@ public final class ScreenshotWalk {
         try await shootLightAndDark("11-preview-large", window)
         // The part shown large says why it has no marks between its parts (PRV-3).
         try await shoot("35-breaks-cut-verse", window)
+    }
+
+    /// The made-up verses of the tight-fit picture: John 1's 300 verses of 28 to 43 made-up words
+    /// (runs of one letter, of lengths from a fixed sequence, so every walk draws the same),
+    /// which fill a verse box of the church's theme in about six lines; John 3:16-17 is
+    /// short and Psalm 22:1-6 long enough to overflow joined. Among the 300 some verse fits only just.
+    private static func tightTranslation() -> TranslationData {
+        var seed: UInt64 = 7
+        func next(_ bound: Int) -> Int {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Int(seed >> 33) % bound
+        }
+        let letters = Array("abcdefghij")
+        let longVerses: [String?] = [nil] + (1...300).map { verse in
+            (0..<(28 + verse % 16)).map { _ in String(repeating: letters[next(letters.count)], count: 2 + next(9)) }
+                .joined(separator: " ")
+        }
+        let shortVerses: [String?] = [nil] + (1...17).map { "Made-up text 3:\($0)" }
+        // Long enough that the six verses joined by force overflow the box.
+        let psalm: [String?] = [nil] + (1...6).map { verse in
+            "Made-up text 22:\(verse) " + Array(repeating: "lorem ipsum dolor", count: 5).joined(separator: " ")
+        }
+        return TranslationData(
+            info: TranslationInfo(id: "made-up-tight", name: "Made-up tight fit", shortName: "MTF", language: "ru",
+                                  numbering: Numbering(scheme: "rsc", corrections: [])),
+            books: [.init(code: "JHN", name: "Иоанна", chapters: [longVerses, [nil], shortVerses]),
+                    .init(code: "PSA", name: "Псалтирь", chapters: Array(repeating: [], count: 21) + [psalm])])
+    }
+
+    /// `10-preview-marks`: the sample's entries over `tightTranslation`, the psalm's verses joined
+    /// into a slide that overflows and a verse that fits only just on a slide of its own; the
+    /// verse is found by planning John 1 a verse a slide. List mode and language 1 are put back.
+    private func shootMarksWithATightFit(_ window: NSWindow) async throws {
+        let listMode = model.workspace.job.mode
+        let language1 = model.language1ID
+        let file = cacheFolder.appendingPathComponent("Made-up tight fit.json")
+        try Self.tightTranslation().encoded().write(to: file)
+        model.openTranslationsSheet()
+        guard let sheet = model.translationsSheet else { throw Failure(description: "the Translations sheet didn't open") }
+        await model.settled()
+        sheet.importFile(file)
+        await model.settled()
+        sheet.addImport()
+        await model.settled()
+        model.closeTranslationsSheet()
+
+        model.newList()
+        model.language1ID = "made-up-tight"
+        model.setMode(.onePerVerse)
+        try await read("Ин 1:1-300")
+        // A verse whole on its slide (not the head of one the box cut), fitting only just.
+        let tight = model.preview.groups.first?.slides.first { slide in
+            slide.slide.issues.contains { $0.kind == .tight } && !slide.slide.issues.contains { $0.kind == .split }
+        }
+        guard let verse = tight?.slide.unitIDs.first?.verse else {
+            throw Failure(description: "no verse of the made-up translation fits only just: change tightTranslation")
+        }
+        model.newList()
+        model.setMode(listMode)
+        try await read("Ин 3:16-17\nПс 22:1-6\nИн 1:\(verse)\nНечто 1:1\n1. Ин 3:16")
+        // Every verse of the psalm joins the one before, set at once.
+        guard model.preview.groups.count >= 3 else { throw Failure(description: "the tight-fit list gave too few groups") }
+        let psalm = model.output?.deck.groups[1].slides.flatMap(\.unitIDs) ?? []
+        model.setOverrides(Dictionary(psalm.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
+                           for: model.preview.groups[1].id)
+        try await shootLightAndDark("10-preview-marks", window)
+        model.newList()
+        model.language1ID = language1
     }
 
     /// Breaks by hand (PRV-3), one language: a slide shown large with its marks, the cursor and
@@ -353,6 +420,8 @@ public final class ScreenshotWalk {
         // Two languages numbered differently: the `Typed in` line is under the field.
         guard model.translationsNumberDifferently else { throw Failure(description: "16b-review-adding: Typed in is off with two numberings") }
         try await shoot("16b-review-adding", window)
+        // The same state at the smallest window: the field, `Add` and `Typed in` must not clip.
+        try await shoot("16c-review-adding-smallest", window, size: Self.smallestWindowSize)
     }
 
     /// The reference builder over the dense list (E06-T04): a name typed into the add field, a

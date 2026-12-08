@@ -21,7 +21,7 @@ enum VerseSplitter {
     /// - Parameter verseBoxes: the verse box of each language, in the unit's translation order.
     static func parts(of unit: VerseUnit, verseBoxes: [Box], showVerseNumbers: Bool,
                       measurer: any Measurer) throws -> [[BoxText]]? {
-        let cutter = Cutter(unit: unit, showVerseNumbers: showVerseNumbers, measurer: measurer)
+        let cutter = Cutter(unit: unit, languages: [], showVerseNumbers: showVerseNumbers, measurer: measurer)
         let words = verseBoxes.indices.map { cutter.words(language: $0) }
         let cuts = try cutter.cut(words, in: verseBoxes)
         let count = cuts.first?.count ?? 0
@@ -37,6 +37,25 @@ enum VerseSplitter {
     /// fill a slide (SPL-8): a line of one or two words reads badly. SPL-5's parts have no minimum.
     static let fewestWordsInAFillPart = 3
 
+    /// The short words that bind to the word after them (prepositions, conjunctions, particles),
+    /// by translation language code. When a unit is cut to fill a slide (SPL-8), no part that ends
+    /// a slide ends on one: "И свет во" reads as cut mid-phrase. A language without a list has no
+    /// such rule. SPL-5's parts have none either.
+    static let bindingWords: [String: Set<String>] = [
+        "ru": ["в", "во", "без", "до", "из", "к", "ко", "на", "по", "о", "об", "обо", "от", "перед", "при", "про",
+               "с", "со", "у", "через", "над", "под", "за", "и", "а", "но", "да", "или", "либо", "ни", "не", "же",
+               "ли", "бы", "что", "чтобы", "как", "чрез", "дабы", "ибо", "пред", "предо", "если", "когда"],
+        "en": ["a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "from", "with", "and", "or", "but", "nor",
+               "as", "that", "into", "unto", "upon", "if", "when", "so", "my", "thy", "his", "her", "our", "their", "your", "its"],
+    ]
+
+    /// Whether `word` binds to the word after it: its language's list holds it, compared ignoring
+    /// case and the punctuation before it (`«И`). A word with punctuation after it (`и,`) doesn't.
+    static func binds(_ word: String, language: String) -> Bool {
+        guard let list = bindingWords[language], let last = word.last, !last.isPunctuation else { return false }
+        return list.contains(String(word.drop(while: \.isPunctuation)).lowercased())
+    }
+
     /// The unit cut to fill a slide that already holds `earlier` (SPL-8), as `[language][part]`:
     /// part 1 is the head, which ends the slide, and the parts after it the rest, each on a slide
     /// of its own; nil when the unit isn't cut, and starts the next slide whole.
@@ -46,15 +65,20 @@ enum VerseSplitter {
     /// of its words decides: every language takes that share of its own words, rounded down, so
     /// no head is longer than what fits and every language stops at about the same point of the
     /// verse. In every language with a verse, the head and the rest hold at least
-    /// `fewestWordsInAFillPart` words: when a rest would hold fewer, the deciding language gives up
-    /// words one at a time and the others follow by the same share; when a head would hold fewer,
-    /// the unit isn't cut. The rest, in each language the words after its head, is cut as `parts`
-    /// cuts a whole unit: one part when it fits.
+    /// `fewestWordsInAFillPart` words, and no head ends on a word that `binds` to the next: when a
+    /// rest would hold fewer or a head would end on such a word, the deciding language gives up
+    /// words one at a time and the others follow by the same share; when no head of at least
+    /// `fewestWordsInAFillPart` words is left, the unit isn't cut. The rest, in each language the
+    /// words after its head, is cut as `parts` cuts a whole unit (one part when it fits), except
+    /// that a part ending on a word that binds gives it up, as long as it keeps
+    /// `fewestWordsInAFillPart` words; where it can't, the part keeps its cut.
     ///
-    /// - Parameter earlier: each language's verse box text on the slide before the unit.
-    static func fill(_ unit: VerseUnit, after earlier: [BoxText], verseBoxes: [Box], showVerseNumbers: Bool,
-                     measurer: any Measurer) throws -> [[BoxText]]? {
-        let cutter = Cutter(unit: unit, showVerseNumbers: showVerseNumbers, measurer: measurer)
+    /// - Parameters:
+    ///   - earlier: each language's verse box text on the slide before the unit.
+    ///   - languages: each language's code (`TranslationInfo.language`), for `binds`.
+    static func fill(_ unit: VerseUnit, after earlier: [BoxText], verseBoxes: [Box], languages: [String],
+                     showVerseNumbers: Bool, measurer: any Measurer) throws -> [[BoxText]]? {
+        let cutter = Cutter(unit: unit, languages: languages, showVerseNumbers: showVerseNumbers, measurer: measurer)
         let words = verseBoxes.indices.map { cutter.words(language: $0) }
         let greedy = try verseBoxes.indices.map { language in
             try cutter.head(words[language], after: earlier[language], in: verseBoxes[language])
@@ -68,7 +92,10 @@ enum VerseSplitter {
             words.map { $0.isEmpty ? 0 : taken * $0.count / words[decider].count }
         }
         guard let heads = taken.first(where: { heads in
-            deciding.allSatisfy { heads[$0] >= fewest && words[$0].count - heads[$0] >= fewest }
+            deciding.allSatisfy { language in
+                heads[language] >= fewest && words[language].count - heads[language] >= fewest
+                    && !cutter.binds(words[language][heads[language] - 1], language: language)
+            }
         }) else { return nil }
         let rest = zip(words, heads).map { Array($0[$1...]) }
         let cuts = try cutter.cut(rest, in: verseBoxes)
@@ -93,6 +120,8 @@ private struct Word {
 
 private struct Cutter {
     let unit: VerseUnit
+    /// Each language's code, for the words that bind to the next; empty for no such rule (SPL-5).
+    let languages: [String]
     let showVerseNumbers: Bool
     let measurer: any Measurer
 
@@ -104,16 +133,26 @@ private struct Cutter {
         }
     }
 
+    func binds(_ word: Word, language: Int) -> Bool {
+        languages.indices.contains(language) && VerseSplitter.binds(word.text, language: languages[language])
+    }
+
     /// Each language's words cut into the same number of parts, as many as the language that
     /// needs most: its own greedy cuts, or, in a language that needs fewer, an even cut when each
-    /// of its parts fits, else its own cuts and empty parts at the end.
+    /// of its parts fits, else its own cuts and empty parts at the end. Every cut keeps clear of
+    /// a word that binds to the next where it can (`end(of:in:language:)`).
     func cut(_ languages: [[Word]], in boxes: [Box]) throws -> [[Range<Int>]] {
-        let own = try zip(languages, boxes).map { try greedy($0, in: $1) }
+        let own = try languages.indices.map { try greedy(languages[$0], language: $0, in: boxes[$0]) }
         let count = own.map(\.count).max() ?? 0
         return try languages.indices.map { language in
             let words = languages[language], box = boxes[language]
             guard own[language].count < count else { return own[language] }
-            let even = Cutter.even(words.count, into: count)
+            var start = 0
+            let even = Cutter.even(words.count, into: count).enumerated().map { index, part in
+                let end = index == count - 1 ? part.upperBound : self.end(of: start..<part.upperBound, in: words, language: language)
+                defer { start = end }
+                return start..<end
+            }
             return try even.allSatisfy({ try fits(words[$0], in: box) }) ? even
                 : own[language] + Array(repeating: words.count..<words.count, count: count - own[language].count)
         }
@@ -129,15 +168,32 @@ private struct Cutter {
         return count
     }
 
-    /// Each part takes words while the box fits, and always one.
-    func greedy(_ words: [Word], in box: Box) throws -> [Range<Int>] {
+    /// Each part takes words while the box fits, and always one; a part that a later one follows
+    /// then ends where `end(of:in:language:)` says.
+    func greedy(_ words: [Word], language: Int, in box: Box) throws -> [Range<Int>] {
         var cuts: [Range<Int>] = []
-        var start = 0
-        for end in words.indices.dropFirst() where try !fits(words[start...end], in: box) {
-            cuts.append(start..<end)
-            start = end
+        var start = 0, end = 1
+        while end < words.count {
+            if try fits(words[start...end], in: box) {
+                end += 1
+                continue
+            }
+            let cut = self.end(of: start..<end, in: words, language: language)
+            cuts.append(start..<cut)
+            start = cut
+            end = cut + 1
         }
         return words.isEmpty ? [] : cuts + [start..<words.count]
+    }
+
+    /// Where a part that a later one follows ends: moved back over the words at its end that bind
+    /// to the next, as long as it keeps `fewestWordsInAFillPart` words; else where it was.
+    func end(of part: Range<Int>, in words: [Word], language: Int) -> Int {
+        var end = part.upperBound
+        while end - part.lowerBound > VerseSplitter.fewestWordsInAFillPart, binds(words[end - 1], language: language) {
+            end -= 1
+        }
+        return end > part.lowerBound && binds(words[end - 1], language: language) ? part.upperBound : end
     }
 
     /// `count` words in `parts` consecutive ranges, the first `count % parts` one word longer.

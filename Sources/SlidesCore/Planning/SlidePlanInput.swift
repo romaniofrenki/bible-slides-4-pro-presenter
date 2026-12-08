@@ -13,7 +13,7 @@ public enum SplitMode: String, Sendable, Codable, CaseIterable {
         switch self {
         case .onePerVerse: "one verse per slide"
         case .joinIfFits: "as many verses as fit"
-        case .fillSlides: "slides filled, verses run on"
+        case .fillSlides: "fill slides"
         }
     }
 }

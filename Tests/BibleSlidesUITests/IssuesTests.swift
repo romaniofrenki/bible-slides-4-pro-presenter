@@ -192,7 +192,7 @@ struct IssuesTests {
 
     // MARK: - Before you save
 
-    @Test func beforeYouSaveListsTheTranslationsThenTheEntriesThenTheSlides() async throws {
+    @Test func beforeYouSaveListsTheEntriesThenTheTranslationsAndTheSlides() async throws {
         let model = await modelWithFourIssues()
         model.openExport()
         let sheet = try #require(model.exportSheet)
@@ -205,8 +205,10 @@ struct IssuesTests {
         // One item per issue, with the issue's own words.
         #expect(items.map(\.place) == (model.issues.filter { if case .entry = $0.place { true } else { false } }
             + model.issues.filter { if case .slide = $0.place { true } else { false } }).map(\.place))
-        // Only the entries hold `Save`.
+        // Only the entries hold `Save`: the tick goes under them, the warnings follow it.
         #expect(sheet.asksToLeaveOut)
+        #expect(sheet.leftOutItems.map(\.place) == [.entry(entries[1]), .entry(entries[3])])
+        #expect(sheet.warningItems.map(\.place) == [.slide(entry: entries[2], index: 0), .slide(entry: entries[2], index: 1)])
     }
 
     @Test func aSlideWithAVerseWithoutACounterpartIsListedAndHoldsNothing() async throws {

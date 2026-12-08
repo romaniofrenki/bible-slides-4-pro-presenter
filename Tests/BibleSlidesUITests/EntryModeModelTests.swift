@@ -209,7 +209,7 @@ struct EntryModeModelTests {
     @Test func aRowWithItsOwnFillModeSaysSlidesFilled() async {
         let model = await model()
         model.setMode(.fillSlides, for: model.entries[0].id)
-        #expect(model.reviewRows.map(\.modeText) == ["slides filled, verses run on", nil])
+        #expect(model.reviewRows.map(\.modeText) == ["fill slides", nil])
         #expect(model.reviewRows[0].modeText == SplitMode.fillSlides.sentence)
     }
 

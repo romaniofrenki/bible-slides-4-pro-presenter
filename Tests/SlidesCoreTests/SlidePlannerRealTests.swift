@@ -1,6 +1,6 @@
 import CoreGraphics
 import Foundation
-import SlidesCore
+@testable import SlidesCore
 import TestSupport
 import Testing
 
@@ -218,7 +218,8 @@ struct SlidePlannerRealTests {
                     } && slides[index + 1].unitIDs.first != slide.unitIDs.last
                     if nextBeginsAVerse, let id = slides[index + 1].unitIDs.first, let next = passage.units.first(where: { $0.id == id }) {
                         let cutsNothing = try FillExpectations.fillCutsNothing(
-                            next, after: slide, in: verseBoxes, numbers: true, measurer: measurer)
+                            next, after: slide, in: verseBoxes, languages: passage.translations.map(\.language), numbers: true,
+                            measurer: measurer)
                         #expect(cutsNothing, "\(at), slide \(index + 1): the next verse would be cut")
                         continue
                     }
@@ -227,7 +228,8 @@ struct SlidePlannerRealTests {
                         Self.verseText(slide, box).segments.last.map { $0.unitID == slide.unitIDs.last && $0.part?.index == 1 } ?? false
                     }
                     let largest = try slide.unitIDs.last.flatMap { id in passage.units.first { $0.id == id } }.map { unit in
-                        try FillExpectations.headIsTheLargestShare(unit, on: slide, in: verseBoxes, numbers: true, measurer: measurer)
+                        try FillExpectations.headIsTheLargestShare(unit, on: slide, in: verseBoxes, languages: passage.translations.map(\.language),
+                                                                   numbers: true, measurer: measurer)
                     } ?? false
                     #expect(endsWithAHead && largest, "\(at), slide \(index + 1): the next word would fit")
                 }
@@ -236,6 +238,60 @@ struct SlidePlannerRealTests {
                     let wordsKept = Self.words(slides, box)
                         == passage.units.flatMap { $0.verses[language].flatMap { $0.text.split(whereSeparator: \.isWhitespace) } }
                     #expect(wordsKept, "\(at), \(box.name): words lost, repeated or reordered")
+                }
+            }
+        }
+        #expect(heads > 10, "only \(heads) units cut to fill a slide: the test would prove little")
+    }
+
+    /// SPL-8 with the bundled translations (E09 gate): a part that ends a slide never ends on a word
+    /// that binds to the next (a preposition, a conjunction, a particle of its language's list). The
+    /// sample of the test above, Synodal alone and Synodal over KJV: every head of a unit cut to fill
+    /// a slide ends on a word that doesn't bind, nothing overflows, and every head and rest keeps 3
+    /// words. Prints each cut's words per part and its head's last word's class, never words.
+    @Test func fillModeNeverEndsAHeadOnABindingWord() throws {
+        let measurer = TextKitMeasurer()
+        let synodal = try BundledTranslations.load("russyn"), kjv = try BundledTranslations.load("kjv")
+        var twoLanguages = Self.boxes(verse: Self.doubleVerse("bibleVerse_main"))
+        twoLanguages[Slot(role: .verse, language: .second)] = Self.doubleVerse("bibleVerse_de")
+        twoLanguages[Slot(role: .reference, language: .second)] = Box(
+            id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
+        let cases = [("one language", [synodal], Self.boxes(verse: Self.bibleVerse)), ("two languages", [synodal, kjv], twoLanguages)]
+        let sample: [(String, Int, Int, Int)] = [("JHN", 1, 1, 14), ("ROM", 8, 28, 39), ("MAT", 5, 1, 16),
+                                                 ("PSA", 102, 1, 22), ("1CO", 13, 1, 13), ("ISA", 53, 1, 12)]
+        var heads = 0
+        for (name, sources, boxes) in cases {
+            let verseBoxes = sources.indices.map { boxes[Slot(role: .verse, language: Slot.Language(rawValue: $0 + 1)!)]! }
+            for (code, chapter, first, last) in sample {
+                let at = "\(name), \(code) \(chapter):\(first)-\(last)"
+                let passage = try PassageBuilder.passage(for: .verses(Book(code: code)!, chapter, first, last),
+                                                         typedIn: synodal, from: sources)
+                let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .fillSlides), boxes: boxes,
+                                                   measurer: measurer)
+                for (index, slide) in slides.enumerated() {
+                    #expect(!slide.issues.contains { $0.kind == .overflow }, "\(at), slide \(index + 1)")
+                }
+                for unit in passage.units {
+                    guard let firstSlide = slides.first(where: { $0.unitIDs.contains(unit.id) }),
+                          firstSlide.unitIDs.first != unit.id else { continue }
+                    let parts = verseBoxes.map { box in
+                        slides.compactMap { Self.verseText($0, box).segments.first { $0.unitID == unit.id && $0.part != nil } }
+                            .map { $0.text.split(whereSeparator: \.isWhitespace).map(String.init) }
+                    }
+                    guard parts.contains(where: { !$0.isEmpty }) else { continue }
+                    heads += 1
+                    var classes: [String] = []
+                    for (language, words) in parts.enumerated() where !words.isEmpty {
+                        let code = passage.translations[language].language
+                        let lastWord = words[0].last ?? ""
+                        let binds = VerseSplitter.binds(lastWord, language: code)
+                        classes.append(binds ? "binding" : lastWord.last?.isPunctuation == true ? "punctuation" : "other")
+                        #expect(!binds, "\(at), verse \(unit.id.verse), language \(language + 1): the head ends on a binding word")
+                        #expect(words[0].count >= 3 && words.dropFirst().joined().count >= 3,
+                                "\(at), verse \(unit.id.verse), language \(language + 1): \(words.map(\.count))")
+                    }
+                    print("Fill cut, \(at): \(code) \(chapter):\(unit.id.verse), words per part \(parts.map { $0.map(\.count) }), "
+                          + "head ends \(classes)")
                 }
             }
         }

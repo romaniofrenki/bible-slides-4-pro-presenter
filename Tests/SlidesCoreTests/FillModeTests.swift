@@ -98,7 +98,7 @@ struct FillModeTests {
         #expect(SplitMode(rawValue: "fillSlides") == .fillSlides)
         let encoded = try JSONEncoder().encode(SplitMode.fillSlides)
         #expect(String(decoding: encoded, as: UTF8.self) == #""fillSlides""#)
-        #expect(SplitMode.fillSlides.sentence == "slides filled, verses run on")
+        #expect(SplitMode.fillSlides.sentence == "fill slides")
     }
 
     // MARK: - The head and the rest, one language

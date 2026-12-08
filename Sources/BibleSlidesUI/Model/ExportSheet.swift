@@ -144,17 +144,25 @@ public final class ExportSheet {
         return model?.problemNotice?.sentence ?? "Nothing to export: no entry of the list gives slides"
     }
 
-    /// Each chosen translation the file goes without (language 2) or has another in place of
-    /// (language 1), then the issues (`AppModel.issues`): the entries left out because they weren't
-    /// read or found, with their sentence, then the slides that overflow or have a verse without a
-    /// counterpart, one item per slide, with the slide's label. Only the entries hold `Save`.
-    public var needsALook: [Item] {
-        let issues = model?.issues ?? []
-        let isEntry = { (issue: ListIssue) in if case .entry = issue.place { true } else { false } }
-        let items = (issues.filter(isEntry) + issues.filter { !isEntry($0) })
+    /// The entries left out because they weren't read or found, in list order, each with its
+    /// sentence: the only items that hold `Save` (until the tick), so the sheet puts the tick
+    /// right under them.
+    public var leftOutItems: [Item] {
+        (model?.issues ?? []).filter { if case .entry = $0.place { true } else { false } }
             .map { Item(text: $0.text, sentence: $0.sentence, place: $0.place) }
-        return (model?.translationLoadItems ?? []) + items
     }
+
+    /// What the file is written with all the same: each chosen translation it goes without
+    /// (language 2) or has another in place of (language 1), then the slides that overflow or
+    /// have a verse without a counterpart, one item per slide, with the slide's label.
+    public var warningItems: [Item] {
+        let slides = (model?.issues ?? []).filter { if case .entry = $0.place { false } else { true } }
+            .map { Item(text: $0.text, sentence: $0.sentence, place: $0.place) }
+        return (model?.translationLoadItems ?? []) + slides
+    }
+
+    /// Everything to look at before saving, the entries left out first.
+    public var needsALook: [Item] { leftOutItems + warningItems }
 
     /// The question the sheet asks while `pendingReplace`: `Replace "Sunday.pro"?`.
     public var replaceQuestion: String? {
@@ -164,7 +172,7 @@ public final class ExportSheet {
 
     /// Entries would be left out: saving asks for the tick first (IN-6).
     public var asksToLeaveOut: Bool {
-        needsALook.contains { if case .entry = $0.place { true } else { false } }
+        !leftOutItems.isEmpty
     }
 
     /// Why the folder is refused: the core's sentence, naming the file; nil when it isn't.
@@ -291,7 +299,7 @@ public final class ExportSheet {
 
     /// The entries the newest plan would leave out.
     private var leftOut: Set<ListEntry.ID> {
-        Set(needsALook.compactMap { if case .entry(let id) = $0.place { id } else { nil } })
+        Set(leftOutItems.compactMap { if case .entry(let id) = $0.place { id } else { nil } })
     }
 
     /// The core's check of `url` (PL-2); nil when it may be written.

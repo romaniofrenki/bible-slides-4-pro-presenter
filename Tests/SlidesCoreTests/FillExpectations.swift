@@ -9,21 +9,22 @@ enum FillExpectations {
     /// in some language), or the slide's verse box already overflows (a word too wide alone), so
     /// nothing joins it or is cut onto it, as in SPL-2. A unit that fits whole joins before fill
     /// is asked, so a unit that does fit is no excuse.
-    static func fillCutsNothing(_ unit: VerseUnit, after slide: DeckSlide, in boxes: [Box], numbers: Bool,
-                                measurer: any Measurer) throws -> Bool {
+    static func fillCutsNothing(_ unit: VerseUnit, after slide: DeckSlide, in boxes: [Box], languages: [String],
+                                numbers: Bool, measurer: any Measurer) throws -> Bool {
         if slide.issues.contains(where: { $0.kind == .overflow }) { return true }
         let earlier = boxes.map { slide.boxes[$0.id]?.text ?? .empty }
-        return try VerseSplitter.fill(unit, after: earlier, verseBoxes: boxes, showVerseNumbers: numbers,
-                                      measurer: measurer) == nil
+        return try VerseSplitter.fill(unit, after: earlier, verseBoxes: boxes, languages: languages,
+                                      showVerseNumbers: numbers, measurer: measurer) == nil
     }
 
     /// The head `slide` ends with is the largest share of the unit that leaves every language's
-    /// rest at `fewestWordsInAFillPart` words or more. The deciding language (the smallest share
-    /// of its words fits) has a head of `t` words, within what greedily fits; every language has
-    /// `t` times its words over the decider's, rounded down; and either `t` is all that fits, or
-    /// one word more would leave some language's rest under the minimum.
-    static func headIsTheLargestShare(_ unit: VerseUnit, on slide: DeckSlide, in boxes: [Box], numbers: Bool,
-                                      measurer: any Measurer) throws -> Bool {
+    /// rest at `fewestWordsInAFillPart` words or more and ends no language's head on a word that
+    /// binds to the next (`VerseSplitter.binds`). The deciding language (the smallest share of its
+    /// words fits) has a head of `t` words, within what greedily fits; every language has `t` times
+    /// its words over the decider's, rounded down; and every larger share up to all that fits
+    /// leaves some language's rest under the minimum or ends some language's head on such a word.
+    static func headIsTheLargestShare(_ unit: VerseUnit, on slide: DeckSlide, in boxes: [Box], languages: [String],
+                                      numbers: Bool, measurer: any Measurer) throws -> Bool {
         let fewest = VerseSplitter.fewestWordsInAFillPart
         let counts = unit.verses.map { $0.reduce(0) { $0 + words($1.text).count } }
         let deciding = counts.indices.filter { counts[$0] > 0 }
@@ -47,7 +48,14 @@ enum FillExpectations {
         let taken = heads[decider]
         func share(_ language: Int, _ taken: Int) -> Int { taken * counts[language] / counts[decider] }
         guard taken <= greedy[at], deciding.allSatisfy({ heads[$0] == share($0, taken) }) else { return false }
-        return taken == greedy[at] || deciding.contains { counts[$0] - share($0, taken + 1) < fewest }
+        let allWords = unit.verses.map { $0.flatMap { words($0.text) } }
+        return (taken + 1 ..< greedy[at] + 1).allSatisfy { larger in
+            deciding.contains { language in
+                let head = share(language, larger)
+                return counts[language] - head < fewest
+                    || head > 0 && VerseSplitter.binds(allWords[language][head - 1], language: languages[language])
+            }
+        }
     }
 
     /// The unit's first `count` words in a language, as that language's verse box writes them:
