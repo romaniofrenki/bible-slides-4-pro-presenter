@@ -281,6 +281,82 @@ struct PreviewModelTests {
         #expect(other.selectedSlide == id(2, 2))
     }
 
+    // MARK: - Walking by rows (↑ ↓ in the grid)
+
+    @Test func aRowHoldsAsManyThumbnailsAsFitBetweenTheEdges() {
+        let model = shown()
+        model.setThumbnailWidth(200)
+        // 20 pt edges, 20 pt between thumbnails.
+        #expect(model.columns(inPane: 1000) == 4)
+        #expect(model.columns(inPane: 460) == 2)
+        #expect(model.columns(inPane: 440) == 1)
+        // A pane narrower than a thumbnail still holds one.
+        #expect(model.columns(inPane: 100) == 1)
+    }
+
+    @Test func downAndUpMoveByARowInTheSameColumn() {
+        // Two to a row: A1 A2 / B1 / C1 C2 / C3.
+        let model = shown()
+        model.select(id(2, 0))
+        model.selectSlide(rowsDown: 1, columns: 2)
+        #expect(model.selectedSlide == id(2, 2))
+        model.selectSlide(rowsDown: -1, columns: 2)
+        #expect(model.selectedSlide == id(2, 0))
+    }
+
+    @Test func downFromALongerRowEndsOnTheLastSlideOfAShorterOne() {
+        let model = shown()
+        model.select(id(2, 1))
+        model.selectSlide(rowsDown: 1, columns: 2)
+        #expect(model.selectedSlide == id(2, 2))
+    }
+
+    @Test func downAndUpCrossGroupsKeepingTheColumnWhereThereIsOne() {
+        let model = shown()
+        model.select(id(0, 1))
+        model.selectSlide(rowsDown: 1, columns: 2)
+        // The next group's first row has one slide: the column gives way.
+        #expect(model.selectedSlide == id(1, 0))
+        model.selectSlide(rowsDown: 1, columns: 2)
+        #expect(model.selectedSlide == id(2, 0))
+        model.select(id(2, 1))
+        model.selectSlide(rowsDown: -1, columns: 2)
+        #expect(model.selectedSlide == id(1, 0))
+        model.selectSlide(rowsDown: -1, columns: 2)
+        #expect(model.selectedSlide == id(0, 0))
+    }
+
+    @Test func upIntoAGroupLandsOnTheColumnOfItsLastRow() {
+        let model = shown()
+        // Three to a row: C1 C2 C3 is one row; up from C2 goes into B, whose only slide is column 0.
+        model.select(id(2, 1))
+        model.selectSlide(rowsDown: -1, columns: 3)
+        #expect(model.selectedSlide == id(1, 0))
+        // Down from B1 to C1: the next group's first row, column 0.
+        model.select(id(1, 0))
+        model.selectSlide(rowsDown: 1, columns: 3)
+        #expect(model.selectedSlide == id(2, 0))
+    }
+
+    @Test func rowsStopAtTheDecksEnds() {
+        let model = shown()
+        model.select(id(2, 2))
+        model.selectSlide(rowsDown: 1, columns: 2)
+        #expect(model.selectedSlide == id(2, 2))
+        model.select(id(0, 1))
+        model.selectSlide(rowsDown: -1, columns: 2)
+        #expect(model.selectedSlide == id(0, 1))
+    }
+
+    @Test func withoutASelectionDownTakesTheFirstAndUpTheLast() {
+        let model = shown()
+        model.selectSlide(rowsDown: 1, columns: 2)
+        #expect(model.selectedSlide == id(0, 0))
+        let other = shown()
+        other.selectSlide(rowsDown: -1, columns: 2)
+        #expect(other.selectedSlide == id(2, 2))
+    }
+
     @Test func aWalkScrollsToTheSlide() {
         let model = shown()
         model.select(id(0, 1))

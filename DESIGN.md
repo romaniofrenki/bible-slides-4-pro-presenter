@@ -308,7 +308,7 @@ The reference builder along the window's bottom while an entry is fixed or added
 - The slide's picture at its proportions, nothing drawn on it but an overflow. Until it is drawn, the black slide shape; no spinner.
 - 8 under it, the label line: the label (`.callout`, leading, one line, truncated in the middle) and the slide's marks (trailing, fixed size: each kind's icon once, a part as `2/3` in `.secondary` digits), then its pins counted (`PinCount`). 4 under that, a 3 pt bar of the group's color.
 - **Join handle:** before a slide whose first verse can join the slide before (none before a group's first slide or between the parts of a cut verse), an 18 pt `link.circle.fill` button (the link in `textBackgroundColor`, on `systemGray`) centred in the 20 pt gap before it, at the picture's middle (at a wrapped row's start it is in the pane's margin): `Join with the slide before`, its help naming the verse.
-- Selected: the selection ring. A click selects; a double click shows it large.
+- Selected: the selection ring. A click selects; a double click shows it large. ← → move the selection from slide to slide, ↑ ↓ by a row in the same column, while the preview has the focus.
 - One element for VoiceOver: `Slide 5, <label>`, its marks in words as the value, the actions `Show Large` and select.
 
 ### Mark icons
