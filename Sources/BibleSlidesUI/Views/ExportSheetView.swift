@@ -64,26 +64,17 @@ struct ExportSheetView: View {
                 if !sheet.needsALook.isEmpty {
                     LabeledContent("Before you save") {
                         VStack(alignment: .leading, spacing: 8) {
-                            // About five items in view; more scroll, and the tick stays in view.
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ForEach(Array(sheet.needsALook.enumerated()), id: \.element.id) { index, item in
-                                        LookItemRow(item: item) { model.goTo(item) }
-                                            .screenRegion("export.item.\(index + 1)")
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .frame(maxHeight: 230)
-                            .fixedSize(horizontal: false, vertical: true)
-                            // A scroll view has no baseline: the row's label sits on the first
-                            // item's, one body line's ascent below the top.
-                            .alignmentGuide(.firstTextBaseline) { $0[.top] + NSFont.preferredFont(forTextStyle: .body).ascender }
+                            // The entries the file leaves out, and right under them the tick that
+                            // confirms it; then what is written all the same.
                             if sheet.asksToLeaveOut {
+                                LookList(items: sheet.leftOutItems, firstNumber: 1) { model.goTo($0) }
                                 Toggle("Leave these entries out", isOn: $sheet.leaveOutConfirmed)
                                     .padding(.top, 4)
                                     // Nearer its items than the next row.
-                                    .padding(.bottom, 8)
+                                    .padding(.bottom, sheet.warningItems.isEmpty ? 8 : 0)
+                            }
+                            if !sheet.warningItems.isEmpty {
+                                LookList(items: sheet.warningItems, firstNumber: sheet.leftOutItems.count + 1) { model.goTo($0) }
                             }
                         }
                     }
@@ -170,6 +161,31 @@ struct NoticeLine: View {
         }
         // One stop for VoiceOver: the mark's label, then the sentence.
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Items to look at: about five in view, more scroll. Each is numbered from `firstNumber` for
+/// the walk's regions.
+private struct LookList: View {
+    let items: [ExportSheet.Item]
+    let firstNumber: Int
+    let goTo: (ExportSheet.Item) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    LookItemRow(item: item) { goTo(item) }
+                        .screenRegion("export.item.\(firstNumber + index)")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: 230)
+        .fixedSize(horizontal: false, vertical: true)
+        // A scroll view has no baseline: the row's label sits on the first item's, one body
+        // line's ascent below the top.
+        .alignmentGuide(.firstTextBaseline) { $0[.top] + NSFont.preferredFont(forTextStyle: .body).ascender }
     }
 }
 

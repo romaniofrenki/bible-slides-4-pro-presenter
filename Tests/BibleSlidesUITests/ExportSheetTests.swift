@@ -255,18 +255,19 @@ struct ExportSheetTests {
     }
 
     /// Language 2 can't be loaded: the file holds language 1 only. The sheet says so first among
-    /// the things to look at, the summary says it, and Save is not held.
-    @Test func aLanguage2LeftOutIsTheFirstThingToLookAtAndHoldsNothing() async throws {
+    /// the warnings (after the entries left out), the summary says it, and Save is not held.
+    @Test func aLanguage2LeftOutIsTheFirstWarningAndHoldsNothing() async throws {
         try installEmptyBible()
         let model = await model("Ин 3:16\nНечто 1:1")
         model.language2ID = "propresenter:empty"
         await model.settled()
         let sheet = try openSheet(model)
-        let first = try #require(sheet.needsALook.first)
+        let first = try #require(sheet.warningItems.first)
         #expect(first.text == "Language 2 \"Made-up Empty\"")
         #expect(first.sentence == "Can't be loaded: the file holds language 1 only")
         #expect(first.place == .translations)
-        #expect(sheet.needsALook.count == 2, "the entry not read follows")
+        #expect(sheet.leftOutItems.count == 1, "the entry not read, which the tick leaves out")
+        #expect(sheet.needsALook == sheet.leftOutItems + sheet.warningItems, "the entries come first")
         #expect(sheet.summary?.hasSuffix(" · one language") == true)
 
         let onlyThat = try openSheet(await modelWithEmptyLanguage2("Ин 3:16"))
