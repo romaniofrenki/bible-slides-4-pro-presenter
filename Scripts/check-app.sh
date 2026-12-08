@@ -55,7 +55,8 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           18-builder-filter 19-builder-chapter 20-builder-range 20-builder-range-dark 21-builder-fixing
           21-builder-fixing-smallest
           33-breaks-large 33-breaks-large-dark 33-breaks-large-smallest 34-breaks-grid 34-breaks-grid-dark
-          35-breaks-cut-verse 36-builder-whole-chapter 37-builder-across-chapters)
+          35-breaks-cut-verse 36-builder-whole-chapter 37-builder-across-chapters
+          38-inspector-entry 39-review-suggestions 40-review-moved)
 LIMIT=120   # seconds a run may take
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"

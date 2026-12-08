@@ -46,7 +46,7 @@ struct GroupHeader: View {
 
 /// The group's color as a menu: the palette's eight, `Automatic` (the palette's color for the
 /// group's place), and `Other…` (the system's color panel). Each choice is an undo step.
-private struct ColorWell: View {
+struct ColorWell: View {
     let group: PreviewGroup
     @Environment(AppModel.self) private var model
 

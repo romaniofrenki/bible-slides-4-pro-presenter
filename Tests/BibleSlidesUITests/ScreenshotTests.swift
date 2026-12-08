@@ -105,6 +105,14 @@ struct ScreenshotTests {
             // Every entry removed: the list's empty text, the add field.
             "17-review-empty": ["toolbar", "review", "preview", "review.add"],
             "17-review-empty-dark": ["toolbar", "review", "preview", "review.add"],
+            // A misspelled book (IN-5): its suggestions as numbered candidates (row 2 selected), and
+            // a row with none.
+            "39-review-suggestions": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
+                                      "review.row.3"],
+            // E07-T03: the first entry moved down two places and still selected; the rows' dots in
+            // their new colors (the psalm's own red moved with it).
+            "40-review-moved": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
+                                "review.row.3", "review.row.4"],
             // The densest rows at the pane's 300 pt, two languages: typed text under a read row,
             // 12 slides with marks, a cut verse, five candidates, a forced overflow.
             "15b-review-dense": review,
@@ -144,6 +152,10 @@ struct ScreenshotTests {
             // E07-T04: a whole chapter typed, the grid lit; a range clicked into the next chapter.
             "36-builder-whole-chapter": builder + ["review.add"],
             "37-builder-across-chapters": builder + ["review.add"],
+            // E07-T02: an entry selected with a mode of its own: its section of the inspector (the
+            // mode, the color, `Clear Breaks`), and its row, which says so.
+            "38-inspector-entry": breaksRows + ["inspector", "inspector.entry", "inspector.entry.color",
+                                                "inspector.entry.breaks", "preview.grid", "preview.footer"],
         ]
     }()
 

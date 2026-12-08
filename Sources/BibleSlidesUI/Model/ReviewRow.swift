@@ -16,10 +16,15 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
     /// `2 slides`, or why it gives none; nil while nothing is planned.
     public var result: String?
     public var status: Status
-    /// Its group's color in the deck; nil while it gives no slides.
+    /// Its group's color: its own, or else the palette's for its place in the list as it is now
+    /// (a move shows the new one before the replan ends); nil while it gives no slides.
     public var color: RGBAColor?
-    /// An ambiguous book's candidates, numbered from 1; empty for any other entry.
+    /// An ambiguous book's candidates, or an unknown book's suggestions, numbered from 1; empty for
+    /// any other entry.
     public var candidates: [Candidate]
+    /// The entry's own mode in words (`one verse per slide`), when it differs from the list's; nil
+    /// otherwise.
+    public var modeText: String?
     /// Its text is being edited in place.
     public var isEditing: Bool
 
@@ -122,12 +127,24 @@ extension AppModel {
             if groups[entry] == nil { groups[entry] = group }
         }
         let typedIn = typedInTranslation
+        // The job's rule (OUT-6), over the list's order now: only a planned entry without a color
+        // of its own takes the palette's next one. The planner builds with the standard palette.
+        var paletteIndex = 0
         return workspace.job.entries.map { entry in
             let result = output?.results[entry.id]
+            // An ambiguous book's candidates, or an unknown book's suggestions (IN-5, from the
+            // names table the list is read with): the same numbered buttons.
+            let books: (name: String, books: [Book]) = switch result {
+            case .notRead(.bookAmbiguous(let name, let books)): (name, books)
+            case .notRead(.bookNotFound(let name)): (name, BookNames.standard.suggestions(for: name))
+            default: ("", [])
+            }
+            let suggested: Bool = if case .notRead(.bookNotFound) = result, !books.books.isEmpty { true } else { false }
             let words: String? = switch result {
             case nil: nil
             case .planned: Self.counted(slides[entry.id] ?? 0, "slide")
-            case .notRead(let outcome): typedIn.map { outcome.sentence(bookNamesFrom: $0).capitalizedSentence }
+            case .notRead(let outcome):
+                typedIn.map { outcome.sentence(bookNamesFrom: $0).capitalizedSentence + (suggested ? ". Did you mean:" : "") }
             case .failed(let error): (typedIn.map { error.sentence(chapterEndsFrom: $0) } ?? error.sentence).capitalizedSentence
             }
             let status: ReviewRow.Status = switch result {
@@ -136,18 +153,23 @@ extension AppModel {
             case .notRead, .failed: .needsAttention
             }
             let group = groups[entry.id]
+            var color: RGBAColor?
+            if case .planned = result {
+                color = entry.color ?? Palette.standard.color(at: paletteIndex)
+                if entry.color == nil { paletteIndex += 1 }
+            }
             let title = group?.name ?? entry.text
-            var candidates: [ReviewRow.Candidate] = []
-            if case .notRead(.bookAmbiguous(let name, let books)) = result, let typedIn {
-                candidates = books.enumerated().map { index, book in
+            let candidates: [ReviewRow.Candidate] = typedIn.map { typedIn in
+                books.books.enumerated().map { index, book in
                     let bookName = typedIn.bookName(book) ?? book.code
                     return ReviewRow.Candidate(number: index + 1, name: bookName,
-                                               text: Self.text(entry.text, withBook: name, as: bookName))
+                                               text: Self.text(entry.text, withBook: books.name, as: bookName))
                 }
-            }
+            } ?? []
             return ReviewRow(id: entry.id, text: entry.text, title: title,
                              typedText: group != nil && Self.numbers(of: entry.text) != Self.numbers(of: title) ? entry.text : nil,
-                             result: words, status: status, color: group?.color, candidates: candidates,
+                             result: words, status: status, color: color, candidates: candidates,
+                             modeText: entry.mode.flatMap { $0 == workspace.job.mode ? nil : $0.sentence },
                              isEditing: editingEntry == entry.id)
         }
     }

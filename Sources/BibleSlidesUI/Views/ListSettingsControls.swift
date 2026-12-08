@@ -42,8 +42,7 @@ struct ListSettingsControls: View {
         }
         if rows.contains(.mode) {
             Picker("Verses per slide", selection: Binding(get: { job.mode }, set: model.setMode)) {
-                Text("As Many as Fit").tag(SplitMode.joinIfFits)
-                Text("One").tag(SplitMode.onePerVerse)
+                ForEach(SplitMode.choices, id: \.self) { Text($0.title).tag($0) }
             }
         }
         if rows.contains(.slideText) {

@@ -12,14 +12,16 @@ enum DeckPrinter {
     /// them, under one line about the ProPresenter version. A planned entry whose translations
     /// number its verses differently says so on its line, and so does an entry with a mode of
     /// its own; its slides with issues follow it, one line each.
-    /// `languages`: each box's language when the deck has two; empty for one.
+    /// `languages`: each box's language when the deck has two; empty for one. `names`: the table
+    /// the list was read with, which suggests a book for a name it doesn't know.
     static func report(job: Job, output: Job.Output, theme: Theme, languages: [Box.ID: Slot.Language] = [:],
-                       source: any VerseSource, installed: ProPresenterVersion.Check) -> String {
+                       source: any VerseSource, names: BookNames = .standard,
+                       installed: ProPresenterVersion.Check) -> String {
         var lines = [installed.sentence]
         for (index, entry) in job.entries.enumerated() {
             let head = "\(index + 1). \(entry.text) → "
             guard let group = output.deck.groups.first(where: { $0.entryID == entry.id }) else {
-                lines.append(head + (output.results[entry.id].flatMap { reason($0, source: source) } ?? "not built"))
+                lines.append(head + (output.results[entry.id].flatMap { reason($0, source: source, names: names) } ?? "not built"))
                 continue
             }
             var line = head + "\(group.name), \(counted(group.slides.count, "slide"))"
@@ -68,13 +70,22 @@ enum DeckPrinter {
 
     /// Why an entry gives no slides, as the report says it: `not read: ` or `failed: ` and the
     /// outcome's or error's own sentence (a verse past its chapter's end says where the chapter
-    /// ends, by `source`'s data, as the app says it); nil for a planned one.
-    static func reason(_ result: Job.EntryResult, source: any VerseSource) -> String? {
+    /// ends, by `source`'s data, as the app says it); nil for a planned one. A book that `names`
+    /// doesn't know adds `; did you mean …?` (IN-5), the suggested books by `source`'s names.
+    static func reason(_ result: Job.EntryResult, source: any VerseSource, names: BookNames = .standard) -> String? {
         switch result {
         case .planned: nil
-        case .notRead(let outcome): "not read: " + outcome.sentence(bookNamesFrom: source)
+        case .notRead(let outcome):
+            "not read: " + outcome.sentence(bookNamesFrom: source) + didYouMean(outcome, source: source, names: names)
         case .failed(let error): "failed: " + error.sentence(chapterEndsFrom: source)
         }
+    }
+
+    /// `; did you mean A, B or C?` for an unknown book with suggestions; empty otherwise.
+    private static func didYouMean(_ outcome: ParsedEntry.Outcome, source: any VerseSource, names: BookNames) -> String {
+        guard case .bookNotFound(let name) = outcome else { return "" }
+        let books = names.suggestions(for: name).map { source.bookName($0) ?? $0.code }
+        return books.isEmpty ? "" : "; did you mean " + Explanation.alternatives(books) + "?"
     }
 
     /// `#RRGGBB`, opacity left out.

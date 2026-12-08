@@ -194,6 +194,16 @@ struct MakeCommandTests {
         #expect(presentation.cueGroups.map(\.group.name) == ["Иоанна 11:35", "Иоанна 11:35"])
     }
 
+    /// IN-5: the report's line for an unknown book adds the suggestions.
+    @Test func reportSaysWhatWasProbablyMeant() throws {
+        let sandbox = try Sandbox(list: "Ин 11:35\nИоана 3:16")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", sandbox.outFile.path])
+
+        #expect(result.stdout.contains("2. Иоана 3:16 → not read: no book called \"Иоана\"; did you mean Иоанна or Иона?\n"))
+    }
+
     /// A comma before another book's name ends an entry: each one is counted and numbered, and
     /// one without a name takes the book before it.
     @Test func entriesOnOneLineAreNumberedLikeAnyOther() throws {

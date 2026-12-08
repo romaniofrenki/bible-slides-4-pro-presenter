@@ -39,6 +39,11 @@ struct ReviewRowView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+                if let mode = row.modeText {
+                    Text(mode)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
                 // What to act on: primary.
                 if let message = row.message {
                     Text(message)
@@ -70,6 +75,13 @@ struct ReviewRowView: View {
             }
         }
         .padding(.vertical, 2)
+        // The same choices as the `Entry` menu, on this row whichever is selected.
+        .contextMenu {
+            EntryModePicker(model: model, entry: row.id, title: "Splitting")
+            Divider()
+            Button("Clear Breaks") { model.clearBreaks(entry: row.id) }
+                .disabled(!model.canClearBreaks(entry: row.id))
+        }
         // One element to read; a row with buttons or a field keeps them reachable.
         .accessibilityElement(children: row.candidates.isEmpty && !row.isEditing ? .combine : .contain)
     }

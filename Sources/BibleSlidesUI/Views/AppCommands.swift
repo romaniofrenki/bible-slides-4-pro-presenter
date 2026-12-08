@@ -43,8 +43,17 @@ struct AppCommands: Commands {
                 .keyboardShortcut("'")
                 .disabled(!model.canGoToNextIssue)
         }
-        // The selected entry's own settings; more come with SPL-7.
+        // The selected entry: its place in the list (IN-8), its splitting mode (SPL-7) and its breaks.
         CommandMenu("Entry") {
+            Button("Move Up") { model.moveSelection(by: -1) }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                .disabled(!model.canMoveSelectionUp)
+            Button("Move Down") { model.moveSelection(by: 1) }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                .disabled(!model.canMoveSelectionDown)
+            Divider()
+            EntryModePicker(model: model, entry: model.selection, title: "Splitting")
+            Divider()
             Button("Clear Breaks") { model.clearBreaksOfSelection() }
                 .disabled(!model.canClearBreaksOfSelection)
         }

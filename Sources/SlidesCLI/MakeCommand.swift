@@ -90,7 +90,7 @@ enum MakeCommand {
 
         let languages = resources.boxLanguages
         let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, languages: languages,
-                                        source: translations.typedIn,
+                                        source: translations.typedIn, names: translations.names,
                                         installed: environment.installedVersion())
             + notes.map { $0 + "\n" }.joined()
         let deck = built.deck

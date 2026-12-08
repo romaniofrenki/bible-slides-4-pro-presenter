@@ -10,10 +10,10 @@ Every requirement of the app, one per row. The columns and their values are expl
 | IN-2 | Read single verses and ranges (`Ин 3:16`, `Притчи 9:1-6`) | user | now | [bible](../system/bible.md#referenceparser) |
 | IN-3 | Read cross-chapter ranges, whole chapters, verse lists (`Ин 3:16,18`) and both kinds of dash (`-`, `–`) | assumption | now | [bible](../system/bible.md#referenceparser) |
 | IN-4 | Book names must match exactly, but against our own table of names and short forms (RU, EN), not one translation's spelling | user | now | [bible](../system/bible.md#booknames) |
-| IN-5 | Tolerate typos and other spellings or styles | user | now | [refs](../designs/references-and-verses.md) |
+| IN-5 | Tolerate typos and other spellings or styles | user | now | [bible](../system/bible.md#booknames), [app](../system/app.md#the-review-list), [cli](../system/cli.md#slides-cli-make) |
 | IN-6 | A review step: each line shows how it was read (book, chapter, verses) and its status. You confirm or fix each line before generating | user | now | [app](../system/app.md#the-review-list) |
 | IN-7 | Keep the list's order; a repeated reference gets its own group | observed | now | [planning](../system/planning.md#the-job) |
-| IN-8 | Reorder, delete and insert lines before generating | assumption | now | [app](../designs/app.md) |
+| IN-8 | Reorder, delete and insert lines before generating | assumption | now | [app](../system/app.md#moving-entries-in-8) |
 | IN-9 | Type references in any translation's book names and numbering; the list's numbering is chosen (default: language 1's translation) | user | now | [numbering](../system/numbering.md), [refs](../designs/references-and-verses.md#numbering-src-9-src-10-in-9) |
 | IN-10 | A builder for picking a reference (book → chapter → verses) from large, keyboard-friendly lists that stay open; used in the review step to fix or insert a line, next to the pasted list | user | now | [app](../system/app.md#the-reference-builder) |
 
@@ -40,11 +40,11 @@ All splitting modes are optional settings.
 |---|---|---|---|---|
 | SPL-1 | One verse per slide, in one or two languages | user | now | [planning](../system/planning.md) |
 | SPL-2 | Join if it fits: the next verse joins the current slide only if all of it fits in the box. With two languages, it must fit in both | user | now | [planning](../system/planning.md) |
-| SPL-3 | Join only verses that each fit on one line (in both languages) | user | now | [splitting](../designs/slide-splitting.md) |
+| SPL-3 | Join only verses that each fit on one line (in both languages) | user | now | [planning](../system/planning.md#one-line-verses-joinoneliners), [cli](../system/cli.md), [app](../system/app.md#the-selected-entry-spl-7) |
 | SPL-4 | Manual: for each verse, choose a new slide, join the previous slide, or a slide of its own | user | now | [planning](../system/planning.md), [app](../system/app.md#breaks-by-hand-prv-3), [cli](../system/cli.md) |
 | SPL-5 | A verse too long for an empty box is split at the last word that fits and continues on the next slide | user | now | [planning](../system/planning.md#a-verse-too-long-for-an-empty-box) |
 | SPL-6 | The fit check uses the layout's real box size and font, and matches how ProPresenter wraps text | assumption | now | [planning](../system/planning.md) |
-| SPL-7 | Set the splitting mode per reference, overriding the list's default | assumption | now | [splitting](../designs/slide-splitting.md) |
+| SPL-7 | Set the splitting mode per reference, overriding the list's default | assumption | now | [planning](../system/planning.md), [cli](../system/cli.md), [app](../system/app.md#the-selected-entry-spl-7) |
 
 ## Output
 

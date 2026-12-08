@@ -22,7 +22,7 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 | Interface | What it does |
 |---|---|
 | `BookNames.match(_ text:)` | Built: [bible](../system/bible.md#booknames). A loaded translation's book names are added to it, so they can always be typed (IN-9). Later it also suggests near matches (IN-5) |
-| `ReferenceParser.parse(_ list:)` | Built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). IN-3 adds the other number forms |
+| `ReferenceParser.parse(_ list:)` | Built for IN-1 and IN-2: [bible](../system/bible.md#referenceparser). IN-3 adds the other number forms, IN-5 several references on a line, bullets and quotes |
 | `VerseSource` (protocol) | Built, with the bundled translations and an in-memory source for tests: [translations](../system/translations.md#verse-sources). ProPresenter's installed Bibles (SRC-4) and a file you supply (SRC-5) are read into the same `TranslationData`, so it keeps its one adapter ([below](#more-sources-src-4-src-5)) |
 | `PassageBuilder.passage(for: Reference, typedIn: VerseSource, from: [VerseSource])` | Built, with sources in other numberings lined up through `VerseMapper`: [bible](../system/bible.md#passagebuilder), [numbering](../system/numbering.md) |
 | `TextCleaner` | Built, with the rule sets for eBible's Synodal and KJV: [translations](../system/translations.md#the-cleaner-src-8). The sets for ProPresenter's Bibles are [below](#the-cleaner-sets) |
@@ -33,19 +33,9 @@ Everything here lives in `SlidesCore/Bible` and is plain values ([modules](app.m
 - Verse counts and the existence of a verse always come from a translation's own data, never from a numbering table. The two Synodal editions we compared differ from each other and from the published table in six chapters ([Synodal data](../research/2026-12-07-synodal-data.md#missing-verses-and-numbering)).
 - A list is always typed in the numbering of one translation (default: language 1's). So every check, and the builder's lists of chapters and verses (IN-10), read that translation's data.
 
-### Parsing (IN-3, IN-5)
+### Parsing (IN-3)
 
-The parser is built for IN-1, IN-2 and IN-3: [bible](../system/bible.md#referenceparser). It splits the list, evens out the dashes, splits the name from the numbers, reads every number form (whole chapters, runs of chapters, ranges across chapters, verse lists, so the reference text the app writes reads back as the same verses), looks up the book and takes a missing book from the entry before it; the builder's partial reading follows ([app](../system/app.md#the-reference-builder)). What is left:
-
-1. **Several references on one line (IN-5).** A comma ends an entry when the text after it, up to the next `,`, `;` or line end, holds a letter (`Ин 3:16, Рим 8:28`; `Ин 3:16, 1 Кор 13:4`); otherwise the comma stays inside the numbers (`Ин 3:16, 18`). An entry cut off this way is an entry like any other: it is counted, it takes its book from the entry before it when it has none, and the command-line tool numbers it. A bullet at the very start of an entry (`•`, `*`, or a dash followed by a space) and quotes or brackets around a whole entry are dropped the way list markers are; a dash inside a name (`1-е Коринфянам`) is untouched.
-2. **Other spellings (IN-5).** `BookNames.suggestions(for:)` gives up to three books for a name the table doesn't know, best first, and none for a name it knows:
-   - a book with a name that begins with the typed text (`Иоа`), or that the typed text begins with;
-   - a book with a name one edit away (a letter wrong, missing, extra, or two swapped), two edits for names of eight letters and more, and none when the typed name is shorter than four letters, where one edit reaches dozens of short forms. Edits are counted on the normalized forms and never touch a leading number (`4 Кор` suggests nothing);
-   - the same text typed on the other keyboard layout (`By` for `Ин`), matched exactly. Names with a letter that sits on a punctuation key of the other layout (`б`, `ж`, `х`, `э`, `ю`) can't be found this way.
-
-   **Order:** the three sources in that order; within one, the smaller difference in length first, then canon order; a book is listed once. A name with a list marker (`1. Иоа`) is searched in both readings. The search runs only for a name the table doesn't know, once per entry, over the table's normalized keys with the edit distance cut off at its limit.
-
-   It only suggests. The outcome stays `bookNotFound`; the review step shows the suggestions as the numbered candidates it already has for an ambiguous name ([app](app.md#suggestions-in-the-list-in-5)), and the command-line tool's report adds `did you mean …?`. Nothing is ever read as a suggested book without the operator choosing it.
+The parser is built for IN-1, IN-2, IN-3 and IN-5 (several references on a line, bullets and quotes, and [suggested books](../system/bible.md#booknames) for a misspelled name, shown in the Review list and the report): [bible](../system/bible.md#referenceparser). It splits the list, evens out the dashes, splits the name from the numbers, reads every number form (whole chapters, runs of chapters, ranges across chapters, verse lists, so the reference text the app writes reads back as the same verses), looks up the book and takes a missing book from the entry before it; the builder's partial reading follows ([app](../system/app.md#the-reference-builder)). What is left:
 
 Whether the chapters and verses exist is not the parser's question. The passage builder checks that against the translation, so an entry can be read correctly and still fail there.
 

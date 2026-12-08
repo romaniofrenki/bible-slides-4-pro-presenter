@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The inspector: the list's settings, the same controls as on the Paste screen and more. Each
-/// change replans the whole list.
+/// The inspector: the list's settings, the same controls as on the Paste screen and more, and the
+/// selected entry's own. A change to the list's replans the whole list.
 struct InspectorView: View {
     @Environment(AppModel.self) private var model
 
@@ -24,6 +24,20 @@ struct InspectorView: View {
             }
             Section("Slides") {
                 ListSettingsControls(rows: [.mode, .slideText])
+            }
+            // The selected entry's own settings (SPL-7); none while no entry is selected.
+            if let entry = model.selectedEntrySettings {
+                Section(entry.title) {
+                    EntryModePicker(model: model, entry: entry.id, title: "Splitting")
+                        .screenRegion("inspector.entry")
+                    if let group = entry.group {
+                        LabeledContent("Color") { ColorWell(group: group) }
+                            .screenRegion("inspector.entry.color")
+                    }
+                    Button("Clear Breaks") { model.clearBreaks(entry: entry.id) }
+                        .disabled(!model.canClearBreaks(entry: entry.id))
+                        .screenRegion("inspector.entry.breaks")
+                }
             }
         }
         .formStyle(.grouped)
