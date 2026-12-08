@@ -32,7 +32,7 @@ components:
     padding: "12px 20px 0px 20px"
   slide-grid:
     padding: "0px 20px"
-    column-gap: "12px"
+    column-gap: "20px"
     row-gap: "20px"
   slide-thumbnail:
     width: "120px to 480px, 200px at first"
@@ -174,9 +174,9 @@ All values in points.
 - **Lines:** 4 between the bar's sentence and its detail; 2 between a row's text and its reason; 4 more above a row's candidate buttons.
 - **Alignment:** a row of controls sits on `.lastTextBaseline`; a mark and its text on `.firstTextBaseline`. The settings row starts at the paste area's leading edge and the button ends at its trailing edge.
 - **Mark column:** every mark in a row is 18 wide, a blank one included, so texts start at the same x.
-- **Builder:** under the workspace's split view, full width, 240 high at first, its top edge dragged between 160 and 420. The line 20 in, 8 above and below; a `Divider()`; then the books (240 wide), a `Divider()`, the chapters and a `Divider()` and the verses, the two grids sharing the rest. Each column: its name 12 in and 8 from the top, 4 above its scroll area; the grids 8 in, 4 between cells.
+- **Builder:** under the workspace's split view, full width, 240 high at first, its top edge dragged between 160 and 420. The line 20 in, 8 above and below; a `Divider()`; then the books (240 wide), a `Divider()`, the chapters and a `Divider()` and the verses, the two grids sharing the rest. Each column: its name 12 in and 8 from the top, a `Divider()` 4 under it (a row scrolled under the name is cut by that line), then its scroll area with 4 above its first row; the grids 8 in, 4 between cells.
 
-- **Preview:** a group header's 12 above it, 12 between it and its slides, 24 between a group's last row and the next header. Thumbnails 12 apart across, 20 between rows (so a color bar isn't read as the next row's top). A thumbnail is never wider than the pane less its 20 pt edges.
+- **Preview:** a group header's 12 above it, 12 between it and its slides, 24 between a group's last row and the next header. Thumbnails 20 apart across (the join handle's 18 fits in the gap, off every slide's text), 20 between rows (so a color bar isn't read as the next row's top). A thumbnail is never wider than the pane less its 20 pt edges.
 
 **The Wrap Rule.** A row of controls wraps at the smallest window and beside the inspector. Check it in the `-smallest` picture. Don't use `ViewThatFits` there: beside the inspector it looped the window's layout.
 
@@ -187,7 +187,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ## Shapes
 
 - The system's control shapes, unchanged.
-- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring, the 3 pt bar of a group's color, and on the slide shown large a mark between verses (a 2 pt line) and the cursor's outline (2 pt, 3 radius, one per line of the verse).
+- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring, the 3 pt bar of a group's color, and on the slide shown large a mark between verses (a 2 pt line) and the cursor's outline (2 pt, 3 radius, one shape round the verse's lines: a step where the lines' widths change, one shape a box it is in).
 - The color well's swatch: a 14 pt circle with a 1 pt `.separator` edge.
 - The selection ring: a 4 radius rounded rectangle, 3 pt, 3 pt outside the slide.
 - Icons are SF Symbols by name. No custom drawing.
@@ -215,7 +215,7 @@ Why nothing can be planned. Not a dialog: the rest of the window stays usable.
 - **Content:** `WarningMark(label: "Problem")`, the sentence in body text, an optional detail line (`.callout`, primary color, one line, truncated in the middle, selectable, the whole text as its `.help`), and at the trailing edge an optional default bordered button (`Choose Theme File…`, or `Edit Mapping…` when the preset in use doesn't fit the theme).
 - **Inset** (on Paste): 12 padding, yellow fill, 8 radius, 1 pt yellow border.
 - **Edge to edge** (`edgeToEdge: true`, across the top of a pane): 20 horizontal and 12 vertical padding, yellow fill, a `Divider()` under it. Its content lines up with the pane's 20 pt edge.
-- **Accessibility:** a container (`.accessibilityElement(children: .contain)`); the mark reads `Problem`.
+- **Accessibility:** a container (`.accessibilityElement(children: .contain)`); the mark reads `Problem`; the sentence is announced (`AccessibilityNotification.Announcement`) when the bar appears and whenever the sentence changes.
 
 ### Warning mark (`WarningMark`)
 
@@ -237,6 +237,7 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 
 - The one set of controls over the list's settings, with their labels and choices. It gives the controls without a container; each place lays them out.
 - `Picker` and `Toggle` at their default style and size. The labeled picker is a pop-up button in a row; in the grouped form the system draws it as a form row and the toggle as a switch.
+- The mode picker's label is `Verses per slide` on Paste and `Splitting` in the inspector (`modeLabel`): the longest choice, `One-Line Verses Together`, must fit whole beside its label at 360 pt (checked in `38b-inspector-list-mode`); `Splitting` is also the label of the entry's own picker below it.
 - Used twice: the Paste screen's row and the inspector's form. Both bind to the same model, so a change in one shows in the other.
 - A control that only sometimes applies (`List numbered as`) appears and goes; it carries a `.help` that explains it.
 - A new setting is added here, as a new `Rows` option, not as a control in a view.
@@ -307,8 +308,8 @@ The reference builder along the window's bottom while an entry is fixed or added
 
 - The slide's picture at its proportions, nothing drawn on it but an overflow. Until it is drawn, the black slide shape; no spinner.
 - 8 under it, the label line: the label (`.callout`, leading, one line, truncated in the middle) and the slide's marks (trailing, fixed size: each kind's icon once, a part as `2/3` in `.secondary` digits), then its pins counted (`PinCount`). 4 under that, a 3 pt bar of the group's color.
-- **Join handle:** before a slide whose first verse can join the slide before (none before a group's first slide or between the parts of a cut verse), an 18 pt `link.circle.fill` button (the link in `textBackgroundColor`, on `systemGray`) centred in the gap before it, at the picture's middle: `Join with the slide before`, its help naming the verse.
-- Selected: the selection ring. A click selects; a double click shows it large.
+- **Join handle:** before a slide whose first verse can join the slide before (none before a group's first slide or between the parts of a cut verse), an 18 pt `link.circle.fill` button (the link in `textBackgroundColor`, on `systemGray`) centred in the 20 pt gap before it, at the picture's middle (at a wrapped row's start it is in the pane's margin): `Join with the slide before`, its help naming the verse.
+- Selected: the selection ring. A click selects; a double click shows it large. ← → move the selection from slide to slide, ↑ ↓ by a row in the same column, while the preview has the focus.
 - One element for VoiceOver: `Slide 5, <label>`, its marks in words as the value, the actions `Show Large` and select.
 
 ### Mark icons
@@ -319,7 +320,7 @@ The reference builder along the window's bottom while an entry is fixed or added
 
 - In place of the grid: the slide as large as the pane allows (20 at the edges), and 12 under it its label, `Slide 2 of 3` (`.secondary`), and each mark in words with its icon (`.callout`).
 - ← → move on; Space, Esc, a double click or `Show All Slides` go back.
-- **Breaks by hand**, over the picture at the model's places (fractions of the slide): a **mark** at each place where one verse ends and the next begins, a 2 pt `systemGray` line as high as the line, in a plain button at least 24 high and 16 wide (`Start a new slide at verse 3`); the **cursor**, the verse's lines outlined; a **pin**, an 18 pt `pin.circle.fill` (the pin white, on the accent color, or on `systemGray` when the decision changes nothing, which its help says), at the verse's start a little above its line. A verse's lines take a click (the cursor) and a secondary click (the system context menu with the four choices). Nothing animates, nothing shows on hover.
+- **Breaks by hand**, over the picture at the model's places (fractions of the slide): a **mark** at each place where one verse ends and the next begins, a 2 pt `systemGray` line as high as the line, in a plain button at least 24 high and 16 wide (`Start a new slide at verse 3`); the **cursor**, the verse's lines outlined as one shape; a **pin**, an 18 pt `pin.circle.fill` (the pin white, on the accent color, or on `systemGray` when the decision changes nothing, which its help says), in the slide's margin beside the lines of the verse's box, on the verse's line, never on any text. A verse's lines take a click (the cursor) and a secondary click (the system context menu with the four choices). Nothing animates, nothing shows on hover.
 - 12 above the slide when it holds a part of a cut verse, the note (`.callout`, with the split mark). Under the marks in words, the plain keys' line `B new slide · J join · A alone · ⌫ automatic` (`.callout`, `.secondary`).
 
 ### Preview footer
@@ -336,7 +337,7 @@ A task that needs the operator's answer before the window goes on: the Export sh
 
 - **Frame:** `.sheet` on the window, 560 wide, 20 padding, height from its content. A `.headline` title, a heading in sentence case (`Export the presentation`) with the header trait, then 20 between the title, the form, a notice and the buttons.
 - **Form:** `Form` with `.formStyle(.columns)`: labels in sentence case right-aligned in the leading column (`Name`, `Folder`, `Contents`, `Before you save`, `ProPresenter`), the controls in the trailing one. A value the model words (`2 groups, 3 slides`) is plain text in its row.
-- **A folder:** the system's `NSPathControl` (`.standard`, not editable, never the first responder), its folders from the model (from the home folder when under it; the generic folder icon for one that doesn't exist yet) and the whole path as its help, with `Choose…` after it: the standard open panel for one folder, as a sheet on the sheet, that can't make a folder (a folder made there would skip the PL-2 check).
+- **A folder:** the system's `NSPathControl` in its `.popUp` style as the Save panel draws it (the chosen folder with its icon and name, the folders above it in its menu, each by name; a standard path row cut the names of a deep path to icons; not editable, never the first responder), its folders from the model (from the home folder when under it; the generic folder icon for one that doesn't exist yet) and the whole path as its help, with `Choose…` after it: the standard open panel for one folder, as a sheet on the sheet, that can't make a folder (a folder made there would skip the PL-2 check).
 - **Items to look at:** each row is a `WarningMark`, the thing's name as a `.link` button that closes the sheet and goes to its place, and why under it (`.callout`, `.secondary`). More than about five items scroll (a scroll area of 230 pt at most); the tick that must be set before an action (`Leave these entries out`) follows the items, outside the scroll area, with 8 under it so it sits with them, not with the next row.
 - **A notice in the sheet** (a refusal, a failure, nothing to export) is a notice line under the row it is about, or over the buttons: one sentence, never an alert, one VoiceOver stop (`.combine`). The model counts announcements (a refusal, each failure, the saved file) and the view posts each.
 - **Marks:** every `WarningMark` in the sheet is 8 from its text, so the sheet has two text edges: the control column and the text after a mark.
@@ -351,7 +352,7 @@ A task that needs the operator's answer before the window goes on: the Export sh
 The layout being mapped, beside the theme sheet's slot pop-ups.
 
 - 300 wide at the layout's proportions, on `textBackgroundColor` with a 1 pt `.separator` edge, clipped.
-- Every text box as a 1 pt `.secondary` outline; a mapped box 2 pt in the accent color, drawn over the others. Then, in a second pass over all outlines, each mapped box's slots' names (`Language 1 verse`, or `Verse, Reference` for a box used twice) in `.caption`, `.primary`, on a small plate of `textBackgroundColor` with a 1 pt accent edge: legible whatever the accent color. A plate sits 4 in from the box's top leading corner, centred on a box lower than a plate, and moves under an earlier plate it would cover. An unmapped box has no name in the picture.
+- Every text box as a 1 pt `.secondary` outline; a mapped box 2 pt in the accent color, drawn over the others. Then, in a second pass over all outlines, each mapped box's slots' names (`Language 1 verse`, or `Verse, Reference` for a box used twice) in `.caption`, `.primary`, on a small plate of `textBackgroundColor` with a 1 pt accent edge: legible whatever the accent color. A plate sits 4 in from the box's top leading corner, centred on a box lower than a plate, and moves under an earlier plate it would cover. An unmapped box has a plate too, in `.secondary` with a 1 pt `.secondary` edge, its own name (the layout's), placed after the mapped boxes' plates so those keep their place.
 - One element for VoiceOver: `Layout picture`, its value the mapping in words from the model (`Verse: bibleVerse, Reference: no box`).
 - The sample slide under it is a `SlidePicture`, drawn by the preview's renderer, one element for VoiceOver (`Sample slide`, its value the slide's label and marks in words); with no sample, the model's sentence (`.callout`, `.secondary`, centered) in the slide's shape with a `.separator` edge.
 

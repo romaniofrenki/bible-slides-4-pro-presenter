@@ -156,6 +156,8 @@ struct ScreenshotTests {
             // mode, the color, `Clear Breaks`), and its row, which says so.
             "38-inspector-entry": breaksRows + ["inspector", "inspector.entry", "inspector.entry.color",
                                                 "inspector.entry.breaks", "preview.grid", "preview.footer"],
+            // The list's own `Splitting` set to the longest choice, in the inspector.
+            "38b-inspector-list-mode": breaksRows + ["inspector", "inspector.entry", "preview.grid", "preview.footer"],
         ]
     }()
 

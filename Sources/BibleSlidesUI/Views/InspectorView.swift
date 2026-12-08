@@ -23,7 +23,7 @@ struct InspectorView: View {
                 ListSettingsControls(rows: .translations)
             }
             Section("Slides") {
-                ListSettingsControls(rows: [.mode, .slideText])
+                ListSettingsControls(rows: [.mode, .slideText], modeLabel: "Splitting")
             }
             // The selected entry's own settings (SPL-7); none while no entry is selected.
             if let entry = model.selectedEntrySettings {

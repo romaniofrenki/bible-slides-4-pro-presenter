@@ -83,11 +83,17 @@ struct BuilderTests {
         #expect(builder("1. Ин 3:16").choosing(.book(john)) == Builder.Edit(text: "Иоанна 3:16", notice: nil))
     }
 
-    @Test func aNameNoBookBeginsWithEmptiesTheColumn() {
+    /// The way forward stays: every book is listed, none is picked for the keys, and the line says why.
+    @Test func aNameNoBookBeginsWithKeepsEveryBookToChooseFrom() {
         let typed = builder("Нечто")
-        #expect(typed.books.isEmpty)
+        #expect(typed.books.map(\.book) == Book.all)
+        #expect(typed.books.allSatisfy { !$0.isHighlighted && !$0.isChosen && !$0.isCandidate })
+        // The keys have nothing to move through or write: Tab and ↩ leave the typed text alone.
         #expect(typed.highlight == nil)
+        #expect(typed.acceptingHighlight() == nil)
         #expect(typed.line == Builder.Line(reference: nil, prompt: "No book begins with \"Нечто\""))
+        // A click on a book still rewrites the name.
+        #expect(typed.choosing(.book(john))?.text.hasPrefix("Иоанна") == true)
     }
 
     /// A whole chapter is a reference: the whole grid is lit and the line is the passage's own text.
@@ -161,7 +167,8 @@ struct BuilderTests {
         #expect(typed.column == .verses)
         #expect(typed.verses.filter(\.isSelected).isEmpty)
         #expect(typed.highlight == .verse(1))
-        #expect(typed.line == Builder.Line(reference: "Иоанна 3:16", prompt: "Choose the range's last verse"))
+        // The range runs into the next chapter: the line says so, as typed, not a narrower range.
+        #expect(typed.line == Builder.Line(reference: "Иоанна 3:16-4:", prompt: "Choose the range's last verse"))
     }
 
     @Test func theNextItemOfAListWaitsInTheChapterBefore() {

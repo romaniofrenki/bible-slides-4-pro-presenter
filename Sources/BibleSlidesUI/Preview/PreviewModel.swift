@@ -137,6 +137,8 @@ public final class PreviewModel {
     public static let defaultThumbnailWidth: Double = 200
     /// What ⌘+ and ⌘− change the width by.
     public static let thumbnailStep: Double = 40
+    /// Between thumbnails across a row: wider than the join handle (18) that sits in it.
+    public static let thumbnailGap: Double = 20
     /// The color well's colors: the palette's, by name.
     public static let colorChoices: [ColorChoice] = zip(
         ["Blue", "Orange", "Green", "Purple", "Red", "Teal", "Yellow", "Pink"], Palette.standard.colors
@@ -245,6 +247,13 @@ public final class PreviewModel {
     public var canToggleLargeSlide: Bool { !order.isEmpty }
     public var largeSlideMenuTitle: String { showsLargeSlide ? "Show All Slides" : "Show Slide Large" }
 
+    /// How many thumbnails a row of the grid holds in a pane `paneWidth` wide: between the 20 pt
+    /// edges, `thumbnailGap` apart, at least one.
+    public func columns(inPane paneWidth: Double) -> Int {
+        let width = thumbnailWidth(inPane: paneWidth)
+        return max(Int((paneWidth - 40 + Self.thumbnailGap) / (width + Self.thumbnailGap)), 1)
+    }
+
     private var showsGrid: Bool { !groups.isEmpty && !showsLargeSlide }
 
     /// The slide drawn `width` points wide at its own proportions, `scale` pixels a point: drawn
@@ -296,6 +305,36 @@ public final class PreviewModel {
     /// ← : the previous slide, into the previous group at a group's start; the last without a selection.
     public func selectPreviousSlide() {
         walk(to: selectedSlide.flatMap { places[$0] }.map { max($0 - 1, 0) } ?? order.count - 1)
+    }
+
+    /// ↓ and ↑ in the grid: `rowsDown` rows (1 or -1) in the same column, rows of `columns`
+    /// slides in each group. From a group's last row on to the next group's first (from its first
+    /// row to the previous group's last), where the column gives way to the row's last slide when
+    /// the row is shorter. The first slide without a selection for ↓, the last for ↑; nothing at
+    /// the deck's ends.
+    public func selectSlide(rowsDown: Int, columns: Int) {
+        guard let current = selectedSlide, let group = groupIndex[current.entry], columns > 0 else {
+            return rowsDown > 0 ? selectNextSlide() : selectPreviousSlide()
+        }
+        let count = groups[group].slides.count
+        let (row, column) = (current.index / columns, current.index % columns)
+        let target: PreviewSlide.ID?
+        if rowsDown > 0 {
+            if (row + 1) * columns < count {
+                target = PreviewSlide.ID(entry: current.entry, index: min((row + 1) * columns + column, count - 1))
+            } else {
+                target = groups.dropFirst(group + 1).first { !$0.slides.isEmpty }
+                    .map { PreviewSlide.ID(entry: $0.id, index: min(column, columns - 1, $0.slides.count - 1)) }
+            }
+        } else if row > 0 {
+            target = PreviewSlide.ID(entry: current.entry, index: (row - 1) * columns + column)
+        } else {
+            target = groups.prefix(group).last { !$0.slides.isEmpty }.map { previous in
+                let lastRow = (previous.slides.count - 1) / columns
+                return PreviewSlide.ID(entry: previous.id, index: min(lastRow * columns + column, previous.slides.count - 1))
+            }
+        }
+        if let target, let place = places[target] { walk(to: place) }
     }
 
     /// Space: shows the selected slide large (the first when none is selected), or the grid again.

@@ -6,12 +6,14 @@ import SwiftUI
 ///
 /// Its keys act only while it has the focus (a click on a slide gives it, and taking it selects
 /// the first slide when none is): Space shows the selected slide large or the grid again, ← and
-/// → move from slide to slide across groups, Esc goes back to the grid. Selecting an entry in
+/// → move from slide to slide across groups, ↑ and ↓ by a row, Esc goes back to the grid. Selecting an entry in
 /// the list scrolls to its group. While a slide is shown large, ↑ ↓ move its verse cursor and
 /// `B`, `J`, `A` and ⌫ set the verse's break (PRV-3): the model says when they are its own.
 struct PreviewPane: View {
     @Environment(AppModel.self) private var model
     @FocusState private var hasFocus: Bool
+    /// The pane's width, for ↑ and ↓ to know how many slides a row holds.
+    @State private var paneWidth: Double = 0
 
     var body: some View {
         let preview = model.preview
@@ -57,7 +59,13 @@ struct PreviewPane: View {
                 }
                 // The large view's keys: the model takes plain ones only, never with ⌘, ⌥ or ⌃ (the menu's).
                 .onKeyPress(keys: [.upArrow, .downArrow, .delete], phases: .down) { press in
-                    slideKey(press.key == .upArrow ? .up : press.key == .downArrow ? .down : .automatic, press)
+                    if slideKey(press.key == .upArrow ? .up : press.key == .downArrow ? .down : .automatic, press) == .handled {
+                        return .handled
+                    }
+                    // In the grid, ↑ and ↓ move a row, as in the Finder's icon view.
+                    guard preview.largeSlide == nil, press.modifiers.isEmpty, press.key != .delete else { return .ignored }
+                    preview.selectSlide(rowsDown: press.key == .downArrow ? 1 : -1, columns: preview.columns(inPane: paneWidth))
+                    return .handled
                 }
                 .onKeyPress(phases: .down) { press in
                     guard let key = press.characters.first.flatMap(SlideKey.init(character:)) else { return .ignored }
@@ -84,6 +92,7 @@ struct PreviewPane: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { paneWidth = $0 }
         .screenRegion("preview")
     }
 
@@ -117,7 +126,7 @@ private struct SlideGrid: View {
                     LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
                         ForEach(Array(preview.groups.enumerated()), id: \.element.id) { place, group in
                             Section {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: SlideGridGap.across, alignment: .top)],
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: PreviewModel.thumbnailGap, alignment: .top)],
                                           alignment: .leading, spacing: 20) {
                                     ForEach(group.slides) { slide in
                                         SlideThumbnail(slide: slide, width: width, color: group.color,

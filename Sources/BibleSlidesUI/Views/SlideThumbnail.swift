@@ -61,15 +61,10 @@ struct SlideThumbnail: View {
         .overlay(alignment: .topLeading) {
             if let unit = slide.joinUnit {
                 JoinHandle(slide: slide, unit: unit)
-                    .position(x: -SlideGridGap.across / 2, y: width / slide.aspectRatio / 2)
+                    .position(x: -PreviewModel.thumbnailGap / 2, y: width / slide.aspectRatio / 2)
             }
         }
     }
-}
-
-/// The gaps of the grid between thumbnails.
-enum SlideGridGap {
-    static let across: Double = 12
 }
 
 /// The small button in the grid's gap before a slide that can join back: a click pulls its first

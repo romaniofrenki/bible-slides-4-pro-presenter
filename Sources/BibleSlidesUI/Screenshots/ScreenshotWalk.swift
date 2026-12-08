@@ -191,6 +191,12 @@ public final class ScreenshotWalk {
         if let entry = model.selection { model.setMode(.joinOneLiners, for: entry) }
         model.inspectorIsOpen = true
         try await shoot("38-inspector-entry", window)
+        // The list-wide picker with the longest choice at the inspector's narrowest (360 pt): the
+        // label beside it must leave room for `One-Line Verses Together`. Put back after.
+        let listMode = model.workspace.job.mode
+        model.setMode(.joinOneLiners)
+        try await shoot("38b-inspector-list-mode", window)
+        model.setMode(listMode)
         model.inspectorIsOpen = false
     }
 
