@@ -28,6 +28,8 @@ struct ReviewPane: View {
                             ReviewRowView(row: row, marks: model.preview.markCounts(for: row.id))
                                 .screenRegion("review.row.\(index + 1)")
                         }
+                        // The system's drag to reorder, and VoiceOver's reorder actions (IN-8).
+                        .onMove { model.move(entries: $0, to: $1) }
                     }
                     .focused($listHasFocus)
                     // ⌫ and the system's Edit ▸ Delete, only while the list has the focus.

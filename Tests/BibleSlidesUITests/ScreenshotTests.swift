@@ -109,6 +109,10 @@ struct ScreenshotTests {
             // a row with none.
             "39-review-suggestions": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
                                       "review.row.3"],
+            // E07-T03: the first entry moved down two places and still selected; the rows' dots in
+            // their new colors (the psalm's own red moved with it).
+            "40-review-moved": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
+                                "review.row.3", "review.row.4"],
             // The densest rows at the pane's 300 pt, two languages: typed text under a read row,
             // 12 slides with marks, a cut verse, five candidates, a forced overflow.
             "15b-review-dense": review,

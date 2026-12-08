@@ -21,6 +21,8 @@ public final class ScreenshotWalk {
     /// The Review list with a misspelled book (IN-5): a read row, one with its suggestions
     /// (`Иоана` could be John or Jonah) and one with none.
     static let suggestionsList = "Ин 3:16-17\nИоана 3:16\nНечто 1:1"
+    /// The list of the moving picture (IN-8): four passages, the psalm with a color of its own.
+    static let movingList = "Ин 3:16-17\nПс 22:1-6\nРим 8:28\nИн 1:1"
     /// The densest rows: a typed text under a read row, a psalm of 12 slides (one verse a slide)
     /// with verses the KJV has no counterpart for, a verse cut into parts, five candidates, and a
     /// passage joined by force into a slide that overflows.
@@ -231,6 +233,19 @@ public final class ScreenshotWalk {
         model.selection = model.workspace.job.entries[1].id
         model.reviewFocus = .list
         try await shoot("39-review-suggestions", window)
+
+        // E07-T03: the first entry moved down two places (⌥⌘↓ twice), still selected; the psalm
+        // keeps its own red, and the palette's colors follow the groups' new places.
+        model.newList()
+        try await read(Self.movingList)
+        let moving = model.workspace.job.entries
+        model.setColor(PreviewModel.colorChoices.first { $0.name == "Red" }?.color, for: moving[1].id)
+        model.selection = moving[0].id
+        model.moveSelection(by: 1)
+        model.moveSelection(by: 1)
+        await model.settled()
+        model.reviewFocus = .list
+        try await shoot("40-review-moved", window)
 
         // The densest rows at the pane's 300 pt: two languages, one verse a slide.
         model.newList()
