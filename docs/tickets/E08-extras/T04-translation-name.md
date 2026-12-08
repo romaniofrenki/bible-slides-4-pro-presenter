@@ -1,9 +1,9 @@
 ---
 status: todo
-depends_on: [E07-T06, E08-T01, E08-T02]
+depends_on: [E07-T06, E08-T03]
 ---
 
-# E08-T03: The translation name on the slide
+# E08-T04: The translation name on the slide
 
 Show the translation's abbreviation after the reference, as a list setting, and write the folder for the user's final check.
 
@@ -15,7 +15,15 @@ Covers: OUT-13
 - [ ] The longer reference is measured: a test where the name stops a join in mode `slide`, and one where the reference overflows and is flagged.
 - [ ] The inspector's `Translation name` switch sets it, is remembered as `showTranslationName`, replans, and is one undo step.
 - [ ] The command-line tool's `--translation-name` sets it, and `--print-deck` shows the reference with the name.
-- [ ] `Scripts/make-user-folders.sh` also writes `phase-4/`, built by the copied tool: `list.txt` (a Psalm with a title, a passage over several slides, a verse that has no KJV counterpart); `phase-4-rst-kjv.pro`, with the installed RST as language 1 (read through a copy), the bundled KJV as language 2 and `--translation-name`; `phase-4-kj21.pro`, with the installed KJ21 alone, `--reference last` and `--translation-name`; `deck.txt` and `report.txt` for each; `import/kjv-test.json` (the bundled KJV with the ID `kjv-test` and the name `KJV (test import)`); and `CHECKLIST.md` with E08-T04's steps as checkboxes. A Bible that isn't installed is skipped, with a line saying so. Nothing of it is committed.
+- [ ] `Scripts/make-user-folders.sh` also writes `phase-4/`, built by the copied tool:
+  - `list.txt`: Psalm 22 whole (its `^^` title becomes verse 0 in the RST), a passage over several slides, and a verse that has no KJV counterpart;
+  - `phase-4-rst-kjv.pro`: the installed RST as language 1 (read through a copy), the bundled KJV as language 2, `--translation-name`;
+  - `phase-4-kj21.pro`: the installed KJ21 alone, `--reference last --translation-name`;
+  - `deck.txt` and `report.txt` for each;
+  - `import/kjv-test.json`: the bundled KJV with the ID `kjv-test` and the name `KJV (test import)`;
+  - `CHECKLIST.md`: E08-T05's steps as checkboxes.
+
+  A Bible that isn't installed is skipped, with a line saying so. Nothing of it is committed.
 - [ ] The screenshots option writes the preview with the name on, in two languages.
 - [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
 - [ ] `docs/system/` describes the setting, the switch, the option and the folder.
