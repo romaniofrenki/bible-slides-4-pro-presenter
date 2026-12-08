@@ -1,6 +1,7 @@
+import BibleSources
 import Foundation
 import Testing
-import TranslationTools
+import TestSupport
 
 // The markers of eBible's KJV (E05-T01), each with a short sample in the files' own form.
 // The samples are raw strings (#"""…"""#), so every backslash is a USFM marker, never a Swift escape.
@@ -181,7 +182,7 @@ import TranslationTools
             \v 1 Alpha.
             """#, file: "1ki.usfm")
 
-        #expect(book == USFMBook(code: "1KI", chapters: [[nil, "Alpha."]]))
+        #expect(book == USFMBook(code: "1KI", chapters: [[nil, "Alpha."]], shortName: "1 Kings", header: "1 Kings"))
     }
 
     @Test func theSamplesReallyHoldTheirBackslashes() {

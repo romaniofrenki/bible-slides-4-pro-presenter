@@ -1,6 +1,7 @@
 import Foundation
 import SlidesCore
 import Testing
+import TestSupport
 import TranslationTools
 
 @Suite struct TranslationBuilderTests {
@@ -148,11 +149,6 @@ let synodalRecipeFile = URL(fileURLWithPath: #filePath)
         #expect(Set(recipe.names.keys) == Set(Book.all.map(\.code)))
         #expect(recipe.names == Dictionary(uniqueKeysWithValues: synodalOrder))
     }
-}
-
-extension String {
-    /// A one-line raw sample with written `\n`s, turned into lines.
-    var lines: String { replacingOccurrences(of: #"\n"#, with: "\n") }
 }
 
 /// Translations/kjv.recipe.json in this checkout.

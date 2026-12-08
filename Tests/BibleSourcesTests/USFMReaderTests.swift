@@ -1,6 +1,7 @@
+import BibleSources
 import Foundation
 import Testing
-import TranslationTools
+import TestSupport
 
 // The samples are raw strings (#"""…"""#), so every backslash is a USFM marker, never a Swift escape.
 @Suite struct USFMReaderTests {
@@ -24,7 +25,7 @@ import TranslationTools
         #expect(book == USFMBook(code: "JHN", chapters: [
             [nil, "Альфа бета гамма.", "Дельта эпсилон."],
             [nil, "Дзета эта."],
-        ]))
+        ], shortName: "Иоанна", header: "Евангелие от Иоанна"))
     }
 
     @Test func aMissingVerseIsAGap() throws {
@@ -253,23 +254,43 @@ import TranslationTools
             try USFMReader.books(inFolder: folder.url)
         }
     }
-}
 
-/// A fresh folder under the system's temporary folder, removed when the value goes away.
-final class TemporaryFolder {
-    let url: URL
+    /// A book's name is its `\toc2`, else its `\h`, else its code; the first of each counts.
+    @Test func theHeadersNamesAreKept() throws {
+        let both = try USFMReader.book(from: "\\id GEN\n\\h  Книга Начал \n\\toc2 Начало\n\\toc2 Другое\n\\c 1\n\\v 1 Альфа.", file: "gen.usfm")
+        #expect(both.shortName == "Начало")
+        #expect(both.header == "Книга Начал")
+        #expect(both.name == "Начало")
 
-    init() throws {
-        url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("TranslationToolsTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let header = try USFMReader.book(from: "\\id GEN\n\\h Книга Начал\n\\toc2   \n\\c 1\n\\v 1 Альфа.", file: "gen.usfm")
+        #expect(header.shortName == nil)
+        #expect(header.name == "Книга Начал")
+
+        let none = try USFMReader.book(from: "\\id GEN\n\\c 1\n\\v 1 Альфа.", file: "gen.usfm")
+        #expect(none.shortName == nil)
+        #expect(none.header == nil)
+        #expect(none.name == "GEN")
     }
 
-    func write(_ name: String, _ text: String) throws {
-        try Data(text.utf8).write(to: url.appendingPathComponent(name))
-    }
+    /// Files' texts read in memory give what the same files in a folder give: canon order, front
+    /// matter skipped, a book in two files an error naming the later file by name.
+    @Test func textsInMemoryReadAsTheSameFilesInAFolder() throws {
+        let files = [
+            ("20-GEN.usfm", "\\id GEN\n\\toc2 Бытие\n\\c 1\n\\v 1 Бета."),
+            ("10-JHN.usfm", "\\id JHN\n\\c 1\n\\v 1 Альфа."),
+            ("00-FRT.usfm", "\\id FRT\n\\c 1\n\\v 1 Гамма."),
+        ]
+        let folder = try TemporaryFolder()
+        for (name, text) in files { try folder.write(name, text) }
 
-    deinit {
-        try? FileManager.default.removeItem(at: url)
+        let inMemory = try USFMReader.books(from: files.map { (file: $0.0, text: $0.1) })
+
+        #expect(inMemory == (try USFMReader.books(inFolder: folder.url)))
+        #expect(inMemory.map(\.code) == ["GEN", "JHN"])
+        #expect(inMemory.map(\.name) == ["Бытие", "JHN"])
+        #expect(throws: USFMError.duplicateBook("GEN", file: "b.usfm")) {
+            try USFMReader.books(from: [(file: "b.usfm", text: "\\id GEN\n\\c 1\n\\v 1 Бета."),
+                                        (file: "a.usfm", text: "\\id GEN\n\\c 1\n\\v 1 Альфа.")])
+        }
     }
 }

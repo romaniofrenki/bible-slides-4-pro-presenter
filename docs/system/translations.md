@@ -118,13 +118,13 @@ What the reader keeps and drops: the words with dictionary numbers, added words 
 
 ## Building a data file
 
-The tool is not part of the app: the library target `TranslationTools` and the command `build-translation`.
+The tool is not part of the app: the library target `TranslationTools` and the command `build-translation`. It reads the USFM files with `USFMReader`, which lives in `BibleSources` because importing a file you supply reads them too ([sources](sources.md#a-file-you-supply-translationimport)).
 
-- `USFMReader.book(from:file:)` reads one USFM file; `USFMReader.books(inFolder:)` reads every `*.usfm` file in a folder and returns the 66 books in canon order (other books, such as front matter, are skipped by their `\id`). Every word between two verse markers belongs to the earlier verse, whatever paragraph markers lie between, joined with one space; every word between `\c` and the chapter's first `\v` is its title (verse 0). It knows exactly the markers the Synodal and KJV files use, one table for both (`USFMReader.markers`):
+- `USFMReader.book(from:file:)` reads one USFM file's text; `USFMReader.books(inFolder:)` reads every `*.usfm` file in a folder, and `USFMReader.books(from:)` a list of files' texts in memory (`(file, text)`), both the same way: the files in the order of their names, the 66 books returned in canon order (other books, such as front matter, are skipped by their `\id`; a book in two files is an error naming the later one). Each `USFMBook` keeps its header's first non-blank `\toc2` (`shortName`) and `\h` (`header`); its `name` is the first of these, else its code. Every word between two verse markers belongs to the earlier verse, whatever paragraph markers lie between, joined with one space; every word between `\c` and the chapter's first `\v` is its title (verse 0). It knows exactly the markers the Synodal and KJV files use, one table for both (`USFMReader.markers`):
 
   | Kind | Markers | What it gives |
   |---|---|---|
-  | header, before the first `\c` | `\id` (the book's code) `\h \toc1 \toc2 \toc3 \mt1 \mt2` | nothing |
+  | header, before the first `\c` | `\id` (the book's code) `\h \toc1 \toc2 \toc3 \mt1 \mt2` | nothing in the text; `\toc2` and `\h` give the book's names |
   | paragraph | `\p \m \q1 \d \b` | its text, and the lines after it, join the current verse with one space (before `\v 1`: the title); `\b` has no text |
   | heading | `\s1` | nothing, nor the lines after it up to the next paragraph, verse or chapter; the verse before it goes on after it |
   | character style | `\w \+w \add \+add \nd \+nd \wj \tl`, each also closed with `*` | its text as the source spaces it, nothing added at the marker; the one space after an opening marker is the marker's, and the attributes after `\|` (`strong="H3068"`) are dropped. Styles nest: a closing marker must close the innermost open style (`USFMError.styleNotOpen`), and every style must close before the next verse, paragraph, heading or chapter, the file's end, or the end of the note it opened in (`.unclosedStyle`) |

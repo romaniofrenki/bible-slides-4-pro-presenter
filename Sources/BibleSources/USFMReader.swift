@@ -8,11 +8,20 @@ import SlidesCore
 public struct USFMBook: Equatable, Sendable {
     public var code: String
     public var chapters: [[String?]]
+    /// The header's first `\toc2` (USFM's short name), trimmed; nil when there is none or it is blank.
+    public var shortName: String?
+    /// The header's first `\h` (the running header), trimmed; nil when there is none or it is blank.
+    public var header: String?
 
-    public init(code: String, chapters: [[String?]]) {
+    public init(code: String, chapters: [[String?]], shortName: String? = nil, header: String? = nil) {
         self.code = code
         self.chapters = chapters
+        self.shortName = shortName
+        self.header = header
     }
+
+    /// The book's name: its `\toc2`, else its `\h`, else its code.
+    public var name: String { shortName ?? header ?? code }
 }
 
 public enum USFMError: Error, Equatable {
@@ -45,7 +54,7 @@ public enum USFMError: Error, Equatable {
 public enum USFMReader {
     /// What a marker does. `\id` (the first marker), `\c` and `\v` are the reader's own.
     enum Marker {
-        /// Before the first `\c` only: the book's titles, skipped.
+        /// Before the first `\c` only: the book's titles, skipped, but for the names `\toc2` and `\h`.
         case header
         /// After `\c`: its text, and the lines after it, join the current verse with a space;
         /// before the chapter's first `\v` they are the chapter's title (verse 0). A blank line
@@ -98,13 +107,18 @@ public enum USFMReader {
     public static func books(inFolder folder: URL) throws -> [USFMBook] {
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "usfm" }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return try books(from: files.map { url in (file: url.lastPathComponent, text: try String(contentsOf: url, encoding: .utf8)) })
+    }
+
+    /// The books of files' texts, read in memory, as `books(inFolder:)` reads a folder: the files in
+    /// the order of their names, the 66 books in canon order, other books skipped, a book in two
+    /// files an error naming the later one. `file` only names the file in errors.
+    public static func books(from files: [(file: String, text: String)]) throws(USFMError) -> [USFMBook] {
         var books: [Book: USFMBook] = [:]
-        for url in files {
-            let name = url.lastPathComponent
-            let book = try Self.book(from: String(contentsOf: url, encoding: .utf8), file: name)
+        for (name, text) in files.sorted(by: { $0.file < $1.file }) {
+            let book = try Self.book(from: text, file: name)
             guard let key = Book(code: book.code) else { continue }
-            guard books[key] == nil else { throw USFMError.duplicateBook(book.code, file: name) }
+            guard books[key] == nil else { throw .duplicateBook(book.code, file: name) }
             books[key] = book
         }
         return books.sorted { $0.key < $1.key }.map(\.value)
@@ -142,6 +156,9 @@ public enum USFMReader {
 private struct BookBuilder {
     let file: String
     var code: String?
+    /// The header's first non-blank `\toc2` and `\h`.
+    var shortName: String?
+    var header: String?
     var inHeader = true
     /// chapter → verse → its stretches of text, one per line or paragraph; verse 0 collects
     /// what comes before verse 1. Character styles add to the stretch they stand in.
@@ -204,7 +221,10 @@ private struct BookBuilder {
             text[chapter, default: [:]][verse] = []
             keep(words[numberEnd...], newStretch: true)
         case (_, .header?) where inHeader:
-            break
+            let value = piece.text.trimmingCharacters(in: .whitespaces)
+            guard !value.isEmpty else { break }
+            if marker == #"\toc2"#, shortName == nil { shortName = value }
+            if marker == #"\h"#, header == nil { header = value }
         case (_, let kind?) where !inHeader:
             try take(kind, marker, piece.text, line: line)
         default:
@@ -279,7 +299,7 @@ private struct BookBuilder {
             // A verse marker with no text is a gap, like a missing marker.
             return (0...last).map { verses[$0].map(joined).flatMap { $0.isEmpty ? nil : $0 } }
         }
-        return USFMBook(code: code, chapters: chapters)
+        return USFMBook(code: code, chapters: chapters, shortName: shortName, header: header)
     }
 
     /// A positive integer, or an error naming the marker and what follows it.
