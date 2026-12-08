@@ -144,6 +144,10 @@ struct ScreenshotTests {
             // E07-T04: a whole chapter typed, the grid lit; a range clicked into the next chapter.
             "36-builder-whole-chapter": builder + ["review.add"],
             "37-builder-across-chapters": builder + ["review.add"],
+            // E07-T02: an entry selected with a mode of its own: its section of the inspector (the
+            // mode, the color, `Clear Breaks`), and its row, which says so.
+            "38-inspector-entry": breaksRows + ["inspector", "inspector.entry", "inspector.entry.color",
+                                                "inspector.entry.breaks", "preview.grid", "preview.footer"],
         ]
     }()
 

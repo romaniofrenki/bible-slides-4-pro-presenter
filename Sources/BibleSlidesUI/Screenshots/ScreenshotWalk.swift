@@ -181,6 +181,12 @@ public final class ScreenshotWalk {
         model.preview.focusChanged(false)
         model.selection = model.workspace.job.entries.first?.id
         try await shootLightAndDark("34-breaks-grid", window)
+        // E07-T02: the first entry (a pin set by hand on it) given a mode of its own, with the
+        // inspector's section for it, and the row saying so.
+        if let entry = model.selection { model.setMode(.joinOneLiners, for: entry) }
+        model.inspectorIsOpen = true
+        try await shoot("38-inspector-entry", window)
+        model.inspectorIsOpen = false
     }
 
     /// The Review list: each kind of row (read, not found, an ambiguous book with its candidates,

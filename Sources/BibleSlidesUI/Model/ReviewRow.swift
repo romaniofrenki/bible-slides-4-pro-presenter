@@ -20,6 +20,9 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
     public var color: RGBAColor?
     /// An ambiguous book's candidates, numbered from 1; empty for any other entry.
     public var candidates: [Candidate]
+    /// The entry's own mode in words (`one verse per slide`), when it differs from the list's; nil
+    /// otherwise.
+    public var modeText: String?
     /// Its text is being edited in place.
     public var isEditing: Bool
 
@@ -148,6 +151,7 @@ extension AppModel {
             return ReviewRow(id: entry.id, text: entry.text, title: title,
                              typedText: group != nil && Self.numbers(of: entry.text) != Self.numbers(of: title) ? entry.text : nil,
                              result: words, status: status, color: group?.color, candidates: candidates,
+                             modeText: entry.mode.flatMap { $0 == workspace.job.mode ? nil : $0.sentence },
                              isEditing: editingEntry == entry.id)
         }
     }

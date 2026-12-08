@@ -43,8 +43,10 @@ struct AppCommands: Commands {
                 .keyboardShortcut("'")
                 .disabled(!model.canGoToNextIssue)
         }
-        // The selected entry's own settings; more come with SPL-7.
+        // The selected entry's own settings: its splitting mode (SPL-7) and its breaks.
         CommandMenu("Entry") {
+            EntryModePicker(model: model, entry: model.selection, title: "Splitting")
+            Divider()
             Button("Clear Breaks") { model.clearBreaksOfSelection() }
                 .disabled(!model.canClearBreaksOfSelection)
         }
