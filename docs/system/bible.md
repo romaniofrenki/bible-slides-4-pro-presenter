@@ -139,7 +139,7 @@ Each item of the numbers the parser reads is one span: a verse or a range in one
 | `.notAReference(.trailingText, at:)` | A form followed by other text; `at` is the first character of that text, after the spaces. Junk after a chapter is trailing text | `Ин 3:16 (чтение)` → at 8 (the bracket); `Ин 3.16` → at 4 (the dot); `Ин 3 16` → at 5 |
 | `.reference(_)` | Everything read | `Притчи 9:1-6` → `PRO`, 9:1 to 9:6; `Пс 22` → `PSA`, 22 to 22 without verses |
 
-`Outcome.sentence(bookNamesFrom:)` says an outcome that gives no passage in one sentence (`no book called "Нечто"`, `"Ин" could be Иоанна or 1 Иоанна`), naming an ambiguous book's candidates by the given translation's own names, by code where it lacks one.
+`Outcome.sentence(bookNamesFrom:)` says an outcome that gives no passage in one sentence (`no book called "Нечто"`, `"Ин" could be Иоанна or 1 Иоанна`), naming an ambiguous book's candidates by the given translation's own names, by code where it lacks one. A `bookNotFound` stays what it is: the app's Review row and the command-line tool's report ask `suggestions(for:)` for it themselves ([app](app.md#the-review-list), [cli](cli.md#slides-cli-make)); the sentence has no suggestions in it.
 
 `at` is an offset in `raw`, in characters, from 0 up to and including the length of `raw`: it equals the length when the problem is at the end (`Ин` has no numbers, `Ин 3:` lacks a verse). A backwards range (`3:18-16`) is never swapped.
 

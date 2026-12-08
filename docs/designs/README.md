@@ -50,7 +50,7 @@ Paste a list into a text file, get a `.pro` file, and import it.
 
 - **Manual splitting:** SPL-4 with PRV-3, plus SPL-3 and SPL-7.
 - **Editing the list:** IN-8.
-- **Book names:** IN-3, IN-5 (shown as suggestions in the review step).
+- **Book names:** IN-3.
 - **References:** OUT-9.
 - **Themes:** TH-3, TH-4.
 
