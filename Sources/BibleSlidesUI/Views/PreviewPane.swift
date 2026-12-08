@@ -55,14 +55,13 @@ struct PreviewPane: View {
                     preview.selectPreviousSlide()
                     return .handled
                 }
-                // The large view's keys: plain ones only, never with ⌘, ⌥ or ⌃ (the menu's).
-                .onKeyPress(.upArrow) { slideKey(.up) }
-                .onKeyPress(.downArrow) { slideKey(.down) }
-                .onKeyPress(.delete) { slideKey(.automatic) }
+                // The large view's keys: the model takes plain ones only, never with ⌘, ⌥ or ⌃ (the menu's).
+                .onKeyPress(keys: [.upArrow, .downArrow, .delete], phases: .down) { press in
+                    slideKey(press.key == .upArrow ? .up : press.key == .downArrow ? .down : .automatic, press)
+                }
                 .onKeyPress(phases: .down) { press in
-                    guard press.modifiers.isDisjoint(with: [.command, .option, .control]),
-                          let key = press.characters.first.flatMap(SlideKey.init(character:)) else { return .ignored }
-                    return slideKey(key)
+                    guard let key = press.characters.first.flatMap(SlideKey.init(character:)) else { return .ignored }
+                    return slideKey(key, press)
                 }
                 .onKeyPress(.escape) {
                     guard preview.largeSlide != nil else { return .ignored }
@@ -88,8 +87,13 @@ struct PreviewPane: View {
         .screenRegion("preview")
     }
 
-    private func slideKey(_ key: SlideKey) -> KeyPress.Result {
-        model.handleSlideKey(key) ? .handled : .ignored
+    private func slideKey(_ key: SlideKey, _ press: KeyPress) -> KeyPress.Result {
+        var modifiers: KeyModifiers = []
+        if press.modifiers.contains(.command) { modifiers.insert(.command) }
+        if press.modifiers.contains(.option) { modifiers.insert(.option) }
+        if press.modifiers.contains(.control) { modifiers.insert(.control) }
+        if press.modifiers.contains(.shift) { modifiers.insert(.shift) }
+        return model.handleSlideKey(key, modifiers: modifiers) ? .handled : .ignored
     }
 }
 

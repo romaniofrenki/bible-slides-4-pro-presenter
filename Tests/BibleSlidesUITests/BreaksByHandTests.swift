@@ -263,6 +263,41 @@ struct BreaksByHandTests {
         #expect(model.pins(for: slide(model, 0, 0)).first?.label == "Verse 1: new slide, changes nothing")
     }
 
+    // MARK: - The dimmed pins come after the deck
+
+    @Test func aReplanPublishesTheDeckBeforeTheIdleDecisions() async {
+        let probe = IdleProbe()
+        let model = await harness.model(measurer: probe)
+        await model.read("Ин 1:1-6")
+        probe.holds = true
+        model.setDecision(.newSlide, unit: unit(model, 4), entry: model.entries[0].id)
+        // The deck is there while the entry planned without the decision still waits.
+        await waitUntil { !model.isPlanning }
+        #expect(model.runs == [[[1, 2, 3], [4, 5, 6]]])
+        #expect(model.pins(for: slide(model, 0, 1)).map(\.changesNothing) == [false])
+        probe.release()
+        await model.settled()
+        #expect(model.pins(for: slide(model, 0, 1)).map(\.changesNothing) == [true])
+    }
+
+    @Test func anEditToAnotherEntryDoesNotPlanThisEntrysIdleDecisionsAgain() async {
+        let probe = IdleProbe()
+        let model = await harness.model(measurer: probe)
+        await model.read("Ин 1:1-6\nИн 2:1-3")
+        await set(model, .newSlide, verse: 4)
+        let planned = probe.count
+        #expect(planned >= 1, "the entry was planned without its decision")
+
+        model.fix(model.entries[1].id, text: "Ин 2:1-4")
+        await model.settled()
+        #expect(probe.count == planned)
+        #expect(model.pins(for: slide(model, 0, 1)).map(\.changesNothing) == [true])
+
+        // A change of this entry plans it again.
+        await set(model, .alone, verse: 6)
+        #expect(probe.count > planned)
+    }
+
     // MARK: - The cursor (Review focus 5)
 
     @Test func theCursorStartsOnTheLargeSlidesFirstVerse() async {
@@ -409,6 +444,63 @@ struct BreaksByHandTests {
         #expect(model.entries[0].overrides.isEmpty)
     }
 
+    @Test func theActionsAreOffWhileTheThemeSheetIsOpen() async {
+        let model = await model()
+        showLarge(model, 0, 1)
+        model.openThemeSheet()
+        #expect(model.themeSheet != nil)
+        #expect(!model.canSetBreaks)
+        #expect(BreakChoice.allCases.allSatisfy { !model.canChoose($0) }, "the Slide menu's items")
+        #expect(!model.handleSlideKey(.newSlide))
+        #expect(!model.handleSlideKey(.down))
+        model.choose(.alone)
+        #expect(model.entries[0].overrides.isEmpty)
+        model.closeThemeSheet()
+        await model.settled()
+        #expect(model.canSetBreaks)
+    }
+
+    @Test func theKeysAreOffWhileARowIsEditedOrTheBuilderIsOpen() async {
+        let model = await model()
+        showLarge(model)
+        #expect(model.canSetBreaks)
+
+        model.beginEditing(model.entries[0].id)
+        #expect(!model.canSetBreaks)
+        #expect(!model.handleSlideKey(.newSlide))
+        model.cancelEditing()
+
+        // Text in the add field keeps the builder open, wherever the focus is.
+        model.addText = "Ин 2"
+        #expect(model.builder != nil)
+        model.preview.focusChanged(true)
+        #expect(!model.canSetBreaks)
+        #expect(!model.handleSlideKey(.alone))
+        model.addText = ""
+        model.reviewFocus = nil
+        #expect(model.builder == nil)
+        #expect(model.canSetBreaks)
+    }
+
+    @Test func aKeyWithCommandOptionOrControlIsNotTheLargeViews() async {
+        let model = await model()
+        showLarge(model)
+        for modifiers: KeyModifiers in [.command, .option, .control, [.command, .option]] {
+            for key: SlideKey in [.up, .down, .automatic, .newSlide] {
+                #expect(!model.handleSlideKey(key, modifiers: modifiers), "\(key) with \(modifiers.rawValue)")
+            }
+        }
+        #expect(model.preview.verseCursor == unit(model, 1))
+        #expect(model.entries[0].overrides.isEmpty)
+        // Shift is no command: ⇧↓ moves, and `B` is the key in either case.
+        #expect(model.handleSlideKey(.down, modifiers: .shift))
+        #expect(model.preview.verseCursor == unit(model, 2))
+    }
+
+    @Test func theKeysLineIsSaidInWords() {
+        #expect(BreakChoice.spokenKeysLine == "Keys: B new slide, J join, A alone, Delete automatic")
+    }
+
     @Test func theChoicesNameTheirKeysAndShortcuts() {
         #expect(BreakChoice.allCases.map(\.decision) == [.newSlide, .joinPrevious, .alone, nil])
         #expect(BreakChoice.allCases.map(\.key) == ["B", "J", "A", "⌫"])
@@ -462,5 +554,38 @@ struct BreaksByHandTests {
         model.setDecision(.newSlide, unit: mark.unit, entry: model.entries[0].id)
         await model.settled()
         #expect(model.runs == [[[1, 2, 3], [4, 5], [6]]])
+    }
+}
+
+/// The fake measurer, watching for a verse box that holds `И 1:3` and `И 1:4` together: with a
+/// new slide forced at verse 4 only the entry planned without that decision measures it. It
+/// counts those, and while `holds` is set, holds them until `release()`.
+private final class IdleProbe: Measurer, @unchecked Sendable {
+    private let lock = NSLock()
+    private let gate = Gate()
+    private var seen = 0
+    private var holding = false
+
+    var holds: Bool {
+        get { lock.withLock { holding } }
+        set { lock.withLock { holding = newValue } }
+    }
+
+    var count: Int { lock.withLock { seen } }
+
+    func release() {
+        gate.open()
+    }
+
+    func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
+        let texts = text.segments.map(\.text)
+        if texts.contains("И 1:3") && texts.contains("И 1:4") {
+            let hold = lock.withLock { () -> Bool in
+                seen += 1
+                return holding
+            }
+            if hold { gate.pass() }
+        }
+        return try fakeMeasurer.measure(text, in: box)
     }
 }

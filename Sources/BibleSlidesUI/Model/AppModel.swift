@@ -201,6 +201,8 @@ public final class AppModel {
     @ObservationIgnored private var generation = 0
     /// The plans still running, by their change's number.
     @ObservationIgnored private var plans: [Int: Task<Void, Never>] = [:]
+    /// The idle decisions still worked out after their plan's deck was shown, by its change's number.
+    @ObservationIgnored private var idlePlans: [Int: Task<Void, Never>] = [:]
     /// The newest theme read's number; an older read is dropped when it ends.
     @ObservationIgnored private var themeGeneration = 0
     /// The theme reads still running, by their number.
@@ -435,7 +437,7 @@ public final class AppModel {
     /// Returns once no theme read and no plan is running, whichever change it is of. For tests
     /// and the screenshot walk.
     public func settled() async {
-        while let task = themeReads.values.first ?? plans.values.first {
+        while let task = themeReads.values.first ?? plans.values.first ?? idlePlans.values.first {
             await task.value
         }
     }
@@ -552,10 +554,19 @@ public final class AppModel {
             translations = plan.translations
             typedInTranslation = plan.typedIn
             boxLanguages = plan.boxLanguages
-            idleDecisions = plan.idleDecisions
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,
                          ownColors: workspace.job.entries.reduce(into: [:]) { $0[$1.id] = $1.color })
             isPlanning = false
+            // Then, as a second update, which decisions change nothing (their pins are dimmed).
+            guard let output = plan.output, let resources = plan.resources else { return }
+            idlePlans[number] = Task {
+                let idle = await Task.detached {
+                    planner.idleDecisions(of: workspace.job, output: output, resources: resources)
+                }.value
+                idlePlans[number] = nil
+                guard number == generation else { return }
+                idleDecisions = idle
+            }
         }
     }
 }

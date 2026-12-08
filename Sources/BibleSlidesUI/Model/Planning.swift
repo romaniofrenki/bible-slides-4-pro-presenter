@@ -23,9 +23,9 @@ final class Planner: @unchecked Sendable {
         /// Each box's language with two translations (`Job.Resources.boxLanguages`), so an
         /// issue's sentence names it; empty with one.
         var boxLanguages: [Box.ID: Slot.Language] = [:]
-        /// Per entry, the units whose decision by hand changes nothing (SPL-4): the entry's
-        /// slides are the same without it. Only decisions on units its passage has.
-        var idleDecisions: [ListEntry.ID: Set<VerseUnitID>] = [:]
+        /// What the deck was built with, for `idleDecisions` after it is shown; nil when nothing
+        /// was built.
+        var resources: Job.Resources?
     }
 
     private let loadTranslation: @Sendable (String) throws -> any VerseSource
@@ -35,6 +35,11 @@ final class Planner: @unchecked Sendable {
     /// Each translation tried, or why it couldn't be loaded: it isn't tried again. A loaded one
     /// stays in memory (the KJV is 4.6 MB) on purpose: choosing it again replans at once.
     private var loaded: [String: Result<any VerseSource, any Error>] = [:]
+    /// Guards `idle`.
+    private let idleLock = NSLock()
+    /// Each entry's idle decisions, with what they were worked out from: an entry whose key is the
+    /// same costs nothing next time. Only the entries of the newest call are kept.
+    private var idle: [ListEntry.ID: (key: IdleKey, units: Set<VerseUnitID>)] = [:]
 
     init(loadTranslation: @escaping @Sendable (String) throws -> any VerseSource, measurer: any Measurer) {
         self.loadTranslation = loadTranslation
@@ -67,9 +72,8 @@ final class Planner: @unchecked Sendable {
             plan.slots = resources.boxSlots
             plan.boxLanguages = resources.boxLanguages
             do {
-                let output = try workspace.job.build(with: resources)
-                plan.output = output
-                plan.idleDecisions = Self.idleDecisions(of: workspace.job, output: output, resources: resources)
+                plan.output = try workspace.job.build(with: resources)
+                plan.resources = resources
             } catch {
                 plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
                 plan.failedOnMapping = switch error {
@@ -81,15 +85,24 @@ final class Planner: @unchecked Sendable {
         return plan
     }
 
-    /// Each decision that changes nothing: the entry planned again without it gives the same
-    /// slides. One plan of one entry per decision, only for the units that have one.
-    private static func idleDecisions(of job: Job, output: Job.Output,
-                                      resources: Job.Resources) -> [ListEntry.ID: Set<VerseUnitID>] {
-        var idle: [ListEntry.ID: Set<VerseUnitID>] = [:]
+    /// Per entry, the units whose decision by hand changes nothing (SPL-4): the entry planned
+    /// again without it gives the same slides. Only decisions on units its passage has. Called
+    /// after the deck is shown, off the main actor: one plan of one entry per decision, and none
+    /// for an entry whose text, mode, decisions, the list's settings and the resources are as in
+    /// the last call.
+    func idleDecisions(of job: Job, output: Job.Output, resources: Job.Resources) -> [ListEntry.ID: Set<VerseUnitID>] {
+        let known = idleLock.withLock { idle }
+        var found: [ListEntry.ID: (key: IdleKey, units: Set<VerseUnitID>)] = [:]
         for entry in job.entries where !entry.overrides.isEmpty {
             guard case .planned(let passage) = output.results[entry.id],
                   let group = output.deck.groups.first(where: { $0.entryID == entry.id }) else { continue }
+            let key = IdleKey(entry: entry, job: job, resources: resources)
+            if let cached = known[entry.id], cached.key == key {
+                found[entry.id] = cached
+                continue
+            }
             let planned = group.slides.map(\.unitIDs)
+            var units: Set<VerseUnitID> = []
             for unit in entry.overrides.keys where passage.units.contains(where: { $0.id == unit }) {
                 var alone = job
                 alone.entries = [entry]
@@ -97,11 +110,38 @@ final class Planner: @unchecked Sendable {
                 // The same resources built this entry once already; a failure counts as a change.
                 if let slides = try? alone.build(with: resources).deck.groups.first?.slides,
                    slides.map(\.unitIDs) == planned {
-                    idle[entry.id, default: []].insert(unit)
+                    units.insert(unit)
                 }
             }
+            found[entry.id] = (key, units)
         }
-        return idle
+        idleLock.withLock { idle = found }
+        return found.mapValues(\.units).filter { !$0.value.isEmpty }
+    }
+
+    /// All an entry's plan depends on but its color: the same key, the same idle decisions.
+    private struct IdleKey: Equatable {
+        var text: String
+        var mode: SplitMode?
+        var overrides: [VerseUnitID: BreakDecision]
+        /// The list's settings: the job without its entries.
+        var settings: Job
+        var translations: [String]
+        var typedIn: String?
+        var presets: [SlotPreset]
+        var theme: Theme
+
+        init(entry: ListEntry, job: Job, resources: Job.Resources) {
+            text = entry.text
+            mode = entry.mode
+            overrides = entry.overrides
+            settings = job
+            settings.entries = []
+            translations = resources.sources.map(\.translation.id)
+            typedIn = resources.typedIn?.translation.id
+            presets = [resources.presetForOneLanguage, resources.presetForTwoLanguages]
+            theme = resources.theme
+        }
     }
 
     private func source(_ id: String) throws -> any VerseSource {

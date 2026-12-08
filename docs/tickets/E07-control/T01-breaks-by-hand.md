@@ -34,7 +34,8 @@ Covers: SPL-4, PRV-3
 Built on branch `ticket/E07-T01-breaks-by-hand`. Decisions taken while building it:
 
 - **The marks' places** come from the core's layout: `TextLayout.segmentPlaces` (the styler marks each segment's runs). A mark sits in the first language that has both verses; when neither language has both (each verse only in another language), it sits where the second verse starts in the first language that has it.
-- **"Changes nothing"** is exact: the planner (off the main actor) plans the entry again without each of its decisions and compares the slides' units. One entry build per decision, only for entries with decisions.
+- **"Changes nothing"** is exact: the planner (off the main actor) plans the entry again without each of its decisions and compares the slides' units. One entry build per decision, only for entries with decisions, after the deck is shown (a second update), and kept per entry with what it was worked out from, so an entry that didn't change costs nothing (code review 1).
+- **The large view's keys** act only without ⌘, ⌥ or ⌃, and never while a row is edited, the builder is open or a sheet is up (code review 1).
 - **`J` on a cut verse's first part** sets `joinPrevious` on the whole verse; the planner cuts such a verse rather than join it (as built), so the pin shows dimmed. On a later part `J` is off and the grid has no handle.
 - **The large view follows the cursor's verse** when a decision replans the deck (`B` on a slide's last verse shows the next slide, with the cursor still on that verse). Only while a slide is shown large: in the grid a replan keeps the selected slide as before.
 - **Keys:** `B`, `J`, `A` also as the letters a Russian keyboard types on those keys (`И`, `О`, `Ф`). The menu titles are `Start New Slide Here`, `Join to Slide Before`, `Give Verse Its Own Slide`, `Break Automatically`. `Clear Breaks` is in a new `Entry` menu, without a shortcut (none was named; SPL-7 adds the menu's other items).
@@ -44,7 +45,7 @@ Built on branch `ticket/E07-T01-breaks-by-hand`. Decisions taken while building 
 
 Not tested here, for a person to check in the built app (`Scripts/make-app.sh`, a list such as `Пс 22:1-6`, Space on a slide):
 
-1. With the slide shown large and the preview focused: ↑ ↓ move the outline across verses and on to the next and previous slide; `B`, `J`, `A`, ⌫ set and clear the verse's break, and `J` does nothing on a slide's later verse. The same keys type normally in the add field and in a row being edited, and do nothing in the Review list.
+1. With the slide shown large and the preview focused: ↑ ↓ move the outline across verses and on to the next and previous slide; `B`, `J`, `A`, ⌫ set and clear the verse's break, and `J` does nothing on a slide's later verse. The same keys type normally in the add field and in a row being edited, and do nothing in the Review list or while the builder is open; ⌘⌫ and ⌥⌘↑ don't move or clear anything in the large view.
 2. The same with the Russian keyboard layout (the `И`, `О`, `Ф` keys), and the `Slide` menu's ⌥⌘B, ⌥⌘J, ⌥⌘A, ⌥⌘⌫ under both layouts.
 3. The `Slide` menu's items are on only while the large view has the focus (off in the grid, in the list, with the Export or theme sheet open); `Join to Slide Before` off on a slide's later verse; `Entry` ▸ `Clear Breaks` on only for a selected entry with breaks.
 4. A click on a mark starts a new slide there; a click on a verse moves the outline; a secondary click on a verse shows the four choices; a double click still goes back to the grid.

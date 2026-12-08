@@ -48,6 +48,25 @@ public enum BreakChoice: CaseIterable, Sendable {
 
     /// `B new slide · J join · A alone · ⌫ automatic`: the line under the large slide.
     public static let keysLine = allCases.map { "\($0.key) \($0.shortName)" }.joined(separator: " · ")
+
+    /// `Keys: B new slide, J join, A alone, Delete automatic`: the line as VoiceOver says it.
+    public static let spokenKeysLine = "Keys: " + allCases.map { choice in
+        "\(choice == .automatic ? "Delete" : choice.key) \(choice.shortName)"
+    }.joined(separator: ", ")
+}
+
+/// The modifier keys held with a key press, as the view reads them.
+public struct KeyModifiers: OptionSet, Sendable {
+    public let rawValue: Int
+
+    public init(rawValue: Int) {
+        self.rawValue = rawValue
+    }
+
+    public static let command = KeyModifiers(rawValue: 1 << 0)
+    public static let option = KeyModifiers(rawValue: 1 << 1)
+    public static let control = KeyModifiers(rawValue: 1 << 2)
+    public static let shift = KeyModifiers(rawValue: 1 << 3)
 }
 
 /// A plain key of the large view (PRV-3), made by the view from the key pressed.
@@ -184,10 +203,12 @@ extension AppModel {
         return "A long verse is cut into parts by the box, not by hand"
     }
 
-    /// The large view has the keys, with a verse under the cursor, and no sheet is open: its plain
-    /// keys and the `Slide` menu's items act.
+    /// The large view has the keys, with a verse under the cursor; no sheet is open, no row is
+    /// edited and the builder is closed (its fields own the keys): its plain keys and the `Slide`
+    /// menu's items act.
     public var canSetBreaks: Bool {
-        !isShowingSheet && preview.isFocused && preview.largeSlide != nil && preview.verseCursor != nil
+        !isShowingSheet && editingEntry == nil && preview.isFocused && preview.largeSlide != nil
+            && preview.verseCursor != nil && builder == nil
     }
 
     /// `J` and `Join to Slide Before` are on: the cursor's verse is its slide's first, after the
@@ -217,11 +238,11 @@ extension AppModel {
         setDecision(choice.decision, unit: cursor, entry: large.id.entry)
     }
 
-    /// A plain key in the preview: the large view's while it has the keys (`canSetBreaks`), and
-    /// then every one of them is its own, `J` too when it is off. Returns false elsewhere, so the
-    /// key goes on (types in a field).
-    public func handleSlideKey(_ key: SlideKey) -> Bool {
-        guard canSetBreaks else { return false }
+    /// A key in the preview: the large view's while it has the keys (`canSetBreaks`) and it is a
+    /// plain key (no ⌘, ⌥ or ⌃; ⇧ is fine), and then every one of them is its own, `J` too when it
+    /// is off. Returns false otherwise, so the key goes on (to a menu, or types in a field).
+    public func handleSlideKey(_ key: SlideKey, modifiers: KeyModifiers = []) -> Bool {
+        guard modifiers.isDisjoint(with: [.command, .option, .control]), canSetBreaks else { return false }
         switch key {
         case .up: preview.moveVerseCursor(by: -1)
         case .down: preview.moveVerseCursor(by: 1)

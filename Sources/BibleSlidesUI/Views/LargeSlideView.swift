@@ -58,13 +58,14 @@ struct LargeSlideView: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            // The plain keys, while the large view has them; the `Slide` menu has the same four.
+            // The plain keys, always named; they act while the large view has the focus. The
+            // `Slide` menu has the same four.
             Text(BreakChoice.keysLine)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .screenRegion("preview.large.keys")
-                .accessibilityLabel("Keys: B new slide, J join, A alone, Delete automatic")
+                .accessibilityLabel(BreakChoice.spokenKeysLine)
         }
         .padding(20)
         .contentShape(Rectangle())
