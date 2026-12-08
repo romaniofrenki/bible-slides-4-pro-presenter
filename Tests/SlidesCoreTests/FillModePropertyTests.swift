@@ -117,29 +117,32 @@ struct FillModePropertyTests {
         }
     }
 
-    @Test func everySlideButTheLastIsFilledUnlessTheNextBeginsAVerse() throws {
+    @Test func everySlideButTheLastIsFilledUnlessThereIsAReason() throws {
         // Slide i is full when, in at least one language whose next slide begins with a word, that
         // word added to slide i's verse box (as the next slide writes it, with its number if any)
-        // doesn't fit. A slide may stay unfilled only when the next one begins a whole unit: the
-        // unit wasn't cut, its head or rest being under the minimum of words.
+        // doesn't fit. A slide may stay unfilled for two reasons only, each checked from the same
+        // inputs: the next slide begins a whole unit that `VerseSplitter.fill` doesn't cut after
+        // this slide's text (a head or a rest would hold under 3 words), or the slide ends with a
+        // head that is the largest share leaving every rest 3 words or more.
         for (name, passage, input) in try cases() {
             let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: measurer)
+            let verseBoxes = ["v1", "v2"].prefix(passage.translations.count).map(box)
             for index in slides.indices.dropLast() {
-                let next = slides[index + 1].boxes.values.compactMap { $0.text.segments.first }
-                if next.allSatisfy({ $0.part == nil || $0.part?.index == 1 }), slides[index + 1].unitIDs.first != slides[index].unitIDs.last {
+                let next = slides[index + 1]
+                let nextSegments = next.boxes.values.compactMap { $0.text.segments.first }
+                if nextSegments.allSatisfy({ $0.part == nil || $0.part?.index == 1 }), next.unitIDs.first != slides[index].unitIDs.last {
+                    let unit = try #require(passage.units.first { $0.id == next.unitIDs.first })
+                    let cutsNothing = try FillExpectations.fillCutsNothing(
+                        unit, after: slides[index], in: verseBoxes, numbers: input.showVerseNumbers, measurer: measurer)
+                    #expect(cutsNothing, "\(name), slide \(index + 1) of \(slides.count): the next verse would be cut")
                     continue
                 }
-                // Or the cut was moved earlier so that the rest keeps its 3 words: in one language the
-                // rest then holds exactly 3, in two the other language's share may round to a few more.
-                if let unit = slides[index].unitIDs.last, slides[index].boxes.values.contains(where: {
-                    $0.text.segments.last.map { $0.unitID == unit && $0.part?.index == 1 } ?? false
-                }) {
-                    let rests: [Int] = ["v1", "v2"].prefix(passage.translations.count).map { (box: String) -> Int in
-                        let segments: [BoxText.Segment] = slides.flatMap { $0.boxes[box]?.text.segments ?? [] }
-                        let later = segments.filter { $0.unitID == unit && ($0.part?.index ?? 1) > 1 }
-                        return later.map { words($0.text).count }.reduce(0, +)
-                    }.filter { $0 > 0 }
-                    if passage.translations.count == 1 ? rests == [3] : rests.contains(where: { $0 <= 5 }) { continue }
+                if let last = slides[index].unitIDs.last, slides[index].boxes.values.contains(where: {
+                    $0.text.segments.last.map { $0.unitID == last && $0.part?.index == 1 } ?? false
+                }), let unit = passage.units.first(where: { $0.id == last }),
+                   try FillExpectations.headIsTheLargestShare(
+                       unit, on: slides[index], in: verseBoxes, numbers: input.showVerseNumbers, measurer: measurer) {
+                    continue
                 }
                 let full = try ["v1", "v2"].prefix(passage.translations.count).contains { name in
                     guard let text = slides[index].boxes[name]?.text,

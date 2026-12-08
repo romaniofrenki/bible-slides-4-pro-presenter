@@ -235,14 +235,27 @@ struct SlidePlannerRealTests {
                         next.text = String(next.text.split(whereSeparator: \.isWhitespace)[0])
                         return try !measurer.measure(BoxText(Self.verseText(slide, box).segments + [next]), in: box).fits
                     }
+                    if full { continue }
+                    // Not full: only for a reason that holds, checked from the planner's own inputs.
+                    // Either the next slide begins a whole unit that `VerseSplitter.fill` doesn't cut
+                    // after this slide's text (a head or a rest would hold under 3 words)...
                     let nextBeginsAVerse = verseBoxes.allSatisfy { box in
                         (Self.verseText(slides[index + 1], box).segments.first?.part?.index ?? 1) == 1
                     } && slides[index + 1].unitIDs.first != slide.unitIDs.last
-                    // A head shortened so that its rest keeps 3 words: some language's rest is short.
-                    let movedCut = slide.unitIDs.last.flatMap { id in passage.units.first { $0.id == id } }.map { unit in
-                        parts(unit).contains { $0.count > 1 && $0.dropFirst().reduce(0, +) <= 5 }
+                    if nextBeginsAVerse, let id = slides[index + 1].unitIDs.first, let next = passage.units.first(where: { $0.id == id }) {
+                        let cutsNothing = try FillExpectations.fillCutsNothing(
+                            next, after: slide, in: verseBoxes, numbers: true, measurer: measurer)
+                        #expect(cutsNothing, "\(at), slide \(index + 1): the next verse would be cut")
+                        continue
+                    }
+                    // ...or the slide ends with a head that is the largest share leaving every rest 3 words or more.
+                    let endsWithAHead = verseBoxes.contains { box in
+                        Self.verseText(slide, box).segments.last.map { $0.unitID == slide.unitIDs.last && $0.part?.index == 1 } ?? false
+                    }
+                    let largest = try slide.unitIDs.last.flatMap { id in passage.units.first { $0.id == id } }.map { unit in
+                        try FillExpectations.headIsTheLargestShare(unit, on: slide, in: verseBoxes, numbers: true, measurer: measurer)
                     } ?? false
-                    #expect(full || nextBeginsAVerse || movedCut, "\(at), slide \(index + 1): the next word would fit")
+                    #expect(endsWithAHead && largest, "\(at), slide \(index + 1): the next word would fit")
                 }
                 for (language, box) in verseBoxes.enumerated() {
                     // A Bool, so a failure prints no verse text.
