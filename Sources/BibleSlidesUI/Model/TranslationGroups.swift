@@ -98,17 +98,26 @@ extension AppModel {
             // Only the first listing corrects the remembered choices: a later one (after an
             // import, or a failed load) never takes a chosen translation away.
             guard isFirstListing else { return }
-            let found = Set(entries.map(\.id))
-            let missing = workspace.translationIDs.filter { !found.contains($0) }
-            guard !missing.isEmpty else { return }
-            var next = workspace
-            next.translationIDs = [Self.defaultTranslationID]
-            next.typedInID = nil
-            fallbackNotice = Self.notice(missing: missing)
-            show(next)
+            let next = fallingBack(workspace)
+            if next != workspace { show(next) }
         }
         listings[number] = listing
         return listing
+    }
+
+    /// `next`, or, when it chooses a translation the newest listing doesn't name, the default
+    /// alone, which `fallbackNotice` names: for the remembered choices at start and for a step
+    /// undone or redone after its translation was removed. `next` until the first listing ends.
+    func fallingBack(_ next: Workspace) -> Workspace {
+        guard let listed = listedTranslations else { return next }
+        let found = Set(listed.map(\.id))
+        let missing = next.translationIDs.filter { !found.contains($0) }
+        guard !missing.isEmpty else { return next }
+        var corrected = next
+        corrected.translationIDs = [Self.defaultTranslationID]
+        corrected.typedInID = nil
+        fallbackNotice = Self.notice(missing: missing)
+        return corrected
     }
 
     /// `Can't find the translation "propresenter:gone": using "Синодальный перевод" instead`; with

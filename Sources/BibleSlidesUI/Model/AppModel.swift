@@ -459,11 +459,13 @@ public final class AppModel {
         preferences.exportFolder = folder
     }
 
+    /// Back to the step before. A step that chose a translation removed since falls back to the
+    /// default (`fallingBack`): undo never brings back a translation the catalog no longer has.
     public func undo() {
         guard let previous = undoStack.popLast() else { return }
         redoStack.append(workspace)
         let left = workspace
-        show(previous)
+        show(fallingBack(previous))
         reselect(leaving: left)
         // Called by the undo manager while it undoes: this registers the redo.
         register { $0.redo() }
@@ -473,7 +475,7 @@ public final class AppModel {
         guard let next = redoStack.popLast() else { return }
         undoStack.append(workspace)
         let left = workspace
-        show(next)
+        show(fallingBack(next))
         reselect(leaving: left)
         register { $0.undo() }
     }

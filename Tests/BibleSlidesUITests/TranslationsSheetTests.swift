@@ -460,6 +460,36 @@ struct TranslationsSheetTests {
         #expect(sheet.failure == nil)
     }
 
+    /// Undo onto a step that named a translation removed since falls back as a remembered choice
+    /// the catalog doesn't find does: the default, with the notice, and no plan of the removed ID.
+    @Test func undoNeverBringsBackARemovedTranslation() async throws {
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.language2ID = "other"
+        await model.settled()
+        model.language2ID = "two"
+        await model.settled()
+        let sheet = try await opened(model)
+        sheet.requestRemoval(of: "other")
+        sheet.confirmRemoval()
+        await model.settled()
+        model.closeTranslationsSheet()
+
+        model.undo()
+        await model.settled()
+        #expect(model.workspace.translationIDs == [AppModel.defaultTranslationID])
+        #expect(model.fallbackNotice?.hasPrefix("Can't find the translation \"other\"") == true)
+        #expect(model.problem == nil)
+        #expect(model.canRedo)
+
+        model.redo()
+        await model.settled()
+        #expect(model.workspace.translationIDs == ["one", "two"], "redo goes back to the step undone")
+        model.undo()
+        await model.settled()
+        #expect(model.workspace.translationIDs == [AppModel.defaultTranslationID], "and undo falls back again")
+    }
+
     @Test func aBrokenFileCanBeRemovedToo() async throws {
         let sheet = try await opened(await model())
         #expect(try row(sheet, "broken").removal == .allowed)
