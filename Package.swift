@@ -51,7 +51,7 @@ let package = Package(
         // `swift run build-translation <recipe.json> <usfm-folder> <output.json>`
         .executableTarget(name: "build-translation", dependencies: ["TranslationTools"]),
         // The command-line tool's commands, testable without running the binary.
-        .target(name: "SlidesCLI", dependencies: ["SlidesCore", "ProPresenterFormat"]),
+        .target(name: "SlidesCLI", dependencies: ["SlidesCore", "ProPresenterFormat", "BibleSources"]),
         // `swift run slides-cli make <list.txt> -o <file.pro>`: only calls SlidesCLI.
         .executableTarget(name: "slides-cli", dependencies: ["SlidesCLI"]),
         // The app's state model and its views. No SwiftProtobuf and no schema types (decision 0005).

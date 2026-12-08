@@ -1,3 +1,4 @@
+import BibleSources
 import Foundation
 import ProPresenterFormat
 import SlidesCore
@@ -46,7 +47,7 @@ enum MakeCommand {
         let themePath = arguments.theme.map(environment.url(for:))
             ?? environment.home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme")
         let themeName = themePath.lastPathComponent
-        let translations = try loadTranslations(arguments, themeName: themeName)
+        let translations = try loadTranslations(arguments, themeName: themeName, in: environment)
         let themeFile = try readCopy(of: themePath, in: environment)
         // The saved mapping replaces the built-in preset for the run's language count.
         let languageCount = arguments.translation2 == nil ? 1 : 2
@@ -134,7 +135,8 @@ enum MakeCommand {
 
     /// Loads each translation the options name once. An unknown one ends the run; a new option
     /// names itself in the error (`--translation`'s words are as they were before there were two).
-    private static func loadTranslations(_ arguments: MakeArguments, themeName: String) throws -> Translations {
+    private static func loadTranslations(_ arguments: MakeArguments, themeName: String,
+                                         in environment: CommandEnvironment) throws -> Translations {
         let options: [(option: String, id: String?)] = [
             ("--translation", arguments.translation), ("--translation2", arguments.translation2), ("--typed-in", arguments.typedIn),
         ]
@@ -142,7 +144,7 @@ enum MakeCommand {
         var order: [String] = []
         for case let (option, id?) in options where loaded[id] == nil {
             do {
-                loaded[id] = try BundledTranslations.load(id)
+                loaded[id] = try translation(id, in: environment)
                 order.append(id)
             } catch {
                 var problem = Explanation.sentence(of: error, themeFile: themeName)
@@ -157,6 +159,33 @@ enum MakeCommand {
         let shown = [arguments.translation] + (arguments.translation2.map { [$0] } ?? [])
         return Translations(shown: shown.map { loaded[$0]! }, typedIn: loaded[arguments.typedIn ?? arguments.translation]!,
                             names: names)
+    }
+
+    /// An argument with a `/`, or ending in `.rvbible` or `.json`, is a path; anything else is a
+    /// bundled ID (no bundled ID has either).
+    static func isPath(_ argument: String) -> Bool {
+        let lowercased = argument.lowercased()
+        return argument.contains("/") || lowercased.hasSuffix(".rvbible") || lowercased.hasSuffix(".json")
+    }
+
+    /// A bundled translation by its ID, or an installed ProPresenter Bible by its path, read through
+    /// a copy in a new temporary folder (removed afterwards), numbered as its language suggests.
+    private static func translation(_ argument: String, in environment: CommandEnvironment) throws -> TranslationData {
+        guard isPath(argument) else { return try BundledTranslations.load(argument) }
+        let file = environment.url(for: argument)
+        guard file.pathExtension.lowercased() == "rvbible" else { throw NotABibleFile(file: file.lastPathComponent) }
+        let cache = try environment.makeTemporaryFolder()
+        defer { try? FileManager.default.removeItem(at: cache) }
+        return try RVBibleReader.read(installed: file, cacheFolder: cache).data
+    }
+
+    /// A path to a file other than a `.rvbible`: the app's own translation file comes with importing (SRC-5).
+    private struct NotABibleFile: ExplainedError {
+        var file: String
+
+        func sentence(themeFile: String) -> String {
+            "\"\(file)\" can't be read: a translation given by its path must be a ProPresenter Bible (.rvbible)"
+        }
     }
 
     /// The theme read from a copy in a new temporary folder, which is removed afterwards: the

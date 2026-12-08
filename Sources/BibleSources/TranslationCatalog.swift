@@ -120,7 +120,7 @@ public actor TranslationCatalog {
         if installed[id] == nil { await listInstalled() }
         guard let bible = installed[id] else { throw TranslationCatalogError.unknownID(id) }
         do {
-            var read = try await RVBibleReader.read(installed: bible.file, cacheFolder: cacheFolder)
+            var read = try RVBibleReader.read(installed: bible.file, cacheFolder: cacheFolder)
             if let scheme = store.scheme(for: id) { read.data.info.numbering.scheme = scheme }
             notes[id] = read.notes
             failures[id] = nil
@@ -171,7 +171,7 @@ public actor TranslationCatalog {
             notes[id] = nil
             let metadata: Result<RVBibleMetadata, RVBibleError>
             do {
-                metadata = .success(try await RVBibleReader.metadata(installed: place.file, cacheFolder: cacheFolder))
+                metadata = .success(try RVBibleReader.metadata(installed: place.file, cacheFolder: cacheFolder))
             } catch {
                 metadata = .failure(error)
             }

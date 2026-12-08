@@ -34,16 +34,17 @@ public struct RVBible: Sendable {
 /// Core Data SQLite file), always through a copy (PL-2): each call copies the original into
 /// `<cacheFolder>/bibles/<UUID>/`, reads the copy and removes the folder, so the original is
 /// opened only to be copied. The SQLite member is written there as `bible.sqlite3`; a member's
-/// own name never reaches the file system.
+/// own name never reaches the file system. Both functions block while they copy and read (an
+/// installed Bible takes a fraction of a second): the catalog calls them off the main actor.
 public enum RVBibleReader {
     /// The Bible's ID, name, abbreviation and language, after checking its archive, its metadata
     /// and its database's tables. Reads no verses.
-    public static func metadata(installed original: URL, cacheFolder: URL) async throws(RVBibleError) -> RVBibleMetadata {
+    public static func metadata(installed original: URL, cacheFolder: URL) throws(RVBibleError) -> RVBibleMetadata {
         try throughCopy(of: original, cacheFolder: cacheFolder) { copy throws(RVBibleError) in copy.metadata }
     }
 
     /// The whole Bible, cleaned with its file's set ([cleaner sets](CleanerSets.swift)).
-    public static func read(installed original: URL, cacheFolder: URL) async throws(RVBibleError) -> RVBible {
+    public static func read(installed original: URL, cacheFolder: URL) throws(RVBibleError) -> RVBible {
         try throughCopy(of: original, cacheFolder: cacheFolder) { copy throws(RVBibleError) in try copy.bible() }
     }
 

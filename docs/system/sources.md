@@ -28,8 +28,8 @@ ProPresenter keeps `.rvbible` files in `/Library/Application Support/RenewedVisi
 
 | Function | What it does |
 |---|---|
-| `RVBibleReader.metadata(installed:cacheFolder:) async throws(RVBibleError) -> RVBibleMetadata` | The `id`, `name`, `shortName`, `language` and guessed `scheme`, after checking the archive, the metadata and the database's tables. Reads no verses |
-| `RVBibleReader.read(installed:cacheFolder:) async throws(RVBibleError) -> RVBible` | `data`, a `TranslationData`, and `notes`: what was read as a gap or left out, and why |
+| `RVBibleReader.metadata(installed:cacheFolder:) throws(RVBibleError) -> RVBibleMetadata` | The `id`, `name`, `shortName`, `language` and guessed `scheme`, after checking the archive, the metadata and the database's tables. Reads no verses |
+| `RVBibleReader.read(installed:cacheFolder:) throws(RVBibleError) -> RVBible` | `data`, a `TranslationData`, and `notes`: what was read as a gap or left out, and why |
 
 **Through a copy (PL-2).** Each call refuses a cache folder inside ProPresenter's folders (`OutputLocation.check`, before anything is made), copies the original into `<cacheFolder>/bibles/<UUID>/copy.rvbible`, reads the copy and removes the folder when it ends, also after an error. The original is opened only to be copied; reading a copy is internal, so no caller can open an original. The text is never written anywhere else.
 
@@ -99,3 +99,7 @@ An installed Bible that can't be listed is an entry too, named by its file, `.un
 **The numbering choice** is kept by `TranslationStore(folder:home:)` in `choices.json` (`formatVersion` 1, `schemes` by ID), in the app's own translations folder, where imported translations will sit beside it in `imported/` (SRC-5). The store follows the [presets store](model.md#the-presets-store-presetstore-th-4): it refuses a folder inside ProPresenter's folders through `OutputLocation.check` before anything is created and again on every write, reads the file afresh on each call, writes it whole and atomically, reads a missing or unreadable file as no choices, and never changes a newer version's file (`TranslationStoreError.newerFormat`).
 
 `TranslationCatalogTests` run over made-up user and shared folders: the order and groups, a name in both folders, unreadable and non-Bible files, loading and notes, a load that fails, the numbering kept across catalogs, leftover copies removed, and the folders' files, bytes and modification dates unchanged after listing and loading. `TranslationStoreTests` cover the file, an unreadable and a newer one, and the refusals.
+
+## The command-line tool
+
+`slides-cli make` takes a path to a `.rvbible` wherever it takes a translation's ID, and reads it through `RVBibleReader.read` with a temporary folder as the cache: [cli](cli.md#a-translation-by-its-path).

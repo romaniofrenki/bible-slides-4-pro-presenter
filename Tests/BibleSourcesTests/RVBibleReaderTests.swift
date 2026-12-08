@@ -57,9 +57,9 @@ func madeUp(_ books: [Fixture.Book] = [johnLike, genesisLike, psalmsLike]) -> Fi
     Fixture(books: books)
 }
 
-func readError(_ body: () async throws -> Void) async -> RVBibleError? {
+func readError(_ body: () throws -> Void) -> RVBibleError? {
     do {
-        try await body()
+        try body()
         return nil
     } catch {
         return error as? RVBibleError
@@ -67,10 +67,10 @@ func readError(_ body: () async throws -> Void) async -> RVBibleError? {
 }
 
 struct RVBibleReaderTests {
-    @Test func readsAMadeUpBibleIntoTranslationData() async throws {
+    @Test func readsAMadeUpBibleIntoTranslationData() throws {
         let sandbox = Sandbox()
         let file = sandbox.install(madeUp(), as: "made-up-ru.rvbible")
-        let bible = try await RVBibleReader.read(installed: file, cacheFolder: sandbox.cache)
+        let bible = try RVBibleReader.read(installed: file, cacheFolder: sandbox.cache)
         let data = bible.data
         #expect(data.info == TranslationInfo(id: "propresenter:made-up-ru", name: "Made-up Bible", shortName: "MUB",
                                              language: "ru", numbering: Numbering(scheme: "rsc", corrections: [])))
@@ -82,23 +82,23 @@ struct RVBibleReaderTests {
         #expect(bible.notes == ["Песни 1 is missing", "Песни 2 is missing"])
     }
 
-    @Test func theColumnsAreReadByNameInEitherOrder() async throws {
+    @Test func theColumnsAreReadByNameInEitherOrder() throws {
         let sandbox = Sandbox()
         var second = madeUp()
         second.columnOrder = .second
-        let first = try await RVBibleReader.read(installed: sandbox.install(madeUp(), as: "a.rvbible"), cacheFolder: sandbox.cache)
-        let other = try await RVBibleReader.read(installed: sandbox.install(second, as: "b.rvbible"), cacheFolder: sandbox.cache)
+        let first = try RVBibleReader.read(installed: sandbox.install(madeUp(), as: "a.rvbible"), cacheFolder: sandbox.cache)
+        let other = try RVBibleReader.read(installed: sandbox.install(second, as: "b.rvbible"), cacheFolder: sandbox.cache)
         #expect(first.data.books == other.data.books)
         #expect(first.data.info.name == other.data.info.name)
     }
 
-    @Test func chaptersWithTheSameNumberAreOneChapter() async throws {
+    @Test func chaptersWithTheSameNumberAreOneChapter() throws {
         let sandbox = Sandbox()
         let romansLike = Fixture.Book(45, "К Выдуманным", [
             Fixture.Chapter(14, [(1, "Один."), (2, "Два.")]),
             Fixture.Chapter(14, [(3, "Три.")]),
         ])
-        let bible = try await RVBibleReader.read(installed: sandbox.install(madeUp([romansLike])), cacheFolder: sandbox.cache)
+        let bible = try RVBibleReader.read(installed: sandbox.install(madeUp([romansLike])), cacheFolder: sandbox.cache)
         let chapters = bible.data.books[0].chapters
         #expect(chapters.count == 14)
         #expect(chapters[13] == [nil, "Один.", "Два.", "Три."])
@@ -107,19 +107,19 @@ struct RVBibleReaderTests {
         #expect(bible.notes.contains("К Выдуманным 1 is missing"))
     }
 
-    @Test func chapterZeroIsSkippedAndNamed() async throws {
+    @Test func chapterZeroIsSkippedAndNamed() throws {
         let sandbox = Sandbox()
         let micahLike = Fixture.Book(33, "Выдуманный", [Fixture.Chapter(0, [(0, "\n")]), Fixture.Chapter(1, texts: ["Слово."])])
-        let bible = try await RVBibleReader.read(installed: sandbox.install(madeUp([micahLike])), cacheFolder: sandbox.cache)
+        let bible = try RVBibleReader.read(installed: sandbox.install(madeUp([micahLike])), cacheFolder: sandbox.cache)
         #expect(bible.data.books[0].chapters == [[nil, "Слово."]])
         #expect(bible.notes == ["Выдуманный 0 is left out: a chapter numbered 0"])
     }
 
     /// A gap is null; a number given twice is a gap too, and named: the reader can't tell which row is right.
-    @Test func gapsAndVersesGivenTwice() async throws {
+    @Test func gapsAndVersesGivenTwice() throws {
         let sandbox = Sandbox()
         let book = Fixture.Book(1, "Книга", [Fixture.Chapter(2, [(1, "Один."), (3, "Три."), (4, "Четыре а."), (4, "Четыре б."), (5, "Пять.")])])
-        let bible = try await RVBibleReader.read(installed: sandbox.install(madeUp([book])), cacheFolder: sandbox.cache)
+        let bible = try RVBibleReader.read(installed: sandbox.install(madeUp([book])), cacheFolder: sandbox.cache)
         #expect(bible.data.books[0].chapters[1] == [nil, "Один.", nil, "Три.", nil, "Пять."])
         #expect(bible.notes == [
             "Книга 1 is missing",
@@ -129,26 +129,26 @@ struct RVBibleReaderTests {
         #expect(bible.data.verseCounts(in: Book(code: "GEN")!) == [0, 5])
     }
 
-    @Test func numbersAboveTheCapsAreRefused() async throws {
+    @Test func numbersAboveTheCapsAreRefused() throws {
         let sandbox = Sandbox()
         let bigChapter = Fixture.Book(19, "Песни", [Fixture.Chapter(201, texts: ["Слово."])])
         let bigVerse = Fixture.Book(19, "Песни", [Fixture.Chapter(1, [(9999, "Слово.")])])
         let atTheCaps = Fixture.Book(19, "Песни", [Fixture.Chapter(200, [(300, "Слово.")])])
-        #expect(await readError {
-            _ = try await RVBibleReader.read(installed: sandbox.install(madeUp([bigChapter]), as: "a.rvbible"), cacheFolder: sandbox.cache)
+        #expect(readError {
+            _ = try RVBibleReader.read(installed: sandbox.install(madeUp([bigChapter]), as: "a.rvbible"), cacheFolder: sandbox.cache)
         } == .numberOutOfRange(name: "Made-up Bible", place: "Песни 201"))
-        #expect(await readError {
-            _ = try await RVBibleReader.read(installed: sandbox.install(madeUp([bigVerse]), as: "b.rvbible"), cacheFolder: sandbox.cache)
+        #expect(readError {
+            _ = try RVBibleReader.read(installed: sandbox.install(madeUp([bigVerse]), as: "b.rvbible"), cacheFolder: sandbox.cache)
         } == .numberOutOfRange(name: "Made-up Bible", place: "Песни 1:9999"))
-        let read = try await RVBibleReader.read(installed: sandbox.install(madeUp([atTheCaps]), as: "c.rvbible"), cacheFolder: sandbox.cache)
+        let read = try RVBibleReader.read(installed: sandbox.install(madeUp([atTheCaps]), as: "c.rvbible"), cacheFolder: sandbox.cache)
         #expect(read.data.books[0].chapters[199].count == 301)
     }
 
     /// A Psalm's verse 1 that starts with a closed `^^…^^` block and more text: the block is verse 0.
     /// A whole-verse title stays verse 1; unpaired marks are removed by the cleaner.
-    @Test func aPsalmsMarkedTitleBecomesVerseZero() async throws {
+    @Test func aPsalmsMarkedTitleBecomesVerseZero() throws {
         let sandbox = Sandbox()
-        let bible = try await RVBibleReader.read(installed: sandbox.install(madeUp([psalmsLike, genesisTitled])), cacheFolder: sandbox.cache)
+        let bible = try RVBibleReader.read(installed: sandbox.install(madeUp([psalmsLike, genesisTitled])), cacheFolder: sandbox.cache)
         let psalms = bible.data.books.first { $0.code == "PSA" }!.chapters
         #expect(psalms[2] == ["Песнь выдуманная.", "Слово первое.", "Слово второе."])
         #expect(psalms[3] == [nil, "Песнь вся.", "Слово."])
@@ -157,18 +157,18 @@ struct RVBibleReaderTests {
         #expect(bible.data.books.first { $0.code == "GEN" }!.chapters[0] == [nil, "Не песнь. Слово."])
     }
 
-    @Test func theTextIsCleanedWithTheFilesSet() async throws {
+    @Test func theTextIsCleanedWithTheFilesSet() throws {
         let sandbox = Sandbox()
         var rst = madeUp([johnLike])
         rst.metadata = ("Made-up RST", "RST")
         let base = madeUp([johnLike])
-        let cleaned = try await RVBibleReader.read(installed: sandbox.install(rst, as: "rst.rvbible"), cacheFolder: sandbox.cache)
-        let kept = try await RVBibleReader.read(installed: sandbox.install(base, as: "base.rvbible"), cacheFolder: sandbox.cache)
+        let cleaned = try RVBibleReader.read(installed: sandbox.install(rst, as: "rst.rvbible"), cacheFolder: sandbox.cache)
+        let kept = try RVBibleReader.read(installed: sandbox.install(base, as: "base.rvbible"), cacheFolder: sandbox.cache)
         #expect(cleaned.data.books[0].chapters[0][1] == "Слово “тихо” кто-то сказал — тот — кафедра.")
         #expect(kept.data.books[0].chapters[0][1] == "Слово `тихо' кто--то сказал --тот--кафедра.")
     }
 
-    @Test func theNameComesFromTheMetadataElseTheDatabaseElseTheFile() async throws {
+    @Test func theNameComesFromTheMetadataElseTheDatabaseElseTheFile() throws {
         let sandbox = Sandbox()
         var noMetadata = madeUp([johnLike])
         noMetadata.metadata = nil
@@ -177,15 +177,15 @@ struct RVBibleReaderTests {
         var nothing = noMetadata
         nothing.bibleName = nil
         nothing.abbreviation = nil
-        let fromDatabase = try await RVBibleReader.metadata(installed: sandbox.install(noMetadata, as: "a.rvbible"), cacheFolder: sandbox.cache)
-        let fromFile = try await RVBibleReader.metadata(installed: sandbox.install(nothing, as: "b-ru.rvbible"), cacheFolder: sandbox.cache)
+        let fromDatabase = try RVBibleReader.metadata(installed: sandbox.install(noMetadata, as: "a.rvbible"), cacheFolder: sandbox.cache)
+        let fromFile = try RVBibleReader.metadata(installed: sandbox.install(nothing, as: "b-ru.rvbible"), cacheFolder: sandbox.cache)
         #expect(fromDatabase.name == "Database Name")
         #expect(fromDatabase.shortName == "DBN")
         #expect(fromFile.name == "b-ru")
         #expect(fromFile.shortName == "b-ru")
     }
 
-    @Test func theLanguageGivesTheCodeAndTheGuessedNumbering() async throws {
+    @Test func theLanguageGivesTheCodeAndTheGuessedNumbering() throws {
         let sandbox = Sandbox()
         let cases: [(String, String, String)] = [
             ("Russian", "ru", "rsc"), ("Ukrainian", "uk", "rsc"), ("English", "en", "eng"), ("German", "German", "eng"),
@@ -194,27 +194,27 @@ struct RVBibleReaderTests {
             var fixture = madeUp([johnLike])
             fixture.language = language
             let file = sandbox.install(fixture, as: "\(index).rvbible")
-            let metadata = try await RVBibleReader.metadata(installed: file, cacheFolder: sandbox.cache)
+            let metadata = try RVBibleReader.metadata(installed: file, cacheFolder: sandbox.cache)
             #expect(metadata == RVBibleMetadata(id: "propresenter:\(index)", name: "Made-up Bible", shortName: "MUB",
                                                 language: code, scheme: scheme))
-            let read = try await RVBibleReader.read(installed: file, cacheFolder: sandbox.cache)
+            let read = try RVBibleReader.read(installed: file, cacheFolder: sandbox.cache)
             #expect(read.data.info.language == code)
             #expect(read.data.info.numbering == Numbering(scheme: scheme, corrections: []))
         }
     }
 
     /// Listing reads no verses: a Bible whose verses can't be taken still lists.
-    @Test func metadataReadsNoVerses() async throws {
+    @Test func metadataReadsNoVerses() throws {
         let sandbox = Sandbox()
         let file = sandbox.install(madeUp([Fixture.Book(19, "Песни", [Fixture.Chapter(1, [(9999, "Слово.")])])]))
-        let metadata = try await RVBibleReader.metadata(installed: file, cacheFolder: sandbox.cache)
+        let metadata = try RVBibleReader.metadata(installed: file, cacheFolder: sandbox.cache)
         #expect(metadata.name == "Made-up Bible")
     }
 
     // MARK: - Through a copy
 
     /// The original is only read: its bytes and date stay; the copy's folder is gone afterwards, also after a failure.
-    @Test func theOriginalIsUntouchedAndTheCopyRemoved() async throws {
+    @Test func theOriginalIsUntouchedAndTheCopyRemoved() throws {
         let sandbox = Sandbox()
         let file = sandbox.install(madeUp())
         let broken = sandbox.install(Data("not a zip".utf8), as: "broken.rvbible")
@@ -222,9 +222,9 @@ struct RVBibleReaderTests {
         for url in [file, broken] { try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path) }
         let bytes = try Data(contentsOf: file)
 
-        _ = try await RVBibleReader.metadata(installed: file, cacheFolder: sandbox.cache)
-        _ = try await RVBibleReader.read(installed: file, cacheFolder: sandbox.cache)
-        _ = await readError { _ = try await RVBibleReader.read(installed: broken, cacheFolder: sandbox.cache) }
+        _ = try RVBibleReader.metadata(installed: file, cacheFolder: sandbox.cache)
+        _ = try RVBibleReader.read(installed: file, cacheFolder: sandbox.cache)
+        _ = readError { _ = try RVBibleReader.read(installed: broken, cacheFolder: sandbox.cache) }
 
         #expect(try Data(contentsOf: file) == bytes)
         for url in [file, broken] {
@@ -234,23 +234,23 @@ struct RVBibleReaderTests {
     }
 
     /// A member's name never reaches the file system: `../` and a leading `/` write nothing outside the copy's folder.
-    @Test func hostileMemberNamesWriteNothingOutsideTheCopy() async throws {
+    @Test func hostileMemberNamesWriteNothingOutsideTheCopy() throws {
         let sandbox = Sandbox()
         for (index, name) in ["../../../escape.sqlite3", "/tmp/escape-\(UUID().uuidString).sqlite3", "a/../../b.sqlite3"].enumerated() {
             var fixture = madeUp([johnLike])
             fixture.databaseName = name
-            let bible = try await RVBibleReader.read(installed: sandbox.install(fixture, as: "\(index).rvbible"), cacheFolder: sandbox.cache)
+            let bible = try RVBibleReader.read(installed: sandbox.install(fixture, as: "\(index).rvbible"), cacheFolder: sandbox.cache)
             #expect(bible.data.books.count == 1)
             if name.hasPrefix("/") { #expect(!FileManager.default.fileExists(atPath: name)) }
         }
         #expect(sandbox.listing() == ["cache", "cache/bibles", "installed", "installed/0.rvbible", "installed/1.rvbible", "installed/2.rvbible"])
     }
 
-    @Test func aCacheInsideProPresentersFoldersIsRefusedBeforeAnythingIsMade() async throws {
+    @Test func aCacheInsideProPresentersFoldersIsRefusedBeforeAnythingIsMade() throws {
         let sandbox = Sandbox()
         let file = sandbox.install(madeUp())
         let cache = URL(fileURLWithPath: "/Library/Application Support/RenewedVision/BibleSlidesTest-\(UUID().uuidString)")
-        let error = await readError { _ = try await RVBibleReader.read(installed: file, cacheFolder: cache) }
+        let error = readError { _ = try RVBibleReader.read(installed: file, cacheFolder: cache) }
         guard case .refused(let sentence) = error else {
             Issue.record("expected a refusal, got \(String(describing: error))")
             return

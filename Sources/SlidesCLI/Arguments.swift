@@ -48,7 +48,7 @@ struct MakeArguments: Equatable {
 
     static let usage = """
         usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>] \
-        [--translation <id>] [--translation2 <id>] [--typed-in <id>] \
+        [--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>] \
         [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--name <text>] \
         [--break <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
         """
@@ -61,7 +61,7 @@ struct MakeArguments: Equatable {
     /// A JSON file with one saved mapping (a `StoredPreset` or a bare `SlotPreset`) for the run's
     /// language count; nil takes the built-in preset.
     var preset: String?
-    /// Language 1's translation, a bundled ID.
+    /// Language 1's translation: a bundled ID, or a path to an installed ProPresenter Bible.
     var translation = "russyn"
     /// Language 2's translation; nil for one language.
     var translation2: String?
