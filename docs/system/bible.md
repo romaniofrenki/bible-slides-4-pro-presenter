@@ -189,7 +189,7 @@ A reference fetched from one or more translations (one or two in the app).
 | `.noTranslation` | `sources` is empty |
 | `.noNumberingTable(translation:scheme:)` | A source (by ID) and `typedIn` have different schemes, and `scheme`, one of the two, has no numbering table |
 | `.badNumbering(translation:entry:)` | A table pair or an edition correction met on the way to the source (by ID) can't be read; `entry` is its text |
-| `.bookMissing(book, translation:)` | `typedIn` or a source lacks the book, by translation ID |
+| `.bookMissing(book:, translation:)` | `typedIn` or a source lacks the book; says `"Made-up Notes" has no Иоанна`: the translation's name and the book's name in `typedIn` (its code when `typedIn` itself lacks it) |
 | `.noSuchChapter(book:chapter:)` | A span's start or end chapter isn't in `typedIn`. `book` is `typedIn`'s own name: `noSuchChapter("Притчи", 32)` |
 | `.backwardsSpan` | A span ends before it starts once its points are filled in. The parser already refuses what it can see (`3:18-16`, `9-8`, `9:1-8:5` are `malformedNumbers`), so a parsed reference never gives it; a span built otherwise can (4:1 to the end of chapter 3) |
 | `.noSuchVerse(book:chapter:verse:)` | A named verse isn't in `typedIn`: past the chapter's end (`Притчи 9:1-40` → `("Притчи", 9, 40)`) or a gap in the data. Also when no source has any verse of the reference: it names the reference's first typed-in verse |

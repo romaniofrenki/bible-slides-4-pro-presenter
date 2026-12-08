@@ -24,7 +24,7 @@ public enum PassageBuilder {
         var bookNames: [String] = []
         for source in [typedIn] + sources {
             guard let name = source.bookName(book) else {
-                throw .bookMissing(book, translation: source.translation.id)
+                throw .bookMissing(book: bookNames.first ?? book.code, translation: source.translation.name)
             }
             bookNames.append(name)
         }

@@ -262,6 +262,8 @@ extension AppModel {
         case .slide:
             reviewFocus = nil
             preview.requestFocus()
+        case .translations:
+            break // never a stop of Next Issue
         }
     }
 }

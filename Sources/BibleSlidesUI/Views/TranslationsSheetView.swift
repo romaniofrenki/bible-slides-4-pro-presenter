@@ -50,14 +50,20 @@ struct TranslationsSheetView: View {
             }
             List(selection: selection) {
                 ForEach(sheet.sections) { section in
+                    // The title is the section's first row, not a list header: a header is pinned
+                    // and banded by the list, and only the first would be.
                     Section {
+                        Text(section.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                            .accessibilityAddTraits(.isHeader)
+                            .selectionDisabled()
                         ForEach(section.rows) { row in
                             TranslationRowView(sheet: sheet, row: row)
                                 .screenRegion("translations.row.\(row.id)")
                         }
                         extras(of: section)
-                    } header: {
-                        Text(section.title)
                     }
                 }
             }
@@ -80,12 +86,14 @@ struct TranslationsSheetView: View {
                 Spacer()
                 Button("Done") { model.closeTranslationsSheet() }
                     .keyboardShortcut(.defaultAction)
+                    .disabled(!sheet.canClose)
                     .help("Close (↩)")
             }
             .background {
                 // ⎋ closes it too, as `Done` does: a button has one key, and `Done`'s is ↩.
                 Button("Close") { model.closeTranslationsSheet() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(!sheet.canClose)
                     .opacity(0)
                     .focusable(false)
                     .accessibilityHidden(true)
@@ -181,9 +189,18 @@ private struct TranslationRowView: View {
                     }
                 }
                 Spacer(minLength: 12)
-                numbering
-                if let removal = row.removal {
-                    removeButton(removal)
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 8) {
+                        numbering
+                        if let removal = row.removal { removeButton(removal) }
+                    }
+                    if case .off(let why)? = row.removal {
+                        // Why `Remove…` is off, under the button, not only on hover.
+                        Text(why)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             if let warning = row.warning {
@@ -202,20 +219,32 @@ private struct TranslationRowView: View {
         .accessibilityLabel(row.name)
     }
 
+    /// The label of the right-hand column, so `English (eng)` isn't read as a second language.
+    private var numberingLabel: some View {
+        Text("Numbered as").foregroundStyle(.secondary).fixedSize()
+    }
+
     @ViewBuilder
     private var numbering: some View {
         if !row.numberingChoices.isEmpty {
-            Picker("Numbering", selection: Binding(get: { row.scheme }, set: { sheet.setNumbering($0, for: row.id) })) {
-                ForEach(row.numberingChoices) { choice in
-                    Text(choice.title).tag(choice.scheme)
+            HStack(spacing: 6) {
+                numberingLabel.accessibilityHidden(true)
+                Picker("Numbering", selection: Binding(get: { row.scheme }, set: { sheet.setNumbering($0, for: row.id) })) {
+                    ForEach(row.numberingChoices) { choice in
+                        Text(choice.title).tag(choice.scheme)
+                    }
                 }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel("Numbering")
             }
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityLabel("Numbering")
         } else if let numbering = row.numbering {
-            Text(numbering)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                numberingLabel
+                Text(numbering)
+            }
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -227,6 +256,7 @@ private struct TranslationRowView: View {
         case .off(let why): (help, isOn) = (why, false)
         }
         return Button("Remove…") { sheet.requestRemoval(of: row.id) }
+            .fixedSize()
             .disabled(!isOn)
             .help(help)
     }
@@ -278,6 +308,7 @@ private struct ImportStepView: View {
                 Spacer(minLength: 12)
                 Button("Cancel") { sheet.cancelImport() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(!sheet.canClose)
                 Button("Add") { sheet.addImport() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!step.canAdd)

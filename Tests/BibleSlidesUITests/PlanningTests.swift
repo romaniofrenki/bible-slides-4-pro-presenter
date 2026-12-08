@@ -1,4 +1,5 @@
 import BibleSlidesUI
+import BibleSources
 import Foundation
 import SlidesCore
 import Testing
@@ -64,12 +65,17 @@ struct PlanningTests {
         #expect(model.groups.map(\.name) == ["Иоанна 3:16", "Иоанна 4:1"])
     }
 
-    @Test func aTranslationThatCantBeLoadedIsTheProblem() async {
+    /// A translation that can't be loaded doesn't stop the plan: language 1's is replaced by the
+    /// default for the plan, and the bar names it.
+    @Test func aTranslationThatCantBeLoadedIsNamedAndThePlanGoesAhead() async {
         let model = await harness.model()
+        await model.read("Ин 3:16")
         model.setTranslations(["broken"], typedIn: nil)
         await model.settled()
-        #expect(model.problem != nil)
-        #expect(model.output == nil)
+        #expect(model.problem == nil)
+        #expect(model.output != nil)
+        #expect(model.translations.map(\.id) == [BundledTranslations.ids[0]])
+        #expect(model.problemNotice?.sentence.hasPrefix("Can't load the translation \"broken\"") == true)
     }
 
     /// A translation is loaded when it is first chosen, once, and kept for every later plan: once
@@ -83,7 +89,7 @@ struct PlanningTests {
         model.setTranslations(["one"], typedIn: nil)
         model.setTranslations(["broken"], typedIn: nil)
         await model.settled()
-        #expect(model.problem != nil)
+        #expect(model.problemNotice?.sentence.contains("\"broken\"") == true)
 
         try harness.store.removeImported("two")
         var mended = testTranslations["one"]!
@@ -91,7 +97,7 @@ struct PlanningTests {
         try harness.importTranslation(mended)
         model.setTranslations(["two", "broken"], typedIn: nil)
         await model.settled()
-        #expect(model.problem != nil, "`broken` isn't tried again")
+        #expect(model.problemNotice?.sentence.contains("\"broken\"") == true, "`broken` isn't tried again")
         model.setTranslations(["one", "two"], typedIn: nil)
         await model.settled()
         #expect(model.problem == nil, "`two` is kept though its file is gone")

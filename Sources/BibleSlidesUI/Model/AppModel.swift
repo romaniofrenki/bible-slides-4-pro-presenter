@@ -186,6 +186,10 @@ public final class AppModel {
     public internal(set) var themeSheet: ThemeSheet?
     /// The Translations sheet, while it is open (`openTranslationsSheet`, `closeTranslationsSheet`).
     public internal(set) var translationsSheet: TranslationsSheet?
+    /// The chosen translations the newest plan couldn't load, and why, in language order; the plan
+    /// went ahead without them (`Planner.plan`), and the problem bar names them (`problemNotice`).
+    /// The choices stay.
+    var failedLoads: [Planner.FailedLoad] = []
     /// The remembered translations the catalog no longer finds, in one sentence, after the list
     /// fell back to the default; the problem bar shows it while nothing else is wrong. It goes
     /// with the next change of the list.
@@ -459,11 +463,13 @@ public final class AppModel {
         preferences.exportFolder = folder
     }
 
+    /// Back to the step before. A step that chose a translation removed since falls back to the
+    /// default (`fallingBack`): undo never brings back a translation the catalog no longer has.
     public func undo() {
         guard let previous = undoStack.popLast() else { return }
         redoStack.append(workspace)
         let left = workspace
-        show(previous)
+        show(fallingBack(previous))
         reselect(leaving: left)
         // Called by the undo manager while it undoes: this registers the redo.
         register { $0.redo() }
@@ -473,7 +479,7 @@ public final class AppModel {
         guard let next = redoStack.popLast() else { return }
         undoStack.append(workspace)
         let left = workspace
-        show(next)
+        show(fallingBack(next))
         reselect(leaving: left)
         register { $0.undo() }
     }
@@ -611,8 +617,10 @@ public final class AppModel {
             problem = plan.problem
             problemIsTheMapping = plan.failedOnMapping
             translations = plan.translations
-            // A Bible listed as available that can't be loaded is unavailable from now on.
-            if plan.loadFailed { listTranslations() }
+            // A Bible listed as available that can't be loaded is unavailable from now on: the
+            // pickers are to show it so. One listed unavailable already asks for no listing.
+            failedLoads = plan.failedLoads
+            if plan.failedLoads.contains(where: { listingIsStale(about: $0.id) }) { listTranslations() }
             typedInTranslation = plan.typedIn
             boxLanguages = plan.boxLanguages
             preview.show(plan.output?.deck, theme: try? theme?.get(), slots: plan.slots,

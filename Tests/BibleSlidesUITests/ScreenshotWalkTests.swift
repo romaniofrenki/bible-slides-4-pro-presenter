@@ -54,6 +54,28 @@ struct ScreenshotWalkTests {
         #expect(dependencies.translationsProblem == nil)
     }
 
+    /// Pictures 50 to 52 need the made-up Bibles: without `--bibles`, or with a file missing from
+    /// it, the walk fails instead of showing an empty ProPresenter section.
+    @Test func aMadeUpBibleThatIsMissingFailsTheWalk() async throws {
+        let harness = try Harness()
+        let model = await harness.model()
+        let shots = harness.folder.appendingPathComponent("shots", isDirectory: true)
+        let without = ScreenshotWalk(model: model, folder: shots, cacheFolder: harness.cacheFolder)
+        #expect(throws: ScreenshotWalk.Failure.self) { try without.installMadeUpBible("readable") }
+
+        let bibles = harness.folder.appendingPathComponent("bibles", isDirectory: true)
+        try FileManager.default.createDirectory(at: bibles, withIntermediateDirectories: true)
+        let empty = ScreenshotWalk(model: model, folder: shots, cacheFolder: harness.cacheFolder, madeUpBibles: bibles)
+        #expect(throws: ScreenshotWalk.Failure.self) { try empty.installMadeUpBible("readable") }
+
+        try Data("made up".utf8).write(to: bibles.appendingPathComponent("readable.rvbible"))
+        try empty.installMadeUpBible("readable")
+        let copy = AppModel.Dependencies.temporaryBibleFolders(in: harness.cacheFolder)[0].appendingPathComponent("readable.rvbible")
+        #expect(FileManager.default.fileExists(atPath: copy.path))
+        try empty.installMadeUpBible("readable", present: false)
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
+    }
+
     @Test func withoutAThemeItReadsTheDefaultOne() {
         #expect(ScreenshotWalk.dependencies(theme: nil).themeFile == AppModel.Dependencies.live().themeFile)
     }

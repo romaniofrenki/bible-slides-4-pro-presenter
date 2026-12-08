@@ -48,5 +48,15 @@ public enum RVBibleError: ExplainedError, Equatable, Sendable {
         }
     }
 
+    /// The Bible's own name, for the errors that read it before failing: what a listing names the
+    /// file by, in place of its file name.
+    public var bibleName: String? {
+        switch self {
+        case .newerFormat(let name), .encryptedOrDamaged(let name), .unknownDatabase(let name, _),
+             .unknownBookOrder(let name), .numberOutOfRange(let name, _), .noVerses(let name): name
+        default: nil
+        }
+    }
+
     public func sentence(themeFile: String) -> String { sentence }
 }

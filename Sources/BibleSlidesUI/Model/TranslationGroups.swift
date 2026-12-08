@@ -42,6 +42,16 @@ extension AppModel {
     /// bundled translation.
     nonisolated static let defaultTranslationID = BundledTranslations.ids[0]
 
+    /// The default translation's name, as the sentences that name it give it.
+    nonisolated static let defaultTranslationName = BundledTranslations.names[defaultTranslationID] ?? defaultTranslationID
+
+    /// `"a"`, `"a" and "b"`, `"a", "b" and "c"`: names in straight quotes, as a sentence lists them.
+    nonisolated static func quotedList(_ names: [String]) -> String {
+        let quoted = names.map { "\"\($0)\"" }
+        guard let last = quoted.last, quoted.count > 1 else { return quoted.first ?? "" }
+        return quoted.dropLast().joined(separator: ", ") + " and " + last
+    }
+
     /// The pickers' sections, in order, each by name; a section with no choice is left out.
     /// Until the first listing ends only the bundled translations are offered; then every
     /// available source of the catalog. A chosen translation is always offered, in its group:
@@ -80,8 +90,12 @@ extension AppModel {
     /// Lists the catalog's sources off the main actor. When the listing ends the pickers offer
     /// them. When it is the first, a chosen translation it doesn't find falls back, with the
     /// others chosen, to the default, as a correction (no undo step) that `fallbackNotice` names;
-    /// one it finds changes nothing, so nothing is planned again. Listings may overlap; only the
-    /// newest is kept. The task ends when the listing has been applied or dropped.
+    /// one it finds changes nothing, so nothing is planned again. A source the planner keeps as
+    /// failed that the listing shows available again (its file changed since) is forgotten, and
+    /// the list is planned again when it uses it: the choice comes back as soon as it loads. The
+    /// catalog lists a source unavailable once its load failed, so each change of a file is tried
+    /// once. Listings may overlap; only the newest is kept. The task ends when the listing has been
+    /// applied or dropped.
     @discardableResult
     func listTranslations() -> Task<Void, Never> {
         listingGeneration += 1
@@ -95,29 +109,46 @@ extension AppModel {
             let isFirstListing = listedTranslations == nil
             listedTranslations = entries
             isListingTranslations = false
+            let available = Set(entries.filter { $0.state == .available }.map(\.id))
+            let retried = planner.forgetFailures(among: available).contains { listUses($0) }
             // Only the first listing corrects the remembered choices: a later one (after an
             // import, or a failed load) never takes a chosen translation away.
-            guard isFirstListing else { return }
-            let found = Set(entries.map(\.id))
-            let missing = workspace.translationIDs.filter { !found.contains($0) }
-            guard !missing.isEmpty else { return }
-            var next = workspace
-            next.translationIDs = [Self.defaultTranslationID]
-            next.typedInID = nil
-            fallbackNotice = Self.notice(missing: missing)
-            show(next)
+            let next = isFirstListing ? fallingBack(workspace) : workspace
+            if next != workspace { show(next) } else if retried { replan() }
         }
         listings[number] = listing
         return listing
     }
 
+    /// `next`, or, when it chooses a translation the newest listing doesn't name, the default
+    /// alone, which `fallbackNotice` names: for the remembered choices at start and for a step
+    /// undone or redone after its translation was removed. `next` until the first listing ends.
+    /// The notice always describes the workspace returned: one that falls back no more has none.
+    func fallingBack(_ next: Workspace) -> Workspace {
+        fallbackNotice = nil
+        guard let listed = listedTranslations else { return next }
+        let found = Set(listed.map(\.id))
+        let missing = next.translationIDs.filter { !found.contains($0) }
+        guard !missing.isEmpty else { return next }
+        var corrected = next
+        corrected.translationIDs = [Self.defaultTranslationID]
+        corrected.typedInID = nil
+        fallbackNotice = Self.notice(missing: missing)
+        return corrected
+    }
+
     /// `Can't find the translation "propresenter:gone": using "Синодальный перевод" instead`; with
     /// several, `Can't find the translations "a" and "b": …`. The ID is all that is known of it.
     private static func notice(missing: [String]) -> String {
-        let quoted = missing.map { "\"\($0)\"" }
-        let named = quoted.count == 1 ? quoted[0] : quoted.dropLast().joined(separator: ", ") + " and " + quoted[quoted.count - 1]
-        let fallback = BundledTranslations.names[defaultTranslationID] ?? defaultTranslationID
-        return "Can't find the translation\(missing.count == 1 ? "" : "s") \(named): using \"\(fallback)\" instead"
+        "Can't find the translation\(missing.count == 1 ? "" : "s") \(quotedList(missing)): using \"\(defaultTranslationName)\" instead"
+    }
+
+    /// A load of `id` failed and the newest listing may not show it as unavailable yet: it lists
+    /// it as available, or the first listing hasn't ended. A source listed unavailable, or not
+    /// listed at all, is shown as it will stay, so a list that keeps using it lists nothing again.
+    func listingIsStale(about id: String) -> Bool {
+        guard let listed = listedTranslations else { return true }
+        return listed.first { $0.id == id }?.state == .available
     }
 
     /// The list uses `id`: it is chosen for a language or as the translation the list is typed in.

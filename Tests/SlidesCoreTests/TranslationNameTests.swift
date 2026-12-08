@@ -216,6 +216,13 @@ struct TranslationNameTests {
 
     @Test func aShortNameInBracketsIsNotBracketedTwice() throws {
         #expect(references(try plan(passage(["aa"], shortName: "(Од.)"), .slide)) == [plain("Пр 9:1 (Од.)")])
+        #expect(references(try plan(passage(["aa"], shortName: "((A) B)"), .slide)) == [plain("Пр 9:1 ((A) B)")])
+    }
+
+    /// Already in brackets means one pair around the whole name: `(A) (B)` is two pairs side by side.
+    @Test func twoBracketedPartsAreBracketedAsAWhole() throws {
+        #expect(references(try plan(passage(["aa"], shortName: "(A) (B)"), .slide)) == [plain("Пр 9:1 ((A) (B))")])
+        #expect(references(try plan(passage(["aa"], shortName: "(A)B)"), .slide)) == [plain("Пр 9:1 ((A)B))")])
     }
 
     @Test func aShortNameIsTrimmed() throws {

@@ -278,7 +278,8 @@ struct PresetChoiceTests {
     @Test func aProblemThatIsNotTheMappingOffersNoMapping() async {
         let model = await model(theme: secondTheme)
 
-        model.setTranslations(["one", "broken"], typedIn: nil)
+        // No translation: the build's own problem, not the mapping's.
+        model.setTranslations([], typedIn: nil)
         await model.settled()
 
         #expect(model.problem != nil)

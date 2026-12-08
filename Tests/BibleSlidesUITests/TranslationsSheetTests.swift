@@ -193,7 +193,7 @@ struct TranslationsSheetTests {
 
     /// The Bible was listed as available and failed when it was loaded: the problem bar says why,
     /// and the next listing, which the model asks for, offers it no more and shows the same sentence.
-    @Test func aBibleThatFailedWhenLoadedIsUnavailableWithTheProblemBarsSentence() async throws {
+    @Test func aBibleThatFailedWhenLoadedIsUnavailableWithTheProblemBarsReason() async throws {
         var bible = RVBibleFixture(books: [.init(43, "Иоанна", [.init(1, [] as [(Int, String?)])])])
         bible.metadata = ("Made-up Empty", "MUE")
         try harness.install(bible, as: "empty.rvbible")
@@ -202,13 +202,163 @@ struct TranslationsSheetTests {
 
         model.language2ID = "propresenter:empty"
         await model.settled()
-        let problem = try #require(model.problem)
+        let problem = try #require(model.problemNotice?.detail)
         #expect(problem == "\"Made-up Empty\" holds no verses")
         #expect(model.listedTranslations?.first { $0.id == "propresenter:empty" }?.state == .unavailable("\"Made-up Empty\" holds no verses"),
                 "the failed load asked for a new listing")
         let sheet = try await opened(model)
         #expect(try row(sheet, "propresenter:empty").warning == problem)
         #expect(try row(sheet, "propresenter:empty").numbering == nil)
+    }
+
+    /// A made-up installed Bible that is listed as available and fails when it is loaded.
+    func installEmptyBible() throws {
+        var bible = RVBibleFixture(books: [.init(43, "Иоанна", [.init(1, [] as [(Int, String?)])])])
+        bible.metadata = ("Made-up Empty", "MUE")
+        try harness.install(bible, as: "empty.rvbible")
+    }
+
+    /// Language 2 can't be loaded: the list is planned in language 1 alone, the choice stays as it
+    /// is, and the bar names the translation, with the catalog's reason under it.
+    @Test func aLanguage2ThatCantBeLoadedIsLeftOutOfThePlan() async throws {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.language2ID = "propresenter:empty"
+        await model.settled()
+        #expect(model.problem == nil)
+        #expect(model.groups.map(\.name) == ["Иоанна 3:16"])
+        #expect(model.translations.map(\.id) == ["one"])
+        #expect(model.language2ID == "propresenter:empty", "the choice stays")
+        #expect(model.problemNotice == ProblemNotice(
+            sentence: "Can't load the translation \"Made-up Empty\": showing language 1 only",
+            detail: "\"Made-up Empty\" holds no verses", offersThemeChoice: false))
+
+        model.undo()
+        await model.settled()
+        #expect(model.workspace.translationIDs == ["one"], "choosing it was the one step; leaving it out made none")
+        #expect(model.problemNotice == nil)
+    }
+
+    /// Language 1 can't be loaded: that plan uses the default translation in its place; the choice
+    /// stays as it is.
+    @Test func aLanguage1ThatCantBeLoadedIsReplacedByTheDefaultForThePlan() async throws {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.setTranslations(["propresenter:empty", "two"], typedIn: "two")
+        await model.settled()
+        #expect(model.problem == nil)
+        #expect(!model.groups.isEmpty)
+        #expect(model.translations.map(\.id) == [AppModel.defaultTranslationID, "two"])
+        #expect(model.workspace.translationIDs == ["propresenter:empty", "two"], "the choice stays")
+        #expect(model.typedInChoiceID == "two")
+        let fallback = try #require(BundledTranslations.names[AppModel.defaultTranslationID])
+        #expect(model.problemNotice?.sentence == "Can't load the translation \"Made-up Empty\": using \"\(fallback)\" instead")
+        #expect(model.problemNotice?.detail == "\"Made-up Empty\" holds no verses")
+    }
+
+    /// Language 1 can't be loaded and language 2 is the default already: one language is planned,
+    /// and the bar says so rather than that the default stands in.
+    @Test func aLanguage1ReplacedByTheLanguage2AlreadyChosenShowsOneLanguage() async throws {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.setTranslations(["propresenter:empty", AppModel.defaultTranslationID], typedIn: nil)
+        await model.settled()
+        #expect(model.problem == nil)
+        #expect(model.translations.map(\.id) == [AppModel.defaultTranslationID])
+        #expect(model.languageWasLeftOut)
+        #expect(model.problemNotice == ProblemNotice(
+            sentence: "Can't load the translation \"Made-up Empty\": showing \"Синодальный перевод\" only",
+            detail: "\"Made-up Empty\" holds no verses", offersThemeChoice: false))
+    }
+
+    /// Neither language can be loaded: the bar names both, with both reasons, and one language is planned.
+    @Test func bothLanguagesThatCantBeLoadedAreNamedTogether() async throws {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.setTranslations(["propresenter:empty", "broken"], typedIn: nil)
+        await model.settled()
+        #expect(model.problem == nil)
+        #expect(model.translations.map(\.id) == [AppModel.defaultTranslationID])
+        #expect(model.languageWasLeftOut)
+        let notice = try #require(model.problemNotice)
+        #expect(notice.sentence == "Can't load the translations \"Made-up Empty\" and \"broken\": showing \"Синодальный перевод\" only")
+        #expect(notice.detail?.hasPrefix("\"Made-up Empty\" holds no verses; \"broken.json\"") == true)
+    }
+
+    /// The model with language 2 a Bible that failed when loaded, and its listing settled.
+    func modelWithEmptyLanguage2() async throws -> AppModel {
+        try installEmptyBible()
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.language2ID = "propresenter:empty"
+        await model.settled()
+        #expect(model.translations.map(\.id) == ["one"])
+        return model
+    }
+
+    /// Two edits of the list that change no translation.
+    func editTwice(_ model: AppModel) async {
+        for _ in 0..<2 {
+            model.setShowVerseNumbers(!model.workspace.job.showVerseNumbers)
+            await model.settled()
+        }
+    }
+
+    /// The Bible that failed is mended in ProPresenter's folder: the next listing finds its file
+    /// changed, and the choice comes back as soon as it loads, without a relaunch; then no edit
+    /// lists again.
+    @Test func aBibleMendedAfterAFailedLoadComesBackWithTheNextListing() async throws {
+        let model = try await modelWithEmptyLanguage2()
+        try installBible("Made-up Empty", as: "empty.rvbible")
+        _ = try await opened(model)
+        model.closeTranslationsSheet()
+        await model.settled()
+        #expect(model.translations.map(\.id) == ["one", "propresenter:empty"])
+        #expect(model.problemNotice == nil)
+
+        let listings = model.listingGeneration
+        await editTwice(model)
+        #expect(model.listingGeneration == listings)
+    }
+
+    /// The file changes but still can't be loaded: it is tried once more, listed unavailable
+    /// again, and edits list nothing more.
+    @Test func aBibleChangedButStillBrokenIsRelistedOnlyOnce() async throws {
+        let model = try await modelWithEmptyLanguage2()
+        var bible = RVBibleFixture(books: [.init(43, "Иоанна", [.init(1, [] as [(Int, String?)]), .init(2, [] as [(Int, String?)])])])
+        bible.metadata = ("Made-up Empty", "MUE")
+        try harness.install(bible, as: "empty.rvbible")
+        _ = try await opened(model)
+        model.closeTranslationsSheet()
+        await model.settled()
+        #expect(model.translations.map(\.id) == ["one"])
+        #expect(model.listedTranslations?.first { $0.id == "propresenter:empty" }?.state != .available)
+
+        let listings = model.listingGeneration
+        await editTwice(model)
+        #expect(model.listingGeneration == listings)
+        #expect(model.problemNotice?.detail == "\"Made-up Empty\" holds no verses")
+    }
+
+    /// A load that fails on a source the listing already shows as unavailable asks for no new
+    /// listing: every edit of a list that uses it would read every source again.
+    @Test func aFailedLoadOfASourceListedUnavailableListsNoMore() async throws {
+        harness.preferences.set(["one", "broken"], forKey: "translationIDs")
+        let model = await model()
+        #expect(model.problemNotice != nil)
+        #expect(model.listedTranslations?.first { $0.id == "broken" }?.state != .available)
+        let listings = model.listingGeneration
+
+        model.setShowVerseNumbers(!model.workspace.job.showVerseNumbers)
+        await model.settled()
+        model.setShowVerseNumbers(!model.workspace.job.showVerseNumbers)
+        await model.settled()
+        #expect(model.problemNotice != nil)
+        #expect(model.listingGeneration == listings)
     }
 
     @Test func nothingImportedShowsOnlyImport() async throws {
@@ -366,6 +516,34 @@ struct TranslationsSheetTests {
         #expect(sheet.selectedID == nil)
     }
 
+    /// While `Add` runs, `Cancel`, `Done` and ⎋ are off and do nothing: the store's answer always
+    /// lands on the step the operator sees.
+    @Test func cancelAndCloseAreOffWhileAddRuns() async throws {
+        let model = await model()
+        let sheet = try await opened(model)
+        #expect(sheet.canClose)
+        sheet.importFile(try fileToImport())
+        await model.settled()
+        let step = try #require(sheet.importStep)
+        #expect(sheet.canClose, "the step can be cancelled before Add")
+        // The folder `imported` is a file, so the store refuses the write.
+        let imported = harness.folder.appendingPathComponent("Translations/imported")
+        try FileManager.default.removeItem(at: imported)
+        try Data().write(to: imported)
+
+        sheet.addImport()
+        #expect(step.isAdding)
+        #expect(!sheet.canClose)
+        sheet.cancelImport()
+        model.closeTranslationsSheet()
+        #expect(sheet.importStep === step, "Cancel does nothing while Add runs")
+        #expect(model.translationsSheet === sheet, "Done and ⎋ do nothing while Add runs")
+
+        await model.settled()
+        #expect(step.refusal != nil, "the refusal is on the step in view")
+        #expect(sheet.canClose)
+    }
+
     @Test func closingTheSheetDuringTheImportStepDropsTheDraftAndWritesNothing() async throws {
         let model = await model()
         let sheet = try await opened(model)
@@ -458,6 +636,38 @@ struct TranslationsSheetTests {
         #expect(!model.translationGroups.flatMap(\.choices).map(\.id).contains("other"))
         #expect(!model.canUndo)
         #expect(sheet.failure == nil)
+    }
+
+    /// Undo onto a step that named a translation removed since falls back as a remembered choice
+    /// the catalog doesn't find does: the default, with the notice, and no plan of the removed ID.
+    @Test func undoNeverBringsBackARemovedTranslation() async throws {
+        let model = await model()
+        await model.read("Иоанна 3:16")
+        model.language2ID = "other"
+        await model.settled()
+        model.language2ID = "two"
+        await model.settled()
+        let sheet = try await opened(model)
+        sheet.requestRemoval(of: "other")
+        sheet.confirmRemoval()
+        await model.settled()
+        model.closeTranslationsSheet()
+
+        model.undo()
+        await model.settled()
+        #expect(model.workspace.translationIDs == [AppModel.defaultTranslationID])
+        #expect(model.fallbackNotice?.hasPrefix("Can't find the translation \"other\"") == true)
+        #expect(model.problem == nil)
+        #expect(model.canRedo)
+
+        model.redo()
+        await model.settled()
+        #expect(model.workspace.translationIDs == ["one", "two"], "redo goes back to the step undone")
+        #expect(model.fallbackNotice == nil, "the notice describes the step shown, which falls back no more")
+        #expect(model.problemNotice == nil)
+        model.undo()
+        await model.settled()
+        #expect(model.workspace.translationIDs == [AppModel.defaultTranslationID], "and undo falls back again")
     }
 
     @Test func aBrokenFileCanBeRemovedToo() async throws {

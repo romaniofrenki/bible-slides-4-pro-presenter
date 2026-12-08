@@ -480,7 +480,7 @@ public struct Builder {
         let name = Self.name(of: single, in: source)
         let typed = spans.isEmpty ? name : "\(name) \(numbersText(spans))"
         guard chosen != nil else {
-            let missing = PassageError.bookMissing(single, translation: source.translation.id)
+            let missing = PassageError.bookMissing(book: name, translation: source.translation.name)
             return Line(reference: name, prompt: notice ?? missing.sentence.capitalizedSentence)
         }
         guard let item = reading.lastItem, let chapter = Self.shownChapter(of: item) else {

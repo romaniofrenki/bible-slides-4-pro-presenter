@@ -120,6 +120,10 @@ public final class TranslationsSheet {
     /// `Import…` is on: the folder isn't refused and no step is open.
     public var canImport: Bool { !isClosed && storeProblem == nil && importStep == nil }
 
+    /// `Done`, ⎋ and the step's `Cancel` are on: no `Add` is waiting for the store, so its answer
+    /// (a refusal included) always lands on the step in view.
+    public var canClose: Bool { importStep?.isAdding != true }
+
     private func row(for entry: TranslationCatalog.Entry, in model: AppModel) -> Row {
         var warning: String?
         var numbering: String?
@@ -205,8 +209,9 @@ public final class TranslationsSheet {
         }
     }
 
-    /// `Cancel` in the import step: the draft goes, the sheet stays.
+    /// `Cancel` in the import step: the draft goes, the sheet stays. Nothing while `canClose` is false.
     public func cancelImport() {
+        guard canClose else { return }
         importStep = nil
     }
 
@@ -365,8 +370,10 @@ extension AppModel {
         listTranslations()
     }
 
-    /// `Done`: the list's choices stay; a draft goes, and nothing is written.
+    /// `Done`: the list's choices stay; a draft goes, and nothing is written. Nothing while an
+    /// `Add` runs (`TranslationsSheet.canClose`).
     public func closeTranslationsSheet() {
+        guard translationsSheet?.canClose != false else { return }
         translationsSheet?.close()
         translationsSheet = nil
     }

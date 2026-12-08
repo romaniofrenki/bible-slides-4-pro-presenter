@@ -42,11 +42,11 @@ struct ScreenTextTests {
                                                      offersThemeChoice: true))
     }
 
-    /// A problem that isn't the theme file's (a translation that can't be loaded): the sentence alone.
+    /// A problem that isn't the theme file's (no translation chosen): the sentence alone.
     @Test func anotherProblemsNoticeIsItsSentenceAlone() async {
         let model = await harness.model()
         #expect(model.problemNotice == nil)
-        model.setTranslations(["broken"], typedIn: nil)
+        model.setTranslations([], typedIn: nil)
         await model.settled()
         #expect(model.problemNotice?.sentence == model.problem)
         #expect(model.problemNotice?.detail == nil)
@@ -138,7 +138,7 @@ struct ScreenTextTests {
         #expect(model.previewEmptyText == "No slides until the theme file can be read.")
 
         model.chooseThemeFile(harness.themeFile)
-        model.setTranslations(["broken"], typedIn: nil)
+        model.setTranslations([], typedIn: nil)
         await model.settled()
         #expect(model.previewEmptyText == "No slides until the problem above is solved.")
     }
