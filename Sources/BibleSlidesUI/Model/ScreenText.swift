@@ -58,10 +58,34 @@ extension AppModel {
     /// `…: using "Синодальный перевод" instead` for language 1. Named as the listing names it,
     /// else by its ID.
     private func loadNotice(_ id: String) -> String {
-        let name = listedTranslations?.first { $0.id == id }?.name ?? id
+        let name = translationName(id)
         let fallback = BundledTranslations.names[Self.defaultTranslationID] ?? Self.defaultTranslationID
         let instead = id == language1ID ? "using \"\(fallback)\" instead" : "showing language 1 only"
         return "Can't load the translation \"\(name)\": \(instead)"
+    }
+
+    /// Language 2 was chosen and the newest plan went without it: the file holds language 1 only.
+    var language2WasLeftOut: Bool {
+        guard let failedLoad, let second = language2ID else { return false }
+        return failedLoad.id == second && problem == nil
+    }
+
+    /// The Export sheet's first thing to look at when the chosen translation couldn't be loaded:
+    /// `Language 2 "Made-up Notes"`, `Can't be loaded: the file holds language 1 only`; for
+    /// language 1, the one the file uses in its place. Not while nothing can be planned.
+    var translationLoadItem: ExportSheet.Item? {
+        guard problem == nil, let failedLoad, workspace.translationIDs.contains(failedLoad.id) else { return nil }
+        let name = translationName(failedLoad.id)
+        let isLanguage1 = failedLoad.id == language1ID
+        let fallback = BundledTranslations.names[Self.defaultTranslationID] ?? Self.defaultTranslationID
+        let outcome = isLanguage1 ? "the file uses \"\(fallback)\" in place of \"\(name)\"" : "the file holds language 1 only"
+        return ExportSheet.Item(text: "Language \(isLanguage1 ? 1 : 2) \"\(name)\"", sentence: "Can't be loaded: " + outcome,
+                                place: .translations)
+    }
+
+    /// A translation's name as the listing names it, else its ID.
+    func translationName(_ id: String) -> String {
+        listedTranslations?.first { $0.id == id }?.name ?? id
     }
 
     /// The View menu's item for the inspector.
