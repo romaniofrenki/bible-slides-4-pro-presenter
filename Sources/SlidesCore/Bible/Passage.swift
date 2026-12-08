@@ -77,8 +77,9 @@ private extension Set {
 /// Why a reference gives no passage. Chapter and verse errors name the book in the typed-in
 /// translation's own name (`no chapter 32 in Притчи`).
 public enum PassageError: Error, Equatable {
-    /// The translation (by ID) lacks the book.
-    case bookMissing(Book, translation: String)
+    /// The translation (by its name) lacks the book (by the name the reference was typed in, the
+    /// book's code when even the typed-in translation has none).
+    case bookMissing(book: String, translation: String)
     case noSuchChapter(book: String, chapter: Int)
     /// Also when no source has any verse of the reference: then it names the first verse.
     case noSuchVerse(book: String, chapter: Int, verse: Int)
@@ -93,10 +94,11 @@ public enum PassageError: Error, Equatable {
     /// No translation to fetch the verses from.
     case noTranslation
 
-    /// Why the reference gives no passage, in one sentence starting lowercase.
+    /// Why the reference gives no passage, in one sentence starting lowercase (or with a quote, for
+    /// a translation's name).
     public var sentence: String {
         switch self {
-        case .bookMissing(let book, let translation): "the translation \(translation) has no book \(book.code)"
+        case .bookMissing(let book, let translation): "\"\(translation)\" has no \(book)"
         case .noSuchChapter(let book, let chapter): "no chapter \(chapter) in \(book)"
         case .noSuchVerse(let book, let chapter, let verse): "no verse \(verse) in \(book) \(chapter)"
         case .backwardsSpan: "the verses run backwards"

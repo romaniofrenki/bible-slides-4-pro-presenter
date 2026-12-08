@@ -35,7 +35,7 @@ struct SentenceTests {
 
     @Test func aPassageErrorSaysWhichVerseIsMissing() {
         #expect(PassageError.noSuchVerse(book: "Иоанна", chapter: 3, verse: 99).sentence == "no verse 99 in Иоанна 3")
-        #expect(PassageError.bookMissing(book("JHN"), translation: "x").sentence == "the translation x has no book JHN")
+        #expect(PassageError.bookMissing(book: "Иоанна", translation: "Made-up Notes").sentence == "\"Made-up Notes\" has no Иоанна")
     }
 
     /// Past the chapter's end, the sentence says where the chapter ends, by the data of the

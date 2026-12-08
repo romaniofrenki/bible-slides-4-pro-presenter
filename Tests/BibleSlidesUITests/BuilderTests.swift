@@ -41,6 +41,12 @@ struct BuilderTests {
         #expect(builder("").choosing(.book(book("GEN"))) == nil)
     }
 
+    /// A book the translation lacks, typed in full: the line names the translation, not its ID.
+    @Test func aBookTheTranslationLacksIsSaidByTheTranslationsName() {
+        let line = builder("Быт").line
+        #expect(line.prompt == "\"one\" has no GEN")
+    }
+
     @Test func aNameBeingTypedShowsTheBooksBeginningWithIt() {
         let typed = builder("от иоа")
         #expect(typed.books.map(\.book) == [john])

@@ -85,7 +85,7 @@ struct PassageBuilderTests {
             try build(.verses(book("JHN"), 3, 17))
         }
         // The typed-in translation lacks the book.
-        #expect(throws: PassageError.bookMissing(book("GEN"), translation: "one")) {
+        #expect(throws: PassageError.bookMissing(book: "GEN", translation: "one")) {
             try build(.verses(book("GEN"), 1, 1))
         }
     }
@@ -177,7 +177,7 @@ struct PassageBuilderTests {
     }
 
     @Test func secondTranslationMissingTheBook() {
-        #expect(throws: PassageError.bookMissing(book("MAT"), translation: "two")) {
+        #expect(throws: PassageError.bookMissing(book: "Матфея", translation: "two")) {
             try build(.verses(book("MAT"), 5, 1), from: [first, second])
         }
     }
