@@ -165,7 +165,7 @@ public final class PreviewModel {
     @ObservationIgnored private var places: [PreviewSlide.ID: Int] = [:]
     @ObservationIgnored private var groupIndex: [ListEntry.ID: Int] = [:]
     @ObservationIgnored private let preferences: Preferences
-    @ObservationIgnored private let renderer: SlideRenderer
+    @ObservationIgnored let renderer: SlideRenderer
 
     init(preferences: Preferences, renderer: SlideRenderer) {
         self.preferences = preferences

@@ -156,8 +156,9 @@ struct ExportSheetView: View {
     }
 }
 
-/// One sentence with the warning mark: why something wasn't done, where it happened.
-private struct NoticeLine: View {
+/// One sentence with the warning mark: why something wasn't done, where it happened. Both
+/// sheets use it.
+struct NoticeLine: View {
     let sentence: String
     let label: String
 

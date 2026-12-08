@@ -126,8 +126,8 @@ Built: the name, the folder and its refusal (PL-2), what will be written, "Befor
 
 #### The inspector: the list's settings
 
-- **Built:** the same controls as on the Paste screen, and the reference text (`This Slide's Verses`, `Whole Passage`, `Last Slide Only`, `None`: OUT-8, OUT-9), verse numbers and whether the reference box follows the text; a change replans the whole list at once ([app, the window](../system/app.md#the-window)).
-- **Later, in the same place:** the theme and its saved mappings (TH-3, TH-4, [below](#the-theme-sheet-th-3-th-4)), the `Translation name` switch in `Slides` (OUT-13, [output](presentation-output.md#text-on-a-slide)), and a `Translations…` row under the language pickers that opens the [Translations sheet](#the-translations-sheet-src-4-src-5).
+- **Built:** the theme row, which opens the theme sheet (TH-3, TH-4: [app](../system/app.md#the-theme-sheet-th-3)); the same controls as on the Paste screen, and the reference text (`This Slide's Verses`, `Whole Passage`, `Last Slide Only`, `None`: OUT-8, OUT-9), verse numbers and whether the reference box follows the text; a change replans the whole list at once ([app, the window](../system/app.md#the-window)).
+- **Later, in the same place:** the `Translation name` switch in `Slides` (OUT-13, [output](presentation-output.md#text-on-a-slide)), and a `Translations…` row under the language pickers that opens the [Translations sheet](#the-translations-sheet-src-4-src-5).
 
 #### Breaks by hand in the preview (PRV-3)
 
@@ -160,17 +160,6 @@ Built: the name, the folder and its refusal (PL-2), what will be written, "Befor
 #### The builder with IN-3
 
 - Once the parser reads whole chapters and ranges across chapters, the builder follows the text into them: a chapter typed without a verse lights the whole verse grid and the line above reads `Псалом 22`; a range that runs into the next chapter shows that chapter's grid with the range's end, and a click on a verse of another chapter while a first verse is set makes the range across.
-
-#### The theme sheet (TH-3, TH-4)
-
-- **Job:** point the app at another theme, once, and never think about it again.
-- **Opening it:** `Theme…` in the inspector (the row shows the theme's name and the presets in use), the `Edit Mapping…` button of the problem bar, or the app menu.
-- **What is on it,** top to bottom: the theme file (its name, `Choose…`: the one file the app reads, as today); a switch between `One Language` and `Two Languages`; the preset for that case (a pop-up of the presets made for this theme file: the built-in one where it fits, the saved ones, `New…`); then the mapping itself: the layout (a pop-up of the theme's layouts) and one pop-up per slot listing that layout's text boxes by name, font size and frame; beside them a picture of the layout with each mapped box outlined and named by its slot, drawn at the slide's proportions, and a sample slide drawn through the mapping with the real measurer.
-- **A guessed mapping** is marked `Guessed from the theme. Check the boxes.` until something on it is changed or `Save` is pressed.
-- **Saving:** `Save` keeps the changes to a saved preset; a built-in preset can't be changed, so there `Save As…` asks for a name. `Delete` removes a saved preset after asking; a preset in use by the list falls back to the built-in one.
-- **States:** a file that isn't a theme (one sentence, the file's name); a layout with no text boxes; a mapping with a slot missing or a box used twice (the slot's row says so, `Save` is off); a preset whose theme file is gone (the sheet says which file it looked for and offers `Choose…`).
-- **The sheet changes nothing in ProPresenter's folders:** the theme is read from a copy, as everywhere.
-- Closing the sheet replans the list with the chosen presets. Choosing a preset for the list is one undo step; choosing the theme file is not undone, as today. Editing, saving and deleting presets are the store's and aren't undone.
 
 #### The Translations sheet (SRC-4, SRC-5)
 

@@ -158,6 +158,12 @@ public final class AppModel {
     public private(set) var pendingNewList = false
     /// The Export sheet, while it is open (`openExport`, `closeExport`).
     public internal(set) var exportSheet: ExportSheet?
+    /// The theme sheet, while it is open (`openThemeSheet`, `closeThemeSheet`).
+    public internal(set) var themeSheet: ThemeSheet?
+    /// The presets in use for one language and for two, as the newest plan took them from the
+    /// store (`presetInUse(languages:)`): the inspector shows them without reading the store.
+    public private(set) var presetsInUse = (one: (preset: StoredPreset.builtIns[0], fellBack: false),
+                                            two: (preset: StoredPreset.builtIns[1], fellBack: false))
     /// The window's undo manager, from the view's environment: each step of the model is
     /// registered with it, so the standard Undo and Redo reach the model wherever no text field
     /// has the focus. Nil in tests that don't need it.
@@ -172,7 +178,7 @@ public final class AppModel {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let cacheFolder: URL
     @ObservationIgnored private let readTheme: @Sendable (URL, URL) throws(ProThemeFileError) -> ProThemeFile
-    @ObservationIgnored private let planner: Planner
+    @ObservationIgnored let planner: Planner
     /// The saved presets (TH-4); read afresh whenever a preset in use is needed.
     @ObservationIgnored let presetStore: PresetStore
     /// Why the saved presets aren't the app's own (its folder was refused), in one sentence; the
@@ -476,9 +482,6 @@ public final class AppModel {
     private func startReadingTheme(_ file: URL, remember: Bool) {
         themeGeneration += 1
         let number = themeGeneration
-        let readTheme = readTheme
-        // A folder of its own: reads may overlap, and none may touch another's copy.
-        let copyFolder = cacheFolder.appendingPathComponent("theme/\(UUID().uuidString)", isDirectory: true)
         themeFile = file
         themeRead = nil
         // What was planned over the theme in use goes with it.
@@ -486,34 +489,55 @@ public final class AppModel {
         problem = nil
         preview.show(nil)
         themeReads[number] = Task {
-            let read = await Task.detached { () -> Result<ProThemeFile, ThemeProblem> in
-                // The theme read is kept in memory; the copy is not needed afterwards.
-                defer { try? FileManager.default.removeItem(at: copyFolder) }
-                do throws(ProThemeFileError) {
-                    return .success(try readTheme(file, copyFolder))
-                } catch {
-                    return .failure(ThemeProblem(file: file, error: error))
-                }
-            }.value
+            let read = await readThemeFile(file)
             themeReads[number] = nil
             guard number == themeGeneration else { return }
             themeRead = read
             if remember, case .success = read { preferences.themeFile = file }
             replan()
+            themeSheet?.themeArrived()
         }
+        replan()
+    }
+
+    /// Reads `file` as a theme off the main actor, through a copy in a folder of its own under
+    /// the cache folder (reads may overlap, and none may touch another's copy); the copy is
+    /// removed afterwards: the theme read is kept in memory. The theme sheet reads a chosen file
+    /// with it, then hands the read to `useTheme`.
+    func readThemeFile(_ file: URL) async -> Result<ProThemeFile, ThemeProblem> {
+        let readTheme = readTheme
+        let copyFolder = cacheFolder.appendingPathComponent("theme/\(UUID().uuidString)", isDirectory: true)
+        return await Task.detached { () -> Result<ProThemeFile, ThemeProblem> in
+            defer { try? FileManager.default.removeItem(at: copyFolder) }
+            do throws(ProThemeFileError) {
+                return .success(try readTheme(file, copyFolder))
+            } catch {
+                return .failure(ThemeProblem(file: file, error: error))
+            }
+        }.value
+    }
+
+    /// `theme`, read from `file` by the theme sheet, becomes the theme in use without a second
+    /// read: remembered, not undone, and planned over. A read of the model's still running is dropped.
+    func useTheme(_ theme: ProThemeFile, from file: URL) {
+        themeGeneration += 1
+        themeFile = file
+        themeRead = .success(theme)
+        preferences.themeFile = file
         replan()
     }
 
     /// Plans the workspace as it is now, off the main actor. Plans of older changes keep running
     /// (a build can't be interrupted), but their results are dropped: only the newest is shown.
-    private func replan() {
+    func replan() {
         generation += 1
         let number = generation
         let workspace = workspace
         let theme = themeRead.map { $0.map(\.theme) }
         let planner = planner
         let themeName = themeFile.lastPathComponent
-        let presets = presetsForPlanning
+        presetsInUse = (presetInUse(languages: 1), presetInUse(languages: 2))
+        let presets = (presetsInUse.one.preset.preset, presetsInUse.two.preset.preset)
         isPlanning = true
         plans[number] = Task {
             let plan = await Task.detached { planner.plan(workspace, theme: theme, themeFile: themeName, presets: presets) }.value

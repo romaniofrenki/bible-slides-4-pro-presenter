@@ -89,7 +89,7 @@ A slot listed twice is a decoding error.
 
 ## Any theme's boxes, the first guess and the check (TH-3)
 
-All in `Sources/SlidesCore/Theme/`, plain values for the theme sheet (E07-T08) and the command-line tool.
+All in `Sources/SlidesCore/Theme/`, plain values for the [theme sheet](app.md#the-theme-sheet-th-3) and the command-line tool.
 
 **The listing** (`ThemeBoxes.swift`). `layout.textBoxes` gives the layout's boxes in order, each a `NamedBox`: the `Box` (UUID, name, frame, style with its font size, alignment and `shrinksTextToFit`) and its `displayName`. That is the box's own name, or `Text box N` when it has none or shares it with another box of the layout; N counts the layout's boxes from 1. A box literally named `Text box 2` can share its shown name with a numbered unnamed box; a mapping refers to boxes by UUID, so they stay apart.
 
@@ -177,6 +177,10 @@ With the layout unresolved, only the missing slots are checked besides. A note (
 | A box's text is a list of verse segments, each with its unit ID | Manual splitting needs verse boundaries inside a joined slide even when numbers are off; adding the ID later would reshape every user of the type |
 | The check finds boxes as `resolve(in:)` does, but a UUID of another layout's box is a problem before any name | A clean check must mean the mapping resolves to those boxes; falling back to a same-named box would use a box the operator didn't pick |
 | A stored preset wraps a `SlotPreset` instead of extending it | `SlotPreset`'s JSON stays the shape ProPresenter's own mapping has; the store's ID, theme file and language count are the store's business |
+| Presets store name and UUID, and resolve by UUID first | It is what ProPresenter's own mapping stores; names alone can't tell apart unnamed or same-named boxes, and changing a saved preset's shape later would break the saved ones |
+| Saved presets live in one file in the app's own folder, with the theme file each was made for | A preset is small and personal to this Mac; one readable file is easy to back up and to carry to the Mac mini |
+| The app guesses a mapping by names, then by shape, and says it is a guess | Most themes follow the same shape as `Basic theme`; a wrong guess costs one look, an empty sheet costs four choices |
+| No reading of ProPresenter's own remembered mapping | It sits in a preferences file with passwords in plain text |
 | The store reads the file on every call and keeps nothing | One file, a few presets: no cache to go stale between the app's sheet and the command-line tool |
 
 ## Tests

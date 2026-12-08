@@ -16,16 +16,16 @@ public struct ProThemeFile: Sendable {
         do {
             document = try RVData_Template.Document(serializedBytes: data)
         } catch {
-            throw .notATheme("The file can't be read as a ProPresenter theme.")
+            throw .notATheme("it can't be read as a ProPresenter theme")
         }
         guard !document.slides.isEmpty else {
-            throw .notATheme("The file has no theme slides.")
+            throw .notATheme("it has no theme slides")
         }
         // Another ProPresenter file (a presentation) can decode without an error, but its
         // slides, if any, are bytes of other fields: they have no base slide with an id.
         // Unknown fields alone don't decide: a newer ProPresenter may add some to a theme.
         guard document.slides.allSatisfy({ !$0.baseSlide.uuid.string.isEmpty }) else {
-            throw .notATheme("The file is not a ProPresenter theme: a slide has no id.")
+            throw .notATheme("it isn't a ProPresenter theme: a slide has no id")
         }
         self.document = document
         self.theme = Theme(layouts: document.slides.map(Layout.init(themeSlide:)))
@@ -73,7 +73,8 @@ public struct ProThemeFile: Sendable {
 }
 
 public enum ProThemeFileError: ExplainedError, Equatable {
-    /// The string says why, in words for the user.
+    /// The string says why, in words for the user: lowercase, without a full stop, as it ends
+    /// the sentence.
     case notATheme(String)
     /// Nothing is at the file's path (`readCopy`).
     case notFound

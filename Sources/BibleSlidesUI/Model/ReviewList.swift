@@ -8,19 +8,18 @@ import SlidesCore
 extension AppModel {
     // MARK: - What the pane and the menus read
 
-    /// `Add Reference` (⌘L): in the workspace, while the Export sheet isn't open (nothing
-    /// changes the list behind it, as `canStartNewList`).
-    public var canAddReference: Bool { screen == .workspace && exportSheet == nil }
+    /// `Add Reference` (⌘L): in the workspace, while no sheet is open (nothing changes the list
+    /// behind one, as `canStartNewList`).
+    public var canAddReference: Bool { screen == .workspace && !isShowingSheet }
 
-    /// `Remove`: an entry is selected, and the Export sheet isn't open.
+    /// `Remove`: an entry is selected, and no sheet is open.
     public var canRemoveSelection: Bool {
-        guard let selection, exportSheet == nil else { return false }
+        guard let selection, !isShowingSheet else { return false }
         return workspace.job.entries.contains { $0.id == selection }
     }
 
-    /// `Next Issue` (⌘'): an entry needs attention or a slide has a mark, and the Export sheet
-    /// isn't open.
-    public var canGoToNextIssue: Bool { exportSheet == nil && hasIssues }
+    /// `Next Issue` (⌘'): an entry needs attention or a slide has a mark, and no sheet is open.
+    public var canGoToNextIssue: Bool { !isShowingSheet && hasIssues }
 
     /// An entry needs attention or a slide has a mark: the toolbar shows `Next Issue`.
     public var hasIssues: Bool { !issueStops.isEmpty }
@@ -51,7 +50,7 @@ extension AppModel {
     /// command) removes the selected entry, ↩ edits it in place, any other character does nothing. Returns whether the key was
     /// the list's; elsewhere (a field, the preview) it isn't, and it types.
     public func handleListKey(_ key: ListKey) -> Bool {
-        guard reviewFocus == .list, exportSheet == nil else { return false }
+        guard reviewFocus == .list, !isShowingSheet else { return false }
         switch key {
         case .digit(let number): if let selection { chooseCandidate(number, for: selection) }
         case .delete: removeSelection()
