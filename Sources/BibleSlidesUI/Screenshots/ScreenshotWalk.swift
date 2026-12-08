@@ -15,10 +15,24 @@ public final class ScreenshotWalk {
     /// The list in two languages (the Synodal and the KJV): a psalm whose first verses (its title)
     /// the KJV has no counterpart for, and the Synodal's longest verse, cut into parts.
     static let twoLanguageList = "Пс 50:1-3\nНав 21:42"
+    /// The list of the Review pictures: a passage, a psalm, a book that doesn't exist, an
+    /// ambiguous book, and a verse past its chapter's end.
+    static let reviewList = "Ин 3:16-17\nПс 22:1-6\nНечто 1:1\n1. Ин 3:16\nИн 3:40"
+    /// The densest rows: a typed text under a read row, a psalm of 12 slides (one verse a slide)
+    /// with verses the KJV has no counterpart for, a verse cut into parts, five candidates, and a
+    /// passage joined by force into a slide that overflows.
+    static let denseReviewList = "Ин 3:16-16\nПс 50:1-12\nНав 21:42\nJo 3:16\nИн 3:16-20"
     /// The window's size in every picture but one: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
     static let smallestWindowSize = CGSize(width: 1000, height: 700)
+    /// How many times the walk lays the window out and draws it, at most, before a picture: it
+    /// takes the picture once the last `stableDrawings` are the same, with the parts' frames.
+    static let settleTries = 30
+    /// The drawings before any counts: an animation may hold still for a moment first.
+    static let minimumDrawings = 6
+    /// How many drawings in a row must be the same.
+    static let stableDrawings = 3
     /// Pixels per point in every picture, whatever screen the window is on: a Mac may have a 1x
     /// and a 2x screen, and the window may land on either.
     static let scale: CGFloat = 2
@@ -86,6 +100,7 @@ public final class ScreenshotWalk {
             model.newList()
             try await shootLightAndDark("06-paste-no-theme", window)
             try await walkThePreview(window, theme: theme)
+            try await walkTheReview(window)
             finish(status: 0)
         } catch {
             FileHandle.standardError.write(Data("error: the screenshots stopped: \(error)\n".utf8))
@@ -126,6 +141,59 @@ public final class ScreenshotWalk {
         model.inspectorIsOpen = false
         model.preview.toggleLargeSlide()
         try await shootLightAndDark("11-preview-large", window)
+    }
+
+    /// The Review list: each kind of row (read, not found, an ambiguous book with its candidates,
+    /// a verse past its chapter's end, one with a slide that overflows), a row edited in place,
+    /// and the list emptied.
+    private func walkTheReview(_ window: NSWindow) async throws {
+        model.newList()
+        model.language2ID = nil
+        try await read(Self.reviewList)
+        guard model.preview.groups.count >= 2 else {
+            throw Failure(description: "the review list gave \(model.preview.groups.count) groups")
+        }
+        // The psalm's verses joined: a slide that overflows, counted on its row.
+        let psalm = model.preview.groups[1]
+        let units = model.output?.deck.groups[1].slides.flatMap(\.unitIDs) ?? []
+        model.setOverrides(Dictionary(units.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
+                           for: psalm.id)
+        // The ambiguous book's row selected: its digits choose.
+        model.selection = model.workspace.job.entries[3].id
+        model.reviewFocus = .list
+        try await shootLightAndDark("15-review-states", window)
+        model.inspectorIsOpen = true
+        try await shoot("15-review-states-inspector-smallest", window, size: Self.smallestWindowSize)
+        model.inspectorIsOpen = false
+
+        model.beginEditing(model.workspace.job.entries[2].id)
+        try await shootLightAndDark("16-review-editing", window)
+        model.cancelEditing()
+
+        while !model.workspace.job.entries.isEmpty {
+            model.selection = model.workspace.job.entries.first?.id
+            model.removeSelection()
+        }
+        try await shootLightAndDark("17-review-empty", window)
+
+        // The densest rows at the pane's 300 pt: two languages, one verse a slide.
+        model.newList()
+        model.language2ID = "kjv"
+        model.setMode(.onePerVerse)
+        try await read(Self.denseReviewList)
+        // The last passage's verses joined by force: a slide that overflows.
+        let entries = model.workspace.job.entries
+        if let last = entries.last, let group = model.output?.deck.groups.first(where: { $0.entryID == last.id }) {
+            let joined = group.slides.flatMap(\.unitIDs).dropFirst()
+            model.setOverrides(Dictionary(joined.map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }), for: last.id)
+        }
+        model.selection = entries[3].id
+        model.reviewFocus = .list
+        try await shoot("15b-review-dense", window)
+        // The add field holding a reference not yet added.
+        model.focusAddField()
+        model.addText = "Притчи 9:1-6"
+        try await shoot("16b-review-adding", window)
     }
 
     /// Pastes `list` and reads it, once the theme has been read.
@@ -238,25 +306,55 @@ public final class ScreenshotWalk {
         NSApp.appearance = NSAppearance(named: .aqua)
     }
 
-    /// Waits for the newest plan and for SwiftUI to lay the change out at `size`, then writes the
+    /// Waits for the newest plan, brings the window to `size` and draws it until the last few
+    /// drawings and the parts' frames are the same (the layout has settled), then writes the
     /// picture and its regions.
     private func shoot(_ name: String, _ window: NSWindow, size: CGSize = windowSize) async throws {
         await model.settled()
-        // SwiftUI applies a change on a later turn of the run loop, and the inspector slides in.
-        // The window is kept at `size`: closing the inspector can leave the window wider.
-        for _ in 0..<6 {
+        guard let frameView = window.contentView?.superview else { throw Failure(description: "the window has no frame view") }
+        // SwiftUI applies a change on a later turn of the run loop, the inspector slides in on its
+        // own clock, and a busy Mac makes both slower: a fixed wait isn't enough. The window is
+        // first brought to `size` (closing the inspector can leave it wider) until its frame view
+        // has that size, then drawn until it has settled.
+        if window.frame.size != size {
+            window.setFrame(CGRect(origin: window.frame.origin, size: size), display: true)
+        }
+        for _ in 0..<Self.settleTries where frameView.bounds.size != size {
+            window.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        // Every 100 ms the window is laid out and, from the fourth time on, drawn with the parts'
+        // frames at that moment; the picture is taken once the last `stableDrawings` are the
+        // same, and never before the `minimumDrawings`th time: an animation (the inspector
+        // sliding in) can hold still for a moment before it moves the frames.
+        var last: (picture: NSBitmapImageRep, pixels: Data, frames: [String: CGRect])?
+        var same = 0
+        for attempt in 1...Self.settleTries {
             try await Task.sleep(for: .milliseconds(100))
             if window.frame.size != size {
                 window.setFrame(CGRect(origin: window.frame.origin, size: size), display: false)
             }
             window.contentView?.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
+            // Drawings before the last ones that can count would be thrown away: none is made.
+            guard attempt > Self.minimumDrawings - Self.stableDrawings else { continue }
+            guard let drawn = Self.picture(of: frameView, in: window), let bytes = drawn.bitmapData else {
+                throw Failure(description: "\(name): no picture of the window")
+            }
+            // The raw pixels are compared; only the picture kept is encoded.
+            let pixels = Data(bytes: bytes, count: drawn.bytesPerRow * drawn.pixelsHigh)
+            let frames = regions.frames(in: window)
+            same = last.map { $0.pixels == pixels && $0.frames == frames } == true ? same + 1 : 0
+            last = (drawn, pixels, frames)
+            if attempt >= Self.minimumDrawings, same >= Self.stableDrawings - 1 { break }
+            if attempt == Self.settleTries {
+                FileHandle.standardError.write(Data("\(name): the window still changed after \(attempt) drawings; the last one is kept\n".utf8))
+            }
         }
-        guard let frameView = window.contentView?.superview else { throw Failure(description: "the window has no frame view") }
-        let bounds = frameView.bounds
-        guard let png = Self.picture(of: frameView, in: window)?.representation(using: .png, properties: [:]) else {
+        guard let png = last?.picture.representation(using: .png, properties: [:]) else {
             throw Failure(description: "\(name): no picture of the window")
         }
+        let bounds = frameView.bounds
         var frames = regions.frames(in: window)
         frames["toolbar"] = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - window.contentLayoutRect.maxY)
         frames.merge(Self.sheetFrames(of: window, regions: regions)) { _, sheet in sheet }

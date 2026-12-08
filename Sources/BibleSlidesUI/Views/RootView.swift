@@ -54,23 +54,29 @@ private struct WindowToolbar: ToolbarContent {
                 .labelStyle(.titleAndIcon)
                 .help("Start a new list (⌘N)")
                 .disabled(!model.canStartNewList)
-            // E06-T03: the add field and the builder.
-            Button("Add", systemImage: "plus") {}
+            Button("Add", systemImage: "plus") { model.focusAddField() }
                 .labelStyle(.titleAndIcon)
                 .help("Add a reference (⌘L)")
-                .disabled(true)
+                .disabled(!model.canAddReference)
         }
         ToolbarItem(placement: .principal) {
-            if let attention = model.attentionText {
+            // The count while an entry needs attention; `Next Issue` while there is any issue,
+            // slides with marks alone included.
+            if model.attentionText != nil || model.hasIssues {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    WarningMark()
-                    Text(attention)
-                    // E06-T03: walking through the entries that need attention.
-                    Button("Next Issue", systemImage: "arrow.down.circle") {}
-                        .labelStyle(.titleAndIcon)
-                        .help("Go to the next entry that needs attention (⌘')")
-                        .disabled(true)
-                        .padding(.leading, 4)
+                    if let attention = model.attentionText {
+                        // The count says it.
+                        WarningMark()
+                            .accessibilityHidden(true)
+                        Text(attention)
+                    }
+                    if model.hasIssues {
+                        Button("Next Issue", systemImage: "arrow.down.circle") { model.nextIssue() }
+                            .labelStyle(.titleAndIcon)
+                            .help("Go to the next entry that needs attention or slide with a mark (⌘')")
+                            .disabled(!model.canGoToNextIssue)
+                            .padding(.leading, 4)
+                    }
                 }
                 .fixedSize()
             }

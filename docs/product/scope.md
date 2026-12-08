@@ -11,7 +11,7 @@ Every requirement of the app, one per row. The columns and their values are expl
 | IN-3 | Read cross-chapter ranges, whole chapters, verse lists (`Ин 3:16,18`) and both kinds of dash (`-`, `–`) | assumption | now | [refs](../designs/references-and-verses.md) |
 | IN-4 | Book names must match exactly, but against our own table of names and short forms (RU, EN), not one translation's spelling | user | now | [bible](../system/bible.md#booknames) |
 | IN-5 | Tolerate typos and other spellings or styles | user | now | [refs](../designs/references-and-verses.md) |
-| IN-6 | A review step: each line shows how it was read (book, chapter, verses) and its status. You confirm or fix each line before generating | user | now | [app](../designs/app.md) |
+| IN-6 | A review step: each line shows how it was read (book, chapter, verses) and its status. You confirm or fix each line before generating | user | now | [app](../system/app.md#the-review-list) |
 | IN-7 | Keep the list's order; a repeated reference gets its own group | observed | now | [planning](../system/planning.md#the-job) |
 | IN-8 | Reorder, delete and insert lines before generating | assumption | now | [app](../designs/app.md) |
 | IN-9 | Type references in any translation's book names and numbering; the list's numbering is chosen (default: language 1's translation) | user | now | [numbering](../system/numbering.md), [refs](../designs/references-and-verses.md#numbering-src-9-src-10-in-9) |

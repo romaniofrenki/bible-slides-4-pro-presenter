@@ -138,7 +138,8 @@ struct MarkIcon: View {
     }
 }
 
-/// The counts of an entry's marks on its row: an icon and a number per kind, only those above 0.
+/// The counts of an entry's marks on its row: an icon per kind counted above 0, and its number
+/// when above 1 (`rowNumber`).
 struct MarkCountsView: View {
     let counts: MarkCounts
 
@@ -147,9 +148,13 @@ struct MarkCountsView: View {
             ForEach(counts.shown, id: \.kind) { item in
                 HStack(spacing: 3) {
                     MarkIcon(kind: item.kind)
-                    Text("\(item.count)")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        // No taller than the reference's line.
+                        .imageScale(.small)
+                    if let number = item.rowNumber {
+                        Text(number)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(item.label)

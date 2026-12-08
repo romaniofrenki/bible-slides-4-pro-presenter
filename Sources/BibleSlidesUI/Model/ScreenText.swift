@@ -1,27 +1,6 @@
 import Foundation
 import SlidesCore
 
-/// One row of the Review pane: an entry of the list and what became of it, in words.
-public struct ReviewRow: Identifiable, Equatable, Sendable {
-    public let id: ListEntry.ID
-    /// The entry as typed.
-    public var text: String
-    /// `2 slides`, or why it gives none; nil while nothing is planned.
-    public var result: String?
-    public var status: Status
-
-    public enum Status: Equatable, Sendable {
-        /// Nothing is planned (none yet, or nothing can be): no mark.
-        case notPlanned
-        /// Read as meant: it gives slides.
-        case read
-        /// It wasn't read or found: it needs fixing, removing or leaving out.
-        case needsAttention
-    }
-
-    public var needsAttention: Bool { status == .needsAttention }
-}
-
 /// Why nothing can be planned, across the top of a pane.
 public struct ProblemNotice: Equatable, Sendable {
     public var sentence: String
@@ -68,28 +47,6 @@ extension AppModel {
     /// The View menu's item for the inspector.
     public var inspectorMenuTitle: String {
         inspectorIsOpen ? "Hide Inspector" : "Show Inspector"
-    }
-
-    public var reviewRows: [ReviewRow] {
-        var slides: [ListEntry.ID: Int] = [:]
-        for group in output?.deck.groups ?? [] {
-            if let entry = group.entryID { slides[entry, default: 0] += group.slides.count }
-        }
-        return workspace.job.entries.map { entry in
-            let result = output?.results[entry.id]
-            let words: String? = switch result {
-            case nil: nil
-            case .planned: Self.counted(slides[entry.id] ?? 0, "slide")
-            case .notRead(let outcome): typedInTranslation.map { outcome.sentence(bookNamesFrom: $0).capitalizedSentence }
-            case .failed(let error): error.sentence.capitalizedSentence
-            }
-            let status: ReviewRow.Status = switch result {
-            case nil: .notPlanned
-            case .planned: .read
-            case .notRead, .failed: .needsAttention
-            }
-            return ReviewRow(id: entry.id, text: entry.text, result: words, status: status)
-        }
     }
 
     /// The Review pane's one sentence when the list has no entries.

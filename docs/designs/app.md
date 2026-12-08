@@ -95,15 +95,9 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 #### 2. Review (IN-6), the left side of the workspace
 
-- **Job:** see at a glance which entries were read as meant, and fix the others without leaving the keyboard.
-- **A row** is one entry of the list: a status mark, the reference as it was read (`Иоанна 3:16-17`, in language 1's book name), its slide count, a mark when one of its slides has an issue, and its group's color. When an entry wasn't read as typed, the typed text is shown under it.
-- **An entry that needs attention** says why in one plain sentence under its text, and offers the fix where there is one: an ambiguous book shows its candidates as numbered buttons, and the digit chooses one on the selected row; a verse that doesn't exist names the chapter's last verse. These rows are marked in the list and counted in the toolbar (`2 need attention`), and `Next Issue` (⌘') walks through them.
-- **Fixing** an entry: ↩ on a row makes its text editable in place and opens the builder; ↩ again reads it. The entry keeps its color and its breaks. The list is replanned when an edit is committed, not on every key.
-- **Adding:** the field at the foot of the list (⌘L puts the caret there) takes a typed reference and opens the builder; ↩ adds it after the selected entry. Pasting several lines into it adds them all.
-- **Removing:** ⌫ removes the selected entry; a pasted line that was never a reference goes the same way. (Moving entries comes with IN-8.)
-- **Selection** (↑ ↓) scrolls the preview to that entry's group, and clicking a slide selects its entry.
-- **Empty workspace** (every entry removed): the list says so and the add field keeps the focus.
-- **When nothing can be planned** (the theme's font isn't installed, the theme lacks the Bible layouts): a bar across the top of the preview says what is wrong and what to do; the list stays editable.
+Built: the rows and their states, an ambiguous book's candidates and their digits, the chapter's last verse in the sentence, fixing in place, the add field (one or several lines), removing, the attention count and `Next Issue`, and the selection the preview follows ([app, the Review list](../system/app.md#the-review-list)). Left to build:
+
+- **The builder** opens while an entry is fixed in place or typed into the add field, and writes into the same field ([§3](#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing)).
 - **Later:** moving entries (IN-8); suggestions for a misspelled book (IN-5); a splitting mode per entry, in the row's menu (SPL-7).
 
 #### 3. The reference builder (IN-10), a panel along the bottom while adding or fixing

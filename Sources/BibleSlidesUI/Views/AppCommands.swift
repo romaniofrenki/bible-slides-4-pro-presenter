@@ -28,15 +28,17 @@ struct AppCommands: Commands {
             Button("Read the List") { model.readList() }
                 .keyboardShortcut(.return)
                 .disabled(!model.canReadList)
-            // E06-T03: the add field and the builder.
-            Button("Add") {}
+            // The caret to the add field at the foot of the list.
+            Button("Add Reference") { model.focusAddField() }
                 .keyboardShortcut("l")
-                .disabled(true)
-            // E06-T03: walking through the entries that need attention.
-            Button("Next Issue") {}
+                .disabled(!model.canAddReference)
+            // The entries that need attention and the slides with marks, in list order.
+            Button("Next Issue") { model.nextIssue() }
                 .keyboardShortcut("'")
-                .disabled(true)
+                .disabled(!model.canGoToNextIssue)
         }
+        // Edit ▸ Delete is the system's: the list's delete command (⌫ while it has the focus)
+        // removes the selected entry, so the item is on only then (`ReviewPane`).
         CommandGroup(before: .toolbar) {
             Button(model.inspectorMenuTitle) { model.inspectorIsOpen.toggle() }
                 .keyboardShortcut("i", modifiers: [.command, .option])

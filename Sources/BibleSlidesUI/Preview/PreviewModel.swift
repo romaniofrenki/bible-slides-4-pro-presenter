@@ -79,6 +79,10 @@ public struct MarkCounts: Equatable, Sendable {
         public var kind: SlideIssue.Kind
         public var count: Int
         public var label: String
+
+        /// The number beside its icon on an entry's row: only above 1, where a bare `1` would
+        /// read as part of the reference.
+        public var rowNumber: String? { count > 1 ? String(count) : nil }
     }
 
     /// The kinds counted above 0, in `kinds` order.
@@ -147,6 +151,9 @@ public final class PreviewModel {
     public private(set) var thumbnailWidth: Double
     public private(set) var selectedSlide: PreviewSlide.ID?
     public private(set) var scrollTarget: ScrollTarget?
+    /// Grows each time the pane should take the keys (`Next Issue` went to a slide); the pane
+    /// takes the focus when it changes.
+    public private(set) var focusRequestCount = 0
     private var showsLargeSlide = false
 
     /// Selects an entry in the list; set by the owner.
@@ -282,6 +289,19 @@ public final class PreviewModel {
         showsLargeSlide = true
     }
 
+    /// The pane takes the keys.
+    func requestFocus() {
+        focusRequestCount += 1
+    }
+
+    /// `Next Issue` stopped at the slide: selects it and its entry, and scrolls to it.
+    func reveal(_ slide: PreviewSlide.ID) {
+        guard self.slide(slide) != nil else { return }
+        selectedSlide = slide
+        scrollTarget = .slide(slide)
+        selectEntry(slide.entry)
+    }
+
     /// The pane took the focus: with no slide selected, the first is, so the keys have one to act on.
     public func focused() {
         if selectedSlide == nil, let first = order.first { select(first) }
@@ -353,12 +373,8 @@ public final class PreviewModel {
     }
 
     private func walk(to place: Int) {
-        guard order.indices.contains(place) else { return }
-        let slide = order[place]
-        guard slide != selectedSlide else { return }
-        selectedSlide = slide
-        scrollTarget = .slide(slide)
-        selectEntry(slide.entry)
+        guard order.indices.contains(place), order[place] != selectedSlide else { return }
+        reveal(order[place])
     }
 }
 

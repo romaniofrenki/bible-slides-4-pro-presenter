@@ -34,7 +34,7 @@ struct DeckPrinterTests {
         let source = try synodal.get()
         let cases: [(PassageError, String)] = [
             (.noSuchChapter(book: "Притчи", chapter: 32), "failed: no chapter 32 in Притчи"),
-            (.noSuchVerse(book: "Иоанна", chapter: 3, verse: 99), "failed: no verse 99 in Иоанна 3"),
+            (.noSuchVerse(book: "Иоанна", chapter: 3, verse: 99), "failed: no verse 99 in Иоанна 3: the chapter ends at verse 36"),
             (.bookMissing(book("JHN"), translation: "x"), "failed: the translation x has no book JHN"),
             (.backwardsSpan, "failed: the verses run backwards"),
             (.noNumberingTable(translation: "x", scheme: "xyz"),
