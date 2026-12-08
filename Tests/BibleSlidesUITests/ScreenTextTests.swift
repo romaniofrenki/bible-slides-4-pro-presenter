@@ -101,14 +101,14 @@ struct ScreenTextTests {
         #expect(model.reviewEmptyText == "The list is empty. Add a reference below.")
     }
 
-    @Test func theAttentionCountInWords() async {
+    @Test func theIssueCountInWords() async {
         let model = await harness.model()
         await model.read("Ин 3:16")
-        #expect(model.attentionText == nil)
+        #expect(model.issueText == nil)
         await model.read("Нечто 1:1")
-        #expect(model.attentionText == "1 needs attention")
+        #expect(model.issueText == "1 issue")
         await model.read("Нечто 1:1\nИн 9:1\nИн 3:16")
-        #expect(model.attentionText == "2 need attention")
+        #expect(model.issueText == "2 issues")
     }
 
     // MARK: - Preview

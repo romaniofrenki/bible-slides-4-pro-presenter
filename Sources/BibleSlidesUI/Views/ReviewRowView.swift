@@ -4,7 +4,9 @@ import SwiftUI
 /// One row of the Review list: the status mark, the reference as read and its slides' marks, the
 /// slide count and the group's color at the trailing edge; under them the typed text when it
 /// wasn't read as typed, why the entry needs attention, and an ambiguous book's candidates as
-/// numbered buttons. While the entry is edited its title is a field.
+/// numbered buttons. While the entry is edited its title is a field. The list gives it its
+/// double-click and its context menu (`ReviewPane`): the row adds no gesture, so a click stays the
+/// list's.
 struct ReviewRowView: View {
     let row: ReviewRow
     /// The marks on the entry's slides, counted as in its group's header.
@@ -59,29 +61,24 @@ struct ReviewRowView: View {
                 }
             }
             Spacer(minLength: 8)
-            if let count = row.slideCount {
-                Text(count)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .fixedSize()
-            }
-            if let color = row.color {
-                // The group's color, as its thumbnails' bar shows it; the preview's well names it.
-                Circle()
-                    .fill(Color(rgba: color))
-                    .overlay(Circle().strokeBorder(.separator))
-                    .frame(width: 10, height: 10)
-                    .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let count = row.slideCount {
+                    Text(count)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .fixedSize()
+                }
+                if let color = row.color {
+                    // The group's color, as its thumbnails' bar shows it; the preview's well names it.
+                    Circle()
+                        .fill(Color(rgba: color))
+                        .overlay(Circle().strokeBorder(.separator))
+                        .frame(width: 10, height: 10)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .padding(.vertical, 2)
-        // The same choices as the `Entry` menu, on this row whichever is selected.
-        .contextMenu {
-            EntryModePicker(model: model, entry: row.id, title: "Splitting")
-            Divider()
-            Button("Clear Breaks") { model.clearBreaks(entry: row.id) }
-                .disabled(!model.canClearBreaks(entry: row.id))
-        }
         // One element to read; a row with buttons or a field keeps them reachable.
         .accessibilityElement(children: row.candidates.isEmpty && !row.isEditing ? .combine : .contain)
     }
@@ -128,5 +125,24 @@ private struct StatusMark: View {
             Color.clear
                 .frame(width: WarningMark.width, height: 1)
         }
+    }
+}
+
+/// A row's context menu, the same items as the `Entry` menu, for the row clicked whichever is
+/// selected.
+struct EntryContextMenu: View {
+    let entry: ListEntry.ID
+    @Bindable var model: AppModel
+
+    var body: some View {
+        Button("Edit Reference") { model.requestEditing(entry) }
+            .disabled(!model.canBeginEditing(entry))
+        Button("Delete") { model.removeEntry(entry) }
+            .disabled(!model.canRemoveEntry(entry))
+        Divider()
+        EntryModePicker(model: model, entry: entry, title: "Splitting")
+        Divider()
+        Button("Clear Breaks") { model.clearBreaks(entry: entry) }
+            .disabled(!model.canClearBreaks(entry: entry))
     }
 }

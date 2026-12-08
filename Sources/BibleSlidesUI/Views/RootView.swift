@@ -48,8 +48,8 @@ struct RootView: View {
     }
 }
 
-/// `New List`, `Add` at the leading edge; the attention count and `Next Issue` in the middle when
-/// an entry needs attention; `Inspector` and `Export…` at the trailing edge. The menus hold the
+/// `New List`, `Add` at the leading edge; the issue count and `Next Issue` in the middle while
+/// there is an issue; `Inspector` and `Export…` at the trailing edge. The menus hold the
 /// same actions with their shortcuts. Every button shows its name, not only an icon.
 private struct WindowToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
@@ -66,23 +66,18 @@ private struct WindowToolbar: ToolbarContent {
                 .disabled(!model.canAddReference)
         }
         ToolbarItem(placement: .principal) {
-            // The count while an entry needs attention; `Next Issue` while there is any issue,
-            // slides with marks alone included.
-            if model.attentionText != nil || model.hasIssues {
+            // The warning mark, the count and `Next Issue` together, while there is an issue.
+            if let count = model.issueText {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if let attention = model.attentionText {
-                        // The count says it.
-                        WarningMark()
-                            .accessibilityHidden(true)
-                        Text(attention)
-                    }
-                    if model.hasIssues {
-                        Button("Next Issue", systemImage: "arrow.down.circle") { model.nextIssue() }
-                            .labelStyle(.titleAndIcon)
-                            .help("Go to the next entry that needs attention or slide with a mark (⌘')")
-                            .disabled(!model.canGoToNextIssue)
-                            .padding(.leading, 4)
-                    }
+                    // The count says it.
+                    WarningMark()
+                        .accessibilityHidden(true)
+                    Text(count)
+                    Button("Next Issue", systemImage: "arrow.down.circle") { model.nextIssue() }
+                        .labelStyle(.titleAndIcon)
+                        .help("Go to the next issue (⌘')")
+                        .disabled(!model.canGoToNextIssue)
+                        .padding(.leading, 4)
                 }
                 .fixedSize()
             }

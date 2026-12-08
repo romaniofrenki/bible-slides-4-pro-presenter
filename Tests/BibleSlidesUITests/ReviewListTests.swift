@@ -132,7 +132,7 @@ struct ReviewListTests {
         #expect(model.entries[1].id == entry.id)
         #expect(model.entries[1].text == "Иоанна 3:16")
         #expect(model.reviewRows[1].status == .read)
-        #expect(model.attentionCount == 0)
+        #expect(model.issues.isEmpty)
 
         model.undo()
         await model.settled()
@@ -162,7 +162,7 @@ struct ReviewListTests {
         #expect(model.entries[1].color == red)
         #expect(model.entries[1].overrides == breaks)
         #expect(model.reviewRows[1].status == .read)
-        #expect(model.attentionCount == 0)
+        #expect(model.issues.isEmpty)
 
         model.undo()
         await model.settled()
@@ -658,7 +658,7 @@ struct ReviewListTests {
         model.setOverrides(Dictionary(uniqueKeysWithValues: units.dropFirst().map { ($0, BreakDecision.joinPrevious) }),
                            for: model.entries[0].id)
         await model.settled()
-        #expect(model.attentionText == nil)
+        #expect(model.issueText == "1 issue", "a joined slide that overflows is the one issue")
         #expect(model.canGoToNextIssue)
     }
 

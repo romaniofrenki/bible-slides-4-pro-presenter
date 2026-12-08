@@ -158,6 +158,8 @@ public final class AppModel {
     public var reviewFocus: ReviewFocus?
     /// The entry whose text is edited in place; nil while none is. Not undone.
     public internal(set) var editingEntry: ListEntry.ID?
+    /// The entry to edit once the list has the keys (`requestEditing`); nil while none waits.
+    var editingRequest: ListEntry.ID?
     /// The text of the entry being edited, as typed so far.
     public var editText = ""
     /// The add field's text, as typed so far; never stored, never undone. Text in it opens the
@@ -288,17 +290,6 @@ public final class AppModel {
 
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
-
-    /// The entries the newest plan couldn't read or find: they need fixing, removing or leaving out.
-    public var attentionCount: Int {
-        guard let results = output?.results else { return 0 }
-        return workspace.job.entries.count { entry in
-            switch results[entry.id] {
-            case .notRead, .failed: true
-            case .planned, nil: false
-            }
-        }
-    }
 
     /// The two chosen translations number verses differently, so which one the list is typed in
     /// matters (IN-9): only then do the screens offer the choice.

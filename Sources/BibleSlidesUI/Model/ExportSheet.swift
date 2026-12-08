@@ -145,25 +145,15 @@ public final class ExportSheet {
     }
 
     /// Each chosen translation the file goes without (language 2) or has another in place of
-    /// (language 1), then the entries left out because they weren't read or found, with their
-    /// sentence, then the slides that overflow, with their label. The first doesn't hold `Save`.
+    /// (language 1), then the issues (`AppModel.issues`): the entries left out because they weren't
+    /// read or found, with their sentence, then the slides that overflow or have a verse without a
+    /// counterpart, one item per slide, with the slide's label. Only the entries hold `Save`.
     public var needsALook: [Item] {
-        let entries = (model?.reviewRows ?? []).filter(\.needsAttention).map { row in
-            Item(text: row.text, sentence: row.result ?? "", place: .entry(row.id))
-        }
-        let slides = (model?.output?.deck.groups ?? []).flatMap { group -> [Item] in
-            guard let entry = group.entryID else { return [] }
-            let layout = model?.theme?.theme.layout(id: group.layoutID)
-            let languages = model?.boxLanguages ?? [:]
-            return group.slides.enumerated().compactMap { index, slide in
-                guard let overflow = slide.issues.first(where: { $0.kind == .overflow }) else { return nil }
-                let mark = model?.preview.slide(PreviewSlide.ID(entry: entry, index: index))?.marks.marks.first { $0.issue == .overflow }
-                // Without the preview's slide, the core's sentence.
-                let sentence = mark?.label ?? overflow.sentence(in: layout, languages: languages).capitalizedSentence
-                return Item(text: slide.label, sentence: sentence, place: .slide(entry: entry, index: index))
-            }
-        }
-        return (model?.translationLoadItems ?? []) + entries + slides
+        let issues = model?.issues ?? []
+        let isEntry = { (issue: ListIssue) in if case .entry = issue.place { true } else { false } }
+        let items = (issues.filter(isEntry) + issues.filter { !isEntry($0) })
+            .map { Item(text: $0.text, sentence: $0.sentence, place: $0.place) }
+        return (model?.translationLoadItems ?? []) + items
     }
 
     /// The question the sheet asks while `pendingReplace`: `Replace "Sunday.pro"?`.

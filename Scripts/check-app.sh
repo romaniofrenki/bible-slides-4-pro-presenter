@@ -12,7 +12,7 @@
 # package writes them into a temporary folder (never ProPresenter's), and pictures 50 to 52 must
 # name each one's row in their region file, so an empty ProPresenter section fails the run; 59
 # and 59b (a chosen Bible that can't be loaded) must name the problem bar and the Export sheet's
-# first item. The
+# first item; 16b and 17 must name the Add button. The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -95,6 +95,9 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "52-translations-notes-dark translations.row.propresenter:notes"
          "59-translation-cant-load problem"
          "59-translation-cant-load-dark problem"
+         "16b-review-adding review.add.button"
+         "17-review-empty review.add.button"
+         "17-review-empty-dark review.add.button"
          "59b-export-one-language export.item.1"
          "59b-export-one-language-dark export.item.1")
 LIMIT=120   # seconds a run may take

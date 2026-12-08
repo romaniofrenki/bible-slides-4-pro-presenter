@@ -599,7 +599,7 @@ extension AppModel {
             guard let edit = builder?.acceptingHighlight() else { return false }
             write(edit)
         case .return:
-            if editingEntry != nil { commitEditing() } else { addFromBuilder() }
+            if editingEntry != nil { commitEditing() } else { addFromField() }
         case .escape:
             if editingEntry != nil { cancelEditing() } else { cancelAdd() }
         }
@@ -609,15 +609,5 @@ extension AppModel {
     private func write(_ edit: Builder.Edit) {
         if editingEntry != nil { editText = edit.text } else { addText = edit.text }
         builderMemory = Builder.Memory(text: edit.text, notice: edit.notice)
-    }
-
-    /// ↩ in the add field: the Review list adds its text, and the field starts the next entry on
-    /// the same book.
-    private func addFromBuilder() {
-        let count = workspace.job.entries.count
-        commitAdd()
-        guard workspace.job.entries.count > count, let source = typedInTranslation,
-              let added = workspace.job.entries.first(where: { $0.id == selection })?.text else { return }
-        addText = Builder(text: added, source: source).nextEntryText ?? ""
     }
 }

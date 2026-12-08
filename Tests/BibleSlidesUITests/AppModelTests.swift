@@ -233,12 +233,12 @@ struct AppModelTests {
 
     @Test func entriesThatNeedAttentionAreTheUnreadAndTheFailed() async {
         let model = await harness.model()
-        #expect(model.attentionCount == 0)
+        #expect(model.issues.count == 0)
         await model.read("Ин 3:16; Нечто 1:1\nИн 99:1\nИн 4:1")
-        #expect(model.attentionCount == 2)
+        #expect(model.issues.count == 2)
         model.remove(model.entries[1].id)
         await model.settled()
-        #expect(model.attentionCount == 1)
+        #expect(model.issues.count == 1)
     }
 
     // MARK: - Undo and redo (review focus 2)
