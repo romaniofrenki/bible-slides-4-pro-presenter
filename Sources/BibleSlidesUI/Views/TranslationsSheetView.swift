@@ -256,6 +256,7 @@ private struct TranslationRowView: View {
         case .off(let why): (help, isOn) = (why, false)
         }
         return Button("Remove…") { sheet.requestRemoval(of: row.id) }
+            .fixedSize()
             .disabled(!isOn)
             .help(help)
     }
