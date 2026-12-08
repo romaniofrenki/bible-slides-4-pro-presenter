@@ -13,7 +13,7 @@ Every requirement of the app, one per row. The columns and their values are expl
 | IN-5 | Tolerate typos and other spellings or styles | user | now | [bible](../system/bible.md#booknames), [app](../system/app.md#the-review-list), [cli](../system/cli.md#slides-cli-make) |
 | IN-6 | A review step: each line shows how it was read (book, chapter, verses) and its status. You confirm or fix each line before generating | user | now | [app](../system/app.md#the-review-list) |
 | IN-7 | Keep the list's order; a repeated reference gets its own group | observed | now | [planning](../system/planning.md#the-job) |
-| IN-8 | Reorder, delete and insert lines before generating | assumption | now | [app](../designs/app.md) |
+| IN-8 | Reorder, delete and insert lines before generating | assumption | now | [app](../system/app.md#moving-entries-in-8) |
 | IN-9 | Type references in any translation's book names and numbering; the list's numbering is chosen (default: language 1's translation) | user | now | [numbering](../system/numbering.md), [refs](../designs/references-and-verses.md#numbering-src-9-src-10-in-9) |
 | IN-10 | A builder for picking a reference (book → chapter → verses) from large, keyboard-friendly lists that stay open; used in the review step to fix or insert a line, next to the pasted list | user | now | [app](../system/app.md#the-reference-builder) |
 

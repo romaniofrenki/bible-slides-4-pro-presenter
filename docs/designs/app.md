@@ -95,9 +95,7 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 #### 2. Review (IN-6), the left side of the workspace
 
-Built: the rows and their states, an ambiguous book's candidates and their digits, the chapter's last verse in the sentence, fixing in place, the add field (one or several lines), removing, the attention count and `Next Issue`, the selection the preview follows ([app, the Review list](../system/app.md#the-review-list)), and the builder over the field being worked on ([§3](#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing)). Left to build:
-
-- **Later:** moving entries (IN-8).
+Built: the rows and their states, an ambiguous book's candidates and their digits, the chapter's last verse in the sentence, fixing in place, the add field (one or several lines), removing, moving entries by dragging and with ⌥⌘↑ / ⌥⌘↓ (IN-8, [app, moving entries](../system/app.md#moving-entries-in-8)), the attention count and `Next Issue`, the selection the preview follows ([app, the Review list](../system/app.md#the-review-list)), and the builder over the field being worked on ([§3](#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing)). Nothing of it is left to build.
 
 #### 3. The reference builder (IN-10), a panel along the bottom while adding or fixing
 
@@ -123,12 +121,6 @@ Built: the marks between verses, the cursor and its keys, the pins, the join han
 #### The selected entry (SPL-7)
 
 Built: the inspector's section for the selected entry, the row's context menu, the `Entry` menu and the row's line for a mode of its own ([app, the selected entry](../system/app.md#the-selected-entry-spl-7)). Nothing of it is left to build.
-
-#### Moving entries (IN-8)
-
-- Rows can be dragged to a new place, and ⌥⌘↑ / ⌥⌘↓ move the selected entry one place; both are in the `Entry` menu. Removing (⌫) and adding after the selection are built.
-- A moved entry keeps its ID, color of its own, mode and breaks. A color that comes from the palette follows the group's place, as built, and the row's dot shows the new one at once.
-- One move is one undo step.
 
 #### The Translations sheet (SRC-4, SRC-5)
 
