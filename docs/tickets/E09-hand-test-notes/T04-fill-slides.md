@@ -24,7 +24,7 @@ Covers: SPL-8
 - [x] Join one-liners (SPL-3) removed, as the user answered on 2026-12-08: gone from the core, the command-line tool (`--mode lines` is refused like any unknown value), the pickers and the menus; a list mode stored as one-line verses opens as `As Many as Fit`.
 - [x] The screenshots option writes `60-preview-fill` (one language) and `60b-preview-fill-two-languages` (a head and a rest in both languages), `-dark` too, and `61-breaks-fill-large` (a rest's slide large, with the note); `38-inspector-entry` and `38b-inspector-list-mode` show the new choice, and nothing clips at the inspector's 360 pt.
 - [x] `Scripts/make-user-folders.sh` also writes `e09/`: a list over several filled slides, its `.pro` in one language and in two with `--mode fill`, `deck.txt`, `report.txt` and `CHECKLIST.md` with the import steps for the user. Nothing of it is committed.
-- [ ] The review of this ticket alone found nothing left to fix, and its findings are in the ticket's Notes; the UI review is the epic gate's.
+- [x] The review of this ticket alone found nothing left to fix, and its findings are in the ticket's Notes; the UI review is the epic gate's.
 - [x] `docs/system/planning.md`, `cli.md` and `app.md` describe the mode; the scope's `where` for SPL-8 points to them.
 
 ## Sub-tickets
@@ -33,8 +33,9 @@ Covers: SPL-8
 - [x] Two languages, and breaks by hand.
 - [x] The real-fonts test and the property tests.
 - [x] The command-line option and the app's choices.
-- [ ] The pictures, `e09/`, the review; the `system/` docs and the scope's `where` column.
+- [x] The pictures, `e09/`, the review; the `system/` docs and the scope's `where` column.
 
 ## Notes
+- **Reviews of this ticket alone (2026-12-08/09):** the core (planner and CLI) was reviewed alone: no defect; its weak property tests were tightened and shown to catch a fill→join mutation and a head one word short. The app part and the removal of SPL-3 were reviewed next: two stale doc lines, fixed. Decided during the build, to confirm with the user: a head and a rest keep at least 3 words in every language, and no head ends on a word that binds to the next.
 - SPL-3 (join one-liners) was removed by the user on 2026-12-08, replaced by SPL-8; `scope.md` records it (`never`, with the note).
 - **Gate UI review (2026-12-09):** `local/run/reviews/E09-gate-ui-1.md` read pictures 60, 60b, 61 and found fill parts ending on a preposition or conjunction ("во", "с"); fixed in PR #60 (no fill cut on a binding word). The folder `e09/` for the user's import test is built by `Scripts/make-user-folders.sh` (14 slides filled in one language and in two). Two boxes stay open: no review of this ticket alone was recorded, and the sub-ticket line waits on it. Open for later: the fill note on the large slide names no verse, the row's mode sentence reads `slides filled, verses run on`, and the last slide may hold a short tail.
