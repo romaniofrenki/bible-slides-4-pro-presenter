@@ -79,6 +79,8 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           33-breaks-large 33-breaks-large-dark 33-breaks-large-smallest 34-breaks-grid 34-breaks-grid-dark
           35-breaks-cut-verse 36-builder-whole-chapter 37-builder-across-chapters
           38-inspector-entry 38b-inspector-list-mode 39-review-suggestions 40-review-moved
+          60-preview-fill 60-preview-fill-dark 60b-preview-fill-two-languages 60b-preview-fill-two-languages-dark
+          61-breaks-fill-large
           50-translations-readable 51-translations-newer-format 52-translations-notes 53-translations-empty
           54-translations-import-step 55-translations-import-id-used 56-translations-import-refused
           57-translations-imported 59-translation-cant-load 59b-export-one-language
@@ -99,7 +101,10 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "17-review-empty review.add.button"
          "17-review-empty-dark review.add.button"
          "59b-export-one-language export.item.1"
-         "59b-export-one-language-dark export.item.1")
+         "59b-export-one-language-dark export.item.1"
+         "61-breaks-fill-large preview.large.note"
+         "60-preview-fill preview.slide.2"
+         "60b-preview-fill-two-languages preview.slide.2")
 LIMIT=120   # seconds a run may take
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"

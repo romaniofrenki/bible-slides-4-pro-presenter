@@ -55,6 +55,9 @@ struct ScreenshotTests {
                             "translations.import", "translations.folders"]
         let step = ["review", "preview", "translations", "translations.step", "translations.step.summary",
                     "translations.step.id", "translations.step.form", "translations.step.buttons"]
+        // E09-T04: the list's group (one entry) with its first slides.
+        let fill = ["toolbar", "review", "preview", "review.row.1", "preview.grid", "preview.footer", "preview.group.1",
+                    "preview.header.1", "preview.slide.1", "preview.slide.2"]
         var all: [String: [String]] = [
             // No Bible in ProPresenter's folder: the folder and its empty text; nothing imported.
             "53-translations-empty": translations + ["translations.empty"],
@@ -190,6 +193,14 @@ struct ScreenshotTests {
                                                 "inspector.entry.breaks", "preview.grid", "preview.footer"],
             // The list's own `Splitting` set to the longest choice, in the inspector.
             "38b-inspector-list-mode": breaksRows + ["inspector", "inspector.entry", "preview.grid", "preview.footer"],
+            // E09-T04: fill slides (SPL-8). One language: a slide that begins with a rest, selected; the
+            // same slide large, with the note that a verse is cut to fill the slides; two languages.
+            "60-preview-fill": fill,
+            "60-preview-fill-dark": fill,
+            "60b-preview-fill-two-languages": fill,
+            "60b-preview-fill-two-languages-dark": fill,
+            "61-breaks-fill-large": ["toolbar", "review", "preview", "review.row.1", "preview.large", "preview.footer",
+                                     "preview.large.note", "preview.large.cursor", "preview.large.keys"],
         ]) { first, _ in first }
     }()
 
