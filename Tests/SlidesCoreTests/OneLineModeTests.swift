@@ -103,7 +103,8 @@ struct OneLineModeTests {
 
     @Test func eachModeSaysItselfInAFewWords() {
         #expect(SplitMode.allCases.map(\.sentence)
-                == ["one verse per slide", "as many verses as fit", "one-line verses together"])
+                == ["one verse per slide", "as many verses as fit", "one-line verses together",
+                    "slides filled, verses run on"])
     }
 
     // MARK: - The rule
