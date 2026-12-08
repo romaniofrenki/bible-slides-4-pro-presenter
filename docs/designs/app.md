@@ -89,38 +89,10 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-#### 1. Paste
-
-Built: the text area, the translations and the typed-in choice (IN-9, `List numbered as`), `Verses per slide`, `Read the List`, `Open List…`, the dropped file and the missing-theme state ([app, the window](../system/app.md#the-window)). Nothing of it is left to build.
-
-#### 2. Review (IN-6), the left side of the workspace
-
-Built: the rows and their states, an ambiguous book's candidates and their digits, the chapter's last verse in the sentence, fixing in place, the add field (one or several lines), removing, moving entries by dragging and with ⌥⌘↑ / ⌥⌘↓ (IN-8, [app, moving entries](../system/app.md#moving-entries-in-8)), the attention count and `Next Issue`, the selection the preview follows ([app, the Review list](../system/app.md#the-review-list)), and the builder over the field being worked on ([§3](#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing)). Nothing of it is left to build.
-
-#### 3. The reference builder (IN-10), a panel along the bottom while adding or fixing
-
-Built: the panel with its line and three columns, what it shows from the core's partial reading and prefix search, clicks and drags that write into the field, the keys, adding and fixing through it, and the other forms of IN-3: a whole chapter, a run of chapters, a list and a range into the next chapter ([app, the reference builder](../system/app.md#the-reference-builder), [the builder panel](../system/app.md#the-builder-panel)). Nothing of it is left to build.
-
-#### 4. Preview (PRV-1, PRV-2), the right side of the workspace
-
-Built: the groups in list order with their color well, the slides drawn from the deck with the core's own layout, the marks, the sizes and the slide shown large ([app, the preview](../system/app.md#the-preview)). The issues are marked beside the slide, not on it: only an overflow is drawn on the picture (a red outline, the lines that won't show dimmed); a slide's other marks are on the line under its thumbnail, in words under the slide shown large, and counted in the group's header and on the entry's row. Breaks by hand are built too ([below](#breaks-by-hand-in-the-preview-prv-3)). Nothing of it is left to build.
-
-#### 5. Export, a sheet over the workspace
-
-Built: the name, the folder and its refusal (PL-2), what will be written, "Before you save" with its tick (IN-6), the version line (PL-3), saving, replacing, the failures, and the saved file with `Show in Finder` and its drag ([app, exporting](../system/app.md#exporting-the-export-sheet)). A slide's item selects that slide in the preview. Nothing of it is left to build.
-
 #### The inspector: the list's settings
 
-- **Built:** the theme row, which opens the theme sheet (TH-3, TH-4: [app](../system/app.md#the-theme-sheet-th-3)); the same controls as on the Paste screen, and the reference text (`This Slide's Verses`, `Whole Passage`, `Last Slide Only`, `None`: OUT-8, OUT-9), verse numbers and whether the reference box follows the text; a change replans the whole list at once ([app, the window](../system/app.md#the-window)).
+- **Built:** the theme row, the list's controls, the reference text, verse numbers and the reference box's place ([app, the window](../system/app.md#the-window)).
 - **Later, in the same place:** the `Translation name` switch in `Slides` (OUT-13, [output](presentation-output.md#text-on-a-slide)), and a `Translations…` row under the language pickers that opens the [Translations sheet](#the-translations-sheet-src-4-src-5).
-
-#### Breaks by hand in the preview (PRV-3)
-
-Built: the marks between verses, the cursor and its keys, the pins, the join handle, the context menu, the `Slide` menu and `Clear Breaks` ([app, breaks by hand](../system/app.md#breaks-by-hand-prv-3)). Nothing of it is left to build.
-
-#### The selected entry (SPL-7)
-
-Built: the inspector's section for the selected entry, the row's context menu, the `Entry` menu and the row's line for a mode of its own ([app, the selected entry](../system/app.md#the-selected-entry-spl-7)). Nothing of it is left to build.
 
 #### The Translations sheet (SRC-4, SRC-5)
 
@@ -144,14 +116,6 @@ Built: the inspector's section for the selected entry, the row's context menu, t
 - **Confirming the list (IN-6):** an entry that was read as meant needs nothing; leaving it is confirming it. An entry that needs attention is fixed or removed in the list, or left out on purpose: the Export sheet names every entry it would leave out, and saving asks for a tick next to them. So no file is written from a list nobody looked at.
 - **Plain keys belong to the pane that has the focus.** Space, ⌫, the arrows and the digits act on the list or the preview only while that pane has the focus, never as menu shortcuts, so typing `Ин 3` in a field types.
 - **Words:** every error explains itself in one plain sentence, written where the error is defined (the core's in the core, the format's in the format module). The command-line tool and the app both print those sentences, so the two never disagree.
-
-### Command-line tool
-
-`slides-cli` is built ([cli](../system/cli.md)): `make`, `--print-deck` and `fit-check`. It stays as the tool for regression runs and for checks on another Mac.
-
-### Safety (PL-2)
-
-Built: the command-line tool's part ([cli](../system/cli.md#safety-pl-2)), the app's theme copy ([app](../system/app.md#the-theme-copy-pl-2)) and the Export sheet's refusal of ProPresenter's folders, by the same `OutputLocation.check` ([app](../system/app.md#exporting-the-export-sheet)). Nothing of it is left to build.
 
 ## Decisions
 

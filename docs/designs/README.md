@@ -69,4 +69,4 @@ What stays manual:
 
 Phase 0 is closed ([results](../tickets/E01-spikes/README.md#gate-result)). S2 closed on its fallback, and S5 on a decision: the bundled Synodal is eBible's edition, which differs from the one ProPresenter shows.
 
-Phase 1 is closed ([results](../tickets/E04-slides-cli/README.md#gate-result)). Of phase 2, the two languages, the long verses and the reference box under the text are built ([results](../tickets/E05-two-languages/README.md#gate-result)); the app is being built.
+Phase 1 is closed ([results](../tickets/E04-slides-cli/README.md#gate-result)). Of phase 2, the two languages, the long verses and the reference box under the text are built ([results](../tickets/E05-two-languages/README.md#gate-result)); the app (phase 2) and the control around it (phase 3) are built too ([app check gate](../tickets/E06-app/README.md#gate-result), [control gate](../tickets/E07-control/README.md#gate-result)); only the app check by hand, E06-T07, is waiting for you.

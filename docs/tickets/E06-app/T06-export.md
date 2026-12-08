@@ -11,7 +11,7 @@ Covers: — (the app's part of writing the file, refusing ProPresenter's folders
 
 ## Acceptance
 
-- [x] `Export…` in the toolbar and ⌘E open the sheet. The sheet is as the [design](../../designs/app.md#5-export-a-sheet-over-the-workspace) says: the name, the folder, what will be written, what needs a look first (each a link back to its place, and a tick that must be set before entries are left out), the ProPresenter version the file is for and a warning when the installed one differs.
+- [x] `Export…` in the toolbar and ⌘E open the sheet. The sheet is as the [design](../../system/app.md#exporting-the-export-sheet) says: the name, the folder, what will be written, what needs a look first (each a link back to its place, and a tick that must be set before entries are left out), the ProPresenter version the file is for and a warning when the installed one differs.
 - [x] A folder inside ProPresenter's folders is refused in the sheet, with the reason, and nothing is written; the refusal is the core's check.
 - [x] Saving writes the validated file; a file of that name is replaced only after asking. A failure to write, or a file the validator refused, is shown in the sheet with its reason, and no file is left behind.
 - [x] After saving: `Show in Finder`, and the saved file's icon can be dragged into another app as that file. `Done` (↩) closes the sheet.

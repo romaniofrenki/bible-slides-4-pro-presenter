@@ -15,7 +15,7 @@ Covers: SPL-3, SPL-7
 - [x] Overrides, cut verses, the reference modes and the issues behave as in the other modes; the tests cover a Psalm's title, a unit with two verses on one side, a side with no verse, and verse numbers off.
 - [x] With the real measurer and the bundled translations, a passage of short verses joins and one with a long verse in the middle gives that verse its own slide, in one language and in two (counts only).
 - [x] The command-line tool's `--mode` takes `lines` and the entry form `--mode <entry>=<mode>`, which can be repeated; the report says which entries have a mode of their own.
-- [x] The app sets an entry's mode in the row's menu, the `Entry` menu and the inspector's section for the selected entry, as the [design](../../designs/app.md#the-selected-entry-spl-7) says; the list's own mode picker has the third mode. A row whose mode differs from the list's says so.
+- [x] The app sets an entry's mode in the row's menu, the `Entry` menu and the inspector's section for the selected entry, as the [design](../../system/app.md#the-selected-entry-spl-7) says; the list's own mode picker has the third mode. A row whose mode differs from the list's says so.
 - [x] Setting a mode is the state model's, undoable and tested there; the screenshots option writes the inspector with an entry selected.
 - [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. (No review of this ticket alone; the epic gate's UI pass covers it.)
 - [x] `docs/system/` describes the mode and the entry's mode.

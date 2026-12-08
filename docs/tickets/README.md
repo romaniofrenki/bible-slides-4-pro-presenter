@@ -9,8 +9,8 @@ The board: epics in build order, with the status of each. The rules for epics an
 | [E03: Bible: references and verse text](E03-bible/README.md) | 1 | done | 4 / 4 |
 | [E04: Slides and the command line](E04-slides-cli/README.md) | 1 | done | 4 / 5, and 1 `needs-user` |
 | [E05: Two languages](E05-two-languages/README.md) | 2 | done | 5 / 6, and 1 `needs-user` |
-| [E06: The app](E06-app/README.md) | 2 | in-progress | 0 / 7 |
-| [E07: Control](E07-control/README.md) | 3 | todo | 0 / 8 |
+| [E06: The app](E06-app/README.md) | 2 | done | 6 / 7, and 1 `needs-user` |
+| [E07: Control](E07-control/README.md) | 3 | done | 8 / 8 |
 | [E08: Extras](E08-extras/README.md) | 4 | todo | 0 / 5 |
 
 E02 and E03 don't depend on each other and may run side by side. A ticket's file is written when its epic is reached; until then the epic's table holds its goal and the scope IDs it covers. Every `now` row of the [scope](../product/scope.md) is covered by exactly one ticket. A scope row that is built in steps (for example SPL-2, first for one language, then for two) is covered by the ticket that builds its first complete version; later tickets that extend it say so in their goal.

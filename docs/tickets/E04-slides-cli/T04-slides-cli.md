@@ -12,7 +12,7 @@ Covers: PL-2
 
 ## Acceptance
 
-- [x] `slides-cli make <list.txt> -o <file.pro>` writes a presentation that the format module validated. Its options, its `--color` and its `--break` form are those of the [design](../../designs/app.md#command-line-tool). It prints what happened to each entry and each slide's issues, and its exit code says whether everything went through.
+- [x] `slides-cli make <list.txt> -o <file.pro>` writes a presentation that the format module validated. Its options, its `--color` and its `--break` form are those of the [design](../../system/cli.md). It prints what happened to each entry and each slide's issues, and its exit code says whether everything went through.
 - [x] A `--break` verse is turned into its verse unit with `passage.unitID(chapter:verse:)` after a first build, and the job is built again with the breaks set. A verse the entry doesn't have, or a verse without its chapter in an entry that spans chapters, is an error that names the entry.
 - [x] `--print-deck` prints the deck as text that is the same between runs and between Macs: groups, labels, texts, line counts and issues, no measured heights.
 - [x] `OutputLocation.check` refuses a path inside `~/Documents/ProPresenter`, `~/Library/Application Support/RenewedVision` or `/Library/Application Support/RenewedVision`, also through a symbolic link or `..`; the tool refuses to write there and says why (PL-2). Tests use a made-up home folder.

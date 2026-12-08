@@ -11,7 +11,7 @@ Covers: PRV-1, PRV-2
 
 ## Acceptance
 
-- [x] The preview is as the [design](../../designs/app.md#4-preview-prv-1-prv-2-the-right-side-of-the-workspace) says: groups in list order, each with its color, name and slide count, and its slides as thumbnails at the slide's proportions with their labels.
+- [x] The preview is as the [design](../../system/app.md#the-preview) says: groups in list order, each with its color, name and slide count, and its slides as thumbnails at the slide's proportions with their labels.
 - [x] The core's TextKit measurer gains a public layout of a box's text: its lines, each with its range and rectangle, at full size; measuring uses that same layout, and the `Measurer` seam keeps its one method. `docs/system/planning.md` says so.
 - [x] A slide is drawn from the deck and the theme alone: every box in its frame (also a moved reference box), on black. The text's layout comes from the core, the same code and container the measurer uses, laid out once at full size and drawn scaled; the preview never lays text out itself. A test shows that the lines drawn for a box are the measurer's lines, break for break, at three thumbnail sizes. Verse numbers are drawn raised by drawing their glyphs higher, without laying the text out again.
 - [x] Overflow, a tight fit (a caution label, not an outline), a part of a split verse and a missing counterpart are each marked on the slide and name their box; the marks are counted in the group's header and on the entry's row.
