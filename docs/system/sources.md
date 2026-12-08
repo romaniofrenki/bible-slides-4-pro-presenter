@@ -1,6 +1,6 @@
 # Translations from outside the app
 
-ProPresenter's installed Bibles (SRC-4), read through copies into the same `TranslationData` as a bundled file ([translations](translations.md)), so the passage builder, the numbering and the planner don't change. Everything here is in the library target `BibleSources` (`Sources/BibleSources/`), which depends on `SlidesCore` and uses the system's `SQLite3` and `Compression`; `SlidesCore` imports neither, no third-party code is used and no external tool is run. A file you supply (SRC-5) is still to come: [references design](../designs/references-and-verses.md#a-file-you-supply-src-5).
+ProPresenter's installed Bibles (SRC-4), listed by one catalog and read through copies into the same `TranslationData` as a bundled file ([translations](translations.md)), so the passage builder, the numbering and the planner don't change. Everything here is in the library target `BibleSources` (`Sources/BibleSources/`), which depends on `SlidesCore` and uses the system's `SQLite3` and `Compression`; `SlidesCore` imports neither, no third-party code is used and no external tool is run. A file you supply (SRC-5) is still to come: [references design](../designs/references-and-verses.md#a-file-you-supply-src-5).
 
 ## The ZIP reader (`ZipArchive`)
 
@@ -81,3 +81,21 @@ A set belongs to one source ([translations](translations.md#the-cleaner-src-8)).
 The tests never read ProPresenter's folders. `RVBibleFixture` (`TestSupport`) builds tiny `.rvbible` files of made-up words in the real schema, in either column order, with the system's SQLite and `ZipWriter`, in temporary folders. `RVBibleReaderTests` and `RVBibleErrorTests` cover every rule and every row above, and check that the originals' bytes and modification dates don't change and that nothing is left in the cache or written outside the copy's folder, whatever the member's name.
 
 `InstalledRSTTests` reads a copy of the installed RST named by `PROPRESENTER_RVBIBLE`, counts only, and is skipped with its reason without it: 66 books, 1,189 chapters, 31,166 verses, 59 Psalm titles as verse 0, no `^^` and no `--` left, no notes.
+
+## The catalog (`TranslationCatalog`) and the store (`TranslationStore`)
+
+`TranslationCatalog` is the one place to ask for translations. It is an actor, so the app can call it off the main actor and two calls never race on the store. Everything it needs is given to it, so tests give temporary folders and made-up files.
+
+| Member | What it does |
+|---|---|
+| `init(proPresenterFolders: [URL], cacheFolder: URL, store: TranslationStore)` | The Bible folders, the user's first; the cache for copies; the store. Removes the folders left in `<cacheFolder>/bibles/` by a crash (not in a cache inside ProPresenter's folders). The bundled translations come from the core's bundle |
+| `entries() async -> [Entry]` | The bundled first, then ProPresenter's, each group by name. It lists the `*.rvbible` files of the folders afresh (a name in two folders once, from the first) and checks each through `RVBibleReader.metadata`; a file is read again only when its modification date or size changed |
+| `Entry` | `id`, `name`, `shortName`, `language`, `group` (`.bundled`, `.proPresenter`; `.imported` is reserved for SRC-5), `scheme`, `schemeCanChange` (false for a bundled one), `state` (`.available` or `.unavailable(sentence)`), `notes` (empty until loaded) |
+| `load(_ id:) async throws -> TranslationData` | The bundled file, or the installed Bible through `RVBibleReader.read`, numbered by the scheme in use. A load that fails marks the entry unavailable with the error's sentence until the file changes; a load keeps its notes |
+| `setScheme(_:for:) throws` | Keeps another numbering (`TranslationCatalog.schemes`: `rsc`, `eng`) for an installed source; refused for a bundled one |
+
+An installed Bible that can't be listed is an entry too, named by its file, `.unavailable` with its sentence. `TranslationCatalogError` (`unknownID`, `schemeFixed`, `unknownScheme`) says itself in one sentence, as every error here does (`ExplainedError`).
+
+**The numbering choice** is kept by `TranslationStore(folder:home:)` in `choices.json` (`formatVersion` 1, `schemes` by ID), in the app's own translations folder, where imported translations will sit beside it in `imported/` (SRC-5). The store follows the [presets store](model.md#the-presets-store-presetstore-th-4): it refuses a folder inside ProPresenter's folders through `OutputLocation.check` before anything is created and again on every write, reads the file afresh on each call, writes it whole and atomically, reads a missing or unreadable file as no choices, and never changes a newer version's file (`TranslationStoreError.newerFormat`).
+
+`TranslationCatalogTests` run over made-up user and shared folders: the order and groups, a name in both folders, unreadable and non-Bible files, loading and notes, a load that fails, the numbering kept across catalogs, leftover copies removed, and the folders' files, bytes and modification dates unchanged after listing and loading. `TranslationStoreTests` cover the file, an unreadable and a newer one, and the refusals.
