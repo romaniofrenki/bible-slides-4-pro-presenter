@@ -350,7 +350,7 @@ struct MakeCommandTests {
         defer { sandbox.remove() }
 
         #expect(sandbox.make(["-o", "Sunday.pro"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
-            error: the theme file "Theme" can't be used: The file can't be read as a ProPresenter theme.
+            error: the theme file "Theme" can't be used: it can't be read as a ProPresenter theme
 
             """))
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))

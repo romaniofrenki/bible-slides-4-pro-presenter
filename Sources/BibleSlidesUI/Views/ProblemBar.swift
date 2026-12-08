@@ -10,6 +10,7 @@ struct ProblemBar: View {
     var edgeToEdge = false
     let chooseTheme: @MainActor (URL) -> Void
     @State private var choosing = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         if edgeToEdge {
@@ -51,6 +52,12 @@ struct ProblemBar: View {
                     .fileImporter(isPresented: $choosing, allowedContentTypes: [.item]) { result in
                         if case .success(let file) = result { chooseTheme(file) }
                     }
+            }
+            // The preset in use doesn't fit the theme: its boxes are mapped in the theme sheet.
+            if notice.offersMapping {
+                Button("Edit Mapping…") { model.openThemeSheet() }
+                    .help("Say which of the theme's boxes holds the verse and the reference (⇧⌘T)")
+                    .disabled(!model.canOpenThemeSheet)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -242,6 +242,8 @@ struct ProThemeFileTests {
                 return
             }
             #expect(!reason.isEmpty, sourceLocation: sourceLocation)
+            // A reason ends a problem sentence: it starts lowercase and has no full stop.
+            #expect(reason.first?.isLowercase == true && !reason.hasSuffix("."), sourceLocation: sourceLocation)
         }
     }
 

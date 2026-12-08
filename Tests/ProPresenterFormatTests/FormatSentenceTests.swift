@@ -83,7 +83,7 @@ struct ThemeCopyTests {
 
     @Test func aFileThatIsNotAThemeSaysWhy() throws {
         let notes = try write(Data("not a theme".utf8), as: "Notes.txt")
-        #expect(throws: ProThemeFileError.notATheme("The file can't be read as a ProPresenter theme.")) {
+        #expect(throws: ProThemeFileError.notATheme("it can't be read as a ProPresenter theme")) {
             try ProThemeFile.readCopy(of: notes, into: folder.appendingPathComponent("Cache"))
         }
         try? FileManager.default.removeItem(at: folder)

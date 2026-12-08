@@ -32,11 +32,6 @@ extension AppModel {
         if let chosen = presetsOffered(languages: languages).first(where: { $0.id == id }) { return (chosen, false) }
         return (builtIn, true)
     }
-
-    /// The presets in use for one language and for two, as a plan takes them.
-    var presetsForPlanning: (one: SlotPreset, two: SlotPreset) {
-        (presetInUse(languages: 1).preset.preset, presetInUse(languages: 2).preset.preset)
-    }
 }
 
 extension AppModel.Dependencies {

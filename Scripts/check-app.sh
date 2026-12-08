@@ -48,7 +48,10 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest 14-export-saved-dark
           15-review-states 15-review-states-dark 15-review-states-inspector-smallest
           16-review-editing 16-review-editing-dark 17-review-empty 17-review-empty-dark
-          15b-review-dense 16b-review-adding)
+          15b-review-dense 16b-review-adding
+          30-theme-built-in 30-theme-built-in-dark 31-theme-guessed 32-theme-slot-missing 32-theme-slot-missing-smallest
+          31-theme-guessed-dark 32b-theme-not-a-theme 32c-theme-dense-smallest 32c-theme-dense-dark-smallest
+          32d-theme-name 32e-theme-delete 32f-theme-file-gone 32g-theme-long-names)
 LIMIT=120   # seconds a run may take
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"

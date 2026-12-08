@@ -7,6 +7,12 @@ struct AppCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
+        // The app menu: the theme and its boxes (TH-3).
+        CommandGroup(after: .appSettings) {
+            Button("Theme…") { model.openThemeSheet() }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(!model.canOpenThemeSheet)
+        }
         CommandGroup(replacing: .newItem) {
             // The one window starts over; never a second window.
             // Asks first when the workspace has entries.

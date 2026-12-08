@@ -48,6 +48,12 @@ components:
   sheet:
     width: "560px"
     padding: "20px"
+  theme-sheet:
+    width: "860px"
+    padding: "20px"
+  layout-picture:
+    width: "300px"
+    outline: "1px, a mapped box 2px"
   saved-file-icon:
     width: "64px"
   review-row:
@@ -75,7 +81,7 @@ One window for one job: the operator prepares the slides alone, shortly before a
 - No decoration. No animation of the app's own. Nothing hidden behind a hover.
 - State is said in words and marks, never by color alone.
 
-**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen, the Preview pane and the Export sheet in full, and the Review list (without the builder).
+**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen, the Preview pane, the Export sheet and the theme sheet in full, and the Review list (without the builder).
 
 ## Colors
 
@@ -95,7 +101,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **`Color.orange` with `.white`**: the warning mark only (see Components).
 - **`Color.yellow` at 14% opacity**: the problem bar's fill. At 55% opacity: the inset bar's 1 pt border.
 - **`NSColor.keyboardFocusIndicatorColor`**: the paste area's 3 pt border while a file is dragged over the screen.
-- **The accent color**: only where the system puts it (the prominent button, the selection, switches), and the selected slide's ring while the preview has the focus (`.secondary` otherwise).
+- **The accent color**: only where the system puts it (the prominent button, the selection, switches), the selected slide's ring while the preview has the focus (`.secondary` otherwise), and a mapped box's outline and its name plate's edge in the layout picture (the name itself is `.primary`).
 - **`Color.red`** (the system red): the overflow's icon in the app's chrome (under a slide, in a header, on a row).
 
 ### Data
@@ -120,6 +126,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **`.headline`**: a screen's or a group's heading (`Paste the list of references`, a group's name). Form section headers (`Translations`, `Slides`) get theirs from the grouped form.
 - **`.body`** (the default; `NSFont.preferredFont(forTextStyle: .body)` in the text view): all other text, the pasted list, labels, sentences.
 - **`.callout`**: a second line under a body line: the bar's `Looked for …`, the reason (primary: it is what to act on) and the typed text under a row, a slide's label under its thumbnail, a group header's marks line, the marks in words under the large slide.
+- **`.caption`**: only a slot's name on its plate inside the layout picture, where a box may be a single line high.
 - **`.monospacedDigit()`**: on counts that stack in a column (`1 slide`, `4 slides`).
 
 ### Words
@@ -179,6 +186,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 
 ### Menus (`AppCommands`)
 
+- The app menu holds `Theme…` ⇧⌘T after `Settings`: the theme sheet.
 - Every toolbar action has a menu item with a shortcut: `New List` ⌘N, `Open List…` ⌘O, `Export…` ⌘E, `Read the List` ⌘↩, `Add Reference` ⌘L (the toolbar's `Add`), `Next Issue` ⌘', `Show Inspector` / `Hide Inspector` ⌥⌘I, `Larger Slides` ⌘+ (⌘= too), `Smaller Slides` ⌘−, `Show Slide Large` / `Show All Slides` ⌘Y. Undo and Redo are the system's.
 - Shortcuts use a modifier. Plain keys (space, ⌫, arrows, digits) act only in the pane that has the focus, never as menu shortcuts. So the Review list removes an entry with the system's Edit ▸ Delete (`.onDeleteCommand`): ⌫ and the menu item act only while the list has the focus, and the app adds no item of its own.
 
@@ -186,7 +194,7 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 
 Why nothing can be planned. Not a dialog: the rest of the window stays usable.
 
-- **Content:** `WarningMark(label: "Problem")`, the sentence in body text, an optional detail line (`.callout`, primary color, one line, truncated in the middle, selectable, the whole text as its `.help`), and at the trailing edge an optional default bordered button (`Choose Theme File…`).
+- **Content:** `WarningMark(label: "Problem")`, the sentence in body text, an optional detail line (`.callout`, primary color, one line, truncated in the middle, selectable, the whole text as its `.help`), and at the trailing edge an optional default bordered button (`Choose Theme File…`, or `Edit Mapping…` when the preset in use doesn't fit the theme).
 - **Inset** (on Paste): 12 padding, yellow fill, 8 radius, 1 pt yellow border.
 - **Edge to edge** (`edgeToEdge: true`, across the top of a pane): 20 horizontal and 12 vertical padding, yellow fill, a `Divider()` under it. Its content lines up with the pane's 20 pt edge.
 - **Accessibility:** a container (`.accessibilityElement(children: .contain)`); the mark reads `Problem`.
@@ -224,7 +232,8 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 
 ### Inspector form (`InspectorView`)
 
-- `Form` with `.formStyle(.grouped)` and titled `Section`s (`Translations`, `Slides`). Rows are settings controls.
+- `Form` with `.formStyle(.grouped)` and titled `Section`s (`Theme`, `Translations`, `Slides`). Rows are settings controls.
+- The `Theme` section's one row: the theme's name as its title, the presets in use as its subtitle (`One language: …` and `Two languages: …`, each saying when the chosen preset fell back) (the grouped form draws the second `Text` of a label in `.secondary`), and `Theme…` at the trailing edge.
 - No custom row, padding or background. A new group of settings is a new `Section`.
 
 ### Paste area (`PasteTextArea`)
@@ -302,7 +311,17 @@ A task that needs the operator's answer before the window goes on: the Export sh
 - **A warning line** (the version line): `.secondary` text, primary with a `WarningMark` when it warns.
 - **Buttons:** at the trailing edge, `Cancel` (`.cancelAction`, ⎋) then the default action (`.defaultAction`, ↩), off while it can't be done. At the leading edge, in `.secondary`, the one thing that holds the default action, worded by the model, which is also the button's help; or a leading button for a side action (`Show in Finder`).
 - **After the action:** the same sheet shows the result: the file's 64 pt icon and name, draggable to another app as that file (`onDrag`, `NSItemProvider(contentsOf:)`), a one-line hint (`.callout`, primary), and `Done` (↩; ⎋ closes it too, through a hidden cancel-action button that takes no focus).
-- **Pictures:** a sheet is its own window: the walk draws it over the window, where it sits, a question on it over it, and places its regions on the window (`export.*`).
+- **Pictures:** a sheet is its own window: the walk draws it over the window, where it sits, a question on it over it, and places its regions on the window (`export.*`, `theme.*`).
+- **The theme sheet** (`ThemeSheetView`) is the same sheet, 860 wide: the form (`Theme file`, `Languages` as a segmented control, `Preset` with `Delete` beside its pop-up, then 12 above the mapping's group: `Layout`, one row per slot, `Notes`) and, 20 to its right, a 300 pt column with the layout's boxes and the sample slide, each under a `.callout` `.secondary` caption (`Boxes`, `Sample slide`). Without a theme only the file row and `Languages` show: the file row says why. The pop-ups (preset with `Delete`, layout, slots) share one width, 360, so the form has one right edge; a long name truncates inside its pop-up instead of widening the form. A pop-up lists its items in title case and starts with `None` where nothing may be chosen; the preset pop-up ends with `New Mapping`, and shows `Unsaved Mapping` for a mapping not saved yet. The check's sentence for a slot is a notice line under that slot's pop-up. Its buttons: on a mapping not saved yet one `Save…` (it asks for the name); on a preset `Save As…` and `Save` (off while held); then `Done` (↩, ⎋ too, off while a chosen file is read). The hold line says what holds `Save` once the mapping was changed, or that `Done` waits for a file; never that nothing changed. `Done` with changes not saved asks the system's question, `Save the mapping before closing?`, with `Save…`, `Don't Save` and `Cancel`. Naming a preset is a small sheet on it (400 wide: a heading, the `Name` field, the store's refusal as a notice line, `Cancel` and `Save`); deleting asks in a confirmation. A save, a new guess and every problem are announced through the sheet's counter.
+
+### Layout picture (`LayoutPictureView`)
+
+The layout being mapped, beside the theme sheet's slot pop-ups.
+
+- 300 wide at the layout's proportions, on `textBackgroundColor` with a 1 pt `.separator` edge, clipped.
+- Every text box as a 1 pt `.secondary` outline; a mapped box 2 pt in the accent color, drawn over the others. Then, in a second pass over all outlines, each mapped box's slots' names (`Language 1 verse`, or `Verse, Reference` for a box used twice) in `.caption`, `.primary`, on a small plate of `textBackgroundColor` with a 1 pt accent edge: legible whatever the accent color. A plate sits 4 in from the box's top leading corner, centred on a box lower than a plate, and moves under an earlier plate it would cover. An unmapped box has no name in the picture.
+- One element for VoiceOver: `Layout picture`, its value the mapping in words from the model (`Verse: bibleVerse, Reference: no box`).
+- The sample slide under it is a `SlidePicture`, drawn by the preview's renderer, one element for VoiceOver (`Sample slide`, its value the slide's label and marks in words); with no sample, the model's sentence (`.callout`, `.secondary`, centered) in the slide's shape with a `.separator` edge.
 
 ### Confirmation
 

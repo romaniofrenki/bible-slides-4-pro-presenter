@@ -33,6 +33,9 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { model.exportSheet != nil }, set: { if !$0 { model.closeExport() } })) {
             if let sheet = model.exportSheet { ExportSheetView(sheet: sheet) }
         }
+        .sheet(isPresented: Binding(get: { model.themeSheet != nil }, set: { if !$0 { model.themeSheet?.requestClose() } })) {
+            if let sheet = model.themeSheet { ThemeSheetView(sheet: sheet) }
+        }
         // The model's steps go to the window's undo manager, so the system's Undo reaches them.
         .onAppear { model.undoManager = undoManager }
         .onChange(of: undoManager) { model.undoManager = undoManager }

@@ -94,6 +94,7 @@ public final class ScreenshotWalk {
             try await shoot("04-workspace-inspector", window)
             model.inspectorIsOpen = false
             try await shootExport(window)
+            try await shootThemeSheet(window)
             let theme = model.themeFile
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
             try await shootLightAndDark("05-nothing-planned", window)
@@ -261,6 +262,106 @@ public final class ScreenshotWalk {
         try await shoot("12e-export-many-smallest", window, size: Self.smallestWindowSize)
         model.closeExport()
         model.undo()
+    }
+
+    /// The theme sheet (E07-T08) over the workspace, on the walk's theme with the walk's temporary
+    /// presets store: the built-in preset; a new mapping guessed for two languages; the same with
+    /// a slot missing, also at the smallest window; a file that isn't a theme; the densest state
+    /// (a guess on a layout too small for two languages: slots missing, a note, `Save` held) at
+    /// the smallest window; the name asked for, with the store's refusal; the delete question (of
+    /// a preset saved for it in the temporary store, then deleted); a theme file that is gone;
+    /// and names of 40 characters. Closed without saving each time, which leaves the list as it
+    /// was; the theme file is chosen back.
+    private func shootThemeSheet(_ window: NSWindow) async throws {
+        var sheet = try openThemeSheet()
+        sheet.setLanguages(1)
+        await sheet.settled()
+        try await shootLightAndDark("30-theme-built-in", window)
+        sheet.setLanguages(2)
+        sheet.newPreset()
+        await sheet.settled()
+        try await shootLightAndDark("31-theme-guessed", window)
+        if let reference = sheet.slotRows.last?.slot { sheet.setBox(nil, for: reference) }
+        await sheet.settled()
+        try await shoot("32-theme-slot-missing", window)
+        try await shoot("32-theme-slot-missing-smallest", window, size: Self.smallestWindowSize)
+
+        let notes = cacheFolder.appendingPathComponent("Notes.txt")
+        try Data("not a theme".utf8).write(to: notes)
+        sheet.chooseThemeFile(notes)
+        await sheet.settled()
+        try await shoot("32b-theme-not-a-theme", window)
+
+        // Two languages on the one-language layout: its two boxes become the verse boxes.
+        if let other = sheet.layouts.first(where: { $0.id != sheet.layoutID }) { sheet.setLayout(other.id) }
+        await sheet.settled()
+        try await shoot("32c-theme-dense-smallest", window, size: Self.smallestWindowSize)
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        try await shoot("32c-theme-dense-dark-smallest", window, size: Self.smallestWindowSize)
+        NSApp.appearance = NSAppearance(named: .aqua)
+
+        sheet.setLanguages(1)
+        sheet.requestSaveAs()
+        if let builtIn = sheet.presets.first?.name { sheet.saveAs(name: builtIn) }
+        try await waitForSheetOnSheet(of: window)
+        try await shoot("32d-theme-name", window)
+        sheet.cancelSaveAs()
+        sheet.requestSaveAs()
+        sheet.saveAs(name: "Sunday")
+        sheet.requestDelete()
+        try await waitForSheetOnSheet(of: window)
+        try await shoot("32e-theme-delete", window)
+        sheet.confirmDelete()
+        model.closeThemeSheet()
+
+        let theme = model.themeFile
+        model.chooseThemeFile(cacheFolder.appendingPathComponent("Gone/Theme"))
+        await model.settled()
+        sheet = try openThemeSheet()
+        try await shoot("32f-theme-file-gone", window)
+        model.closeThemeSheet()
+        model.chooseThemeFile(theme)
+        await model.settled()
+
+        sheet = try openThemeSheet()
+        if let read = model.theme?.theme { sheet.showForPictures(Self.longNames(read)) }
+        await sheet.settled()
+        try await shoot("32g-theme-long-names", window)
+        model.closeThemeSheet()
+        await model.settled()
+    }
+
+    /// Waits until a sheet or a question sits on the window's sheet: presenting one takes the
+    /// system a moment, more when the Mac is busy, and `shoot` sees only a settled drawing, not
+    /// whether a sheet is still to come. Fails when none came within `settleTries` looks.
+    private func waitForSheetOnSheet(of window: NSWindow) async throws {
+        for _ in 0..<Self.settleTries where window.attachedSheet?.attachedSheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        guard window.attachedSheet?.attachedSheet != nil else {
+            throw Failure(description: "no sheet or question appeared on the theme sheet")
+        }
+    }
+
+    private func openThemeSheet() throws -> ThemeSheet {
+        model.openThemeSheet()
+        guard let sheet = model.themeSheet else { throw Failure(description: "the theme sheet didn't open") }
+        return sheet
+    }
+
+    /// `theme` with every layout and box named in 40 characters: what no theme file of the walk has.
+    private static func longNames(_ theme: Theme) -> Theme {
+        func name(_ start: String) -> String {
+            String((start + " with a name that runs on and on and on").prefix(40))
+        }
+        var renamed = theme
+        for layout in renamed.layouts.indices {
+            renamed.layouts[layout].name = name("Layout \(layout + 1)")
+            for box in renamed.layouts[layout].boxes.indices {
+                renamed.layouts[layout].boxes[box].name = name("Text box \(box + 1)")
+            }
+        }
+        return renamed
     }
 
     /// Opens the Export sheet over `folder`.

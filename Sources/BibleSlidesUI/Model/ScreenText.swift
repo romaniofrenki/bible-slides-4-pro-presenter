@@ -22,14 +22,16 @@ public struct ProblemNotice: Equatable, Sendable {
 
 /// What the screens show that needs a rule. The views read these and nothing else computes.
 extension AppModel {
-    /// `Read the List` is on on Paste once there is text to read and the theme has been read. In
-    /// the workspace the pasted text is still there, but reading it again would drop the edits.
+    /// `Read the List` is on on Paste once there is text to read and the theme has been read, and
+    /// not while the theme sheet is open. In the workspace the pasted text is still there, but
+    /// reading it again would drop the edits.
     public var canReadList: Bool {
-        screen == .paste && !isReadingTheme && !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        screen == .paste && themeSheet == nil && !isReadingTheme && !pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// `Open List…` (⌘O) is on on Paste: like a dropped file, the chosen file goes to `dropFile`.
-    public var canOpenList: Bool { screen == .paste }
+    /// `Open List…` (⌘O) is on on Paste, while the theme sheet isn't open: like a dropped file,
+    /// the chosen file goes to `dropFile`.
+    public var canOpenList: Bool { screen == .paste && themeSheet == nil }
 
     /// The one line Paste shows while the theme is read (macOS may be asking whether the app may
     /// read the Documents folder); nil once it is read.

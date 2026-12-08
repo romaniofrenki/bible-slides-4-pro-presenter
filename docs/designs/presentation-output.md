@@ -1,22 +1,10 @@
 # Presentation output
 
-This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator, the version check, the job, the two-language path (OUT-4) and the reference box that follows the text (OUT-18) are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile), [planning](../system/planning.md#the-job) and [the reference box](../system/planning.md#the-reference-box-follows-the-text-out-18). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
+This design writes the planned slides as one `.pro` presentation. Each slide is a copy of a layout from the church's theme. Each reference becomes a group with its own color. The deck model, the styler, the writer, the validator, the version check, the job, the two-language path (OUT-4), the reference box that follows the text (OUT-18) and any theme with its mapped boxes (TH-3) are built: [model](../system/model.md#deck-sourcesslidescoredeck) and [format](../system/format.md#writing-a-presentation-propresentationfile), [planning](../system/planning.md#the-job), [the reference box](../system/planning.md#the-reference-box-follows-the-text-out-18), [the mapping](../system/model.md#any-themes-boxes-the-first-guess-and-the-check-th-3) and [the theme sheet](../system/app.md#the-theme-sheet-th-3). This design keeps what is still open. The file format is described in [format](../research/2026-12-07-pro-file-format.md); the output path is set by [0002](../decisions/0002-output-is-a-pro-file.md).
 
-Covers: OUT-6, OUT-12, OUT-13, TH-3.
+Covers: OUT-6, OUT-12, OUT-13.
 
 ## Design
-
-### Theme and slots (TH-3)
-
-Built: reading a theme, the slots, `SlotPreset`, `SlotMapping` and the two `Basic theme` presets (TH-1, TH-2), the listing of a theme's boxes, the first guess, the check of a mapping and the presets store (TH-4) ([model](../system/model.md#any-themes-boxes-the-first-guess-and-the-check-th-3), [format](../system/format.md)); the model's preset choice, with its fall-back and `offersMapping` ([app](../system/app.md#the-presets-in-use-th-4)); the command-line tool's `--preset` ([cli](../system/cli.md#a-saved-mapping---preset)). Still to build, the theme sheet (TH-3, [app](app.md#the-theme-sheet-th-3-th-4)):
-
-- **Any theme.** The app reads a theme file you choose and shows `layout.textBoxes` per layout: each box's shown name with its font size and frame. For one language and for two you pick a layout and say which box is which slot: verse and reference, per language.
-- **The first guess** fills a new mapping (`theme.guessedMapping(languages:)`, or `layout.guessedMapping` when you pick another layout), and the sheet says that it is a guess, and incomplete when slots are missing.
-- **The check** (`check(in:languages:)`): a mapping with problems can't be used, and the sheet says which slot, with the problem's sentence; a note is shown, not an error.
-- **Saving:** a mapping is saved under a name (`RU only`, `RU + EN`) in the store, renamed, replaced or deleted there; the built-in presets can't be changed.
-- **The inspector** shows which preset is really in use (`presetInUse(languages:)`, with `fellBack`).
-- **`Edit Mapping…`** in the problem bar, wherever `problemNotice.offersMapping` is true: on a theme the built-in preset doesn't fit, or a saved preset that no longer fits (the theme was edited in ProPresenter and a box is gone or renamed).
-- **Not built:** pre-filling from the mapping ProPresenter itself remembers. It is kept in a preferences file that also holds passwords, and the app stays away from that file.
 
 ### Model and interfaces
 
@@ -77,10 +65,6 @@ Every option starts from the same `.pro` file. They differ only in how the file 
 
 | What | Why |
 |---|---|
-| Presets store name and UUID, and resolve by UUID first | It is what ProPresenter's own mapping stores; names alone can't tell apart unnamed or same-named boxes, and changing a saved preset's shape later would break the saved ones |
-| Saved presets live in one file in the app's own folder, with the theme file each was made for | A preset is small and personal to this Mac; one readable file is easy to back up and to carry to the Mac mini |
-| The app guesses a mapping by names, then by shape, and says it is a guess | Most themes follow the same shape as `Basic theme`; a wrong guess costs one look, an empty sheet costs four choices |
-| No reading of ProPresenter's own remembered mapping | It sits in a preferences file with passwords in plain text |
 | A palette of our own, eight distinct colors | Adjacent groups must be told apart at a glance; ProPresenter's settings are never copied into the repo |
 | The translation name is the abbreviation in parentheses after the reference, in the reference box only | It names the translation without a box of its own, in any theme; labels and group names name the verses, which is what the operator looks for |
 | The abbreviation is the existing `shortName` | Every translation already carries one; a second field would say the same thing twice |

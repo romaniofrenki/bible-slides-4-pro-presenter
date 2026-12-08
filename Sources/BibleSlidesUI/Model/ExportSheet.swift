@@ -334,10 +334,10 @@ private extension Error {
 
 extension AppModel {
     /// `Export…` (⌘E) is on: in the workspace, while no sheet is open.
-    public var canOpenExport: Bool { screen == .workspace && exportSheet == nil }
+    public var canOpenExport: Bool { screen == .workspace && !isShowingSheet }
 
-    /// `New List` (⌘N) is on: not while the Export sheet is open, which reads the list.
-    public var canStartNewList: Bool { exportSheet == nil }
+    /// `New List` (⌘N) is on: not while a sheet is open (the Export sheet reads the list).
+    public var canStartNewList: Bool { !isShowingSheet }
 
     /// Opens the Export sheet, over the remembered folder. Nothing on Paste.
     public func openExport() {

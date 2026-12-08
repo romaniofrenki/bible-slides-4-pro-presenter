@@ -35,6 +35,10 @@ struct ScreenshotTests {
         let clean = ["review", "preview", "review.row.1", "review.row.2"] + preview + sheet
         // The Review list: five rows, each kind of row, and the add field.
         let review = ["toolbar", "review", "preview", "review.add"] + (1...5).map { "review.row.\($0)" }
+        // E07-T08: the theme sheet's parts; the sample slide, or why there is none.
+        let theme = ["review", "preview", "theme", "theme.file", "theme.languages", "theme.preset", "theme.layout",
+                     "theme.slot.1", "theme.slot.2", "theme.picture", "theme.sample", "theme.buttons"]
+        let twoLanguageTheme = theme + ["theme.slot.3", "theme.slot.4"]
         return [
             "01-paste-empty": paste,
             "02-paste-text": paste,
@@ -96,6 +100,20 @@ struct ScreenshotTests {
             "15b-review-dense": review,
             // The same with the add field holding a reference.
             "16b-review-adding": review,
+            // E07-T08: the built-in preset, a guess for two languages, and a slot missing.
+            "30-theme-built-in": theme,
+            "30-theme-built-in-dark": theme,
+            "31-theme-guessed": twoLanguageTheme,
+            "31-theme-guessed-dark": twoLanguageTheme,
+            "32-theme-slot-missing": twoLanguageTheme + ["theme.hold"],
+            "32-theme-slot-missing-smallest": twoLanguageTheme + ["theme.hold"],
+            "32b-theme-not-a-theme": twoLanguageTheme + ["theme.problem"],
+            "32c-theme-dense-smallest": twoLanguageTheme + ["theme.hold", "theme.notes"],
+            "32c-theme-dense-dark-smallest": twoLanguageTheme + ["theme.hold", "theme.notes"],
+            "32d-theme-name": ["theme", "theme.name", "theme.name.problem"],
+            "32e-theme-delete": ["theme", "theme.buttons"],
+            "32f-theme-file-gone": ["theme", "theme.file", "theme.buttons"],
+            "32g-theme-long-names": theme,
         ]
     }()
 
@@ -104,7 +122,7 @@ struct ScreenshotTests {
         picture.hasSuffix("-smallest") ? [1000, 700] : [1280, 800]
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.timeLimit(.minutes(5)))
     func theAppWritesAPictureOfEachScreenAndQuits() throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlidesShots-" + UUID().uuidString, isDirectory: true)
@@ -115,7 +133,7 @@ struct ScreenshotTests {
         let shots = folder.appendingPathComponent("shots", isDirectory: true)
 
         let status = try Self.run(["--screenshots", shots.path, "--theme", theme.path],
-                                  log: folder.appendingPathComponent("log.txt"), timeout: 60)
+                                  log: folder.appendingPathComponent("log.txt"), timeout: 240)
         #expect(status == 0)
 
         let written = Set(try FileManager.default.contentsOfDirectory(atPath: shots.path))
