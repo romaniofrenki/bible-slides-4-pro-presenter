@@ -95,26 +95,15 @@ Built: the text area, the translations and the typed-in choice (IN-9, `List numb
 
 #### 2. Review (IN-6), the left side of the workspace
 
-Built: the rows and their states, an ambiguous book's candidates and their digits, the chapter's last verse in the sentence, fixing in place, the add field (one or several lines), removing, the attention count and `Next Issue`, and the selection the preview follows ([app, the Review list](../system/app.md#the-review-list)). Left to build:
+Built: the rows and their states, an ambiguous book's candidates and their digits, the chapter's last verse in the sentence, fixing in place, the add field (one or several lines), removing, the attention count and `Next Issue`, the selection the preview follows ([app, the Review list](../system/app.md#the-review-list)), and the builder over the field being worked on ([§3](#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing)). Left to build:
 
-- **The builder** opens while an entry is fixed in place or typed into the add field, and writes into the same field ([§3](#3-the-reference-builder-in-10-a-panel-along-the-bottom-while-adding-or-fixing)).
 - **Later:** moving entries (IN-8); suggestions for a misspelled book (IN-5); a splitting mode per entry, in the row's menu (SPL-7).
 
 #### 3. The reference builder (IN-10), a panel along the bottom while adding or fixing
 
-- **Job:** pick a reference without knowing how the translation spells its books, with lists that stay open: the opposite of ProPresenter's hover menu.
-- **One place to type.** The keyboard stays in the entry's own text field (the row being fixed, or the add field). The builder shows where that text has got to, and a click in it writes into the field. So typing a reference the usual way is the keyboard path, and the mouse path never needs the keyboard.
-- **Three columns, always visible while it is open,** across the window's full width, each scrolling on its own: books (the 66 in the names of the translation the list is typed in), chapters (a grid of numbers), verses (a grid of numbers; a second click or a drag makes a range). Only chapters and verses that translation has are offered; a book it lacks is shown dimmed.
-- **What the builder shows is what the parser reads.** The text is read by the same parser that reads the list, as far as it has got: the name before the numbers, then the chapter, then the verses. There is no second set of rules, so `1 Кор 13:4` and `3 Царств` are names with their numbers, as in the list.
-  - *While the name is being typed,* the books column shows the books that have a name beginning with it, in any language of the names table, with the best match highlighted; `ин`, `john` and `от иоа` all bring up John.
-  - *A name that could be two books* (`1. Ин`) highlights both.
-  - *A name no book begins with* empties the column and the line above says so.
-  - *Once the name is one book,* its chapters show; once the chapter is typed, its verses; a verse or a range lights up in the grid.
-  - *A form the parser doesn't read yet* (`3:16,18`) leaves the columns where the text got to, and the line above says the form isn't read yet.
-- **Clicks write text.** A click on a book puts that book's name in place of whatever name the field holds and keeps the numbers; a click on a chapter sets the chapter; on a verse, the verse, and a second click the range.
-- **Keys, while the field has the caret:** ↓ ↑ move the highlight in the column the text has reached; Tab writes the highlighted book or number into the text; ↩ reads the text as it stands (a complete reference is added or fixed, anything else stays in the list marked as needing attention) and, after adding, keeps the builder open on the same book; Esc gives the entry its old text back, or clears the add field, and closes the builder.
-- **The line above the columns** shows the reference as it will be read while it is built (`Иоанна 3:16-18`), or what is still missing.
-- **Later:** a whole chapter and a range across chapters, when the parser reads them (IN-3).
+Built: the panel with its line and three columns, what it shows from the core's partial reading and prefix search, clicks and drags that write into the field, the keys, adding and fixing through it ([app, the reference builder](../system/app.md#the-reference-builder), [the builder panel](../system/app.md#the-builder-panel)). Left to build:
+
+- **Later:** a whole chapter and a range across chapters, when the parser reads them ([below](#the-builder-with-in-3), IN-3).
 
 #### 4. Preview (PRV-1, PRV-2), the right side of the workspace
 

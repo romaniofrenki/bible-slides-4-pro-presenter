@@ -62,6 +62,19 @@ components:
     candidate-gap: "6px"
   review-add-field:
     padding: "8px 10px"
+  builder-panel:
+    height: "240px at first, 160px to 420px"
+    line-padding: "8px 20px"
+    books-width: "240px"
+  builder-book-row:
+    padding: "3px 4px"
+    rounded: "5px"
+  number-cell:
+    width: "36px"
+    height: "26px"
+    gap: "4px"
+    rounded: "5px"
+    ring: "2px, 2px outside the cell"
 ---
 
 # Design System: Bible Slides
@@ -81,7 +94,7 @@ One window for one job: the operator prepares the slides alone, shortly before a
 - No decoration. No animation of the app's own. Nothing hidden behind a hover.
 - State is said in words and marks, never by color alone.
 
-**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen, the Preview pane, the Export sheet and the theme sheet in full, and the Review list (without the builder).
+**Built so far:** the window's shell (toolbar, menus, inspector), the Paste screen, the Preview pane, the Export sheet and the theme sheet in full, the Review list and the reference builder.
 
 ## Colors
 
@@ -91,7 +104,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 
 - **Primary text** (the default foreground; `NSColor.textColor` in the text view): everything the operator reads first. Also the problem bar's `Looked for …` line: `.secondary` is too faint on the yellow tint.
 - **`.secondary`**: text that repeats or supports something else: the `⌘↩` hint, the placeholder example, empty texts, counts (`4 slides`), the typed text under a row, the theme-reading line, the check mark of a read entry.
-- **`.tertiary`**: the `⌘↩` hint while its button is off. Nothing else.
+- **`.tertiary`**: the `⌘↩` hint while its button is off, and a book the translation lacks in the builder. Nothing else.
 - **`NSColor.textBackgroundColor`**: the paste area and the Preview pane.
 - **`.separator`**: the paste area's 1 pt border. `Divider()` between stacked regions.
 - **Window and inspector backgrounds**: the system's. Never set.
@@ -101,7 +114,10 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **`Color.orange` with `.white`**: the warning mark only (see Components).
 - **`Color.yellow` at 14% opacity**: the problem bar's fill. At 55% opacity: the inset bar's 1 pt border.
 - **`NSColor.keyboardFocusIndicatorColor`**: the paste area's 3 pt border while a file is dragged over the screen.
-- **The accent color**: only where the system puts it (the prominent button, the selection, switches), the selected slide's ring while the preview has the focus (`.secondary` otherwise), and a mapped box's outline and its name plate's edge in the layout picture (the name itself is `.primary`).
+- **The accent color**: only where the system puts it (the prominent button, the selection, switches), the selected slide's ring while the preview has the focus (`.secondary` otherwise), and a mapped box's outline and its name plate's edge in the layout picture (the name itself is `.primary`), and the builder's selected number cells, their number in `NSColor.alternateSelectedControlTextColor`.
+- **`NSColor.selectedContentBackgroundColor`** with **`alternateSelectedControlTextColor`**: the builder's highlighted book row, the item the keys act on, as a list's selection looks.
+- **`NSColor.keyboardFocusIndicatorColor`**: also the 2 pt ring of the builder's highlighted number cell.
+- **`.quaternary`**: the fill of a number cell that isn't selected.
 - **`Color.red`** (the system red): the overflow's icon in the app's chrome (under a slide, in a header, on a row).
 
 ### Data
@@ -157,6 +173,7 @@ All values in points.
 - **Lines:** 4 between the bar's sentence and its detail; 2 between a row's text and its reason; 4 more above a row's candidate buttons.
 - **Alignment:** a row of controls sits on `.lastTextBaseline`; a mark and its text on `.firstTextBaseline`. The settings row starts at the paste area's leading edge and the button ends at its trailing edge.
 - **Mark column:** every mark in a row is 18 wide, a blank one included, so texts start at the same x.
+- **Builder:** under the workspace's split view, full width, 240 high at first, its top edge dragged between 160 and 420. The line 20 in, 8 above and below; a `Divider()`; then the books (240 wide), a `Divider()`, the chapters and a `Divider()` and the verses, the two grids sharing the rest. Each column: its name 12 in and 8 from the top, 4 above its scroll area; the grids 8 in, 4 between cells.
 
 - **Preview:** a group header's 12 above it, 12 between it and its slides, 24 between a group's last row and the next header. Thumbnails 12 apart across, 20 between rows (so a color bar isn't read as the next row's top). A thumbnail is never wider than the pane less its 20 pt edges.
 
@@ -258,10 +275,20 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 
 ### Entry field (`EntryTextField`)
 
-- The system's text field (`NSTextField`, rounded bezel, body text style), used for the add field and for a row edited in place; the builder writes into it.
-- ↩ reads the text, Esc gives it up. Pasted lines keep their line breaks. No spelling correction or substitution. The caret goes after the text when it takes the focus.
+- The system's text field (`NSTextField`, rounded bezel, body text style), used for the add field and for a row edited in place; the builder writes into it, as one change of the field's own, the caret after it.
+- ↩ reads the text, Esc gives it up, ↑ ↓ move the builder's highlight and Tab writes it (or moves on when there is nothing to write). Pasted lines keep their line breaks. No spelling correction or substitution. The caret goes after the text when it takes the focus.
 - **The add field:** at the foot of the Review list, after a `Divider()`, 8 above and below and 10 at the sides; placeholder `Add a reference…`, VoiceOver name `Add a reference`, tooltip `Add references after the selected entry (⌘L)`. ⌘L puts the caret in it; Esc empties it, and in an empty field gives the list the focus.
 - **In a row:** in place of the title, VoiceOver name `Reference`.
+
+### Builder panel (`BuilderPanel`, `BuilderColumns.swift`)
+
+The reference builder along the window's bottom while an entry is fixed or added. It never takes the keyboard: the entry field keeps the caret, and the panel's rows and cells are plain buttons and views that take no focus.
+
+- **Line:** the reference as it will be read in `.headline`, then the prompt in body text, primary (it is what to do next or what is wrong); one line, truncated in the middle.
+- **Column name:** `Books`, `Chapters`, `Verses` in `.callout`, `.secondary`, hidden from VoiceOver (each column is a group of that name).
+- **Book row:** a plain button: the 18 pt mark column (`checkmark` for the chosen book, labeled `Chosen`; `questionmark.circle` for each book an ambiguous name could be, labeled `Could be this book`), the name in body text. The keys' item: the selection's background, 5 radius, and its text color. A book the translation lacks: `.tertiary`, disabled. The keys' item, else the chosen book, is scrolled to the middle.
+- **Number cell:** the number in body text with `.monospacedDigit()`, centered in 36 × 26, 5 radius, `.quaternary` fill; selected: the accent fill and the selected text color; the keys' item: a 2 pt ring in the keyboard focus color, 2 outside the cell. A press and release chooses; across verse cells, a drag lights them while it runs and makes the range. VoiceOver: `Verse 16`, the button trait, and `selected`.
+- **Top edge:** a `Divider()` with an 8 pt grip; the up-down resize cursor over it.
 
 ### Group header (Preview)
 
@@ -338,7 +365,7 @@ The layout being mapped, beside the theme sheet's slot pop-ups.
 
 ### Do:
 
-- **Do** use system controls at their default size and style. One exception: the candidate buttons inside a Review row are small, to fit a list row.
+- **Do** use system controls at their default size and style. Two exceptions: the candidate buttons inside a Review row are small, to fit a list row; the builder's number cells are drawn, as a grid of many small targets no system control gives.
 - **Do** use text styles (`.headline`, `.body`, `.callout`) and system semantic colors by name.
 - **Do** give every action a menu item with a shortcut, and say the shortcut in the toolbar button's `.help`.
 - **Do** reuse `WarningMark`, `ProblemBar`, `ListSettingsControls`, `FlowLayout` and `EntryTextField` before writing a new view.
