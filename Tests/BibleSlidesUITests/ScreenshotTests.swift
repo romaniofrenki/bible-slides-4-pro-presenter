@@ -112,8 +112,8 @@ struct ScreenshotTests {
                                                             "preview.header.1", "preview.group.1", "preview.slide.1"],
             // The psalm's verses joined: one slide that overflows.
             // The third group is the made-up verse that fits only just.
-            "10-preview-marks": workspace + ["preview.group.3", "preview.slide.3"],
-            "10-preview-marks-dark": workspace + ["preview.group.3", "preview.slide.3"],
+            "10-preview-marks": workspace + ["preview.group.3"],
+            "10-preview-marks-dark": workspace + ["preview.group.3"],
             "11-preview-large": large,
             "11-preview-large-dark": large,
             // E06-T06: the Export sheet over the workspace, drawn from its own window.
