@@ -237,6 +237,7 @@ Why one action wasn't done, next to where it happened (`pasteNotice` under the p
 
 - The one set of controls over the list's settings, with their labels and choices. It gives the controls without a container; each place lays them out.
 - `Picker` and `Toggle` at their default style and size. The labeled picker is a pop-up button in a row; in the grouped form the system draws it as a form row and the toggle as a switch.
+- The mode picker's label is `Verses per slide` on Paste and `Splitting` in the inspector (`modeLabel`): the longest choice, `One-Line Verses Together`, must fit whole beside its label at 360 pt (checked in `38b-inspector-list-mode`); `Splitting` is also the label of the entry's own picker below it.
 - Used twice: the Paste screen's row and the inspector's form. Both bind to the same model, so a change in one shows in the other.
 - A control that only sometimes applies (`List numbered as`) appears and goes; it carries a `.help` that explains it.
 - A new setting is added here, as a new `Rows` option, not as a control in a view.

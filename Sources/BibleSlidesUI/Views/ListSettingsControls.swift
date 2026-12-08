@@ -19,6 +19,10 @@ struct ListSettingsControls: View {
     }
 
     let rows: Rows
+    /// The mode picker's label: `Verses per slide` where there is room (Paste), the inspector's
+    /// shorter `Splitting`, the entry's own picker's label, so beside it the longest choice
+    /// (`One-Line Verses Together`) fits whole at 360 pt.
+    var modeLabel = "Verses per slide"
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -41,7 +45,7 @@ struct ListSettingsControls: View {
             }
         }
         if rows.contains(.mode) {
-            Picker("Verses per slide", selection: Binding(get: { job.mode }, set: model.setMode)) {
+            Picker(modeLabel, selection: Binding(get: { job.mode }, set: model.setMode)) {
                 ForEach(SplitMode.choices, id: \.self) { Text($0.title).tag($0) }
             }
         }
