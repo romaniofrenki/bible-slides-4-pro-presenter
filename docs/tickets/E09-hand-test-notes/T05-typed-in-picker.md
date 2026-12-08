@@ -11,7 +11,7 @@ Covers: —
 
 ## Acceptance
 
-- [x] While the list's two translations number verses differently, the add field's bar has a second line under the field and `Add`, as the [design](../../designs/hand-test-notes.md#the-typed-in-picker-in-9) says: the label `Typed in` and a pop-up of the two translations by name, with the design's tooltip, VoiceOver name, value and hint. The line is there with the builder closed; with one language, or two numbered alike, there is no line.
+- [x] While the list's two translations number verses differently, the add field's bar has a second line under the field and `Add`, as [app.md](../../system/app.md#the-review-pane) says: the label `Typed in` and a pop-up of the two translations by name, with the design's tooltip, VoiceOver name, value and hint. The line is there with the builder closed; with one language, or two numbered alike, there is no line.
 - [x] The choice is as before: the same model action (`typedInChoiceID`), one undo step, the list read again in the numbering chosen. Tested in the model, so it stays so with the control in another place.
 - [x] The inspector no longer has `List numbered as`, on the workspace and on Paste; the Paste screen's settings row keeps it, labelled `Typed in` too (one name for one control).
 - [x] At the list's narrowest, 300 pt, the line, the field and `Add` clip nothing and don't touch; the field keeps its full width.
