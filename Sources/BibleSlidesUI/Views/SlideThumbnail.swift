@@ -5,10 +5,14 @@ import SwiftUI
 /// truncated in the middle) and the slide's marks (trailing, each kind once); under those a thin
 /// bar of the group's color. The selected slide has a ring in the accent color (gray while the
 /// preview hasn't the focus). A click selects it and its entry; a double click shows it large.
+/// A slide that can join back has the join handle in the gap before it (PRV-3), and the count of
+/// its verses with a decision by hand follows its marks.
 struct SlideThumbnail: View {
     let slide: PreviewSlide
     let width: Double
     let color: RGBAColor?
+    /// Its verses with a decision of their own.
+    let pinCount: Int
     let isSelected: Bool
     let previewHasFocus: Bool
     let select: () -> Void
@@ -36,6 +40,7 @@ struct SlideThumbnail: View {
                     Spacer(minLength: 0)
                     SlideMarkLine(marks: slide.marks.line)
                         .fixedSize()
+                    PinCount(count: pinCount)
                 }
                 Rectangle()
                     .fill(color.map(Color.init(rgba:)) ?? Color.clear)
@@ -48,10 +53,73 @@ struct SlideThumbnail: View {
         .simultaneousGesture(TapGesture().onEnded(select))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(slide.spokenLabel)
-        .accessibilityValue(slide.marks.label ?? "")
+        .accessibilityValue([slide.marks.label, AppModel.breaksText(pinCount)].compactMap { $0 }.joined(separator: "; "))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, select)
         .accessibilityAction(named: "Show Large", showLarge)
+        // In the gap before the slide, over the picture's middle: its own element.
+        .overlay(alignment: .topLeading) {
+            if let unit = slide.joinUnit {
+                JoinHandle(slide: slide, unit: unit)
+                    .position(x: -SlideGridGap.across / 2, y: width / slide.aspectRatio / 2)
+            }
+        }
+    }
+}
+
+/// The gaps of the grid between thumbnails.
+enum SlideGridGap {
+    static let across: Double = 12
+}
+
+/// The small button in the grid's gap before a slide that can join back: a click pulls its first
+/// verse onto the slide before (a `joinPrevious` decision on it). None between the parts of a
+/// verse cut by the box.
+private struct JoinHandle: View {
+    static let size: Double = 18
+    let slide: PreviewSlide
+    let unit: VerseUnitID
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.setDecision(.joinPrevious, unit: unit, entry: slide.id.entry)
+        } label: {
+            Image(systemName: "link.circle.fill")
+                .resizable()
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color(nsColor: .textBackgroundColor), Color(nsColor: .systemGray))
+                .frame(width: Self.size, height: Self.size)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Join with the slide before (verse \(unit.verse) moves back)")
+        .accessibilityLabel("Join with the slide before")
+        .screenRegion("preview.join.\(slide.number)")
+    }
+}
+
+/// A slide's or an entry's verses with a decision by hand: the pin, and the count above 1.
+struct PinCount: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            HStack(spacing: 2) {
+                Image(systemName: "pin.fill")
+                    .imageScale(.small)
+                    .foregroundStyle(.secondary)
+                if count > 1 {
+                    Text(String(count))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .fixedSize()
+            .help(AppModel.breaksText(count) ?? "")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(AppModel.breaksText(count) ?? "")
+        }
     }
 }
 

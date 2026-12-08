@@ -416,6 +416,37 @@ struct BreaksByHandTests {
         #expect(Set(BreakChoice.allCases.map(\.title)).count == 4)
     }
 
+    @Test func aTypedLetterIsItsKeyAlsoWhereItSitsOnARussianKeyboard() {
+        #expect(["b", "B", "и", "И"].map { SlideKey(character: $0) } == Array(repeating: .newSlide, count: 4))
+        #expect(["j", "J", "о", "О"].map { SlideKey(character: $0) } == Array(repeating: .join, count: 4))
+        #expect(["a", "A", "ф", "Ф"].map { SlideKey(character: $0) } == Array(repeating: .alone, count: 4))
+        #expect(["x", "1", " ", "й"].map { SlideKey(character: $0) } == [nil, nil, nil, nil])
+    }
+
+    @Test func clearBreaksInTheEntryMenuActsOnTheSelectedEntry() async {
+        let model = await model("Ин 1:1-6\nИн 2:1-6")
+        await set(model, .newSlide, verse: 2)
+        #expect(!model.canClearBreaksOfSelection, "nothing selected")
+        model.selection = model.entries[1].id
+        #expect(!model.canClearBreaksOfSelection, "no decisions")
+        model.selection = model.entries[0].id
+        #expect(model.canClearBreaksOfSelection)
+        model.clearBreaksOfSelection()
+        #expect(model.entries[0].overrides.isEmpty)
+    }
+
+    @Test func theDecisionsAreCountedInWords() {
+        #expect(AppModel.breaksText(0) == nil)
+        #expect(AppModel.breaksText(1) == "1 break set by hand")
+        #expect(AppModel.breaksText(3) == "3 breaks set by hand")
+    }
+
+    @Test func aVerseIsNamedByItsNumber() async {
+        let model = await model()
+        #expect(model.verseLabel(unit(model, 2)) == "Verse 2")
+        #expect(model.markLabel(unit(model, 2)) == "Start a new slide at verse 2")
+    }
+
     // MARK: - Marks
 
     @Test func theMarksOfASlideStartItsVersesAfterTheFirst() async {

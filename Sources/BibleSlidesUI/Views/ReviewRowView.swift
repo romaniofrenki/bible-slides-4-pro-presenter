@@ -31,6 +31,7 @@ struct ReviewRowView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(row.title)
                         MarkCountsView(counts: marks)
+                        PinCount(count: model.decisionCount(for: row.id))
                     }
                 }
                 if let typed = row.typedText {

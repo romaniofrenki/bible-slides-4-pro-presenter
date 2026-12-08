@@ -51,8 +51,19 @@ public enum BreakChoice: CaseIterable, Sendable {
 }
 
 /// A plain key of the large view (PRV-3), made by the view from the key pressed.
-public enum SlideKey: Sendable {
+public enum SlideKey: Equatable, Sendable {
     case up, down, newSlide, join, alone, automatic
+
+    /// The letter keys `B`, `J` and `A`, in either case, and the letters a Russian keyboard
+    /// types on those keys (`И`, `О`, `Ф`): the key counts, not the layout. Nil for any other.
+    public init?(character: Character) {
+        switch character.lowercased() {
+        case "b", "и": self = .newSlide
+        case "j", "о": self = .join
+        case "a", "ф": self = .alone
+        default: return nil
+        }
+    }
 }
 
 /// A verse with a decision of its own on a slide: its pin (PRV-3).
@@ -94,6 +105,32 @@ extension AppModel {
     /// sheet is open.
     public func canClearBreaks(entry: ListEntry.ID) -> Bool {
         !isShowingSheet && workspace.job.entries.contains { $0.id == entry && !$0.overrides.isEmpty }
+    }
+
+    /// The `Entry` menu's `Clear Breaks`: on while the selected entry has decisions.
+    public var canClearBreaksOfSelection: Bool {
+        selection.map(canClearBreaks) ?? false
+    }
+
+    /// The `Entry` menu's `Clear Breaks`, on the selected entry.
+    public func clearBreaksOfSelection() {
+        if let selection { clearBreaks(entry: selection) }
+    }
+
+    /// `1 break set by hand`, `3 breaks set by hand`: a slide's or an entry's pins counted, for
+    /// VoiceOver and the help; nil for none.
+    public static func breaksText(_ count: Int) -> String? {
+        count > 0 ? "\(counted(count, "break")) set by hand" : nil
+    }
+
+    /// `Verse 3`: a verse of the large slide for VoiceOver, by its number in the list's numbering.
+    public func verseLabel(_ unit: VerseUnitID) -> String {
+        "Verse \(unit.verse)"
+    }
+
+    /// `Start a new slide at verse 3`: a mark's name and help.
+    public func markLabel(_ unit: VerseUnitID) -> String {
+        "Start a new slide at verse \(unit.verse)"
     }
 
     /// The entry's whole set of decisions as one undo step. Internal: the screenshot walk and the

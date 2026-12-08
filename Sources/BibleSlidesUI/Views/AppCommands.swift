@@ -43,6 +43,20 @@ struct AppCommands: Commands {
                 .keyboardShortcut("'")
                 .disabled(!model.canGoToNextIssue)
         }
+        // The selected entry's own settings; more come with SPL-7.
+        CommandMenu("Entry") {
+            Button("Clear Breaks") { model.clearBreaksOfSelection() }
+                .disabled(!model.canClearBreaksOfSelection)
+        }
+        // Breaks by hand on the verse under the large slide's cursor (PRV-3). The plain keys
+        // `B`, `J`, `A` and ⌫ do the same in the large view; a plain key is never a menu shortcut.
+        CommandMenu("Slide") {
+            ForEach(BreakChoice.allCases, id: \.self) { choice in
+                Button(choice.title) { model.choose(choice) }
+                    .keyboardShortcut(Self.shortcut(of: choice), modifiers: [.command, .option])
+                    .disabled(!model.canChoose(choice))
+            }
+        }
         // Edit ▸ Delete is the system's: the list's delete command (⌫ while it has the focus)
         // removes the selected entry, so the item is on only then (`ReviewPane`).
         CommandGroup(before: .toolbar) {
@@ -61,6 +75,16 @@ struct AppCommands: Commands {
                 .keyboardShortcut("y")
                 .disabled(!model.preview.canToggleLargeSlide)
             Divider()
+        }
+    }
+
+    /// ⌥⌘ and the choice's key: B, J, A, ⌫.
+    private static func shortcut(of choice: BreakChoice) -> KeyEquivalent {
+        switch choice {
+        case .newSlide: "b"
+        case .join: "j"
+        case .alone: "a"
+        case .automatic: .delete
         }
     }
 
