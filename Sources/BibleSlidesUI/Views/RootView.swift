@@ -60,7 +60,7 @@ private struct WindowToolbar: ToolbarContent {
                 .labelStyle(.titleAndIcon)
                 .help("Start a new list (⌘N)")
                 .disabled(!model.canStartNewList)
-            Button("Add", systemImage: "plus") { model.focusAddField() }
+            Button("Add Reference", systemImage: "plus") { model.focusAddField() }
                 .labelStyle(.titleAndIcon)
                 .help("Add a reference (⌘L)")
                 .disabled(!model.canAddReference)
