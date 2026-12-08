@@ -153,6 +153,7 @@ private struct Planner {
     private func fill(_ index: Int, on open: OpenSlide) throws -> (finished: [DeckSlide], open: OpenSlide)? {
         let earlier = languages.map { open.slide.boxes[$0.verse.id]?.text ?? .empty }
         guard let parts = try VerseSplitter.fill(passage.units[index], after: earlier, verseBoxes: languages.map(\.verse),
+                                                 languages: passage.translations.map(\.language),
                                                  showVerseNumbers: input.showVerseNumbers, measurer: measurer)
         else { return nil }
         let run = Run(units: open.run.units.lowerBound..<(index + 1), firstPart: open.run.firstPart,

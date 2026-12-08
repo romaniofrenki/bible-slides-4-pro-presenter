@@ -1,5 +1,5 @@
 import CoreGraphics
-import SlidesCore
+@testable import SlidesCore
 import TestSupport
 import Testing
 
@@ -9,9 +9,9 @@ import Testing
 
 private let numbering = Numbering(scheme: "rsc", corrections: [])
 
-private func translation(_ id: String, name: String, _ verses: [String?]) -> TranslationData {
+private func translation(_ id: String, name: String, language: String, _ verses: [String?]) -> TranslationData {
     TranslationData(
-        info: TranslationInfo(id: id, name: id, shortName: id, language: "ru", numbering: numbering),
+        info: TranslationInfo(id: id, name: id, shortName: id, language: language, numbering: numbering),
         books: [.init(code: "PRO", name: name, chapters: Array(repeating: [nil], count: 8) + [[nil] + verses])])
 }
 
@@ -38,23 +38,35 @@ private struct Seeded {
 }
 
 /// A made-up verse: 1 to 14 words of 1 to 5 letters, now and then one of 22 (too wide for the box).
-private func verse(_ random: inout Seeded) -> String {
+/// With `binding`, about one word in four is one of those short words of the language's list
+/// that bind to the next word, a third of them with a comma after it.
+private func verse(_ random: inout Seeded, binding: [String] = []) -> String {
     let letters = Array("abcdefghijklmnopqrstuvwxyz")
     return (0..<random.next(1...14)).map { _ in
-        String(repeating: letters[random.next(0...25)], count: random.next(1...30) == 1 ? 22 : random.next(1...5))
+        if !binding.isEmpty, random.next(1...4) == 1 {
+            return binding[random.next(0...(binding.count - 1))] + (random.next(1...3) == 1 ? "," : "")
+        }
+        return String(repeating: letters[random.next(0...25)], count: random.next(1...30) == 1 ? 22 : random.next(1...5))
     }.joined(separator: " ")
 }
 
+/// A few words of each list (`VerseSplitter`'s), for the passages with binding words.
+private let russianBinding = ["и", "в", "с", "на", "не", "что"], englishBinding = ["the", "of", "and", "to", "a", "with"]
+
 /// Proverbs 9:1-n, n from 2 to 7; with `two`, a second language that now and then lacks a verse.
-private func passage(seed: Int, two: Bool) throws -> Passage {
+/// Language 1 is Russian (`ru`), language 2 English (`en`); with `binding`, their verses hold words
+/// of their lists.
+private func passage(seed: Int, two: Bool, binding: Bool = false) throws -> Passage {
     var random = Seeded(state: UInt64(seed + 1) &* 0x9E37_79B9)
     let count = random.next(2...7)
-    let first = (0..<count).map { _ in verse(&random) }
-    let one = translation("one", name: "Пр", first)
+    let first = (0..<count).map { _ in verse(&random, binding: binding ? russianBinding : []) }
+    let one = translation("one", name: "Пр", language: "ru", first)
     var sources = [one]
     if two {
-        let second: [String?] = (0..<count).map { _ in random.next(1...6) == 1 ? nil : verse(&random) }
-        sources.append(translation("two", name: "Pr", second))
+        let second: [String?] = (0..<count).map { _ in
+            random.next(1...6) == 1 ? nil : verse(&random, binding: binding ? englishBinding : [])
+        }
+        sources.append(translation("two", name: "Pr", language: "en", second))
     }
     return try PassageBuilder.passage(for: .verses(Book(code: "PRO")!, 9, 1, count), typedIn: one, from: sources)
 }
@@ -63,10 +75,12 @@ private func passage(seed: Int, two: Bool) throws -> Passage {
 private func cases() throws -> [(name: String, passage: Passage, input: SlidePlanInput)] {
     try (0..<40).flatMap { seed in
         try [false, true].flatMap { two in
-            let passage = try passage(seed: seed, two: two)
-            return [true, false].map { numbers in
-                ("seed \(seed), \(two ? 2 : 1) languages, numbers \(numbers ? "on" : "off")", passage,
-                 SlidePlanInput(mode: .fillSlides, showVerseNumbers: numbers))
+            try [false, true].flatMap { binding in
+                let passage = try passage(seed: seed, two: two, binding: binding)
+                return [true, false].map { numbers in
+                    ("seed \(seed), \(two ? 2 : 1) languages, \(binding ? "binding words, " : "")numbers \(numbers ? "on" : "off")",
+                     passage, SlidePlanInput(mode: .fillSlides, showVerseNumbers: numbers))
+                }
             }
         }
     }
@@ -133,7 +147,8 @@ struct FillModePropertyTests {
                 if nextSegments.allSatisfy({ $0.part == nil || $0.part?.index == 1 }), next.unitIDs.first != slides[index].unitIDs.last {
                     let unit = try #require(passage.units.first { $0.id == next.unitIDs.first })
                     let cutsNothing = try FillExpectations.fillCutsNothing(
-                        unit, after: slides[index], in: verseBoxes, numbers: input.showVerseNumbers, measurer: measurer)
+                        unit, after: slides[index], in: verseBoxes, languages: passage.translations.map(\.language),
+                        numbers: input.showVerseNumbers, measurer: measurer)
                     #expect(cutsNothing, "\(name), slide \(index + 1) of \(slides.count): the next verse would be cut")
                     continue
                 }
@@ -141,7 +156,8 @@ struct FillModePropertyTests {
                     $0.text.segments.last.map { $0.unitID == last && $0.part?.index == 1 } ?? false
                 }), let unit = passage.units.first(where: { $0.id == last }),
                    try FillExpectations.headIsTheLargestShare(
-                       unit, on: slides[index], in: verseBoxes, numbers: input.showVerseNumbers, measurer: measurer) {
+                       unit, on: slides[index], in: verseBoxes, languages: passage.translations.map(\.language),
+                       numbers: input.showVerseNumbers, measurer: measurer) {
                     continue
                 }
                 let full = try ["v1", "v2"].prefix(passage.translations.count).contains { name in
@@ -178,6 +194,32 @@ struct FillModePropertyTests {
             }
         }
         #expect(heads > 20, "only \(heads) heads: the property would prove little")
+    }
+
+    @Test func noHeadEndsOnABindingWord() throws {
+        // A unit cut to fill a slide: in every language, its head's last word is not in that
+        // language's list, or has punctuation after it.
+        var heads = 0, bindingWordsCut = 0
+        for (name, passage, input) in try cases() {
+            let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: measurer)
+            for unit in passage.units {
+                guard let first = slides.firstIndex(where: { $0.unitIDs.contains(unit.id) }),
+                      slides[first].unitIDs.first != unit.id else { continue }
+                for (language, box) in ["v1", "v2"].prefix(passage.translations.count).enumerated() {
+                    let parts = slides.flatMap { $0.boxes[box]?.text.segments ?? [] }.filter { $0.unitID == unit.id && $0.part != nil }
+                    guard let head = parts.first(where: { $0.part?.index == 1 }), let last = words(head.text).last else { continue }
+                    heads += 1
+                    let code = passage.translations[language].language
+                    #expect(!VerseSplitter.binds(last, language: code), "\(name), verse \(unit.id.verse), \(box)")
+                    // The rest begins with a binding word: a cut the rule moved.
+                    if let rest = parts.first(where: { $0.part?.index == 2 }), let word = words(rest.text).first,
+                       VerseSplitter.binds(word, language: code) {
+                        bindingWordsCut += 1
+                    }
+                }
+            }
+        }
+        #expect(heads > 40 && bindingWordsCut > 5, "\(heads) heads, \(bindingWordsCut) rests begin with a binding word: the property would prove little")
     }
 
     @Test func labelsNameEveryUnitASlideHoldsAPartOf() throws {
