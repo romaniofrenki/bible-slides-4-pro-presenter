@@ -92,6 +92,9 @@ public enum TranslationImport {
     // MARK: - The formats
 
     private static func decodedTranslationFile(_ file: URL) throws(TranslationImportError) -> TranslationData {
+        guard try fileSize(file) <= ZipArchive.maxTotalSize else {
+            throw .tooLarge(file: file.lastPathComponent, limitMB: ZipArchive.maxTotalSize >> 20)
+        }
         let bytes = try contents(of: file)
         do {
             return try TranslationData(decoding: bytes)
@@ -102,17 +105,46 @@ public enum TranslationImport {
         }
     }
 
+    /// The folder's `*.usfm` files, read in memory like a ZIP's members; resource forks are left
+    /// alone, and no more files, nor larger, than an archive may hold are read.
     private static func usfm(fromFolder folder: URL) throws(TranslationImportError) -> TranslationData {
         let name = folder.lastPathComponent
-        let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        guard files.contains(where: { $0.hasSuffix(".usfm") }) else { throw .noUSFMFiles(file: name) }
-        do {
-            return translation(of: try USFMReader.books(inFolder: folder), named: name)
-        } catch let error as USFMError {
-            throw .usfm(file: name, error)
-        } catch {
-            throw .unreadable(file: name, reason: error.localizedDescription)
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .filter { $0.hasSuffix(".usfm") && !isResourceFork($0) }
+        guard !names.isEmpty else { throw .noUSFMFiles(file: name) }
+        guard names.count <= ZipArchive.maxMembers else { throw .tooManyFiles(file: name, limit: ZipArchive.maxMembers) }
+        var texts: [(file: String, text: String)] = []
+        var total = 0
+        for member in names {
+            let url = folder.appendingPathComponent(member)
+            let size = try fileSize(url)
+            total += size
+            guard size <= ZipArchive.maxMemberSize else { throw .tooLarge(file: member, limitMB: ZipArchive.maxMemberSize >> 20) }
+            guard total <= ZipArchive.maxTotalSize else { throw .tooLarge(file: name, limitMB: ZipArchive.maxTotalSize >> 20) }
+            guard let text = String(data: try contents(of: url), encoding: .utf8) else {
+                throw .notText(file: name, member: member)
+            }
+            texts.append((member, text))
         }
+        do {
+            return translation(of: try USFMReader.books(from: texts), named: name)
+        } catch {
+            throw .usfm(file: name, error)
+        }
+    }
+
+    /// macOS's resource forks, which a Finder copy or a ZIP holds beside each file (`._GEN.usfm`,
+    /// `__MACOSX/...`): not text, so never read. `path` is a name or a path inside an archive.
+    private static func isResourceFork(_ path: String) -> Bool {
+        path.hasPrefix("__MACOSX/") || path.split(separator: "/").last?.hasPrefix("._") == true
+    }
+
+    private static func fileSize(_ file: URL) throws(TranslationImportError) -> Int {
+        var info = stat()
+        guard stat(file.path, &info) == 0 else {
+            throw .unreadable(file: file.lastPathComponent, reason: String(cString: strerror(errno)))
+        }
+        return Int(info.st_size)
     }
 
     /// The archive's `*.usfm` members, read in memory; macOS's resource forks (`__MACOSX/`, `._*`) are left alone.
@@ -120,12 +152,10 @@ public enum TranslationImport {
         let name = file.lastPathComponent
         var texts: [(file: String, text: String)] = []
         do {
-            var info = stat()
-            if stat(file.path, &info) == 0 { try ZipArchive.checkSize(Int(info.st_size)) }
+            try ZipArchive.checkSize(fileSize(file))
             let archive = try ZipArchive(data: contents(of: file))
             for member in archive.members where member.name.hasSuffix(".usfm") {
-                let last = member.name.split(separator: "/").last ?? ""
-                guard !member.name.hasPrefix("__MACOSX/"), !last.hasPrefix("._") else { continue }
+                guard !isResourceFork(member.name) else { continue }
                 guard let text = String(data: try archive.data(of: member), encoding: .utf8) else {
                     throw TranslationImportError.notText(file: name, member: member.name)
                 }
@@ -251,6 +281,10 @@ public enum TranslationImportError: ExplainedError, Equatable, Sendable {
     case notATranslationFile(file: String, reason: String)
     /// A folder or ZIP without `*.usfm` files.
     case noUSFMFiles(file: String)
+    /// A file larger than the app reads (a translation file, a file of a folder, or a folder in all): the limit in MB.
+    case tooLarge(file: String, limitMB: Int)
+    /// A folder of more files than an archive may hold.
+    case tooManyFiles(file: String, limit: Int)
     /// The archive's own error.
     case damaged(file: String, ZipArchive.Error)
     /// A USFM member whose bytes aren't UTF-8.
@@ -280,6 +314,8 @@ public enum TranslationImportError: ExplainedError, Equatable, Sendable {
         case .notATranslation(let file): "\"\(file)\" isn't a translation file (.json), a folder of USFM files or a ZIP of them"
         case .notATranslationFile(let file, let reason): "\"\(file)\" isn't a translation file: \(reason)"
         case .noUSFMFiles(let file): "\"\(file)\" holds no USFM files (*.usfm)"
+        case .tooLarge(let file, let limit): "\"\(file)\" is larger than \(limit) MB"
+        case .tooManyFiles(let file, let limit): "\"\(file)\" has more than \(limit) files"
         case .damaged(let file, let cause): cause.sentence(file: file)
         case .notText(let file, let member): "\"\(file)\" can't be imported: \"\(member)\" isn't UTF-8 text"
         case .usfm(let file, let cause): "\"\(file)\" can't be imported: \(cause.sentence)"

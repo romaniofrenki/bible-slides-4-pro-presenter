@@ -74,6 +74,60 @@ struct TranslationImportTests {
         #expect(draft.counts == TranslationImport.Counts(books: 2, chapters: 3, verses: 5))
     }
 
+    /// macOS's resource forks are not text: a folder copied by the Finder or unpacked from a ZIP can
+    /// hold a `._*` beside each file, as a ZIP's members do.
+    @Test func aFolderLeavesResourceForksAlone() throws {
+        let sandbox = try TemporaryFolder()
+        let folder = sandbox.url.appendingPathComponent("made-up")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for file in madeUpUSFM { try Data(file.text.utf8).write(to: folder.appendingPathComponent(file.name)) }
+        try Data([0x00, 0x05, 0x16, 0x07, 0xFF]).write(to: folder.appendingPathComponent("._02-GEN.usfm"))
+        try Data([0x00, 0x05]).write(to: folder.appendingPathComponent("._Book.usfm"))
+
+        let draft = try TranslationImport.read(folder)
+
+        #expect(draft.counts == TranslationImport.Counts(books: 2, chapters: 3, verses: 5))
+    }
+
+    /// A file's size is checked before it is read. The files are sparse: their size is set, no bytes are written.
+    private func sparse(_ url: URL, size: Int) throws {
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(size))
+        try handle.close()
+    }
+
+    @Test func aTranslationFileAboveTheCapIsRefusedBeforeItIsRead() throws {
+        let sandbox = try TemporaryFolder()
+        try sparse(sandbox.url.appendingPathComponent("huge.json"), size: ZipArchive.maxTotalSize + 1)
+
+        let error = importError { _ = try TranslationImport.read(sandbox.url.appendingPathComponent("huge.json")) }
+
+        #expect(error == .tooLarge(file: "huge.json", limitMB: 512))
+    }
+
+    @Test func aFolderFileAboveTheCapIsRefusedBeforeItIsRead() throws {
+        let sandbox = try TemporaryFolder()
+        let folder = sandbox.url.appendingPathComponent("made-up")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try sparse(folder.appendingPathComponent("02-GEN.usfm"), size: ZipArchive.maxMemberSize + 1)
+
+        let error = importError { _ = try TranslationImport.read(folder) }
+
+        #expect(error == .tooLarge(file: "02-GEN.usfm", limitMB: 256))
+    }
+
+    @Test func aFolderWithMoreFilesThanAnArchiveMayHoldIsRefused() throws {
+        let sandbox = try TemporaryFolder()
+        let folder = sandbox.url.appendingPathComponent("made-up")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for number in 0...ZipArchive.maxMembers { try Data().write(to: folder.appendingPathComponent("\(number).usfm")) }
+
+        let error = importError { _ = try TranslationImport.read(folder) }
+
+        #expect(error == .tooManyFiles(file: "made-up", limit: ZipArchive.maxMembers))
+    }
+
     /// A ZIP is read in memory: the members in any order and under any folder give the folder's
     /// books, its other members are left alone, and nothing is written anywhere.
     @Test func aZipOfTheFilesGivesTheFoldersDraftAndWritesNothing() throws {
@@ -300,6 +354,8 @@ struct TranslationImportTests {
             (.noUSFMFiles(file: "a.zip"), #""a.zip" holds no USFM files (*.usfm)"#),
             (.damaged(file: "a.zip", .notAZip), #""a.zip" isn't a ZIP file, or is cut short"#),
             (.notText(file: "a.zip", member: "GEN.usfm"), #""a.zip" can't be imported: "GEN.usfm" isn't UTF-8 text"#),
+            (.tooLarge(file: "a.json", limitMB: 512), #""a.json" is larger than 512 MB"#),
+            (.tooManyFiles(file: "a", limit: 1000), #""a" has more than 1000 files"#),
             (.unknownBook(file: "a.json", code: "XYZ"), #""a.json" has a book the app doesn't know: XYZ"#),
             (.bookTwice(file: "a.json", code: "GEN"), #""a.json" gives the book GEN twice"#),
             (.numberOutOfRange(file: "a.json", place: "Песни 1:301"),

@@ -93,9 +93,9 @@ Three kinds of file can be imported (SRC-5); `TranslationImport.read(_ file:)` t
 
 | Path | Read as |
 |---|---|
-| a folder | eBible-style USFM: its `*.usfm` files through `USFMReader.books(inFolder:)` |
+| a folder | eBible-style USFM: its `*.usfm` files, read in memory, through `USFMReader.books(from:)`. macOS's resource forks (`._*`) are left alone. Refused above 1,000 files, a file above 256 MB, or 512 MB in all |
 | `*.zip` | the same files in an archive: `ZipArchive` gives each `*.usfm` member's bytes in memory (UTF-8), and `USFMReader.books(from:)` reads them as a folder's, the member's name serving only as the file's name in errors. macOS's resource forks (`__MACOSX/`, `._*`) are left alone; other members are ignored. The file is refused by its size before it is read (512 MB) |
-| `*.json` | the app's own translation file ([format](translations.md#the-data-file)), taken as it is: its text is already ours |
+| `*.json` | the app's own translation file ([format](translations.md#the-data-file)), taken as it is: its text is already ours. Refused by its size before it is read (512 MB) |
 
 Anything else is `notATranslation`. Nothing is written while a file is read.
 
