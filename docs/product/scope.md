@@ -8,7 +8,7 @@ Every requirement of the app, one per row. The columns and their values are expl
 |---|---|---|---|---|
 | IN-1 | Paste a list of references, one per line or separated by `;` | user | now | [bible](../system/bible.md#referenceparser) |
 | IN-2 | Read single verses and ranges (`Ин 3:16`, `Притчи 9:1-6`) | user | now | [bible](../system/bible.md#referenceparser) |
-| IN-3 | Read cross-chapter ranges, whole chapters, verse lists (`Ин 3:16,18`) and both kinds of dash (`-`, `–`) | assumption | now | [refs](../designs/references-and-verses.md) |
+| IN-3 | Read cross-chapter ranges, whole chapters, verse lists (`Ин 3:16,18`) and both kinds of dash (`-`, `–`) | assumption | now | [bible](../system/bible.md#referenceparser) |
 | IN-4 | Book names must match exactly, but against our own table of names and short forms (RU, EN), not one translation's spelling | user | now | [bible](../system/bible.md#booknames) |
 | IN-5 | Tolerate typos and other spellings or styles | user | now | [refs](../designs/references-and-verses.md) |
 | IN-6 | A review step: each line shows how it was read (book, chapter, verses) and its status. You confirm or fix each line before generating | user | now | [app](../system/app.md#the-review-list) |

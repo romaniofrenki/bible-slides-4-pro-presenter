@@ -141,6 +141,9 @@ struct ScreenshotTests {
             "34-breaks-grid-dark": breaksGrid,
             // The cut verse's part shown large: the note says the box cut it.
             "35-breaks-cut-verse": large + ["preview.large.note", "preview.large.keys"],
+            // E07-T04: a whole chapter typed, the grid lit; a range clicked into the next chapter.
+            "36-builder-whole-chapter": builder + ["review.add"],
+            "37-builder-across-chapters": builder + ["review.add"],
         ]
     }()
 

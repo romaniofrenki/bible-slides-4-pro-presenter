@@ -105,7 +105,7 @@ struct ReferenceParserTests {
     }
 
     @Test func previousBookIsTakenEvenWhenItsNumbersFailed() {
-        #expect(outcomes("Ин 3; 4:1") == [.notAReference(.unsupportedForm, at: 3), .reference(.verses(john, 4, 1))])
+        #expect(outcomes("Ин 0; 4:1") == [.notAReference(.malformedNumbers, at: 3), .reference(.verses(john, 4, 1))])
     }
 
     @Test func previousBookOutcomeIsTakenWhenItWasNotFoundOrAmbiguous() {
@@ -241,20 +241,21 @@ struct ReferenceParserTests {
 
     // MARK: - Numbers that are not read
 
-    @Test func formsOfIN3AreUnsupportedNotMalformed() {
-        #expect(outcome("Ин 3") == .notAReference(.unsupportedForm, at: 3))
-        #expect(outcome("Ин 3:16,18") == .notAReference(.unsupportedForm, at: 3))
-        #expect(outcome("Ин 3:16, 18-20") == .notAReference(.unsupportedForm, at: 3))
-        #expect(outcome("Ин 3:16-4:2") == .notAReference(.unsupportedForm, at: 3))
-        #expect(outcome("Ин 3-4") == .notAReference(.unsupportedForm, at: 3))
+    /// The forms of IN-3 are references; `ReferenceFormsTests` has the rest.
+    @Test func formsOfIN3AreReferences() {
+        #expect(outcome("Ин 3") == .reference(Reference(book: john, spans: [.init(start: .init(chapter: 3, verse: nil), end: .init(chapter: 3, verse: nil))])))
+        #expect(outcome("Ин 3:16,18") == .reference(Reference(book: john, spans: [.verse(3, 16, 16), .verse(3, 18, 18)])))
+        #expect(outcome("Ин 3:16, 18-20") == .reference(Reference(book: john, spans: [.verse(3, 16, 16), .verse(3, 18, 20)])))
+        #expect(outcome("Ин 3:16-4:2") == .reference(Reference(book: john, spans: [.init(start: .init(chapter: 3, verse: 16), end: .init(chapter: 4, verse: 2))])))
+        #expect(outcome("Ин 3-4") == .reference(Reference(book: john, spans: [.init(start: .init(chapter: 3, verse: nil), end: .init(chapter: 4, verse: nil))])))
     }
 
     @Test func junkAfterAChapterIsTrailingTextNotALaterForm() {
         #expect(outcome("Ин 3.16") == .notAReference(.trailingText, at: 4))
         #expect(outcome("Ин 3 16") == .notAReference(.trailingText, at: 5))
         #expect(outcome("Ин 3-4 x") == .notAReference(.trailingText, at: 7))
-        #expect(outcome("Ин 3 : 16 , 18") == .notAReference(.unsupportedForm, at: 3))
-        #expect(outcome("Ин 3 - 4") == .notAReference(.unsupportedForm, at: 3))
+        #expect(outcome("Ин 3 : 16 , 18") == .reference(Reference(book: john, spans: [.verse(3, 16, 16), .verse(3, 18, 18)])))
+        #expect(outcome("Ин 3 - 4") == .reference(Reference(book: john, spans: [.init(start: .init(chapter: 3, verse: nil), end: .init(chapter: 4, verse: nil))])))
     }
 
     @Test func trailingTextIsReportedWithItsPosition() {
@@ -287,5 +288,12 @@ struct ReferenceParserTests {
         #expect(outcome("Ин 3:99999999999999999999") == .notAReference(.malformedNumbers, at: 5))
         #expect(outcome("Ин 99999999999999999999:1") == .notAReference(.malformedNumbers, at: 3))
         #expect(outcome("Ин 3:1-99999999999999999999") == .notAReference(.malformedNumbers, at: 7))
+    }
+}
+
+private extension Reference.Span {
+    /// `CH:V-V` within one chapter.
+    static func verse(_ chapter: Int, _ from: Int, _ to: Int) -> Self {
+        .init(start: .init(chapter: chapter, verse: from), end: .init(chapter: chapter, verse: to))
     }
 }

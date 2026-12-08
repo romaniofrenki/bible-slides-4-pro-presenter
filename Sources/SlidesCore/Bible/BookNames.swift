@@ -14,10 +14,14 @@ public struct BookNames: Sendable {
         case notFound
     }
 
-    private var index: [String: Set<Book>] = [:]
+    /// Each normalized name and its books.
+    private(set) var index: [String: Set<Book>] = [:]
     /// `index`'s keys in the order of their UTF-8 bytes, so the keys that begin with a prefix
     /// are one run, found by a binary search.
     private var sortedKeys: [String] = []
+    /// `index`'s keys split for the suggestions' edit search, by their leading number and then
+    /// by the count of their letters.
+    private(set) var searchKeys: [Substring: [Int: [SearchKey]]] = [:]
     private let preferred: [String: Book]
 
     /// `books`: every name and short form of each book. `preferred`: the usual meaning of a name
@@ -64,7 +68,7 @@ public struct BookNames: Sendable {
         match(key: Self.normalize(text))
     }
 
-    private func match(key: String) -> Match {
+    func match(key: String) -> Match {
         guard let books = index[key], !books.isEmpty else { return .notFound }
         if books.count == 1 { return .book(books.first!) }
         if let book = preferred[key] { return .book(book) }
@@ -87,20 +91,19 @@ public struct BookNames: Sendable {
 
     /// The books that have a name beginning with `prefix`, normalized like every name, each once,
     /// best first: the book `match` gives for `prefix` itself, then by the length of the book's
-    /// shortest such name, then in canon order. Empty and digits-only text gives none.
+    /// shortest such name, then in canon order. A number alone is the start of a numbered book's
+    /// name (`1`, the start of `1 Кор`): the numbered books (`1SA` … `3JN`) with a name of that
+    /// number and a letter after it, so not Genesis for its Ukrainian `1 книга Мойсеева`. Empty
+    /// text gives none.
     public func books(withNamePrefix prefix: String) -> [Book] {
         let key = Self.normalize(prefix)
-        guard !key.allSatisfy(\.isWholeNumber) else { return [] }
-        let bytes = Array(key.utf8)
-        var (low, high) = (0, sortedKeys.count)
-        while low < high {
-            let middle = (low + high) / 2
-            if sortedKeys[middle].utf8.lexicographicallyPrecedes(bytes) { low = middle + 1 } else { high = middle }
-        }
+        guard !key.isEmpty else { return [] }
+        let isNumber = key.allSatisfy(\.isWholeNumber)
         var shortest: [Book: Int] = [:]
-        for name in sortedKeys[low...] {
-            guard name.utf8.starts(with: bytes) else { break }
-            for book in index[name, default: []] { shortest[book] = min(shortest[book] ?? .max, name.count) }
+        for name in names(withPrefix: key) where !isNumber || name.dropFirst(key.count).first?.isLetter == true {
+            for book in index[name, default: []] where !isNumber || book.code.first?.isNumber == true {
+                shortest[book] = min(shortest[book] ?? .max, name.count)
+            }
         }
         let exact: Book? = if case .book(let book) = match(key: key) { book } else { nil }
         return shortest.keys.sorted { a, b in
@@ -108,9 +111,38 @@ public struct BookNames: Sendable {
         }
     }
 
+    /// The normalized names that begin with `key`, found by a binary search over `sortedKeys`.
+    func names(withPrefix key: String) -> ArraySlice<String> {
+        let bytes = Array(key.utf8)
+        var (low, high) = (0, sortedKeys.count)
+        while low < high {
+            let middle = (low + high) / 2
+            if sortedKeys[middle].utf8.lexicographicallyPrecedes(bytes) { low = middle + 1 } else { high = middle }
+        }
+        var end = low
+        while end < sortedKeys.count, sortedKeys[end].utf8.starts(with: bytes) { end += 1 }
+        return sortedKeys[low..<end]
+    }
+
     private mutating func sortKeys() {
         sortedKeys = index.keys.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+        searchKeys = [:]
+        for key in sortedKeys.map(SearchKey.init) {
+            searchKeys[key.number, default: [:]][key.letters.count, default: []].append(key)
+        }
     }
+
+    // MARK: - List markers
+
+    /// The ways a name can be read: as typed, and without a leading list marker pasted from a
+    /// numbered list (`1.`, `12)`, `(3)`) when it has one. `1 Ин` has no marker.
+    static func readings(of name: String) -> [String] {
+        guard let marker = name.prefixMatch(of: listMarker) else { return [name] }
+        return [name, String(name[marker.range.upperBound...])]
+    }
+
+    /// `1.`, `12)`, `(3)` and the spaces after it.
+    nonisolated(unsafe) private static let listMarker = #/^(?:[0-9]+[.)]|\([0-9]+\))\s*/#
 
     private mutating func insert(_ name: String, for book: Book) {
         let key = Self.normalize(name)

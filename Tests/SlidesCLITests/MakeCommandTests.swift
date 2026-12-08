@@ -194,6 +194,24 @@ struct MakeCommandTests {
         #expect(presentation.cueGroups.map(\.group.name) == ["Иоанна 11:35", "Иоанна 11:35"])
     }
 
+    /// A comma before another book's name ends an entry: each one is counted and numbered, and
+    /// one without a name takes the book before it.
+    @Test func entriesOnOneLineAreNumberedLikeAnyOther() throws {
+        let sandbox = try Sandbox(list: "• Ин 11:35, Нечто 1:1; 11:35\nИн 11:35")
+        defer { sandbox.remove() }
+
+        let result = sandbox.make(["-o", sandbox.outFile.path])
+
+        #expect(result.stdout.contains("""
+            1. Ин 11:35 → Иоанна 11:35, 1 slide
+            2. Нечто 1:1 → not read: no book called "Нечто"
+            3. Нечто 11:35 → not read: no book called "Нечто"
+            4. Ин 11:35 → Иоанна 11:35, 1 slide
+
+            """))
+        #expect(result.stdout.hasSuffix("wrote Sunday.pro: 2 groups, 2 slides; 2 entries left out\n"))
+    }
+
     @Test func everyEntryFailingWritesNothing() throws {
         let sandbox = try Sandbox(list: "Нечто 1:1\nИн 99:1")
         defer { sandbox.remove() }
@@ -333,8 +351,8 @@ struct MakeCommandTests {
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
     }
 
-    /// The parser doesn't read a span across chapters yet (IN-3), so no list gives such an entry:
-    /// the passage is built by hand, and the break set the way the command sets it.
+    /// An entry that spans chapters: the passage is built from the reference directly, and the
+    /// break set the way the command sets it.
     @Test func aVerseWithoutItsChapterInAnEntryThatSpansChaptersIsAnError() throws {
         let source = try BundledTranslations.load("russyn")
         let span = Reference.Span(start: .init(chapter: 11, verse: 57), end: .init(chapter: 12, verse: 1))

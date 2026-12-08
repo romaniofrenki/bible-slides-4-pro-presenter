@@ -90,14 +90,15 @@ struct BuilderTests {
         #expect(typed.line == Builder.Line(reference: nil, prompt: "No book begins with \"Нечто\""))
     }
 
+    /// A whole chapter is a reference: the whole grid is lit and the line is the passage's own text.
     @Test func aTypedChapterShowsItsVerses() {
         let typed = builder("Ин 3")
         #expect(typed.chapters.filter(\.isSelected).map(\.number) == [3])
         #expect(typed.column == .verses)
         #expect(typed.verses.map(\.number) == Array(1...20))
-        #expect(typed.verses.allSatisfy { !$0.isSelected })
+        #expect(typed.verses.allSatisfy { $0.isSelected })
         #expect(typed.highlight == .verse(1))
-        #expect(typed.line == Builder.Line(reference: "Иоанна 3", prompt: "Choose a verse"))
+        #expect(typed.line == Builder.Line(reference: "Иоанна 3:1-20", prompt: nil))
         // Once numbers are typed every book shows, the chosen one marked: another can be clicked.
         #expect(typed.books.map(\.book) == Book.all)
         #expect(typed.books.filter(\.isChosen).map(\.book) == [john])
@@ -119,12 +120,74 @@ struct BuilderTests {
         #expect(typed.line == Builder.Line(reference: "Иоанна 3:16", prompt: "Choose the range's last verse"))
     }
 
-    /// A form the parser doesn't read yet leaves the columns where the text got to.
-    @Test func aFormNotReadYetSaysSo() {
+    /// A list is read now: every verse of it in the chapter shown is lit, the last one the keys' item.
+    @Test func aListLightsEachOfItsVerses() {
         let typed = builder("Ин 3:16,18")
         #expect(typed.chapters.filter(\.isSelected).map(\.number) == [3])
+        #expect(typed.verses.filter(\.isSelected).map(\.number) == [16, 18])
+        #expect(typed.highlight == .verse(18))
+        #expect(typed.line == Builder.Line(reference: "Иоанна 3:16,18", prompt: nil))
+    }
+
+    // MARK: - The other forms (IN-3)
+
+    @Test func aRunOfChaptersShowsItsLastChapterLit() {
+        let typed = builder("Ин 2-3")
+        #expect(typed.chapters.filter(\.isSelected).map(\.number) == [2, 3])
+        #expect(typed.column == .verses)
+        #expect(typed.verses.count == 20)
+        #expect(typed.verses.allSatisfy { $0.isSelected })
+        #expect(typed.line == Builder.Line(reference: "Иоанна 2:1-3:20", prompt: nil))
+    }
+
+    /// The grid is the chapter the range runs into, lit up to the range's end.
+    @Test func aRangeIntoTheNextChapterShowsThatChaptersGrid() {
+        let typed = builder("Ин 3:16-4:2")
+        #expect(typed.chapters.filter(\.isSelected).map(\.number) == [3, 4])
+        #expect(typed.column == .verses)
+        #expect(typed.verses.filter(\.isSelected).map(\.number) == [1, 2])
+        #expect(typed.highlight == .verse(2))
+        #expect(typed.line == Builder.Line(reference: "Иоанна 3:16-4:2", prompt: nil))
+        // A list across chapters: the last item's chapter, with every verse of the list in it.
+        let list = builder("Ин 3:16,4:1-3,7")
+        #expect(list.chapters.filter(\.isSelected).map(\.number) == [3, 4])
+        #expect(list.verses.filter(\.isSelected).map(\.number) == [1, 2, 3, 7])
+        #expect(list.highlight == .verse(7))
+    }
+
+    @Test func aRangeWaitingForItsEndInTheNextChapterAsksForIt() {
+        let typed = builder("Ин 3:16-4:")
+        #expect(typed.chapters.filter(\.isSelected).map(\.number) == [3, 4])
+        #expect(typed.column == .verses)
+        #expect(typed.verses.filter(\.isSelected).isEmpty)
+        #expect(typed.highlight == .verse(1))
+        #expect(typed.line == Builder.Line(reference: "Иоанна 3:16", prompt: "Choose the range's last verse"))
+    }
+
+    @Test func theNextItemOfAListWaitsInTheChapterBefore() {
+        let typed = builder("Ин 3:16,")
+        #expect(typed.column == .verses)
         #expect(typed.verses.filter(\.isSelected).map(\.number) == [16])
-        #expect(typed.line == Builder.Line(reference: "Иоанна 3:16", prompt: "This form of reference can't be read yet"))
+        #expect(typed.line == Builder.Line(reference: "Иоанна 3:16", prompt: "Choose a verse"))
+        // After a whole chapter the next item is a chapter.
+        let chapters = builder("Ин 2,")
+        #expect(chapters.column == .chapters)
+        #expect(chapters.verses.isEmpty)
+        #expect(chapters.line == Builder.Line(reference: "Иоанна 2", prompt: "Choose a chapter"))
+    }
+
+    @Test func aRunOfChaptersWaitingForItsEndAsksForAChapter() {
+        let typed = builder("Ин 2-")
+        #expect(typed.column == .chapters)
+        #expect(typed.highlight == .chapter(1))
+        #expect(typed.verses.allSatisfy { $0.isSelected })
+        #expect(typed.line == Builder.Line(reference: "Иоанна 2", prompt: "Choose the range's last chapter"))
+    }
+
+    @Test func aRangeAcrossPastTheBooksEndSaysSo() {
+        #expect(builder("Ин 3:16-4:40").line
+                == Builder.Line(reference: "Иоанна 3:16-4:40", prompt: "No verse 40 in Иоанна 4: the chapter ends at verse 20"))
+        #expect(builder("Ин 3-6").line == Builder.Line(reference: "Иоанна 3-6", prompt: "No chapter 6 in Иоанна"))
     }
 
     @Test func aVersePastTheChaptersEndSaysWhereItEnds() {
@@ -204,7 +267,7 @@ struct BuilderTests {
         let edit = builder("Ин 3:20").choosing(.book(proverbs))!
         let memory = Builder.Memory(text: edit.text, notice: edit.notice)
         #expect(builder(edit.text, memory: memory).line
-                == Builder.Line(reference: "Притчи 3", prompt: "No verse 20 in Притчи 3, so only the chapter is kept"))
+                == Builder.Line(reference: "Притчи 3:1-18", prompt: "No verse 20 in Притчи 3, so only the chapter is kept"))
         #expect(builder(edit.text + ":1", memory: memory).line.prompt == nil)
     }
 
@@ -238,6 +301,125 @@ struct BuilderTests {
 
     @Test func aRangeWaitingForItsEndTakesTheClick() {
         #expect(builder("Ин 3:16-").choosing(.verse(18))?.text == "Иоанна 3:16-18")
+    }
+
+    // MARK: - Clicks on the other forms: the last item only, never dropping one
+
+    /// A click on a verse acts on the list's last item; the items before it stay as typed.
+    @Test func aVerseClickActsOnTheListsLastItem() {
+        #expect(builder("Ин 3:16,18").choosing(.verse(20))?.text == "Иоанна 3:16,18-20")
+        #expect(builder("Ин 3:16,18").choosing(.verse(12))?.text == "Иоанна 3:16,12-18")
+        #expect(builder("Ин 3:16,18-20").choosing(.verse(5))?.text == "Иоанна 3:16,5")
+        #expect(builder("Ин 3 :16, 18").choosing(.verse(20))?.text == "Иоанна 3 :16, 18-20")
+        #expect(builder("Ин 3:16,").choosing(.verse(18))?.text == "Иоанна 3:16,18")
+        #expect(builder("Ин 2,3").choosing(.verse(5))?.text == "Иоанна 2,3:5")
+        #expect(builder("Ин 3:16,18 (утро)").choosing(.verse(20))?.text == "Иоанна 3:16,18-20 (утро)")
+    }
+
+    /// The design's case: a first verse set, a range waiting, a click on another chapter, then on
+    /// a verse there makes the range across. Never backwards.
+    @Test func aChapterClickOnARangeWaitingForItsEndRunsItIntoThatChapter() {
+        let open = builder("Ин 3:16-").choosing(.chapter(4))
+        #expect(open?.text == "Иоанна 3:16-4:")
+        #expect(builder(open!.text).choosing(.verse(2))?.text == "Иоанна 3:16-4:2")
+        #expect(builder("Ин 3:16-").choosing(.chapter(3))?.text == "Иоанна 3:16-")
+        #expect(builder("Ин 3:16-").choosing(.chapter(2)) == nil)
+        #expect(builder("Ин 3:16-4:").choosing(.chapter(3))?.text == "Иоанна 3:16-")
+        #expect(builder("Ин 3:16-3:").choosing(.verse(12))?.text == "Иоанна 3:12-16")
+        // A run of chapters waiting for its end.
+        #expect(builder("Притчи 2-").choosing(.chapter(5))?.text == "Притчи 2-5")
+        #expect(builder("Притчи 2-").choosing(.chapter(1)) == nil)
+        #expect(builder("Притчи 2-").choosing(.verse(3)) == nil)
+    }
+
+    /// A range across or a run of chapters: a chapter click moves its end, keeping the end's verse.
+    @Test func aChapterClickOnARangeAcrossMovesItsEnd() {
+        #expect(builder("Притчи 3:16-4:2").choosing(.chapter(5))?.text == "Притчи 3:16-5:2")
+        #expect(builder("Притчи 3:16-4:2").choosing(.chapter(3)) == nil)
+        #expect(builder("Притчи 2-3").choosing(.chapter(5))?.text == "Притчи 2-5")
+        #expect(builder("Притчи 2-3").choosing(.chapter(2)) == nil)
+        // A verse click on a range is one verse again, in the chapter shown.
+        #expect(builder("Ин 3:16-4:2").choosing(.verse(5))?.text == "Иоанна 4:5")
+    }
+
+    /// A chapter click moves the last item to that chapter with its verses; one it can't keep there
+    /// in a list is no click.
+    @Test func aChapterClickMovesTheListsLastItem() throws {
+        #expect(builder("Ин 3:16,18").choosing(.chapter(4))?.text == "Иоанна 3:16,4:18")
+        #expect(builder("Ин 3:16,4:1-3").choosing(.chapter(3))?.text == "Иоанна 3:16,1-3")
+        #expect(builder("Ин 2,3").choosing(.chapter(4))?.text == "Иоанна 2,4")
+        #expect(builder("Ин 3:16,").choosing(.chapter(4))?.text == "Иоанна 3:16,4:")
+        #expect(builder("Ин 2,").choosing(.chapter(4))?.text == "Иоанна 2,4")
+        #expect(builder("Ин 3:").choosing(.chapter(4))?.text == "Иоанна 4:")
+        let synodal = try BundledTranslations.load("russyn")
+        // John 4 has 54 verses, John 3 36.
+        #expect(builder("Ин 4:1,54", in: synodal).choosing(.chapter(3)) == nil)
+    }
+
+    /// A one-chapter book's bare number is a verse: its chapter is written with its `:`.
+    @Test func aOneChapterBooksChapterWaitsForAVerse() throws {
+        let synodal = try BundledTranslations.load("russyn")
+        let jude = try #require(builder("Иуд", in: synodal).choosing(.chapter(1)))
+        #expect(jude.text.hasSuffix(" 1:"))
+        let typed = builder(jude.text, in: synodal)
+        #expect(typed.column == .verses)
+        #expect(typed.choosing(.verse(3))?.text == jude.text + "3")
+        #expect(builder("Иуд 3", in: synodal).verses.filter(\.isSelected).map(\.number) == [3])
+    }
+
+    /// A book click keeps every item when the book has them; when it can't keep a list, it does
+    /// nothing rather than drop one.
+    @Test func aBookClickKeepsEveryItemOrDoesNothing() {
+        #expect(builder("Ин 3:16,18").choosing(.book(proverbs))?.text == "Притчи 3:16,18")
+        #expect(builder("Ин 3:16-4:2").choosing(.book(proverbs))?.text == "Притчи 3:16-4:2")
+        #expect(builder("Ин 3:16-").choosing(.book(proverbs))?.text == "Притчи 3:16-")
+        #expect(builder("Ин 3:16,20").choosing(.book(proverbs)) == nil)
+        #expect(builder("Ин 3:16-4:20").choosing(.book(proverbs)) == nil)
+        #expect(builder("Притчи 2-9").choosing(.book(john)) == nil)
+    }
+
+    @Test func aDragActsOnTheLastItem() {
+        #expect(builder("Ин 3:16,18").choosingVerses(from: 3, to: 1)?.text == "Иоанна 3:16,1-3")
+        #expect(builder("Ин 3:16-4:2").choosingVerses(from: 3, to: 5)?.text == "Иоанна 4:3-5")
+    }
+
+    /// Tab writes nothing for what the text says: a verse of a list, the end of a range across.
+    /// A whole chapter names no verse: Tab narrows it to the highlighted one.
+    @Test func tabOnTheOtherFormsWritesOnlyWhatTheTextDoesntSay() {
+        #expect(builder("Ин 3:16,18").acceptingHighlight() == nil)
+        #expect(builder("Ин 3:16-4:2").acceptingHighlight() == nil)
+        #expect(builder("Ин 3:16,18", memory: Builder.Memory(text: "Ин 3:16,18", highlight: .verse(16))).acceptingHighlight() == nil)
+        #expect(builder("Ин 3", memory: Builder.Memory(text: "Ин 3", highlight: .verse(1))).acceptingHighlight()?.text == "Иоанна 3:1")
+        #expect(builder("Ин 3:16-").acceptingHighlight() == nil)
+    }
+
+    /// Tab narrows a whole chapter only when the keys moved the highlight onto a verse; a chapter
+    /// typed to be added (`Пс 22`), or a run of chapters, stays as typed.
+    @Test func tabKeepsAWholeChapterAndARunOfChapters() throws {
+        let synodal = try BundledTranslations.load("russyn")
+        #expect(builder("Ин 3").acceptingHighlight() == nil)
+        #expect(builder("Пс 22", in: synodal).acceptingHighlight() == nil)
+        #expect(builder("Пс 22-23", in: synodal).acceptingHighlight() == nil)
+        let moved = Builder.Memory(text: "Пс 22-23", highlight: .verse(1))
+        #expect(builder("Пс 22-23", in: synodal, memory: moved).acceptingHighlight() == nil)
+    }
+
+    /// A range waiting for its end, in a chapter before the start, is no click on a verse.
+    @Test func aVerseClickNeverWritesARangeBackwards() {
+        #expect(builder("Ин 3:16-2:").choosing(.verse(5)) == nil)
+        #expect(builder("Ин 3:16-4:").choosing(.verse(5))?.text == "Иоанна 3:16-4:5")
+    }
+
+    /// `3` is a verse of a one-chapter book and a whole chapter of the others: a book click between
+    /// the two kinds writes the chapter, so the numbers keep what they meant.
+    @Test func aBookClickKeepsTheMeaningBetweenOneChapterAndManyChapterBooks() throws {
+        let synodal = try BundledTranslations.load("russyn")
+        #expect(builder("Иуд 3", in: synodal).choosing(.book(john))?.text == "Иоанна 1:3")
+        #expect(builder("Иуд 3,5", in: synodal).choosing(.book(john))?.text == "Иоанна 1:3,5")
+        #expect(builder("Ин 1:5", in: synodal).choosing(.book(book("JUD")))?.text == "Иуды 1:5")
+        #expect(builder("Ин 1", in: synodal).choosing(.book(book("JUD"))) == nil)
+        #expect(builder("Ин 1:30", in: synodal).choosing(.book(book("JUD")))
+                == Builder.Edit(text: "Иуды ", notice: "No verse 30 in Иуды 1, so only the chapter is kept"))
     }
 
     @Test func aDragMakesTheRangeFromItsEnds() {
@@ -339,6 +521,43 @@ struct BuilderTests {
     }
 }
 
+/// The other forms through clicks: a whole chapter, and a range into the next chapter by a typed
+/// `-`, a chapter click and a verse click, for every book of the bundled translations.
+struct BuilderOtherFormsTests {
+    @Test(arguments: ["russyn", "kjv"])
+    func everyChapterAndRangeAcrossTheClicksWriteBuildsAPassage(id: String) throws {
+        let source = try BundledTranslations.load(id)
+        let parser = ReferenceParser()
+        for book in Book.all {
+            let named = try #require(builder("", in: source).choosing(.book(book)))
+            let chapters = builder(named.text, in: source).chapters.map(\.number)
+            var texts: [String] = []
+            for (index, chapter) in chapters.enumerated() where Set([0, chapters.count / 2, chapters.count - 2]).contains(index) {
+                let withChapter = try #require(builder(named.text, in: source).choosing(.chapter(chapter)))
+                if !book.hasOneChapter { texts.append(withChapter.text) }
+                let firstVerse = try #require(builder(withChapter.text, in: source).verses.first?.number)
+                let first = try #require(builder(withChapter.text, in: source).choosing(.verse(firstVerse)))
+                guard index + 1 < chapters.count else { continue }
+                let open = try #require(builder(first.text + "-", in: source).choosing(.chapter(chapters[index + 1])))
+                let last = try #require(builder(open.text, in: source).verses.last?.number)
+                texts.append(try #require(builder(open.text, in: source).choosing(.verse(last))).text)
+            }
+            for text in texts {
+                let entries = parser.parse(text)
+                guard entries.count == 1, case .reference(let reference) = entries[0].outcome else {
+                    Issue.record("\(id): \"\(text)\" isn't read as one reference")
+                    continue
+                }
+                #expect(reference.book == book, "\(id): \(text)")
+                #expect(throws: Never.self, "\(id): \(text)") {
+                    try PassageBuilder.passage(for: reference, typedIn: source, from: [source])
+                }
+                #expect(builder(text, in: source).line.prompt == nil, "\(id): \(text)")
+            }
+        }
+    }
+}
+
 /// The builder in the model: when it is open, clicks and keys writing into the field being worked
 /// on, adding and fixing through it.
 @MainActor
@@ -399,6 +618,25 @@ struct BuilderInTheModelTests {
         #expect(model.addText == "Ин 3")
         model.closeThemeSheet()
         #expect(model.builder?.text == "Ин 3")
+    }
+
+    /// The other forms behind a sheet: nothing reaches the field either.
+    @Test func theOtherFormsWriteNothingBehindASheet() async {
+        let model = await model("Ин 3:16")
+        model.focusAddField()
+        model.addText = "Ин 3:16-"
+        model.openThemeSheet()
+        model.builderChoose(.chapter(4))
+        model.addText = "Ин 3:16,18"
+        model.builderChoose(.verse(20))
+        model.builderDragVerses(from: 1, to: 2)
+        #expect(!model.handleEntryKey(.tab))
+        #expect(model.addText == "Ин 3:16,18")
+        model.closeThemeSheet()
+        model.openExport()
+        model.builderChoose(.book(proverbs))
+        #expect(model.addText == "Ин 3:16,18")
+        model.closeExport()
     }
 
     // MARK: - Clicks
@@ -484,6 +722,22 @@ struct BuilderInTheModelTests {
         #expect(model.addText == "Ин 3:16-18")
     }
 
+    /// The new forms too: Tab on a range across leaves it, a click on another chapter's verse makes one.
+    @Test func theOtherFormsThroughClicksAndTab() async {
+        let model = await model("Ин 3:16")
+        model.focusAddField()
+        model.addText = "Ин 3:16-"
+        model.builderChoose(.chapter(4))
+        model.builderChoose(.verse(2))
+        #expect(model.addText == "Иоанна 3:16-4:2")
+        #expect(model.builder?.highlight == .verse(2))
+        #expect(!model.handleEntryKey(.tab))
+        #expect(model.addText == "Иоанна 3:16-4:2")
+        model.addText = "Ин 3:16,18"
+        #expect(!model.handleEntryKey(.tab))
+        #expect(model.addText == "Ин 3:16,18")
+    }
+
     @Test func tabWithNothingToWriteIsLeftToTheWindow() async {
         let model = await model("Ин 3:16")
         model.focusAddField()
@@ -512,10 +766,10 @@ struct BuilderInTheModelTests {
     @Test func returnOnAnIncompleteTextAddsItMarkedAsNeedingAttention() async {
         let model = await model("Ин 3:16")
         model.focusAddField()
-        model.addText = "Притчи 9"
+        model.addText = "Притчи 9:"
         #expect(model.handleEntryKey(.return))
         await model.settled()
-        #expect(model.entries.map(\.text) == ["Ин 3:16", "Притчи 9"])
+        #expect(model.entries.map(\.text) == ["Ин 3:16", "Притчи 9:"])
         #expect(model.reviewRows[1].status == .needsAttention)
         #expect(model.addText == "Притчи ")
     }

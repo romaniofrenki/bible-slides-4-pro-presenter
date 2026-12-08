@@ -1,7 +1,8 @@
 /// What one entry of the pasted list asks for: a book and one or more verse spans.
 ///
-/// The parser reads `CH:V` and `CH:V-V` today; the model already holds what IN-3 will read:
-/// spans that cross chapters, whole chapters (a point without a verse) and verse lists (several spans).
+/// Each item the parser reads is one span: a verse or a range (`3:16`, `3:16-18`), a range across
+/// chapters (`3:16-4:2`), a whole chapter or chapters (points without a verse: `22`, `22-23`); a
+/// list (`3:16,18`) is several spans.
 /// Whether the chapters and verses exist is a translation's question, not the reference's.
 public struct Reference: Equatable, Sendable {
     /// A chapter and, usually, a verse. Without a verse it means the chapter's start when it starts
