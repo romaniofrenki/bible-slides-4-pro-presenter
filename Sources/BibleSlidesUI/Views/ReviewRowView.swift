@@ -13,6 +13,46 @@ struct ReviewRowView: View {
     let marks: MarkCounts
     @Environment(AppModel.self) private var model
 
+    private var title: some View {
+        Text(row.title)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help(row.title)
+    }
+
+    /// The entry's slide marks and its breaks by hand.
+    private var marksView: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            MarkCountsView(counts: marks)
+            PinCount(count: model.decisionCount(for: row.id))
+        }
+    }
+
+    /// Under the title: the typed text when it wasn't read as typed, the entry's own mode, and,
+    /// with `marksBelow`, the marks, after the mode or alone.
+    @ViewBuilder
+    private func details(marksBelow: Bool) -> some View {
+        if let typed = row.typedText {
+            Text(typed)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        if marksBelow && (!marks.shown.isEmpty || model.decisionCount(for: row.id) > 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let mode = row.modeText {
+                    Text(mode)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                marksView
+            }
+        } else if let mode = row.modeText {
+            Text(mode)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     var body: some View {
         @Bindable var model = model
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -28,27 +68,24 @@ struct ReviewRowView: View {
                         // insets don't move the row.
                         .padding(.vertical, -3)
                         .padding(.leading, -4)
+                    details(marksBelow: false)
                 } else {
-                    // The marks follow the reference; the slide count stands alone at the trailing edge.
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        // One line: a narrow list cuts the middle, never breaks book from chapter.
-                        Text(row.title)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .help(row.title)
-                        MarkCountsView(counts: marks)
-                        PinCount(count: model.decisionCount(for: row.id))
+                    // The title whole and its marks beside it when they fit on a line; else the
+                    // marks go under it, next to the mode line or alone. Only when the title
+                    // alone is wider than the column is its middle cut.
+                    ViewThatFits(in: .horizontal) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                title
+                                marksView
+                            }
+                            details(marksBelow: false)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            title
+                            details(marksBelow: true)
+                        }
                     }
-                }
-                if let typed = row.typedText {
-                    Text(typed)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                if let mode = row.modeText {
-                    Text(mode)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
                 }
                 // What to act on: primary.
                 if let message = row.message {
