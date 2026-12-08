@@ -97,6 +97,7 @@ struct JobTests {
         #expect(job.referenceMode == .slide)
         #expect(job.showVerseNumbers)
         #expect(job.referenceFollowsText)
+        #expect(!job.showTranslationName)
     }
 
     // MARK: - Groups
@@ -168,6 +169,17 @@ struct JobTests {
         job.referenceFollowsText = false
         let kept = try job.build(with: resources(theme: theme)).deck.groups[0].slides
         #expect(kept.map { $0.boxes["id-Reference"]?.frame } == [nil])
+    }
+
+    @Test func translationNameReachesThePlannerButNotTheGroupNameOrLabel() throws {
+        // Each language's reference box ends with its translation's short name (`one`, `two`).
+        var job = job("Ин 3:16-17")
+        job.showTranslationName = true
+        let group = try job.build(with: resources([one, two])).deck.groups[0]
+        #expect(group.slides.map { $0.boxes["id-reference_main"]?.text } == [BoxText(plain: "Иоанна 3:16-17 (one)")])
+        #expect(group.slides.map { $0.boxes["id-reference_de"]?.text } == [BoxText(plain: "John 3:16-17 (two)")])
+        #expect(group.name == "Иоанна 3:16-17")
+        #expect(group.slides.map(\.label) == ["Иоанна 3:16-17"])
     }
 
     @Test func groupNameIsTheReferenceTextInLanguageOne() throws {

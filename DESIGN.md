@@ -152,7 +152,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 
 ### Words
 
-- **Form labels: sentence case.** `Verses per slide`, `List numbered as`, `Verse numbers`, `Reference follows the text`.
+- **Form labels: sentence case.** `Verses per slide`, `List numbered as`, `Verse numbers`, `Translation name`, `Reference follows the text`.
 - **Buttons, menu items, picker choices: title case.** `Read the List`, `As Many as Fit`, `This Slide's Verses`, `Open List…`.
 - **An item that opens a panel or sheet ends with `…`** (the one character, not three dots): `Export…`, `Choose Theme File…`.
 - **Headings and placeholders: sentence case.** `Paste the list of references`, `Add a reference…`.

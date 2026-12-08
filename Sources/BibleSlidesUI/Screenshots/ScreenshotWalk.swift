@@ -159,6 +159,13 @@ public final class ScreenshotWalk {
         let cut = model.preview.groups.last?.slides.dropFirst().first
         if let cut { model.preview.select(cut.id) }
         try await shootLightAndDark("09-preview-two-languages", window)
+        // The translation's name after each reference, in both languages; taken off again, so the
+        // pictures that follow show the list as before.
+        model.setShowTranslationName(true)
+        await model.settled()
+        try await shoot("58-preview-translation-name", window)
+        model.setShowTranslationName(false)
+        await model.settled()
         // The densest state at the smallest window, beside the inspector: the pane is narrower
         // than a thumbnail would like, and the header's names and marks must still fit.
         model.inspectorIsOpen = true

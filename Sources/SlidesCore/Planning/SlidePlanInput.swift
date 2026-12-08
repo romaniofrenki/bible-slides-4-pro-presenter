@@ -51,14 +51,18 @@ public struct SlidePlanInput: Equatable, Sendable {
     /// Each reference box moves up by the lines its verse box leaves empty (OUT-18); off, every
     /// box keeps the layout's frame.
     public var referenceFollowsText: Bool
+    /// Each language's reference box text ends with its translation's `shortName` in brackets
+    /// (OUT-13), where it shows a reference; off by default.
+    public var showTranslationName: Bool
 
     public init(mode: SplitMode = .joinIfFits, overrides: [VerseUnitID: BreakDecision] = [:],
                 referenceMode: ReferenceMode = .slide, showVerseNumbers: Bool = true,
-                referenceFollowsText: Bool = true) {
+                referenceFollowsText: Bool = true, showTranslationName: Bool = false) {
         self.mode = mode
         self.overrides = overrides
         self.referenceMode = referenceMode
         self.showVerseNumbers = showVerseNumbers
         self.referenceFollowsText = referenceFollowsText
+        self.showTranslationName = showTranslationName
     }
 }

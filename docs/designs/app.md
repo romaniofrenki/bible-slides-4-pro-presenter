@@ -91,8 +91,7 @@ The app is one window for one job: preparing the slides for a service, alone, sh
 
 #### The inspector: the list's settings
 
-- **Built:** the theme row, the list's controls, the reference text, verse numbers and the reference box's place ([app, the window](../system/app.md#the-window)).
-- **Later, in the same place:** the `Translation name` switch in `Slides` (OUT-13, [output](presentation-output.md#text-on-a-slide)).
+- **Built:** the theme row, the list's controls, the reference text, the translation name, verse numbers and the reference box's place ([app, the window](../system/app.md#the-window)).
 
 #### What holds for every screen
 

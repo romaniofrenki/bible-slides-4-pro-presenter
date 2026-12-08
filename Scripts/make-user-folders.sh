@@ -8,6 +8,10 @@
 #   phase-2/    the two-language import check (E05-T06): the same, Synodal over KJV, as
 #               phase-2-ru-en.pro; its CHECKLIST also names the split verse and the slides
 #               with a moved reference box.
+#   phase-4/    the Bibles check (E08-T04, E08-T05): the church's installed RST over the bundled KJV
+#               with the translation name, and the installed KJ21 alone, each read through a copy;
+#               a test import file for the Translations sheet and a CHECKLIST with E08-T05's steps.
+#               A Bible that isn't installed is skipped, with a line saying so.
 #
 # Builds slides-cli in release mode from the checkout this script is in. Writes only under the
 # main checkout's gitignored local/out/for-user/, or under OUT=<dir> when given. The oracle
@@ -57,8 +61,9 @@ BIN="$(cd "$CHECKOUT" && swift build -c release --show-bin-path)"
 FIT="$OUT/fit-check"
 PHASE="$OUT/phase-1"
 PHASE2="$OUT/phase-2"
-rm -rf "$FIT" "$PHASE" "$PHASE2"
-mkdir -p "$FIT/oracle" "$PHASE" "$PHASE2"
+PHASE4="$OUT/phase-4"
+rm -rf "$FIT" "$PHASE" "$PHASE2" "$PHASE4"
+mkdir -p "$FIT/oracle" "$PHASE" "$PHASE2" "$PHASE4/import"
 
 # --- fit-check/ ---------------------------------------------------------------------------
 # The tool and every resource bundle beside it: the bundled Synodal and the book names live in
@@ -149,16 +154,19 @@ MAKE_ARGS=(--break 3=5)
 # Writes <name>.pro, report.txt and deck.txt into folder $1 from its list.txt with the copied
 # tool, over the church's real theme at its default path, only read: the tool copies it to a
 # temporary folder. Fails unless `make` ends with 0. The arguments after the name go to `make`.
+# The report and the deck are named ${FILES_PREFIX}report.txt and ${FILES_PREFIX}deck.txt.
+FILES_PREFIX=""
+LIST_FILE="list.txt"
 make_presentation() {
   local folder="$1" name="$2" status=0
   shift 2
-  (cd "$folder" && "$FIT/slides-cli" make list.txt -o "$name.pro" --name "$name" "$@" > report.txt) || status=$?
+  (cd "$folder" && "$FIT/slides-cli" make "$LIST_FILE" -o "$name.pro" --name "$name" "$@" > "${FILES_PREFIX}report.txt") || status=$?
   if [ "$status" -ne 0 ]; then
     echo "error: slides-cli make ended with $status:" >&2
-    cat "$folder/report.txt" >&2
+    cat "$folder/${FILES_PREFIX}report.txt" >&2
     exit 1
   fi
-  if ! (cd "$folder" && "$FIT/slides-cli" make list.txt --print-deck --name "$name" "$@" > deck.txt 2>/dev/null); then
+  if ! (cd "$folder" && "$FIT/slides-cli" make "$LIST_FILE" --print-deck --name "$name" "$@" > "${FILES_PREFIX}deck.txt" 2>/dev/null); then
     echo "error: slides-cli make --print-deck failed" >&2
     exit 1
   fi
@@ -311,8 +319,132 @@ show the yellow rectangle; a tight slide should just fit.
 $flagged2
 EOF
 
+# --- phase-4/ -----------------------------------------------------------------------------
+# The installed Bibles (E08-T01), read by the tool through a copy: the church's RST as language 1
+# over the bundled KJV, and the KJ21 alone with its name on the last slide only. The list is typed
+# in the Synodal's numbering (Psalm 22 whole: its title is verse 0 of the RST, a passage over
+# several slides, and Psalm 50:1-2, whose two verses the KJV gives as one title, so that the break by
+# hand at verse 2 leaves its English side empty: a verse with no KJV counterpart).
+cat > "$PHASE4/list.txt" <<'EOF'
+Пс 22
+Мф 5:3-12
+Пс 50:1-2
+EOF
+
+# The KJ21 alone has no verse for the entry the KJV lacks, and an entry the tool can't read ends
+# the run with 1: its list is the first two entries.
+head -n 2 "$PHASE4/list.txt" > "$PHASE4/list-kj21.txt"
+
+# The installed Bible's file: ProPresenter's folder of the user first, then the Mac's (read only).
+find_bible() {
+  local name="$1" folder
+  for folder in "$HOME/Library/Application Support/RenewedVision/RVBibles/v2" \
+                "/Library/Application Support/RenewedVision/RVBibles/v2"; do
+    if [ -f "$folder/$name" ]; then
+      echo "$folder/$name"
+      return 0
+    fi
+  done
+  return 1
+}
+
+SKIPPED4=""
+slides4=0
+RST="$(find_bible rst-ru.rvbible || true)"
+KJ21="$(find_bible kjv21-en.rvbible || true)"
+flagged4_rst="(not made)"
+flagged4_kj21="(not made)"
+if [ -n "$RST" ]; then
+  FILES_PREFIX="rst-kjv-"
+  make_presentation "$PHASE4" phase-4-rst-kjv --translation "$RST" --translation2 kjv --translation-name --break 3=2
+  flagged4_rst="$(flagged_slides "$PHASE4/rst-kjv-report.txt")"
+  slides4=$((slides4 + $(grep -c '^- ' "$PHASE4/rst-kjv-deck.txt")))
+else
+  SKIPPED4="$SKIPPED4- \`phase-4-rst-kjv.pro\` was not made: the RST (\`rst-ru.rvbible\`) isn't installed in ProPresenter's Bible folders.
+"
+  echo "skipped phase-4-rst-kjv.pro: the RST (rst-ru.rvbible) isn't installed"
+fi
+if [ -n "$KJ21" ]; then
+  FILES_PREFIX="kj21-"
+  LIST_FILE="list-kj21.txt"
+  make_presentation "$PHASE4" phase-4-kj21 --translation "$KJ21" --typed-in russyn --reference last --translation-name
+  flagged4_kj21="$(flagged_slides "$PHASE4/kj21-report.txt")"
+  slides4=$((slides4 + $(grep -c '^- ' "$PHASE4/kj21-deck.txt")))
+else
+  SKIPPED4="$SKIPPED4- \`phase-4-kj21.pro\` was not made: the KJ21 (\`kjv21-en.rvbible\`) isn't installed in ProPresenter's Bible folders.
+"
+  echo "skipped phase-4-kj21.pro: the KJ21 (kjv21-en.rvbible) isn't installed"
+fi
+FILES_PREFIX=""
+LIST_FILE="list.txt"
+
+# The bundled KJV under another ID and name, to import on the Translations sheet (SRC-5).
+KJV_JSON="$CHECKOUT/Sources/SlidesCore/Resources/translations/kjv.json"
+python3 -I - "$KJV_JSON" "$PHASE4/import/kjv-test.json" <<'EOF'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    translation = json.load(source)
+translation["info"]["id"] = "kjv-test"
+translation["info"]["name"] = "KJV (test import)"
+with open(sys.argv[2], "w", encoding="utf-8") as target:
+    json.dump(translation, target, ensure_ascii=False, indent=2)
+    target.write("\n")
+EOF
+
+skipped_note=""
+[ -z "$SKIPPED4" ] || skipped_note="
+## Not made on this Mac
+
+$SKIPPED4
+Install the Bible in ProPresenter and run \`Scripts/make-user-folders.sh\` again; the steps below that need it are left out of what you can check.
+"
+cat > "$PHASE4/CHECKLIST.md" <<EOF
+# The Bibles check (E08-T04, E08-T05)
+
+\`phase-4-rst-kjv.pro\` was written by \`slides-cli make\` from \`list.txt\` over the church's \`Basic theme\`:
+the installed RST as language 1 over the bundled KJV, \`--translation-name\`. \`phase-4-kj21.pro\`: the
+installed KJ21 alone, from \`list-kj21.txt\` (the list without entry 3, which the KJ21 has no verse for, so that the tool leaves it out), \`--reference last --translation-name\`. Each Bible was read through a copy. \`rst-kjv-deck.txt\`
+and \`kj21-deck.txt\` are the decks as text ($slides4 slides in all), \`rst-kjv-report.txt\` and \`kj21-report.txt\` the
+tool's reports. These files hold copyrighted text (KJ21): never share or commit them.
+
+The list, typed in the Synodal's numbering: Psalm 22 whole (its title is verse 0 in the RST, over the KJV's
+own title), a passage over several slides (entry 2), and Psalm 50:1-2 (entry 3), whose two verses are one title in the KJV: the break by hand at verse 2 (\`--break 3=2\`) puts verse 2 on a slide of its own with no English verse.
+$skipped_note
+## Steps (E08-T05)
+
+- [ ] On the MacBook, in the main checkout on \`main\`: run \`Scripts/make-user-folders.sh\` and \`OUT="\$PWD/local/out/for-user/app" Scripts/make-app.sh\`. They write \`fit-check/\`, \`phase-1/\`, \`phase-2/\`, \`phase-4/\` and \`app/Bible Slides.app\` under \`local/out/for-user/\`.
+- [ ] **The Mac mini fit check:** copy \`fit-check/\` to the Mac mini and run it as its \`README.md\` says. Note the macOS and ProPresenter versions. Delete the folder from the Mac mini afterwards: it holds KJ21 text.
+- [ ] **The imports:** \`File ▸ Import ▸ File…\` in ProPresenter, a library, no playlist, for \`phase-1/phase-1-ru.pro\`, \`phase-2/phase-2-ru-en.pro\`, \`phase-4/phase-4-rst-kjv.pro\` and \`phase-4/phase-4-kj21.pro\`. Each imports without a warning; tick each folder's checklist.
+- [ ] **ProPresenter's Bibles:** in \`phase-4-rst-kjv.pro\`, the Russian text of each slide is the text ProPresenter's own Bible tool shows for those verses, apart from the cleaner's changes (dashes for \`--\`, curly quotes, no \`^^\`).
+- [ ] Each reference in \`phase-4-rst-kjv.pro\` ends with \`(RST)\` or \`(KJV)\`.
+- [ ] Psalm 22's title (\`Псалом Давида.\`, unnumbered) opens slide 1 together with verses 1–3, over its English title \`A Psalm of David.\`.
+- [ ] In \`phase-4-kj21.pro\`, only the last slide has a reference, ending with \`(KJ21)\`.
+- [ ] **The app:** open \`app/Bible Slides.app\`, then \`Translations…\`. Both installed Bibles are listed as usable, the RST numbered \`Synodal (rsc)\` and the KJ21 \`English (eng)\`.
+- [ ] Choose the KJ21 for language 2 and check that its row then names its two verses given twice.
+- [ ] Choose the RST for language 1, paste \`phase-4/list.txt\`, turn \`Translation name\` on, look through the preview, export, and drag the file into ProPresenter's library. It looks as the preview showed.
+- [ ] **Importing:** on the sheet, \`Import…\` \`phase-4/import/kjv-test.json\`, keep its proposal, \`Add\`. It appears under \`Imported\` and in the pickers; choose it for language 2 and see the slides.
+- [ ] Choose another translation, then \`Remove…\` the imported one.
+- [ ] **On the Mac mini:** copy \`app/\` there, open the app, check that \`Translations…\` lists the Bibles installed on that Mac, and make one short list with an installed Bible and the translation name on. Export it and import it there. Delete the copied folder afterwards.
+- [ ] **The look on screen:** on the MacBook and on the Mac mini's output screen, the slides with a translation name read well and nothing overlaps.
+- [ ] Tell which words on the screens you'd want different, whether the slides should show the church's short book names for an installed Bible, and whether the Synodal's abbreviation should stay \`Синод.\`.
+- [ ] Delete the imported test presentations from ProPresenter. The folders hold KJ21 text: they stay in the gitignored \`local/out/for-user/\` and are never committed.
+
+## The slides the tool flagged
+
+Look at each in ProPresenter: an overflow should show the yellow rectangle, a tight slide should just fit.
+
+RST over KJV:
+
+$flagged4_rst
+
+KJ21:
+
+$flagged4_kj21
+EOF
+
 echo "wrote:"
-(cd "$OUT" && find fit-check phase-1 phase-2 -maxdepth 1 -type f -print0 | xargs -0 ls -l | awk '{ print "  " $5 "\t" $9 }')
+(cd "$OUT" && find fit-check phase-1 phase-2 phase-4 phase-4/import -maxdepth 1 -type f -print0 | xargs -0 ls -l | awk '{ print "  " $5 "\t" $9 }')
 echo "  fit-check/oracle: $(ls "$FIT/oracle" | tr '\n' ' ')"
 echo "sample list: $slides slides; flagged: $(grep -c '^   slide ' "$PHASE/report.txt" || true)"
 echo "two-language list: $slides2 slides; flagged: $(grep -c '^   slide ' "$PHASE2/report.txt" || true); split: $split"
+echo "Bibles list: $slides4 slides in phase-4/"

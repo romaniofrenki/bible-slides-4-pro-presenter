@@ -35,6 +35,8 @@ public struct Job: Equatable, Sendable {
     public var showVerseNumbers: Bool = true
     /// Each reference box moves up by the lines its verse box leaves empty (OUT-18).
     public var referenceFollowsText: Bool = true
+    /// The translation's `shortName` after each reference (OUT-13).
+    public var showTranslationName: Bool = false
 
     public init(name: String, entries: [ListEntry]) {
         self.name = name
@@ -148,7 +150,7 @@ public struct Job: Equatable, Sendable {
             guard case .planned(let passage) = result else { continue }
             let input = SlidePlanInput(mode: entry.mode ?? mode, overrides: entry.overrides,
                                        referenceMode: referenceMode, showVerseNumbers: showVerseNumbers,
-                                       referenceFollowsText: referenceFollowsText)
+                                       referenceFollowsText: referenceFollowsText, showTranslationName: showTranslationName)
             let slides = try SlidePlanner.plan(passage, input: input, boxes: boxes, measurer: resources.measurer)
             var color = entry.color
             if color == nil {

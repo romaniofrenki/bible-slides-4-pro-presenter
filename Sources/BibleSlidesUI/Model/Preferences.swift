@@ -15,6 +15,7 @@ struct Preferences {
         static let mode = "splitMode"
         static let referenceMode = "referenceMode"
         static let showVerseNumbers = "showVerseNumbers"
+        static let showTranslationName = "showTranslationName"
         static let referenceFollowsText = "referenceFollowsText"
         static let presetID1 = "presetID1"
         static let presetID2 = "presetID2"
@@ -33,6 +34,7 @@ struct Preferences {
         job.referenceMode = text(Key.referenceMode).flatMap(ReferenceMode.init(rawValue:))
             ?? defaults.referenceMode
         job.showVerseNumbers = store.object(forKey: Key.showVerseNumbers) as? Bool ?? defaults.showVerseNumbers
+        job.showTranslationName = store.object(forKey: Key.showTranslationName) as? Bool ?? defaults.showTranslationName
         job.referenceFollowsText = store.object(forKey: Key.referenceFollowsText) as? Bool ?? defaults.referenceFollowsText
 
         var ids = [defaultID]
@@ -53,6 +55,7 @@ struct Preferences {
         store.set(workspace.job.mode.rawValue, forKey: Key.mode)
         store.set(workspace.job.referenceMode.rawValue, forKey: Key.referenceMode)
         store.set(workspace.job.showVerseNumbers, forKey: Key.showVerseNumbers)
+        store.set(workspace.job.showTranslationName, forKey: Key.showTranslationName)
         store.set(workspace.job.referenceFollowsText, forKey: Key.referenceFollowsText)
         store.set(workspace.presetID1?.uuidString, forKey: Key.presetID1)
         store.set(workspace.presetID2?.uuidString, forKey: Key.presetID2)

@@ -14,7 +14,7 @@ struct ListSettingsControls: View {
         static let translations = Rows(rawValue: 1 << 0)
         /// `Verses per slide`.
         static let mode = Rows(rawValue: 1 << 1)
-        /// `Reference`, `Verse numbers` and `Reference follows the text`.
+        /// `Reference`, `Translation name`, `Verse numbers` and `Reference follows the text`.
         static let slideText = Rows(rawValue: 1 << 2)
     }
 
@@ -63,6 +63,10 @@ struct ListSettingsControls: View {
                 Text("Last Slide Only").tag(ReferenceMode.last)
                 Text("None").tag(ReferenceMode.none)
             }
+            Toggle("Translation name",
+                   isOn: Binding(get: { job.showTranslationName }, set: model.setShowTranslationName))
+                .disabled(job.referenceMode == .none)
+                .help("Adds the translation's short name after the reference, as in John 3:16 (KJV)")
             Toggle("Verse numbers", isOn: Binding(get: { job.showVerseNumbers }, set: model.setShowVerseNumbers))
             Toggle("Reference follows the text",
                    isOn: Binding(get: { job.referenceFollowsText }, set: model.setReferenceFollowsText))

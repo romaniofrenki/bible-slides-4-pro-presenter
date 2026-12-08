@@ -115,6 +115,26 @@ struct AppModelTests {
         #expect(model.groups[0].slides[0].boxes.values.contains { $0.frame != nil })
     }
 
+    /// Off (the default), a reference is its text; on, each language's reference ends with its
+    /// translation's short name (OUT-13); one undo step.
+    @Test func setShowTranslationNameReplansAndIsUndone() async {
+        let model = await harness.model()
+        await model.read("Ин 3:16")
+        let reference = BasicThemeFixture.regularReferenceID
+        #expect(!model.workspace.job.showTranslationName)
+        #expect(model.groups[0].slides[0].boxes[reference]?.text == BoxText(plain: "Иоанна 3:16"))
+        model.setShowTranslationName(true)
+        await model.settled()
+        #expect(model.workspace.job.showTranslationName)
+        #expect(model.groups[0].slides[0].boxes[reference]?.text == BoxText(plain: "Иоанна 3:16 (one)"))
+        #expect(model.groups[0].slides[0].label == "Иоанна 3:16")
+        model.undo()
+        await model.settled()
+        #expect(!model.workspace.job.showTranslationName)
+        #expect(model.groups[0].slides[0].boxes[reference]?.text == BoxText(plain: "Иоанна 3:16"))
+        #expect(!model.canUndo)
+    }
+
     @Test func setTranslationsReplansInTwoLanguages() async {
         let model = await harness.model()
         await model.read("Ин 3:16")
@@ -302,7 +322,7 @@ struct AppModelTests {
 
 /// Each action that registers an undo step, on the list `Ин 3:16-17; Ин 4:1` planned one verse per slide.
 enum UndoableAction: CaseIterable, CustomTestStringConvertible, Sendable {
-    case setTranslations, setMode, setReferenceMode, setShowVerseNumbers, fix, add, remove, setColor
+    case setTranslations, setMode, setReferenceMode, setShowVerseNumbers, setShowTranslationName, fix, add, remove, setColor
     case commitEditing, commitAdd, removeSelection
 
     @MainActor
@@ -313,6 +333,7 @@ enum UndoableAction: CaseIterable, CustomTestStringConvertible, Sendable {
         case .setMode: model.setMode(.joinIfFits)
         case .setReferenceMode: model.setReferenceMode(.passage)
         case .setShowVerseNumbers: model.setShowVerseNumbers(false)
+        case .setShowTranslationName: model.setShowTranslationName(true)
         case .fix: model.fix(first, text: "Притчи 9:1")
         case .add: model.add("Притчи 9:1", after: first)
         case .remove: model.remove(first)

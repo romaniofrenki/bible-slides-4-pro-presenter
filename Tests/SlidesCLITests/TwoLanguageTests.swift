@@ -80,6 +80,22 @@ struct TwoLanguageTests {
             """)
     }
 
+    /// `--translation-name` (OUT-13): each language's reference ends with its translation's short
+    /// name, in the printed deck and in the written file; the slide's label stays.
+    @Test func translationNameEndsEachLanguagesReference() throws {
+        let sandbox = try Sandbox(list: "Пс 22:1")
+        defer { sandbox.remove() }
+
+        let printed = sandbox.make(["--print-deck", "--translation-name"] + twoLanguages, measurer: measurer)
+        #expect(printed.exitCode == 0)
+        #expect(printed.stdout.contains("reference_main (language 1): Псалом 22:1 (Синод.) (1 line)"))
+        #expect(printed.stdout.contains("reference_de (language 2): Psalm 23:1 (KJV) (1 line)"))
+        #expect(printed.stdout.contains("\n- Псалом 22:1\n"))
+
+        let without = sandbox.make(["--print-deck"] + twoLanguages, measurer: measurer)
+        #expect(!without.stdout.contains("(KJV)") && !without.stdout.contains("(Синод.)"))
+    }
+
     // MARK: - End to end: the written file
 
     /// Synodal Psalm 22 over KJV Psalm 23, each box with its own book name and numbers.
