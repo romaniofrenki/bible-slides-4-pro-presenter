@@ -74,6 +74,25 @@ struct TranslationCatalogTests {
         #expect(entry?.name == "broken")
     }
 
+    /// A file in the newer layout is listed by the Bible's name, not its file name; without a name
+    /// in it, by the file name.
+    @Test func aBibleInTheNewerFormatIsNamedByItsName() async throws {
+        let place = CatalogSandbox()
+        try FileManager.default.createDirectory(at: place.user, withIntermediateDirectories: true)
+        func newer(_ metadata: String) -> Data {
+            ZipWriter([
+                ZipWriter.Member("metadata.xml", Data(metadata.utf8)),
+                ZipWriter.Member("release/USX_1/GEN.usx", Data("<usx/>".utf8)),
+            ]).data()
+        }
+        try newer("<DBLMetadata><identification><name>Made-up Newer</name></identification></DBLMetadata>")
+            .write(to: place.user.appendingPathComponent("newer.rvbible"))
+        try newer("<DBLMetadata/>").write(to: place.user.appendingPathComponent("nameless.rvbible"))
+        let entries = await place.catalog().entries()
+        #expect(entries.first { $0.id == "propresenter:newer" }?.name == "Made-up Newer")
+        #expect(entries.first { $0.id == "propresenter:nameless" }?.name == "nameless")
+    }
+
     @Test func loadingAnInstalledBibleKeepsItsNotes() async throws {
         let place = CatalogSandbox()
         place.install(named("Made-up", books: [genesisLike, psalmsLike]), as: "made-up.rvbible")

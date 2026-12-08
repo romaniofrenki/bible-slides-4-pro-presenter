@@ -109,7 +109,7 @@ public actor TranslationCatalog {
                              group: .proPresenter, scheme: store.scheme(for: id) ?? metadata.scheme, schemeCanChange: true,
                              state: failures[id].map(Entry.State.unavailable) ?? .available, notes: notes[id] ?? [])
             case .failure(let error):
-                let name = bible.file.deletingPathExtension().lastPathComponent
+                let name = error.bibleName ?? bible.file.deletingPathExtension().lastPathComponent
                 return Entry(id: id, name: name, shortName: name, language: "", group: .proPresenter,
                              scheme: store.scheme(for: id) ?? "eng", schemeCanChange: true,
                              state: .unavailable(error.sentence), notes: [])
