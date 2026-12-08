@@ -127,8 +127,11 @@ struct SlideRendererTests {
         let picture = try Picture(image: try #require(renderer.picture(of: slide, layout: layout, size: Self.size(0.25), scale: 2)))
         func isRed(_ pixel: [UInt8]) -> Bool { pixel[0] > 200 && pixel[1] < 120 && pixel[2] < 120 }
         let middleX = picture.width / 2, middleY = picture.height / 2
-        #expect(isRed(picture.pixel(0, middleY)) && isRed(picture.pixel(picture.width - 1, middleY)))
-        #expect(isRed(picture.pixel(middleX, 0)) && isRed(picture.pixel(middleX, picture.height - 1)))
+        // Pixels taken first: an expectation never holds a `Picture` (ScreenshotTests says why).
+        let (left, right) = (picture.pixel(0, middleY), picture.pixel(picture.width - 1, middleY))
+        let (top, bottom) = (picture.pixel(middleX, 0), picture.pixel(middleX, picture.height - 1))
+        #expect(isRed(left) && isRed(right))
+        #expect(isRed(top) && isRed(bottom))
     }
 
     @Test func aSlideThatFitsHasNoOutlineAndHidesNothing() throws {
@@ -137,7 +140,8 @@ struct SlideRendererTests {
         #expect(drawn.hiddenLines.isEmpty)
         #expect(!drawn.overflows)
         let picture = try Picture(image: try #require(renderer.picture(of: slide, layout: layout, size: Self.size(0.5), scale: 1)))
-        #expect(picture.pixel(Int(drawn.box.frame.minX * 0.5) - 1, Int(drawn.box.frame.midY * 0.5)) == [0, 0, 0, 255])
+        let outside = picture.pixel(Int(drawn.box.frame.minX * 0.5) - 1, Int(drawn.box.frame.midY * 0.5))
+        #expect(outside == [0, 0, 0, 255])
     }
 
     // MARK: - Pixels
@@ -156,7 +160,8 @@ struct SlideRendererTests {
         for frame in frames {
             let inPixels = CGRect(x: frame.minX * pixels, y: frame.minY * pixels,
                                   width: frame.width * pixels, height: frame.height * pixels)
-            #expect(!picture.isFlat(in: inPixels), "no text in \(frame)")
+            let flat = picture.isFlat(in: inPixels)
+            #expect(flat == false, "no text in \(frame)")
         }
         // Outside every frame (less a pixel of antialiasing at the edges), only black.
         for y in 0..<picture.height {
@@ -175,8 +180,11 @@ struct SlideRendererTests {
         let layout = PreviewFixtures.theme.layout(id: BasicThemeFixture.regularLayoutID)!
         let image = try #require(renderer.picture(of: DeckSlide(label: "", boxes: [:]), layout: layout,
                                                   size: Self.size(0.1), scale: 1))
-        #expect(try Picture(image: image).isFlat(in: CGRect(x: 0, y: 0, width: image.width, height: image.height), tolerance: 0))
-        #expect(try Picture(image: image).pixel(0, 0) == [0, 0, 0, 255])
+        let picture = try Picture(image: image)
+        let flat = picture.isFlat(in: CGRect(x: 0, y: 0, width: image.width, height: image.height), tolerance: 0)
+        let corner = picture.pixel(0, 0)
+        #expect(flat)
+        #expect(corner == [0, 0, 0, 255])
     }
 
     // MARK: - Cache

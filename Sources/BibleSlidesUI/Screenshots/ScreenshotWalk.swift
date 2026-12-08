@@ -26,6 +26,13 @@ public final class ScreenshotWalk {
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
     static let smallestWindowSize = CGSize(width: 1000, height: 700)
+    /// How many times the walk lays the window out and draws it, at most, before a picture: it
+    /// takes the picture once the last `stableDrawings` are the same, with the parts' frames.
+    static let settleTries = 30
+    /// The drawings before any counts: an animation may hold still for a moment first.
+    static let minimumDrawings = 6
+    /// How many drawings in a row must be the same.
+    static let stableDrawings = 3
     /// Pixels per point in every picture, whatever screen the window is on: a Mac may have a 1x
     /// and a 2x screen, and the window may land on either.
     static let scale: CGFloat = 2
@@ -299,25 +306,55 @@ public final class ScreenshotWalk {
         NSApp.appearance = NSAppearance(named: .aqua)
     }
 
-    /// Waits for the newest plan and for SwiftUI to lay the change out at `size`, then writes the
+    /// Waits for the newest plan, brings the window to `size` and draws it until the last few
+    /// drawings and the parts' frames are the same (the layout has settled), then writes the
     /// picture and its regions.
     private func shoot(_ name: String, _ window: NSWindow, size: CGSize = windowSize) async throws {
         await model.settled()
-        // SwiftUI applies a change on a later turn of the run loop, and the inspector slides in.
-        // The window is kept at `size`: closing the inspector can leave the window wider.
-        for _ in 0..<6 {
+        guard let frameView = window.contentView?.superview else { throw Failure(description: "the window has no frame view") }
+        // SwiftUI applies a change on a later turn of the run loop, the inspector slides in on its
+        // own clock, and a busy Mac makes both slower: a fixed wait isn't enough. The window is
+        // first brought to `size` (closing the inspector can leave it wider) until its frame view
+        // has that size, then drawn until it has settled.
+        if window.frame.size != size {
+            window.setFrame(CGRect(origin: window.frame.origin, size: size), display: true)
+        }
+        for _ in 0..<Self.settleTries where frameView.bounds.size != size {
+            window.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        // Every 100 ms the window is laid out and, from the fourth time on, drawn with the parts'
+        // frames at that moment; the picture is taken once the last `stableDrawings` are the
+        // same, and never before the `minimumDrawings`th time: an animation (the inspector
+        // sliding in) can hold still for a moment before it moves the frames.
+        var last: (picture: NSBitmapImageRep, pixels: Data, frames: [String: CGRect])?
+        var same = 0
+        for attempt in 1...Self.settleTries {
             try await Task.sleep(for: .milliseconds(100))
             if window.frame.size != size {
                 window.setFrame(CGRect(origin: window.frame.origin, size: size), display: false)
             }
             window.contentView?.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
+            // Drawings before the last ones that can count would be thrown away: none is made.
+            guard attempt > Self.minimumDrawings - Self.stableDrawings else { continue }
+            guard let drawn = Self.picture(of: frameView, in: window), let bytes = drawn.bitmapData else {
+                throw Failure(description: "\(name): no picture of the window")
+            }
+            // The raw pixels are compared; only the picture kept is encoded.
+            let pixels = Data(bytes: bytes, count: drawn.bytesPerRow * drawn.pixelsHigh)
+            let frames = regions.frames(in: window)
+            same = last.map { $0.pixels == pixels && $0.frames == frames } == true ? same + 1 : 0
+            last = (drawn, pixels, frames)
+            if attempt >= Self.minimumDrawings, same >= Self.stableDrawings - 1 { break }
+            if attempt == Self.settleTries {
+                FileHandle.standardError.write(Data("\(name): the window still changed after \(attempt) drawings; the last one is kept\n".utf8))
+            }
         }
-        guard let frameView = window.contentView?.superview else { throw Failure(description: "the window has no frame view") }
-        let bounds = frameView.bounds
-        guard let png = Self.picture(of: frameView, in: window)?.representation(using: .png, properties: [:]) else {
+        guard let png = last?.picture.representation(using: .png, properties: [:]) else {
             throw Failure(description: "\(name): no picture of the window")
         }
+        let bounds = frameView.bounds
         var frames = regions.frames(in: window)
         frames["toolbar"] = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - window.contentLayoutRect.maxY)
         frames.merge(Self.sheetFrames(of: window, regions: regions)) { _, sheet in sheet }

@@ -129,15 +129,19 @@ struct ScreenshotTests {
             #expect(regions.size == Self.size(of: name), "\(name): the window's size")
             // Whatever screen the window is on (a Mac may have a 1x and a 2x screen).
             #expect(regions.scale == 2, "\(name): drawn at scale 2")
-            #expect(picture.width == Int(regions.size[0] * regions.scale), "\(name)")
-            #expect(picture.height == Int(regions.size[1] * regions.scale), "\(name)")
+            // Never a `Picture` in an expectation: on a failure Swift Testing describes every value
+            // in it, and describing a whole pixel buffer takes so long the run seems to hang.
+            let (width, height) = (picture.width, picture.height)
+            #expect(width == Int(regions.size[0] * regions.scale), "\(name)")
+            #expect(height == Int(regions.size[1] * regions.scale), "\(name)")
             for region in regionNames {
                 // At least 10 points each way, which one line of text is; whether it holds drawn
                 // content is looked at pixel by pixel.
                 let frame = try #require(regions.points(of: region), "\(name): no region \(region)")
                 #expect(frame.width >= 10 && frame.height >= 10, "\(name): \(region) is \(frame) points")
                 let rect = try #require(regions.pixels(of: region))
-                #expect(!picture.isFlat(in: rect), "\(name): \(region) is one flat color")
+                let flat = picture.isFlat(in: rect)
+                #expect(flat == false, "\(name): \(region) is one flat color")
             }
         }
     }
@@ -150,10 +154,13 @@ struct ScreenshotTests {
             (CGRect(x: 60, y: 10, width: 1, height: 8), [0, 0, 0, 255]),
             (CGRect(x: 10, y: 40, width: 20, height: 10), [245, 245, 245, 255]),
         ])
-        #expect(picture.isFlat(in: CGRect(x: 0, y: 0, width: 50, height: 30)))
-        #expect(!picture.isFlat(in: CGRect(x: 50, y: 0, width: 50, height: 30)), "a one-pixel line counts")
-        #expect(picture.isFlat(in: CGRect(x: 0, y: 30, width: 50, height: 30)), "a slight shade doesn't")
-        #expect(picture.isFlat(in: CGRect(x: 200, y: 200, width: 10, height: 10)), "outside the picture")
+        let flat = [CGRect(x: 0, y: 0, width: 50, height: 30), CGRect(x: 50, y: 0, width: 50, height: 30),
+                    CGRect(x: 0, y: 30, width: 50, height: 30), CGRect(x: 200, y: 200, width: 10, height: 10)]
+            .map { picture.isFlat(in: $0) }
+        #expect(flat[0])
+        #expect(flat[1] == false, "a one-pixel line counts")
+        #expect(flat[2], "a slight shade doesn't")
+        #expect(flat[3], "outside the picture")
     }
 
     @Test func aRegionFileGivesItsRegionsInPixels() throws {
