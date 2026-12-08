@@ -84,6 +84,40 @@ struct CopiesFolderTests {
         #expect(!files.fileExists(atPath: sandbox.cache.appendingPathComponent("bibles").path), "nothing was copied")
     }
 
+    /// A folder named like a Bible is refused before anything is copied: only a file is copied.
+    @Test func aFolderNamedLikeABibleIsRefusedAndNothingIsCopied() throws {
+        let sandbox = Sandbox()
+        let folder = sandbox.installed.appendingPathComponent("x.rvbible")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("слово".utf8).write(to: folder.appendingPathComponent("inside.txt"))
+
+        let error = readError { _ = try RVBibleReader.read(installed: folder, cacheFolder: sandbox.cache) }
+        #expect(error == .notAFile(file: "x.rvbible"))
+        #expect(error?.sentence == "can't copy \"x.rvbible\": it isn't a file")
+        #expect(readError { _ = try RVBibleReader.metadata(installed: folder, cacheFolder: sandbox.cache) }
+            == .notAFile(file: "x.rvbible"))
+        #expect(!files.fileExists(atPath: sandbox.cache.appendingPathComponent("bibles").path), "nothing was copied")
+    }
+
+    /// A link to a Bible is read through a copy of the file it points to; the file is unchanged.
+    @Test func aLinkToABibleIsReadAndItsTargetIsUnchanged() throws {
+        let sandbox = Sandbox()
+        let target = sandbox.install(madeUp(), as: "target.rvbible")
+        let bytes = try Data(contentsOf: target)
+        let date = try files.attributesOfItem(atPath: target.path)[.modificationDate] as? Date
+        let link = sandbox.root.appendingPathComponent("link.rvbible")
+        try files.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let bible = try RVBibleReader.read(installed: link, cacheFolder: sandbox.cache)
+
+        #expect(bible.data.info.id == "propresenter:link")
+        #expect(bible.data.books.count == 3)
+        #expect(try Data(contentsOf: target) == bytes)
+        #expect(try files.attributesOfItem(atPath: target.path)[.modificationDate] as? Date == date)
+        #expect(try files.destinationOfSymbolicLink(atPath: link.path) == target.path)
+        #expect(try files.contentsOfDirectory(atPath: sandbox.cache.appendingPathComponent("bibles").path).isEmpty)
+    }
+
     @Test func theArchiveRefusesAFileAboveTheCap() {
         #expect(throws: ZipArchive.Error.fileTooLarge) { try ZipArchive.checkSize(ZipArchive.maxTotalSize + 1) }
         #expect(throws: Never.self) { try ZipArchive.checkSize(ZipArchive.maxTotalSize) }

@@ -66,14 +66,17 @@ public enum RVBibleReader {
     }
 
     /// Copies `original` into a new folder, opens the copy, gives it to `body` and removes the folder.
-    /// A file larger than any archive the reader takes is refused before anything is copied.
+    /// The file a link points to is copied, so the copy is a real one; anything but a regular file,
+    /// and a file larger than any archive the reader takes, is refused before anything is copied.
     private static func throughCopy<T>(
         of original: URL, cacheFolder: URL, _ body: (OpenedCopy) throws(RVBibleError) -> T
     ) throws(RVBibleError) -> T {
         let file = original.lastPathComponent
         try refuseInsideProPresenter(cacheFolder)
+        let source = original.resolvingSymlinksInPath()
         var info = stat()
-        if stat(original.path, &info) == 0 {
+        if stat(source.path, &info) == 0 {
+            guard info.st_mode & S_IFMT == S_IFREG else { throw .notAFile(file: file) }
             do {
                 try ZipArchive.checkSize(Int(info.st_size))
             } catch {
@@ -91,7 +94,7 @@ public enum RVBibleReader {
         }
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
-            try FileManager.default.copyItem(at: original, to: copy)
+            try FileManager.default.copyItem(at: source, to: copy)
             bytes = try Data(contentsOf: copy)
         } catch {
             throw .copyFailed(file: file, reason: error.localizedDescription)

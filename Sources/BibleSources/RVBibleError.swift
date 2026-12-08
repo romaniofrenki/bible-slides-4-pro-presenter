@@ -23,6 +23,8 @@ public enum RVBibleError: ExplainedError, Equatable, Sendable {
     case noVerses(name: String)
     /// The original couldn't be copied: the system's reason.
     case copyFailed(file: String, reason: String)
+    /// The original, its links resolved, isn't a regular file (a folder named `x.rvbible`): nothing is copied.
+    case notAFile(file: String)
     /// The cache folder lies inside ProPresenter's folders (PL-2): the refusal's own sentence.
     case refused(String)
     /// `<cacheFolder>/bibles` is a symbolic link (its path): no copy is made through it.
@@ -39,6 +41,7 @@ public enum RVBibleError: ExplainedError, Equatable, Sendable {
         case .numberOutOfRange(let name, let place): "\"\(name)\" has a chapter or verse number the app doesn't take: \(place)"
         case .noVerses(let name): "\"\(name)\" holds no verses"
         case .copyFailed(let file, let reason): "can't copy \"\(file)\": \(reason)"
+        case .notAFile(let file): "can't copy \"\(file)\": it isn't a file"
         case .refused(let sentence): sentence
         case .copiesFolderIsALink(let folder):
             "refused: the folder for copies \"\(folder)\" is a symbolic link, and a Bible is only copied into a real folder"
