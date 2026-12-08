@@ -189,16 +189,18 @@ private struct TranslationRowView: View {
                     }
                 }
                 Spacer(minLength: 12)
-                numbering
-                if let removal = row.removal {
-                    if case .off(let why) = removal {
-                        // Why `Remove…` is off, where the button is, not only on hover.
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 8) {
+                        numbering
+                        if let removal = row.removal { removeButton(removal) }
+                    }
+                    if case .off(let why)? = row.removal {
+                        // Why `Remove…` is off, under the button, not only on hover.
                         Text(why)
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    removeButton(removal)
                 }
             }
             if let warning = row.warning {
@@ -219,7 +221,7 @@ private struct TranslationRowView: View {
 
     /// The label of the right-hand column, so `English (eng)` isn't read as a second language.
     private var numberingLabel: some View {
-        Text("Numbered as").foregroundStyle(.secondary)
+        Text("Numbered as").foregroundStyle(.secondary).fixedSize()
     }
 
     @ViewBuilder
