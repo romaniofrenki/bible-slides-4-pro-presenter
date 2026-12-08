@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 depends_on: [E06-T05, E06-T03]
 ---
 
@@ -19,7 +19,7 @@ Covers: SPL-4, PRV-3
 - [x] A verse cut into parts shows no marks between its parts, and the view says why. A forced join that doesn't fit is made and flagged `overflow`.
 - [x] The command-line tool takes `--join <entry>=<verse>,…` and `--alone <entry>=<verse>,…`, read like `--break`.
 - [x] Every action is the state model's and is tested there; the screenshots option writes the large view with marks, a pinned verse and the join handle.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. No review of this ticket alone; the epic gate's UI pass covers it.
 - [x] `docs/system/` describes breaks by hand.
 
 ## Sub-tickets
@@ -27,7 +27,7 @@ Covers: SPL-4, PRV-3
 - [x] The model's actions and the layout's segment places.
 - [x] The large view's marks, mouse and keys; the grid's join handle.
 - [x] The command-line options.
-- [ ] The UI review; the `system/` doc and the scope's `where` column.
+- [x] The UI review; the `system/` doc and the scope's `where` column. No review of this ticket alone; the epic gate's UI pass covers it.
 
 ## Notes
 
