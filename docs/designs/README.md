@@ -8,7 +8,7 @@ Parts of the app that are not built yet, and the roadmap for building them. Once
 | [references-and-verses.md](references-and-verses.md) | Reading the pasted list, verse text, translations, verse numbering |
 | [slide-splitting.md](slide-splitting.md) | The splitting modes and the "fits in the box" check |
 | [presentation-output.md](presentation-output.md) | Writing the `.pro` file: theme layouts, groups, colors, labels, references |
-| [hand-test-notes.md](hand-test-notes.md) | The user's hand-test notes: the `Add` button, editing and deleting entries, what an issue is, the fill mode |
+| [hand-test-notes.md](hand-test-notes.md) | The user's hand-test notes: the `Add` button, editing and deleting entries, what an issue is, the typed-in picker, the fill mode |
 
 ## Roadmap
 
@@ -67,6 +67,7 @@ What your first hand test of the app asked for ([design](hand-test-notes.md)).
 
 - **Slides:** SPL-8, the fill mode.
 - **The Review list:** an `Add` button (extends IN-8); editing and deleting from the row's context menu and the `Entry` menu (extends IN-6, IN-8).
+- **The typed-in choice:** the picker of the translation the list is typed in moves to the add field's bar (extends IN-9).
 - **Issues:** the count, `Next Issue` and the Export sheet cover the same issues (extends PRV-2, IN-6).
 
 ## Building it in one run

@@ -53,7 +53,7 @@ struct PasteView: View {
             // One row when it fits; in a narrow window, or beside the inspector, the settings wrap.
             HStack(alignment: .lastTextBaseline, spacing: 20) {
                 FlowLayout {
-                    ListSettingsControls(rows: [.translations, .mode])
+                    ListSettingsControls(rows: [.translations, .typedIn, .mode])
                 }
                 .screenRegion("paste.settings")
                 Spacer(minLength: 0)

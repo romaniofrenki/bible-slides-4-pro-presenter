@@ -1,6 +1,6 @@
 # Hand-test notes
 
-What the user's first hand test of the app asked for: entries that are easy to add, edit and delete, and one meaning of "issue". The splitting mode that fills every slide is built.
+What the user's first hand test of the app asked for: entries that are easy to add, edit and delete, one meaning of "issue". The splitting mode that fills every slide and the typed-in picker by the add field are built.
 
 Extends IN-6, IN-8 and PRV-2, which are built ([app](../system/app.md)); the parts below say which.
 
@@ -62,6 +62,8 @@ A tight fit (`tight`) and a part of a verse (`split`) aren't issues. They keep t
 
 Fill slides (SPL-8) is built: [planning](../system/planning.md#fill-slides-fillslides), [cli](../system/cli.md), [app](../system/app.md#the-selected-entry-spl-7). Join one-liners (SPL-3) was removed by the user, 2026-12-08.
 
+The typed-in picker (note 6, IN-9) is built: [app](../system/app.md#the-review-pane), [DESIGN.md](../../DESIGN.md#entry-field-entrytextfield).
+
 ## Decisions
 
 | What | Why |
@@ -71,7 +73,3 @@ Fill slides (SPL-8) is built: [planning](../system/planning.md#fill-slides-fills
 | `Before you save` lists the issues, and only entries hold `Save` | The sheet, the count and `Next Issue` say the same thing; a slide is written as it is, an entry would be lost |
 | `Edit Reference` and `Delete` on ↩ and ⌫, acting only while the list has the focus | The keys the list already uses, now shown in a menu; a menu key equivalent must never take ↩ or ⌫ from the add field or a row's field |
 | The `Add` button does exactly what ↩ does | One action, two ways in; the button shows the way the field always had |
-
-## Open questions
-
-1. **The typed-in translation's picker** (`List numbered as`, in the inspector; the user's note 6): move it next to the add field and the builder, where the book names are typed? A recommendation was given to the user in the session; nothing is decided or built until the user says so.

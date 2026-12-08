@@ -57,15 +57,25 @@ struct ReviewPane: View {
                 }
             }
             Divider()
-            // The field and its `Add` button: a click is ↩ in the field (`addFromField`).
-            HStack(spacing: 8) {
-                EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
-                               isFocused: model.reviewFocus == .addField,
-                               onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
-                               onKey: { model.handleEntryKey($0) },
-                               onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
-                    .help("Add references after the selected entry (⌘L)")
-                AddButton()
+            // The field and its `Add` button: a click is ↩ in the field (`addFromField`). Under
+            // them, while the translations number verses differently, `Typed in`: it decides what
+            // is typed in the field, on a line of its own because the list's 300 pt have no room
+            // for it beside the field and `Add`.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
+                                   isFocused: model.reviewFocus == .addField,
+                                   onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
+                                   onKey: { model.handleEntryKey($0) },
+                                   onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
+                        .help("Add references after the selected entry (⌘L)")
+                    AddButton()
+                }
+                if model.translationsNumberDifferently {
+                    ListSettingsControls(rows: .typedIn)
+                        .fixedSize()
+                        .screenRegion("review.add.typedIn")
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
