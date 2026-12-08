@@ -252,7 +252,10 @@ struct BreaksByHandTests {
     @Test func theLargeSlidesNoteSaysTheModeFillsTheSlides() async {
         let model = await fillModel()
         showLarge(model, 0, 1)
-        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand")
+        #expect(model.cutByBoxNote == "Verses 2 and 3 are cut to fill the slides", "verse 2's rest, verse 3's head")
+        showLarge(model, 0, 0)
+        #expect(model.cutByBoxNote == "Verse 2 is cut to fill the slides", "its head")
+        showLarge(model, 0, 1)
 
         // The entry's own mode decides, not the list's: the built note where it isn't fill.
         model.setMode(.joinIfFits, for: model.entries[0].id)
@@ -264,7 +267,7 @@ struct BreaksByHandTests {
         #expect(model.cutByBoxNote == nil)
         model.setMode(nil, for: model.entries[0].id)
         await model.settled()
-        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand")
+        #expect(model.cutByBoxNote == "Verses 2 and 3 are cut to fill the slides")
     }
 
     /// The note says why the verse was cut, wherever the cut was made: a head on a slide that
@@ -275,7 +278,7 @@ struct BreaksByHandTests {
         model.setMode(.fillSlides, for: model.entries[0].id)
         await model.settled()
         showLarge(model, 0, 1)
-        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand")
+        #expect(model.cutByBoxNote == "Verse 2 is cut to fill the slides")
         model.setMode(.joinIfFits, for: model.entries[0].id)
         await model.settled()
         showLarge(model, 0, 1)
@@ -295,9 +298,9 @@ struct BreaksByHandTests {
     @Test func aHeadAndItsRestAreCutToFillTheSlides() async {
         let model = await cutModel(mode: .fillSlides)
         showLarge(model, 0, 0)
-        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand", "the head, after verse 1")
+        #expect(model.cutByBoxNote == "Verse 2 is cut to fill the slides", "the head, after verse 1")
         showLarge(model, 0, 1)
-        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand", "its rest")
+        #expect(model.cutByBoxNote == "Verse 2 is cut to fill the slides", "its rest")
     }
 
     @Test func aNewSlideIsIdleOnlyWhereTheVerseStartedASlideAnyway() async {

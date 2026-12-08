@@ -205,12 +205,15 @@ extension AppModel {
         guard let large = preview.largeSlide, preview.verses(of: large.id)?.cutByBox == true,
               let slide = preview.slide(large.id) else { return nil }
         let parts = slide.slide.boxes.values.flatMap(\.text.segments).filter { $0.part != nil }
-        let toFill = parts.contains { part in
-            guard let unit = part.unitID, let index = part.part?.index, index <= 2 else { return false }
-            return headIsCutToFill(unit, in: large.id.entry)
-        }
-        return toFill ? "A verse is cut to fill the slides, not by hand"
-                      : "A long verse is cut into parts by the box, not by hand"
+        let toFill = Set(parts.compactMap { part -> Int? in
+            guard let unit = part.unitID, let index = part.part?.index, index <= 2,
+                  headIsCutToFill(unit, in: large.id.entry) else { return nil }
+            return unit.verse
+        }).sorted()
+        guard !toFill.isEmpty else { return "A long verse is cut into parts by the box, not by hand" }
+        let verses = toFill.map(String.init)
+        return toFill.count == 1 ? "Verse \(verses[0]) is cut to fill the slides"
+                                 : "Verses \(verses.dropLast().joined(separator: ", ")) and \(verses[verses.count - 1]) are cut to fill the slides"
     }
 
     /// The verse's first part follows other text on its slide: it was cut there to fill the slide

@@ -18,9 +18,16 @@ public struct SlideMarks: Equatable, Sendable {
             /// The box holds a part of a verse cut into parts, or two: the rest of one verse and
             /// the head of the next (SPL-8). Each part once, in the box's order; none when the box
             /// doesn't say which.
-            case split([BoxText.Segment.Part])
+            case split([Place])
             /// A verse of the slide has no counterpart in this box's language: the box is empty.
             case noCounterpart
+        }
+
+        /// A part of a cut verse in the box: which part, of which verse (nil when the segment
+        /// carries no unit).
+        public struct Place: Equatable, Sendable {
+            public var verse: Int?
+            public var part: BoxText.Segment.Part
         }
 
         public var kind: Kind
@@ -64,14 +71,14 @@ public struct SlideMarks: Equatable, Sendable {
 
     /// The parts the box holds, in order, one for each unit (a unit of several verses has a part's
     /// segment on each).
-    private static func parts(in text: BoxText?) -> [BoxText.Segment.Part] {
-        var found: [(unit: VerseUnitID?, part: BoxText.Segment.Part)] = []
+    private static func parts(in text: BoxText?) -> [Mark.Place] {
+        var found: [(unit: VerseUnitID?, place: Mark.Place)] = []
         for segment in text?.segments ?? [] {
             guard let part = segment.part else { continue }
-            if let last = found.last, last.unit == segment.unitID, last.part == part { continue }
-            found.append((segment.unitID, part))
+            if let last = found.last, last.unit == segment.unitID, last.place.part == part { continue }
+            found.append((segment.unitID, Mark.Place(verse: segment.unitID?.verse, part: part)))
         }
-        return found.map(\.part)
+        return found.map(\.place)
     }
 
     /// Every mark in words, for VoiceOver; nil without marks.
@@ -108,15 +115,17 @@ public struct SlideMarks: Equatable, Sendable {
 }
 
 extension SlideMarks.Mark.Kind {
-    /// `overflow, 2 lines hidden`, `tight fit`, `part 2 of 3`, `parts 2 of 2 and 1 of 3`,
+    /// `overflow, 2 lines hidden`, `tight fit`, `verse 5 part 2 of 3`,
+    /// `verse 5 part 2 of 2, verse 8 part 1 of 3` (`part 2 of 3` where the verse isn't known),
     /// `no counterpart`.
     var words: String {
         switch self {
         case .overflow(let hidden): "overflow, \(hidden) \(hidden == 1 ? "line" : "lines") hidden"
         case .tight: "tight fit"
-        case .split(let parts) where parts.count == 1: "part \(parts[0].index) of \(parts[0].count)"
-        case .split(let parts) where parts.count > 1:
-            "parts " + parts.map { "\($0.index) of \($0.count)" }.joined(separator: " and ")
+        case .split(let places) where !places.isEmpty:
+            places.map { place in
+                (place.verse.map { "verse \($0) " } ?? "") + "part \(place.part.index) of \(place.part.count)"
+            }.joined(separator: ", ")
         case .split: "part of a split verse"
         case .noCounterpart: "no counterpart"
         }
@@ -124,7 +133,7 @@ extension SlideMarks.Mark.Kind {
 
     var badge: String? {
         guard case .split(let parts) = self, !parts.isEmpty else { return nil }
-        return parts.map { "\($0.index)/\($0.count)" }.joined(separator: " · ")
+        return parts.map { "\($0.part.index)/\($0.part.count)" }.joined(separator: " · ")
     }
 }
 

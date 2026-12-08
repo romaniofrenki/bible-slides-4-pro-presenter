@@ -129,9 +129,9 @@ struct SlideMarksTests {
                             BoxText.Segment(text: "dolor", verseNumber: 2)])
         let slide = Self.slide(["verse": DeckBox(text: text)], [(.split, "verse")])
         let mark = try #require(Self.marks(slide, Self.layout(Self.box("verse")), Self.oneLanguage).marks.first)
-        #expect(mark.kind == .split([BoxText.Segment.Part(index: 2, count: 3)]))
+        #expect(mark.kind == .split([.init(verse: nil, part: .init(index: 2, count: 3))]))
         #expect(mark.badge == "2/3")
-        #expect(mark.label == "Verse box: part 2 of 3")
+        #expect(mark.label == "Verse box: part 2 of 3", "a part without a unit can't name its verse")
     }
 
     // The fill mode (SPL-8): a slide may begin with a rest and end with a head, two different units.
@@ -147,9 +147,10 @@ struct SlideMarksTests {
         ])
         let slide = Self.slide(["verse": DeckBox(text: text)], [(.split, "verse")])
         let mark = try #require(Self.marks(slide, Self.layout(Self.box("verse")), Self.oneLanguage).marks.first)
-        #expect(mark.kind == .split([.init(index: 2, count: 2), .init(index: 1, count: 3)]))
+        #expect(mark.kind == .split([.init(verse: 2, part: .init(index: 2, count: 2)),
+                                     .init(verse: 4, part: .init(index: 1, count: 3))]))
         #expect(mark.badge == "2/2 · 1/3")
-        #expect(mark.label == "Verse box: parts 2 of 2 and 1 of 3")
+        #expect(mark.label == "Verse box: verse 2 part 2 of 2, verse 4 part 1 of 3")
     }
 
     @Test func aUnitOfSeveralVersesCutIntoPartsCountsOnceOnASlide() throws {
@@ -160,8 +161,9 @@ struct SlideMarksTests {
         ])
         let slide = Self.slide(["verse": DeckBox(text: text)], [(.split, "verse")])
         let mark = try #require(Self.marks(slide, Self.layout(Self.box("verse")), Self.oneLanguage).marks.first)
-        #expect(mark.kind == .split([part]))
+        #expect(mark.kind == .split([.init(verse: 2, part: part)]))
         #expect(mark.badge == "2/3")
+        #expect(mark.label == "Verse box: verse 2 part 2 of 3", "a unit of two verses is named by its first")
     }
 
     @Test func aMissingCounterpartMarksTheEmptyLanguage() throws {
