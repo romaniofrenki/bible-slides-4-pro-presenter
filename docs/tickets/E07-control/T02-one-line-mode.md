@@ -11,7 +11,7 @@ Covers: SPL-3, SPL-7
 
 ## Acceptance
 
-- [x] `SplitMode.joinOneLiners` plans as the [design](../../system/planning.md#one-line-verses-joinoneliners) says: a one-line unit is measured alone, in every language that has it; it joins only a slide of one-line units and only while the join rule holds; a longer verse stands alone from both sides; nothing joins the last part of a cut verse.
+- [x] `SplitMode.joinOneLiners` plans as the design (the mode was removed in E09-T04) says: a one-line unit is measured alone, in every language that has it; it joins only a slide of one-line units and only while the join rule holds; a longer verse stands alone from both sides; nothing joins the last part of a cut verse.
 - [x] Overrides, cut verses, the reference modes and the issues behave as in the other modes; the tests cover a Psalm's title, a unit with two verses on one side, a side with no verse, and verse numbers off.
 - [x] With the real measurer and the bundled translations, a passage of short verses joins and one with a long verse in the middle gives that verse its own slide, in one language and in two (counts only).
 - [x] The command-line tool's `--mode` takes `lines` and the entry form `--mode <entry>=<mode>`, which can be repeated; the report says which entries have a mode of their own.

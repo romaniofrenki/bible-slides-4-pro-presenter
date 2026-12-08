@@ -153,68 +153,126 @@ struct SlidePlannerRealTests {
         }
     }
 
-    /// SPL-3 with the bundled translations, in the 90 pt box alone and in the two-language
-    /// layout's boxes with the Synodal over the KJV: five verses, short, short, longer, short,
-    /// short, plan as two short ones together, the longer one alone, two short ones together.
-    /// The passage is the first in book order (Synodal numbering) that measures so. Prints
-    /// locations and counts, never words.
-    @Test func oneLineVersesJoinAndALongerOneStandsAlone() throws {
+    /// SPL-8 with the bundled translations: a sample of passages in the fill mode, in the 90 pt box
+    /// with the Synodal alone and in the two-language layout's boxes with the Synodal over the KJV.
+    /// Some unit is cut to fill a slide; every cut unit's head and rest hold at least
+    /// `fewestWordsInAFillPart` (3) words in every language; no box overflows; every slide but the
+    /// last is filled (its next word wouldn't fit in some language), unless the next slide begins a
+    /// whole verse or the cut was moved earlier to keep the rest's words; every language's words
+    /// are kept. Prints locations and counts (each cut unit's words per part), never words.
+    @Test func fillModeFillsEverySlideWithRealText() throws {
         let measurer = TextKitMeasurer()
         let synodal = try BundledTranslations.load("russyn"), kjv = try BundledTranslations.load("kjv")
-        var twoLanguages = Self.boxes(verse: Self.doubleVerse("bibleVerse_main"))
-        twoLanguages[Slot(role: .verse, language: .second)] = Self.doubleVerse("bibleVerse_de")
+        let main = Self.doubleVerse("bibleVerse_main"), second = Self.doubleVerse("bibleVerse_de")
+        var twoLanguages = Self.boxes(verse: main)
+        twoLanguages[Slot(role: .verse, language: .second)] = second
         twoLanguages[Slot(role: .reference, language: .second)] = Box(
             id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
-        let cases = [("one language", [synodal], Self.boxes(verse: Self.bibleVerse)),
-                     ("two languages", [synodal, kjv], twoLanguages)]
-        for (name, sources, boxes) in cases {
-            let found = try Self.shortShortLongShortShort(sources, boxes: boxes, measurer: measurer)
-            let (location, passage) = try #require(found, "\(name): no such five verses")
-            let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .joinOneLiners), boxes: boxes,
-                                               measurer: measurer)
-            print("One-line verses, \(name): \(location), slides of \(slides.map(\.unitIDs.count)) units")
-            #expect(slides.map(\.unitIDs.count) == [2, 1, 2], "\(name): \(location)")
-            #expect(slides.count == 3 && slides[1].unitIDs == [passage.units[2].id], "\(name): the longer verse not alone")
-            #expect(!slides.contains { $0.issues.contains { $0.kind == .overflow } }, "\(name): \(location)")
-        }
-    }
-
-    /// The first five consecutive verses of `sources[0]` in book order whose units are one line
-    /// alone in every language (each having a verse), but the middle one, which is 2 to 4 lines in
-    /// some language and fits alone. Its location (`GEN 1:1-5`) and passage.
-    private static func shortShortLongShortShort(_ sources: [TranslationData], boxes: [Slot: Box],
-                                                 measurer: TextKitMeasurer) throws -> (String, Passage)? {
-        let verseBoxes = sources.indices.compactMap { boxes[Slot(role: .verse, language: Slot.Language(rawValue: $0 + 1)!)] }
-        /// Each language's fit of the unit alone, its numbers on as on the slide.
-        func fits(_ unit: VerseUnit) throws -> [Fit] {
-            try zip(unit.verses, verseBoxes).map { verses, box in
-                try measurer.measure(BoxText(verses.map {
-                    BoxText.Segment(text: $0.text, verseNumber: $0.location.verse == 0 ? nil : $0.location.verse,
-                                    unitID: unit.id)
-                }), in: box)
-            }
-        }
-        for book in sources[0].books {
-            guard let code = Book(code: book.code) else { continue }
-            for (chapter, verses) in zip(1..., book.chapters) where verses.count > 5 {
-                let lengths = verses.map { $0?.count ?? 0 }
-                for first in 1...(verses.count - 5) {
-                    // A cheap filter before measuring: short, short, longer, short, short.
-                    let window = Array(lengths[first..<(first + 5)])
-                    guard [0, 1, 3, 4].allSatisfy({ (1...45).contains(window[$0]) }), (70...200).contains(window[2]),
-                          let passage = try? PassageBuilder.passage(
-                              for: .verses(code, chapter, first, first + 4), typedIn: sources[0], from: sources),
-                          passage.units.count == 5,
-                          passage.units.allSatisfy({ $0.verses.allSatisfy { !$0.isEmpty } })
-                    else { continue }
-                    let units = try passage.units.map(fits)
-                    let short = [0, 1, 3, 4].allSatisfy { units[$0].allSatisfy { $0.lines == 1 } }
-                    let long = units[2].allSatisfy(\.fits) && (2...4).contains(units[2].map(\.lines).max() ?? 0)
-                    if short && long { return ("\(book.code) \(chapter):\(first)-\(first + 4)", passage) }
+        let cases = [("one language", [synodal], [Self.bibleVerse], Self.boxes(verse: Self.bibleVerse)),
+                     ("two languages", [synodal, kjv], [main, second], twoLanguages)]
+        let sample: [(String, Int, Int, Int)] = [("JHN", 1, 1, 14), ("ROM", 8, 28, 39), ("MAT", 5, 1, 16),
+                                                 ("PSA", 102, 1, 22), ("1CO", 13, 1, 13), ("ISA", 53, 1, 12)]
+        var heads = 0
+        for (name, sources, verseBoxes, boxes) in cases {
+            for (code, chapter, first, last) in sample {
+                let at = "\(name), \(code) \(chapter):\(first)-\(last)"
+                let passage = try PassageBuilder.passage(for: .verses(Book(code: code)!, chapter, first, last),
+                                                         typedIn: synodal, from: sources)
+                let slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .fillSlides), boxes: boxes,
+                                                   measurer: measurer)
+                #expect(unitsInOrder(slides) == passage.units.map(\.id), "\(at): units lost, repeated or out of order")
+                /// A unit's words per part in each language, from its slides.
+                func parts(_ unit: VerseUnit) -> [[Int]] {
+                    verseBoxes.map { box in
+                        slides.compactMap { slide in
+                            Self.verseText(slide, box).segments.first { $0.unitID == unit.id && $0.part != nil }
+                        }.map { $0.text.split(whereSeparator: \.isWhitespace).count }
+                    }
+                }
+                for unit in passage.units {
+                    // Cut to fill a slide: its first slide holds an earlier unit.
+                    guard let firstSlide = slides.first(where: { $0.unitIDs.contains(unit.id) }),
+                          firstSlide.unitIDs.first != unit.id, parts(unit).contains(where: { !$0.isEmpty }) else { continue }
+                    heads += 1
+                    let words = parts(unit)
+                    print("Fill mode, \(at): cut \(code) \(chapter):\(unit.id.verse), words per part \(words)")
+                    for language in words where !language.isEmpty {
+                        #expect(language[0] >= 3 && language.dropFirst().reduce(0, +) >= 3,
+                                "\(at), verse \(unit.id.verse): \(language)")
+                    }
+                }
+                for (index, slide) in slides.enumerated() {
+                    #expect(!slide.issues.contains { $0.kind == .overflow }, "\(at), slide \(index + 1)")
+                    guard index + 1 < slides.count else { continue }
+                    let full = try verseBoxes.contains { box in
+                        guard var next = Self.verseText(slides[index + 1], box).segments.first, !next.text.isEmpty else { return false }
+                        next.text = String(next.text.split(whereSeparator: \.isWhitespace)[0])
+                        return try !measurer.measure(BoxText(Self.verseText(slide, box).segments + [next]), in: box).fits
+                    }
+                    if full { continue }
+                    // Not full: only for a reason that holds, checked from the planner's own inputs.
+                    // Either the next slide begins a whole unit that `VerseSplitter.fill` doesn't cut
+                    // after this slide's text (a head or a rest would hold under 3 words)...
+                    let nextBeginsAVerse = verseBoxes.allSatisfy { box in
+                        (Self.verseText(slides[index + 1], box).segments.first?.part?.index ?? 1) == 1
+                    } && slides[index + 1].unitIDs.first != slide.unitIDs.last
+                    if nextBeginsAVerse, let id = slides[index + 1].unitIDs.first, let next = passage.units.first(where: { $0.id == id }) {
+                        let cutsNothing = try FillExpectations.fillCutsNothing(
+                            next, after: slide, in: verseBoxes, numbers: true, measurer: measurer)
+                        #expect(cutsNothing, "\(at), slide \(index + 1): the next verse would be cut")
+                        continue
+                    }
+                    // ...or the slide ends with a head that is the largest share leaving every rest 3 words or more.
+                    let endsWithAHead = verseBoxes.contains { box in
+                        Self.verseText(slide, box).segments.last.map { $0.unitID == slide.unitIDs.last && $0.part?.index == 1 } ?? false
+                    }
+                    let largest = try slide.unitIDs.last.flatMap { id in passage.units.first { $0.id == id } }.map { unit in
+                        try FillExpectations.headIsTheLargestShare(unit, on: slide, in: verseBoxes, numbers: true, measurer: measurer)
+                    } ?? false
+                    #expect(endsWithAHead && largest, "\(at), slide \(index + 1): the next word would fit")
+                }
+                for (language, box) in verseBoxes.enumerated() {
+                    // A Bool, so a failure prints no verse text.
+                    let wordsKept = Self.words(slides, box)
+                        == passage.units.flatMap { $0.verses[language].flatMap { $0.text.split(whereSeparator: \.isWhitespace) } }
+                    #expect(wordsKept, "\(at), \(box.name): words lost, repeated or reordered")
                 }
             }
         }
-        return nil
+        #expect(heads > 10, "only \(heads) units cut to fill a slide: the test would prove little")
+    }
+
+    /// SPL-8's cost (review of E09-T04): the fill mode measures about one head per word, so it costs
+    /// several times as much as joining. A long chapter (Psalm 118 in the Synodal, 176 verses) in two languages,
+    /// planned with the real measurer. The best of five runs of each mode, taken in turn so one
+    /// busy moment slows both: load slows a run, never speeds one up, so a minimum is the work
+    /// itself. Prints the times, never words.
+    @Test func fillingALongChapterInTwoLanguagesStaysQuick() throws {
+        let measurer = TextKitMeasurer()
+        let synodal = try BundledTranslations.load("russyn"), kjv = try BundledTranslations.load("kjv")
+        var boxes = Self.boxes(verse: Self.doubleVerse("bibleVerse_main"))
+        boxes[Slot(role: .verse, language: .second)] = Self.doubleVerse("bibleVerse_de")
+        boxes[Slot(role: .reference, language: .second)] = Box(
+            id: "reference_de", name: "reference_de", frame: Self.roomyReference.frame, style: Self.roomyReference.style)
+        let passage = try PassageBuilder.passage(for: .verses(Book(code: "PSA")!, 118, 1, 176), typedIn: synodal,
+                                                 from: [synodal, kjv])
+        let clock = ContinuousClock()
+        var joining = Duration.seconds(1_000), filling = Duration.seconds(1_000)
+        var slides: [DeckSlide] = []
+        for _ in 1...5 {
+            joining = min(joining, try clock.measure {
+                _ = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .joinIfFits), boxes: boxes, measurer: measurer)
+            })
+            filling = min(filling, try clock.measure {
+                slides = try SlidePlanner.plan(passage, input: SlidePlanInput(mode: .fillSlides), boxes: boxes, measurer: measurer)
+            })
+        }
+        print("Fill mode, PSA 118 in two languages: \(slides.count) slides, joining took \(joining), filling \(filling)")
+        #expect(unitsInOrder(slides) == passage.units.map(\.id))
+        // Measured in a debug build: 53 slides, joining about 0.09 s, filling about 0.28 s (3 times
+        // as long). The bounds leave room for a busy machine: 10 times the joining, and 3 s in all.
+        #expect(filling < joining * 10, "filling took \(filling), joining \(joining)")
+        #expect(filling < .seconds(3), "filling took \(filling)")
     }
 
     /// E04-T02: runs only where the oracle folder exists; skips with this reason elsewhere.

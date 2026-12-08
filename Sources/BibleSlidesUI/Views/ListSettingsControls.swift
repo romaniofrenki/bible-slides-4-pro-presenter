@@ -21,7 +21,7 @@ struct ListSettingsControls: View {
     let rows: Rows
     /// The mode picker's label: `Verses per slide` where there is room (Paste), the inspector's
     /// shorter `Splitting`, the entry's own picker's label, so beside it the longest choice
-    /// (`One-Line Verses Together`) fits whole at 360 pt.
+    /// (`As Many as Fit`) fits whole at 360 pt.
     var modeLabel = "Verses per slide"
     @Environment(AppModel.self) private var model
 

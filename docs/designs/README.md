@@ -49,7 +49,7 @@ Paste a list into a text file, get a `.pro` file, and import it.
 
 ### Phase 3: control (about 6–8 days)
 
-- **Manual splitting:** SPL-4 with PRV-3, plus SPL-3 and SPL-7.
+- **Manual splitting:** SPL-4 with PRV-3, plus SPL-7 (SPL-3 was removed).
 - **Editing the list:** IN-8.
 - **Book names:** IN-3.
 - **References:** OUT-9.

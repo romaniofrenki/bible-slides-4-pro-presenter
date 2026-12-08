@@ -33,7 +33,8 @@ public struct SlideVerses: Equatable, Sendable {
     public var verses: [Verse]
     /// One per pair of neighbouring units.
     public var marks: [BreakMark]
-    /// The slide holds a part of a verse cut by the box (SPL-5): no break goes inside it.
+    /// The slide holds a part of a verse cut by the box (SPL-5) or to fill the slides (SPL-8): no
+    /// break goes inside it. The marks between its other verses stay.
     public var cutByBox: Bool
 
     /// `slots`: each box's slot in the deck's preset, to find the verse boxes and their languages.

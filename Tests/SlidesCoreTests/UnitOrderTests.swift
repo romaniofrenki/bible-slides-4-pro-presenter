@@ -43,6 +43,16 @@ struct UnitOrderTests {
         #expect(unitsInOrder(slides) == [a, b])
     }
 
+    @Test func acceptsAHeadAtASlidesEndAndItsRestOnTheNext() {
+        // The fill mode (SPL-8): slide 1 ends with unit b's head, slide 2 begins with its rest.
+        let whole = BoxText.Segment(text: "aa", verseNumber: 1, unitID: a)
+        let slides = [slide([whole, part(1, of: b)], split: true), slide([part(2, of: b)], split: true)]
+        #expect(unitsInOrder(slides) == [a, b])
+        // A whole unit at the end of slide 1 isn't a head: its part on slide 2 is a repeat.
+        let wholeB = BoxText.Segment(text: "bb", verseNumber: 2, unitID: b)
+        #expect(unitsInOrder([slide([whole, wholeB], split: true), slide([part(2, of: b)], split: true)]) == [a, b, b])
+    }
+
     @Test func rejectsAnOrdinaryVerseOnTwoSlidesInARow() {
         let whole = BoxText.Segment(text: "aa", verseNumber: 1, unitID: a)
         #expect(unitsInOrder([slide([whole]), slide([whole])]) == [a, a])

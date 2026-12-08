@@ -42,7 +42,7 @@ struct MakeArguments: Equatable {
 
     /// `--mode`'s values, as written.
     static let modeNames: KeyValuePairs<String, SplitMode> = ["join": .joinIfFits, "verse": .onePerVerse,
-                                                               "lines": .joinOneLiners]
+                                                               "fill": .fillSlides]
 
     /// A mode's value as written: `verse`.
     static func name(of mode: SplitMode) -> String {
@@ -58,7 +58,7 @@ struct MakeArguments: Equatable {
     static let usage = """
         usage: slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--preset <file>] \
         [--translation <id|path>] [--translation2 <id|path>] [--typed-in <id|path>] \
-        [--mode join|verse|lines] [--mode <entry>=join|verse|lines]… [--reference slide|passage|last|none] [--no-verse-numbers] [--translation-name] [--name <text>] \
+        [--mode join|verse|fill] [--mode <entry>=join|verse|fill]… [--reference slide|passage|last|none] [--no-verse-numbers] [--translation-name] [--name <text>] \
         [--break <entry>=<verse>[,<verse>…]]… [--join <entry>=<verse>[,<verse>…]]… \
         [--alone <entry>=<verse>[,<verse>…]]… [--color <entry>=#RRGGBB]… [--fixed-reference] [--force]
         """
@@ -130,7 +130,7 @@ struct MakeArguments: Equatable {
                     read.entryModes.append(try Self.entryMode(text))
                 } else {
                     guard let mode = Self.mode(named: text) else {
-                        throw ArgumentError("--mode is join, verse or lines, not \(text)")
+                        throw ArgumentError("--mode is join, verse or fill, not \(text)")
                     }
                     read.mode = mode
                 }
@@ -192,7 +192,7 @@ struct MakeArguments: Equatable {
     /// `3=verse`.
     private static func entryMode(_ text: String) throws(ArgumentError) -> EntryMode {
         guard let (entry, name) = entryAndValue(text), let mode = mode(named: name) else {
-            throw ArgumentError("--mode \(text): write it as <entry>=join|verse|lines, entries counted from 1")
+            throw ArgumentError("--mode \(text): write it as <entry>=join|verse|fill, entries counted from 1")
         }
         return EntryMode(entry: entry, mode: mode)
     }

@@ -2,7 +2,7 @@
 
 Decides which verses go on which slide, using a check of whether text fits in the layout's box that matches ProPresenter's line wrapping. This is what the app adds over ProPresenter: ProPresenter either cuts verses mid-sentence or gives every verse its own slide ([current workflow](../research/2026-12-07-current-workflow.md)).
 
-The measurer (SPL-6), the planner with one per verse (SPL-1), join if it fits (SPL-2), join only one-line verses (SPL-3), break overrides and splitting a verse too long for an empty box (SPL-5) are built: [planning](../system/planning.md). So is a mode per entry (SPL-7), set from the command line ([cli](../system/cli.md)) and in the app ([app](../system/app.md#the-selected-entry-spl-7)). This design keeps what is still open.
+The measurer (SPL-6), the planner with one per verse (SPL-1), join if it fits (SPL-2), break overrides and splitting a verse too long for an empty box (SPL-5) are built: [planning](../system/planning.md). So is a mode per entry (SPL-7), set from the command line ([cli](../system/cli.md)) and in the app ([app](../system/app.md#the-selected-entry-spl-7)). (SPL-3, joining only one-line verses, was removed by the user; SPL-8, filling slides, is built too.) This design keeps what is still open.
 
 Covers: SPL-4.
 

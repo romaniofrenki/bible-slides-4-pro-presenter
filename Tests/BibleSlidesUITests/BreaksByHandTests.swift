@@ -35,6 +35,23 @@ struct BreaksByHandTests {
         return model
     }
 
+    /// A model in the fill mode (SPL-8) over made-up words of one letter. The fake measurer's verse
+    /// box holds 20 characters, a verse's number counting its digits. `Ин 1:1-3` plans verse 1
+    /// (12) with the head `g h i` of verse 2 (19); the rest `j k l m n o` (11) with the head
+    /// `p q r s` of verse 3 (20); and the rest `t u v`: `[[1, 2], [2, 3], [3]]`.
+    private func fillModel(_ list: String = "Ин 1:1-3") async -> AppModel {
+        let words = TranslationData(
+            info: TranslationInfo(id: "one", name: "one", shortName: "one", language: "ru",
+                                  numbering: Numbering(scheme: "rsc", corrections: [])),
+            books: [.init(code: "JHN", name: "Иоанна",
+                          chapters: [[nil, "a b c d e f", "g h i j k l m n o", "p q r s t u v"]])])
+        try! harness.importTranslation(words)
+        let model = await harness.model()
+        model.setMode(.fillSlides)
+        await model.read(list)
+        return model
+    }
+
     private func unit(_ model: AppModel, _ verse: Int, entry: Int = 0) -> VerseUnitID {
         guard case .planned(let passage) = model.output?.results[model.entries[entry].id] else {
             Issue.record("entry \(entry) isn't planned")
@@ -201,6 +218,78 @@ struct BreaksByHandTests {
         #expect(model.breakMarks(for: slides[2].id).map(\.unit) == [unit(model, 3), unit(model, 4)])
         showLarge(model, 0, 0)
         #expect(model.cutByBoxNote == nil)
+    }
+
+    // MARK: - The fill mode (SPL-8)
+
+    @Test func aSlideThatBeginsWithARestCannotJoinTheSlideBefore() async {
+        let model = await fillModel()
+        #expect(model.runs == [[[1, 2], [2, 3], [3]]])
+        let slides = model.preview.groups[0].slides
+        // The handle and the key: none before a rest, in the middle or at the end.
+        #expect(slides.map(\.joinUnit) == [nil, nil, nil])
+        #expect(!model.canJoin(unit(model, 2), on: slides[1].id))
+        #expect(!model.canJoin(unit(model, 3), on: slides[2].id))
+        showLarge(model, 0, 1)
+        #expect(!model.canJoin, "the cursor is on the rest")
+    }
+
+    @Test func aSlideHoldingARestAndAHeadKeepsTheMarkBetweenTheVerses() async {
+        let model = await fillModel()
+        // Verse 2's rest, then verse 3's head: a new slide can start at verse 3, not at the rest.
+        #expect(model.breakMarks(for: slide(model, 0, 1)).map(\.unit) == [unit(model, 3)])
+        #expect(model.breakMarks(for: slide(model, 0, 0)).map(\.unit) == [unit(model, 2)])
+        showLarge(model, 0, 1)
+        model.preview.moveVerseCursor(by: 1)
+        #expect(model.preview.verseCursor == unit(model, 3))
+        model.breakHere()
+        await model.settled()
+        #expect(model.entries[0].overrides == [unit(model, 3): .newSlide])
+        #expect(model.runs == [[[1, 2], [2], [3]]])
+    }
+
+    @Test func theLargeSlidesNoteSaysTheModeFillsTheSlides() async {
+        let model = await fillModel()
+        showLarge(model, 0, 1)
+        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand")
+
+        // The entry's own mode decides, not the list's: the built note where it isn't fill.
+        model.setMode(.joinIfFits, for: model.entries[0].id)
+        await model.settled()
+        #expect(model.cutByBoxNote == nil, "as many as fit cuts nothing here")
+        model.setMode(.fillSlides)
+        model.setMode(.onePerVerse, for: model.entries[0].id)
+        await model.settled()
+        #expect(model.cutByBoxNote == nil)
+        model.setMode(nil, for: model.entries[0].id)
+        await model.settled()
+        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand")
+    }
+
+    @Test func aCutByTheBoxInAnotherModeKeepsTheBuiltNote() async {
+        let model = await cutModel()
+        model.setMode(.fillSlides, for: model.entries[0].id)
+        await model.settled()
+        showLarge(model, 0, 1)
+        #expect(model.cutByBoxNote == "A verse is cut to fill the slides, not by hand")
+        model.setMode(.joinIfFits, for: model.entries[0].id)
+        await model.settled()
+        showLarge(model, 0, 1)
+        #expect(model.cutByBoxNote == "A long verse is cut into parts by the box, not by hand")
+    }
+
+    @Test func aNewSlideIsIdleOnlyWhereTheVerseStartedASlideAnyway() async {
+        let model = await fillModel()
+        // New slide on verse 3, which the fill cut: the slides change, so it isn't idle.
+        await set(model, .newSlide, verse: 3)
+        #expect(model.runs == [[[1, 2], [2], [3]]])
+        #expect(model.pins(for: slide(model, 0, 2)).map(\.changesNothing) == [false])
+
+        // New slide on verse 1, which begins a slide anyway: idle.
+        await set(model, .newSlide, verse: 1)
+        let pins = model.preview.groups[0].slides.flatMap { model.pins(for: $0.id) }
+        #expect(pins.map(\.unit) == [unit(model, 1), unit(model, 3)])
+        #expect(pins.map(\.changesNothing) == [true, false])
     }
 
     @Test func joinOnACutVersesFirstPartActsOnTheWholeVerse() async {

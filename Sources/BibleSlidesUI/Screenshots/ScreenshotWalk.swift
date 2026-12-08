@@ -30,6 +30,9 @@ public final class ScreenshotWalk {
     static let denseReviewList = "Ин 3:16-16\nПс 50:1-12\nНав 21:42\nJo 3:16\nИн 3:16-20"
     /// The list of the breaks by hand (PRV-3): a psalm of short verses, several to a slide, and a passage.
     static let breaksList = "Пс 22:1-6\nИн 3:16-17"
+    /// The list of the fill-slides pictures (SPL-8): a chapter's first verses, long enough that the
+    /// slides are filled and a verse runs on from one slide to the next, in both languages.
+    static let fillList = "Ин 1:1-14"
     /// The window's size in every picture but one: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
     /// The window's smallest size, for the picture of Paste beside the inspector at it.
@@ -125,6 +128,7 @@ public final class ScreenshotWalk {
             try await shootLightAndDark("06-paste-no-theme", window)
             try await walkThePreview(window, theme: theme)
             try await walkTheBreaks(window)
+            try await walkTheFill(window)
             try await walkTheReview(window)
             try await walkTheBuilder(window)
             finish(status: 0)
@@ -211,16 +215,63 @@ public final class ScreenshotWalk {
         try await shootLightAndDark("34-breaks-grid", window)
         // E07-T02: the first entry (a pin set by hand on it) given a mode of its own, with the
         // inspector's section for it, and the row saying so.
-        if let entry = model.selection { model.setMode(.joinOneLiners, for: entry) }
+        if let entry = model.selection { model.setMode(.fillSlides, for: entry) }
         model.inspectorIsOpen = true
         try await shoot("38-inspector-entry", window)
         // The list-wide picker with the longest choice at the inspector's narrowest (360 pt): the
-        // label beside it must leave room for `One-Line Verses Together`. Put back after.
+        // label beside it must leave room for `As Many as Fit`. Put back after.
         let listMode = model.workspace.job.mode
-        model.setMode(.joinOneLiners)
+        model.setMode(.fillSlides)
         try await shoot("38b-inspector-list-mode", window)
         model.setMode(listMode)
         model.inspectorIsOpen = false
+    }
+
+    /// Fill slides (SPL-8): the list's mode set to it, a slide that begins with a verse's rest and
+    /// ends with the next verse's head selected, in one language and in two; and that slide shown
+    /// large, with the note that a verse is cut to fill the slides. The list's mode and language 2
+    /// are put back after.
+    private func walkTheFill(_ window: NSWindow) async throws {
+        let listMode = model.workspace.job.mode
+        model.newList()
+        model.language2ID = nil
+        model.setMode(.fillSlides)
+        try await read(Self.fillList)
+        let slide = try filledSlide()
+        model.preview.select(slide.id)
+        try await shootLightAndDark("60-preview-fill", window)
+        model.preview.focusChanged(true)
+        model.preview.showLarge(slide.id)
+        try await shoot("61-breaks-fill-large", window)
+        model.preview.closeLargeSlide()
+        model.preview.focusChanged(false)
+
+        model.newList()
+        model.language2ID = "kjv"
+        try await read(Self.fillList)
+        model.preview.select(try filledSlide().id)
+        try await shootLightAndDark("60b-preview-fill-two-languages", window)
+        model.language2ID = nil
+        model.setMode(listMode)
+        await model.settled()
+    }
+
+    /// The first slide of the first group whose every verse box begins with a rest and ends with a
+    /// head (different verses), else the first that begins with a rest: the walk fails when the
+    /// plan cut nothing, since its pictures would show no filled slide.
+    private func filledSlide() throws -> PreviewSlide {
+        let slides = model.preview.groups.first?.slides ?? []
+        let verseBoxes = { (slide: PreviewSlide) in
+            slide.slide.boxes.values.map(\.text.segments).filter { $0.contains { $0.unitID != nil } }
+        }
+        let both = slides.first { slide in
+            let boxes = verseBoxes(slide)
+            return !boxes.isEmpty && boxes.allSatisfy { segments in
+                segments.first?.part != nil && segments.last?.part != nil && segments.first?.unitID != segments.last?.unitID
+            }
+        }
+        if let found = both ?? slides.first(where: { verseBoxes($0).contains { $0.first?.part != nil } }) { return found }
+        throw Failure(description: "the fill list \(Self.fillList) gave no slide that begins with a rest")
     }
 
     /// The Review list: each kind of row (read, not found, an ambiguous book with its candidates,

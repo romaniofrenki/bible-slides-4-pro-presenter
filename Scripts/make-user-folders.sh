@@ -12,6 +12,9 @@
 #               with the translation name, and the installed KJ21 alone, each read through a copy;
 #               a test import file for the Translations sheet and a CHECKLIST with E08-T05's steps.
 #               A Bible that isn't installed is skipped, with a line saying so.
+#   e09/        the fill mode check (E09-T04): a list over several filled slides, its .pro with
+#               --mode fill in one language and in two (Synodal over KJV), each with its deck and
+#               report, and a CHECKLIST with the import steps.
 #
 # Builds slides-cli in release mode from the checkout this script is in. Writes only under the
 # main checkout's gitignored local/out/for-user/, or under OUT=<dir> when given. The oracle
@@ -442,9 +445,76 @@ KJ21:
 $flagged4_kj21
 EOF
 
+# --- e09/ -------------------------------------------------------------------------------
+# The fill mode (SPL-8): passages of long and short verses, so that verses run on from slide to
+# slide, in one language and with the KJV under the Synodal.
+E09="$OUT/e09"
+rm -rf "$E09"
+mkdir -p "$E09"
+cat > "$E09/list.txt" <<'EOF'
+Ин 1:1-14
+Рим 8:28-39
+Пс 22
+EOF
+LIST_FILE="list.txt"
+FILES_PREFIX="ru-"
+make_presentation "$E09" e09-fill-ru --mode fill
+FILES_PREFIX="ru-en-"
+make_presentation "$E09" e09-fill-ru-en --mode fill --translation russyn --translation2 kjv
+FILES_PREFIX=""
+# Slides per case, and what `As Many as Fit` makes of the same list.
+join_slides() {
+  (cd "$E09" && "$FIT/slides-cli" make list.txt --print-deck --name join "$@" 2>/dev/null) | grep -c '^- '
+}
+fill_ru="$(grep -c '^- ' "$E09/ru-deck.txt")"
+fill_ru_en="$(grep -c '^- ' "$E09/ru-en-deck.txt")"
+join_ru="$(join_slides)"
+join_ru_en="$(join_slides --translation russyn --translation2 kjv)"
+# The slides holding a part of a cut verse, from the report: `   slide i "<label>": … split …`.
+parts_ru="$(grep -c '^   slide .*split' "$E09/ru-report.txt" || true)"
+parts_ru_en="$(grep -c '^   slide .*split' "$E09/ru-en-report.txt" || true)"
+flagged9_ru="$(flagged_slides "$E09/ru-report.txt")"
+flagged9_ru_en="$(flagged_slides "$E09/ru-en-report.txt")"
+
+cat > "$E09/CHECKLIST.md" <<EOF
+# The fill mode check (E09-T04)
+
+\`e09-fill-ru.pro\` and \`e09-fill-ru-en.pro\` were written by \`slides-cli make --mode fill\` from
+\`list.txt\` over the church's \`Basic theme\`: the bundled Synodal alone, and the Synodal over the
+bundled KJV. \`ru-deck.txt\` and \`ru-en-deck.txt\` are the decks as text, \`ru-report.txt\` and
+\`ru-en-report.txt\` the tool's reports.
+
+- **One language:** $fill_ru slides filled ($join_ru with \`As Many as Fit\`); $parts_ru slides hold a part of a cut verse.
+- **Two languages:** $fill_ru_en slides filled ($join_ru_en with \`As Many as Fit\`); $parts_ru_en slides hold a part of a cut verse.
+
+## Steps
+
+- [ ] \`File ▸ Import ▸ File…\`, choose \`e09-fill-ru.pro\` from this folder, a library, no playlist. It imports without a warning.
+- [ ] Every slide of a group is full to the bottom of its box except the group's last: a verse that doesn't fit whole breaks at the last word that fits and continues at the top of the next slide.
+- [ ] A verse's number stands only where the verse begins, never before its continuation.
+- [ ] Each slide's reference names every verse it holds a part of: the slide that ends with the start of a verse and the slide that begins with its rest both name it.
+- [ ] Import \`e09-fill-ru-en.pro\` the same way. On each slide the Russian and the English hold the same verses, and a verse cut in one language is cut at about the same point in the other.
+- [ ] No slide shows the yellow overflow rectangle, except the flagged ones below.
+- [ ] Tell whether any cut reads badly (a line left with one or two words), and where.
+- [ ] Delete the imported presentations afterwards. This folder is never committed.
+
+## The slides the tool flagged
+
+Look at each in ProPresenter. A slide holding a part of a cut verse is listed as \`split\`; that is the plan working, not an error.
+
+One language:
+
+$flagged9_ru
+
+Two languages:
+
+$flagged9_ru_en
+EOF
+
 echo "wrote:"
-(cd "$OUT" && find fit-check phase-1 phase-2 phase-4 phase-4/import -maxdepth 1 -type f -print0 | xargs -0 ls -l | awk '{ print "  " $5 "\t" $9 }')
+(cd "$OUT" && find fit-check phase-1 phase-2 phase-4 phase-4/import e09 -maxdepth 1 -type f -print0 | xargs -0 ls -l | awk '{ print "  " $5 "\t" $9 }')
 echo "  fit-check/oracle: $(ls "$FIT/oracle" | tr '\n' ' ')"
 echo "sample list: $slides slides; flagged: $(grep -c '^   slide ' "$PHASE/report.txt" || true)"
 echo "two-language list: $slides2 slides; flagged: $(grep -c '^   slide ' "$PHASE2/report.txt" || true); split: $split"
 echo "Bibles list: $slides4 slides in phase-4/"
+echo "fill mode list: $fill_ru slides in one language, $fill_ru_en in two (join: $join_ru, $join_ru_en)"
