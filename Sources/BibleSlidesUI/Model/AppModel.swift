@@ -124,8 +124,8 @@ public final class AppModel {
     /// can't be loaded stays chosen, and `problem` says why.
     public let translationChoices: [TranslationChoice]
     /// The translation the list is typed in, as the newest plan loaded it: its book names name an
-    /// ambiguous book's candidates.
-    @ObservationIgnored private(set) var typedInTranslation: (any VerseSource)?
+    /// ambiguous book's candidates, and the builder offers its books, chapters and verses.
+    private(set) var typedInTranslation: (any VerseSource)?
     /// Each box's language in the newest plan, with two translations: an issue's sentence names it.
     private(set) var boxLanguages: [Box.ID: Slot.Language] = [:]
     /// The theme file in use: the chosen one, else the default.
@@ -145,8 +145,17 @@ public final class AppModel {
     public internal(set) var editingEntry: ListEntry.ID?
     /// The text of the entry being edited, as typed so far.
     public var editText = ""
-    /// The add field's text, as typed so far; never stored, never undone.
-    public var addText = ""
+    /// The add field's text, as typed so far; never stored, never undone. Text in it opens the
+    /// builder again after Esc closed it.
+    public var addText = "" {
+        didSet { if !addText.isEmpty { builderClosed = false } }
+    }
+    /// The builder's highlight moved by the keys and the last click's notice, for the text they
+    /// were made for (`Builder.Memory`). Not undone.
+    var builderMemory: Builder.Memory?
+    /// Esc closed the builder over the add field: it stays closed while the field is empty and
+    /// keeps the caret.
+    var builderClosed = false
     /// What VoiceOver says after the last change of the list from the Review pane (`Added
     /// Притчи 9:1`); `reviewAnnouncementCount` grows each time, so the same words are said again.
     public internal(set) var reviewAnnouncement: String?

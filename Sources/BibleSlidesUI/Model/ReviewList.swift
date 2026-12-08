@@ -38,6 +38,7 @@ extension AppModel {
     public func reviewFocusChanged(_ part: ReviewFocus, isFocused: Bool) {
         if isFocused {
             reviewFocus = part
+            if part == .addField { builderClosed = false }
             return
         }
         if part == .editing { endEditing(reading: true, focusingList: false) }
@@ -120,6 +121,7 @@ extension AppModel {
         guard canAddReference else { return }
         commitEditing()
         reviewFocus = .addField
+        builderClosed = false
     }
 
     /// ↩ in the add field: its references (several lines, or several on a line, add several)
@@ -135,13 +137,15 @@ extension AppModel {
         announce(added.count == 1 ? "Added \(text)" : "Added \(added.count) entries")
     }
 
-    /// Esc in the add field: its text goes; in an empty field, the list takes the focus back.
+    /// Esc in the add field: its text goes and the builder closes; in an empty field, the list
+    /// takes the focus back.
     public func cancelAdd() {
         if addText.isEmpty, !workspace.job.entries.isEmpty {
             reviewFocus = .list
         } else {
             addText = ""
         }
+        builderClosed = true
     }
 
     // MARK: - Removing
