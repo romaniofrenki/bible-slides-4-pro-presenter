@@ -197,8 +197,8 @@ struct EntryModeModelTests {
     // MARK: - The choices (the list's picker and the entry's)
 
     @Test func eachModeHasATitleInTitleCase() {
-        #expect(SplitMode.allCases.map(\.title) == ["One", "As Many as Fit", "One-Line Verses Together"])
-        #expect(SplitMode.allCases == [.onePerVerse, .joinIfFits, .joinOneLiners])
+        #expect(SplitMode.allCases.map(\.title) == ["One", "As Many as Fit", "One-Line Verses Together", "Fill Slides"])
+        #expect(SplitMode.allCases == [.onePerVerse, .joinIfFits, .joinOneLiners, .fillSlides])
     }
 
     @Test func theListsModeCanBeTheThirdMode() async {

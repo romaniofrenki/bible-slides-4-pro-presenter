@@ -10,6 +10,7 @@ extension SplitMode {
         case .onePerVerse: "One"
         case .joinIfFits: "As Many as Fit"
         case .joinOneLiners: "One-Line Verses Together"
+        case .fillSlides: "Fill Slides"
         }
     }
 }
