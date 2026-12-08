@@ -111,8 +111,9 @@ struct ScreenshotTests {
                                                             "review.row.2", "preview.grid", "preview.footer",
                                                             "preview.header.1", "preview.group.1", "preview.slide.1"],
             // The psalm's verses joined: one slide that overflows.
-            "10-preview-marks": workspace,
-            "10-preview-marks-dark": workspace,
+            // The third group is the made-up verse that fits only just.
+            "10-preview-marks": workspace + ["preview.group.3", "preview.slide.3"],
+            "10-preview-marks-dark": workspace + ["preview.group.3", "preview.slide.3"],
             "11-preview-large": large,
             "11-preview-large-dark": large,
             // E06-T06: the Export sheet over the workspace, drawn from its own window.
@@ -154,6 +155,7 @@ struct ScreenshotTests {
             "15b-review-dense": review + ["review.add.typedIn"],
             // The same with the add field holding a reference.
             "16b-review-adding": review + ["review.add.typedIn"],
+            "16c-review-adding-smallest": review + ["review.add.typedIn"],
             // E07-T08: the built-in preset, a guess for two languages, and a slot missing.
             "30-theme-built-in": theme,
             "30-theme-built-in-dark": theme,
