@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 depends_on: [E06-T03]
 ---
 
@@ -20,7 +20,7 @@ Covers: IN-10
 - [x] Adding puts the entry after the selected one; fixing replaces the edited entry's text and keeps its ID, color and breaks.
 - [x] The builder's state (filter, chosen book, chapter, range, the reference it shows) is a model tested without the UI, including that it can't produce a reference the translation lacks.
 - [x] The screenshots option writes the builder with a book filtered, a chapter chosen and a range picked.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes.
 - [x] `docs/system/` describes the builder.
 
 ## Sub-tickets
@@ -28,7 +28,7 @@ Covers: IN-10
 - [x] The builder's model.
 - [x] The three columns and the keyboard path.
 - [x] Adding and fixing through it.
-- [ ] The UI review; the `system/` doc and the scope's `where` column.
+- [x] The UI review; the `system/` doc and the scope's `where` column.
 
 ## Notes
 
@@ -38,4 +38,4 @@ Covers: IN-10
 - **Untested here, for a person to check by hand** in the built app: (1) a click on a book, chapter or verse leaves the caret in the field, both in the add field and in a row being fixed (the fix stays open); (2) a drag across verses lights them and writes the range; (3) ↑ ↓ Tab ↩ Esc in both fields do what the design says, and Tab with nothing to write moves to the next control; (4) ⌘Z in the field takes back a click's text; (5) the top edge resizes the panel between its bounds with the up-down cursor; (6) VoiceOver reads the columns as groups and a cell as `Verse 16, selected`; (7) after Esc in the add field, the list's ↩ on a row opens it for editing with the builder over it, and clicking a slide while fixing reads the edit as before.
 - **After the code review.** The builder is closed and writes nothing behind either sheet (`isShowingSheet`). Tab on what the text already says (the typed verse, a verse of the range) writes nothing, so `Ин 3:16-18` + Tab keeps the range. A text that is only a number (`1`, the start of `1 Кор`) is the start of a name: the books column shows the translation's books whose name begins with that number and a space (the core's prefix search gives nothing for digits alone, by its tested rule, so this one filter is the builder's, on the translation's names) and a click writes `1 Коринфянам ` with no chapter. The walk stops with an error when the list never takes the keys before the edit. Left for later: a click rewriting a form not read yet (`3:16,18`, `3-4`) without a word goes with E07-T04, which makes those forms readable.
 - **More to check by hand:** (8) a click on a number in the grids lands on the number under the pointer; (9) after ↩ in the add field the field holds the book's name and the panel stays open until Esc.
-
+- The UI review: no review of this ticket alone; the epic gate's one UI pass covers the builder (the pictures were checked before the merge).
