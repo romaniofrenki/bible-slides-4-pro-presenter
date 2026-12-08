@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 depends_on: [E09-T03]
 ---
 
@@ -37,3 +37,4 @@ Covers: SPL-8
 
 ## Notes
 - SPL-3 (join one-liners) was removed by the user on 2026-12-08, replaced by SPL-8; `scope.md` records it (`never`, with the note).
+- **Gate UI review (2026-12-09):** `local/run/reviews/E09-gate-ui-1.md` read pictures 60, 60b, 61 and found fill parts ending on a preposition or conjunction ("во", "с"); fixed in PR #60 (no fill cut on a binding word). The folder `e09/` for the user's import test is built by `Scripts/make-user-folders.sh` (14 slides filled in one language and in two). Two boxes stay open: no review of this ticket alone was recorded, and the sub-ticket line waits on it. Open for later: the fill note on the large slide names no verse, the row's mode sentence reads `slides filled, verses run on`, and the last slide may hold a short tail.

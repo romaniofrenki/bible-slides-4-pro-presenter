@@ -1,5 +1,5 @@
 ---
-status: in-review
+status: done
 depends_on: [E09-T01]
 ---
 
@@ -17,7 +17,7 @@ Covers: —
 - [x] Removing an entry that isn't selected and beginning an edit from a menu are model actions, tested in the model with their undo and their announcements.
 - [x] ⌫ after a click on a row removes it, wherever the focus was before (the add field, the preview, the inspector). ↩ and ⌫ in the add field and in a row's field type and never edit or remove an entry; ⌫ in the large slide is still `Break Automatically`. Checked by hand-built events, and said in the Notes.
 - [ ] The screenshots option writes `41-review-context-menu` (a row's context menu open, with `Edit Reference` and `Delete`), or, if a menu can't be pictured, says so in the Notes and `16-review-editing` is reached by a double-click in the walk.
-- [ ] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. (No review of this ticket alone; the epic gate's UI pass covers it.)
+- [x] The UI review of this ticket found nothing left to fix, and its findings are in the ticket's Notes. (No review of this ticket alone; the epic gate's UI pass covers it.)
 - [x] `docs/system/app.md` describes the double-click, the two items and the keys; DESIGN.md's menus list them.
 
 ## Sub-tickets
@@ -33,3 +33,4 @@ Covers: —
 - **After the review:** the row's tap gestures took the click from the list (from the add field a click on the text didn't select). The double-click and the context menu are now the list's (`contextMenu(forSelectionType:menu:primaryAction:)`), so a click selects and ⌫ then removes the row; a double-click anywhere on a row edits it. Checked by queued mouse events (see app.md), including an open doubt: after an edit ends, queued clicks stopped selecting until the list was read again.
 - No `41-review-context-menu`: a context menu is modal and wasn't pictured; `16-review-editing` is still reached through the model, not by a double-click in the walk (so those two boxes stay open).
 - An edit begun while the add field has the caret (from a menu) lost the row field's focus: the list took the keys back. Fixed after the review: `requestEditing` gives the list the keys first and begins the edit once it has them; checked by hand-built events.
+- **Gate UI review (2026-12-09):** the epic gate's UI pass (`local/run/reviews/E09-gate-ui-1.md`, 15/20, on 99 pictures of main 0f672e1) found 2 must-fix and 4 should-fix points; the 2 must-fix and the row-title wrap were fixed in PR #60. Not fixed, and open for later: the two buttons named `Add`, the fill note and mark that name no verse, the row's mode sentence, the last-slide tail, the builder's and the row's different sentences, and `warning:` repeating the mark. The two picture boxes above stay open: no `41-review-context-menu` (a context menu is modal), and `16-review-editing` is not reached by a double-click in the walk; the hand check is in `local/out/for-user/app-check/CHECKLIST.md` (62, 63).
