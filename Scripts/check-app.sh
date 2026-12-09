@@ -1,7 +1,7 @@
 #!/bin/bash
 # The check that `Bible Slides.app` builds and launches (docs/system/app.md): makes the app with
-# Scripts/make-app.sh, then starts it twice in its screenshots mode, which walks its screens,
-# writes a picture of each and quits:
+# Scripts/make-app.sh, checks that its icon holds every size, then starts it twice in its
+# screenshots mode, which walks its screens, writes a picture of each and quits:
 #
 #   1. the binary inside the bundle, run directly: it must end with 0;
 #   2. the bundle through LaunchServices, as Finder opens it (`open -n -W … --args …`).
@@ -43,6 +43,22 @@ trap 'rm -rf "$LAUNCHED"; [ "$KEEP" -eq 1 ] || rm -rf "$WORK"' EXIT
 
 OUT="$WORK" "$CHECKOUT/Scripts/make-app.sh" "$@"
 APP="$WORK/Bible Slides.app"
+
+# The icon: the file the Info.plist names is in the bundle and holds every size up to 1024.
+ICON="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$APP/Contents/Info.plist")"
+ICONSET="$LAUNCHED/icon.iconset"
+iconutil -c iconset "$APP/Contents/Resources/$ICON.icns" -o "$ICONSET" || {
+  echo "error: no readable icon $ICON.icns in $APP/Contents/Resources" >&2
+  exit 1
+}
+for size in 16 32 128 256 512; do
+  for name in "icon_${size}x${size}.png" "icon_${size}x${size}@2x.png"; do
+    if [ ! -s "$ICONSET/$name" ]; then
+      echo "error: the icon $ICON.icns lacks $name" >&2
+      exit 1
+    fi
+  done
+done
 
 # The made-up Bibles, written by the package's own test into the temporary folder: the walk
 # copies them into its own temporary ProPresenter folder.

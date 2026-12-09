@@ -576,17 +576,24 @@ Scripts/check-app.sh [debug|release]    # builds into a temporary folder; OUT=<d
 ```
 Bible Slides.app/Contents/
   Info.plist        Bible Slides, app.bibleslides.BibleSlides, 0.1.0, LSMinimumSystemVersion 14.0,
-                    NSHighResolutionCapable, NSPrincipalClass NSApplication,
+                    CFBundleIconFile AppIcon, NSHighResolutionCapable, NSPrincipalClass NSApplication,
                     NSDocumentsFolderUsageDescription (why it reads the theme under Documents)
   MacOS/BibleSlides
   Resources/        every resource bundle the build made: BibleVersesForProPresenter_SlidesCore.bundle
-                    (the bundled translations and the book names), SwiftProtobuf_SwiftProtobuf.bundle
+                    (the bundled translations and the book names), SwiftProtobuf_SwiftProtobuf.bundle;
+                    AppIcon.icns, the app icon
   _CodeSignature/
 ```
 
+### The app icon
+
+Three slides fanned on a light rounded square: the front one black with three white text lines and the orange group bar under it, as the preview shows a slide; the two behind it gray. It is drawn in Core Graphics by `Scripts/icon/draw-icon.swift`, on the macOS 1024 grid (an 824 square, 100 from each edge), every size from the vectors; at 16 and 32 pixels the front slide has two thicker lines and a thicker bar. `Scripts/make-icon.sh` runs it and builds `Scripts/icon/AppIcon.icns` with the system's `iconutil` (16 to 512 points, each at 1× and 2×); the `.icns` is committed, so building the app doesn't draw it. After changing the drawing, run `make-icon.sh` and commit both. The icon is the same in light and dark mode; it is a classic `.icns`, so the system's tinted and clear icon styles derive their versions from it.
+
+Finder and the Dock may keep showing a copied app's old blank icon: `touch "Bible Slides.app"`, or `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "Bible Slides.app"`, makes them read it again.
+
 The app finds the core's bundle in `Contents/Resources`, its main bundle's resources ([translations](translations.md)). The script clears extended attributes, signs the nested bundles and then the app ad hoc (`codesign --force --sign -`), and fails unless `codesign --verify --deep --strict` passes.
 
-`check-app.sh` is the check that the `.app` builds and launches, run by hand and by the epic's gate; `swift test` doesn't run it (a build inside a test run would wait on the build folder's lock). It makes the app, then starts it twice with `--screenshots`, and fails unless each run writes all ninety pictures and their region files within 120 s:
+`check-app.sh` is the check that the `.app` builds and launches, run by hand and by the epic's gate; `swift test` doesn't run it (a build inside a test run would wait on the build folder's lock). It makes the app, checks that the icon the Info.plist names is in the bundle with all ten sizes, then starts it twice with `--screenshots`, and fails unless each run writes all ninety pictures and their region files within 120 s:
 
 1. the binary inside the bundle, which must end with 0;
 2. the bundle through LaunchServices, as Finder opens it: `open -n -W "Bible Slides.app" --args --screenshots …`. An app opened this way answers for itself to macOS's privacy rules and would wait on the Documents folder's prompt, so this run gets only paths in a temporary folder: a copy of the theme and the pictures' folder, moved into the work folder afterwards.
