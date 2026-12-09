@@ -1,8 +1,9 @@
 #!/bin/bash
 # Builds the app from the checkout this script is in and wraps it into `Bible Slides.app`
 # (docs/system/app.md): the BibleSlides binary, an Info.plist, every resource bundle the build
-# made (the bundled translations and the book names are in SlidesCore's) in Contents/Resources,
-# and an ad hoc signature that `codesign --verify --deep --strict` accepts.
+# made (the bundled translations and the book names are in SlidesCore's) and the app icon
+# (Scripts/icon/AppIcon.icns, from Scripts/make-icon.sh) in Contents/Resources, and an ad hoc
+# signature that `codesign --verify --deep --strict` accepts.
 #
 # Writes only `<OUT>/Bible Slides.app`, replacing an older one. OUT defaults to the main
 # checkout's gitignored local/out/app/; a folder inside ProPresenter's folders is refused (PL-2).
@@ -57,6 +58,13 @@ if [ ! -d "$APP/Contents/Resources/BibleVersesForProPresenter_SlidesCore.bundle"
   exit 1
 fi
 
+# The icon, drawn and committed by Scripts/make-icon.sh; CFBundleIconFile names it.
+if [ ! -s "$CHECKOUT/Scripts/icon/AppIcon.icns" ]; then
+  echo "error: no Scripts/icon/AppIcon.icns; run Scripts/make-icon.sh" >&2
+  exit 1
+fi
+cp "$CHECKOUT/Scripts/icon/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -68,6 +76,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 	<string>Bible Slides</string>
 	<key>CFBundleExecutable</key>
 	<string>BibleSlides</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>app.bibleslides.BibleSlides</string>
 	<key>CFBundleInfoDictionaryVersion</key>
