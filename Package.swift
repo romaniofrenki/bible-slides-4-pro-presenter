@@ -9,6 +9,7 @@ let package = Package(
         .library(name: "SlidesCore", targets: ["SlidesCore"]),
         .library(name: "ProPresenterFormat", targets: ["ProPresenterFormat"]),
         .library(name: "BibleSources", targets: ["BibleSources"]),
+        .library(name: "OnlineSources", targets: ["OnlineSources"]),
     ],
     dependencies: [
         // Safety-checked at 1.42.1 (commit e4042831ebb4b6774a88d8c7fa75df6e1b25cd1b). No build plugin:
@@ -37,6 +38,10 @@ let package = Package(
         // reader, the USFM reader, the system's SQLite3 and Compression. No third-party code.
         // SlidesCore never imports SQLite3 or Compression.
         .target(name: "BibleSources", dependencies: ["SlidesCore"]),
+        // Verse text from an online Bible service: the adapter interface, the transport and its
+        // no-network guard in tests, the key stores (the Keychain, the environment), the memory
+        // cache. The system's Foundation, Security and MachO only; no third-party code, no service's SDK.
+        .target(name: "OnlineSources", dependencies: ["SlidesCore"]),
         // Test data built in code (a look-alike of the church theme); used by tests only.
         .target(
             name: "ProPresenterFixtures",
@@ -46,7 +51,7 @@ let package = Package(
             ]
         ),
         // Helpers for tests: finding gitignored local data without writing paths into the repo.
-        .target(name: "TestSupport", dependencies: ["SlidesCore"]),
+        .target(name: "TestSupport", dependencies: ["SlidesCore", "OnlineSources"]),
         // Builds a translation's data file from its source files. A tool: not part of the app.
         .target(name: "TranslationTools", dependencies: ["SlidesCore", "BibleSources"]),
         // `swift run build-translation <recipe.json> <usfm-folder> <output.json>`
@@ -68,6 +73,7 @@ let package = Package(
             ]
         ),
         .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore", "TestSupport"]),
+        .testTarget(name: "OnlineSourcesTests", dependencies: ["OnlineSources", "SlidesCore", "TestSupport"]),
         .testTarget(name: "BibleSourcesTests", dependencies: ["BibleSources", "SlidesCore", "TestSupport"]),
         .testTarget(
             name: "ProPresenterFormatTests",

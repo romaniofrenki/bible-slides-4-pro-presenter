@@ -18,6 +18,8 @@ private func at(_ chapter: Int, _ verse: Int) -> VerseLocation {
 
 private struct Passing: TransientError {}
 private struct Lasting: Error {}
+/// One type whose values are transient or not, as an enum of a service's failures is.
+private struct Sometimes: TransientError { var isTransient: Bool }
 
 struct FetchingSourceTests {
     // MARK: - Attribution
@@ -51,6 +53,12 @@ struct FetchingSourceTests {
     @Test func aTransientErrorIsTransient() {
         #expect(Explanation.isTransient(Passing()))
         #expect(!Explanation.isTransient(Lasting()))
+    }
+
+    @Test func aTransientErrorTypeSaysWhichOfItsValuesAre() {
+        #expect(Explanation.isTransient(Sometimes(isTransient: true)))
+        #expect(!Explanation.isTransient(Sometimes(isTransient: false)))
+        #expect(!Explanation.isTransient(TextFetchError(translationID: "one", underlying: Sometimes(isTransient: false))))
     }
 
     @Test func aFailedFetchIsTransientWhenItsUnderlyingErrorIs() {

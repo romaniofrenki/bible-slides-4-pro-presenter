@@ -9,7 +9,7 @@ The shared library that runs any online Bible service, the YouVersion provider o
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
 | [E10-T01](T01-fetching-sources.md) | Fetching verse sources in the core: a job fetches the text it reads before it is built | — | done |
-| [E10-T02](T02-online-parts.md) | The `OnlineSources` target and its parts: the interface's types, errors, transport and guard, key stores, cache | — | todo |
+| [E10-T02](T02-online-parts.md) | The `OnlineSources` target and its parts: the interface's types, errors, transport and guard, key stores, cache | — | done |
 | [E10-T03](T03-online-library.md) | The library that runs any provider, and the provider contract | — | todo |
 | [E10-T04](T04-youversion.md) | The YouVersion provider, its contract test and its live tests | — | todo |
 | [E10-T05](T05-swap-test.md) | The swap test: a test-only second provider passes the same contract, touching only its own files | SRC-12 | todo |

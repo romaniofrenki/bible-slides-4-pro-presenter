@@ -12,7 +12,15 @@ public protocol ExplainedError: Error {
 
 /// A failure that may pass by itself (the network is down, a service is busy), so a run may try
 /// again later; any other failure stays until something is changed.
-public protocol TransientError: Error {}
+public protocol TransientError: Error {
+    /// Whether this value may pass by itself: true unless a type says otherwise, as an enum of a
+    /// service's failures does for its lasting cases.
+    var isTransient: Bool { get }
+}
+
+public extension TransientError {
+    var isTransient: Bool { true }
+}
 
 /// Any error in one sentence: an explained error's own, else that something unexpected went
 /// wrong, with the system's description. Never Swift's description of an error.
@@ -22,11 +30,11 @@ public enum Explanation {
         return "something unexpected went wrong: \(error.localizedDescription)"
     }
 
-    /// Whether the error may pass by itself: a `TransientError`, or a failed fetch of verse text
-    /// whose underlying error is one.
+    /// Whether the error may pass by itself: a `TransientError` that says it is, or a failed fetch
+    /// of verse text whose underlying error is one.
     public static func isTransient(_ error: any Error) -> Bool {
         if let error = error as? TextFetchError { return isTransient(error.underlying) }
-        return error is any TransientError
+        return (error as? any TransientError)?.isTransient ?? false
     }
 
     /// `the theme file "Theme"`: how the sentences name the theme file.
