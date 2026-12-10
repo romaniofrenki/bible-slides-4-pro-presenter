@@ -35,6 +35,6 @@ Covers: — (the shared part of SRC-11 and SRC-12)
 - **Paging stops when a page token comes again**, so a provider's slip can't loop forever.
 - **A fetched chapter keeps the index's count**; a verse past it is left out, since the job's stand-in asked only up to that count.
 - **`ProviderContract.failures(of:serving:)` returns sentences** instead of recording issues, so `TestSupport` doesn't import a test framework; a provider's test is `#expect(await ProviderContract.failures(…) == [])`. It finds the provider's index and chapter requests by watching one load and one fetch, so it needs no path from the provider; a call the provider answers itself has no status cases.
-- **A request waiting for one of the 4 turns when a cool-down starts is still sent**; only calls arriving after it fail at once. Left as is: at most 3 such requests.
+- **A request already waiting for one of the 4 turns when a cool-down starts is still sent**; only calls made after it fail at once. Left as is: those were asked before the failure, and the order of waiting requests can't be tested without making it deterministic.
 - **The design isn't trimmed** to its open part here, as E10-T02 left it whole; the built part is in [online sources](../../system/online-sources.md).
 - **Untested here:** nothing outside a fake transport; the real network is E10-T04's live tests.
