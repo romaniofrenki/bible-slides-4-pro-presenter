@@ -59,6 +59,7 @@ A set belongs to one source ([translations](translations.md#the-cleaner-src-8)).
 | `TextCleaner.proPresenter` | `removeTitleMarks`, `collapseWhitespace` | every installed Bible (the KJ21 ends each verse with a line break) |
 | `TextCleaner.proPresenterRST` | `removeTitleMarks`, `doubleHyphenIsDash`, `asciiQuotesAreCurly`, `collapseWhitespace` | a file whose abbreviation is exactly `RST` and whose `ZBIBLE_LANGUAGE` is exactly `Russian` (`TextCleaner.forInstalledBible(abbreviation:language:)`) |
 | `TextCleaner.importedUSFM` | `collapseWhitespace` | a USFM archive you supply: eBible's Synodal set is that file's, not every eBible file's |
+| `TextCleaner.online` (in SlidesCore, since `OnlineSources` can't see `BibleSources`) | `collapseWhitespace` | every online translation's verses and titles, after its provider removed its own markup ([online sources](online-sources.md#the-library-onlinelibrary)) |
 
 `doubleHyphenIsDash` turns `--` into a spaced dash, except where it joins a particle to its word, where it is a hyphen: the whole word right after it is `нибудь`, `либо`, `то`, `ка` or `таки` with a letter right before it, or the whole word right before it is `кое` with a letter right after it. So `кто--то` and `кое--что` get a hyphen, `--тот` and `--кафедра` a dash. `asciiQuotesAreCurly` turns `` ` `` into `“` and `'` into `”`. The added-word brackets `[…]` stay.
 
