@@ -8,6 +8,7 @@ Parts of the app that are not built yet, and the roadmap for building them. Once
 | [references-and-verses.md](references-and-verses.md) | Reading the pasted list, verse text, translations, verse numbering |
 | [slide-splitting.md](slide-splitting.md) | The splitting modes and the "fits in the box" check |
 | [presentation-output.md](presentation-output.md) | Writing the `.pro` file: theme layouts, groups, colors, labels, references |
+| [online-sources.md](online-sources.md) | Verse text from an online Bible service (YouVersion first) behind a swappable provider adapter |
 | [hand-test-notes.md](hand-test-notes.md) | The user's hand-test notes: the `Add` button, editing and deleting entries, what an issue is, the typed-in picker, the fill mode |
 
 ## Roadmap
@@ -69,6 +70,13 @@ What your first hand test of the app asked for ([design](hand-test-notes.md)).
 - **The Review list:** an `Add` button (extends IN-8); editing and deleting from the row's context menu and the `Entry` menu (extends IN-6, IN-8).
 - **The typed-in choice:** the picker of the translation the list is typed in moves to the add field's bar (extends IN-9).
 - **Issues:** the count, `Next Issue` and the Export sheet cover the same issues (extends PRV-2, IN-6).
+
+### Phase 6: online sources
+
+Modern translations under copyright from an online Bible service ([design](online-sources.md), [0007](../decisions/0007-online-verse-sources.md)).
+
+- **The seam and YouVersion:** SRC-11 (the online source, YouVersion first: NIV and НРП; NLT isn't on the service), SRC-12 (another service by its adapter alone, proved by a test-only second provider).
+- **The app and the tool:** the online group and the key on the Translations sheet, online IDs in `slides-cli make`, the copyright slide at export.
 
 ## Building it in one run
 
