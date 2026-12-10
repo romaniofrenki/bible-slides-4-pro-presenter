@@ -1,26 +1,25 @@
 import Foundation
 import OnlineSources
 import SlidesCore
-import TestSupport
 
 /// `OnlineFixtureBible` served in `PlainJSONProvider`'s dialect through a `FakeTransport`.
-enum PlainJSONFixture {
-    static let listingPath = "/api/v2/translations?language=en"
-    static let secondPagePath = "/api/v2/translations?language=en&cursor=p2"
-    static let indexPath = "/api/v2/translations/\(OnlineFixtureBible.id)/books"
+public enum PlainJSONFixture {
+    public static let listingPath = "/api/v2/translations?language=en"
+    public static let secondPagePath = "/api/v2/translations?language=en&cursor=p2"
+    public static let indexPath = "/api/v2/translations/\(OnlineFixtureBible.id)/books"
 
-    static func chapterPath(_ book: String, _ chapter: Int) -> String {
+    public static func chapterPath(_ book: String, _ chapter: Int) -> String {
         "/api/v2/translations/\(OnlineFixtureBible.id)/books/\(book)/chapters/\(chapter)"
     }
 
     /// The listing over two pages, the index (chapter counts only, as the dialect's service gives
     /// them) and every chapter.
-    @Sendable static func serve(_ transport: FakeTransport) {
+    @Sendable public static func serve(_ transport: FakeTransport) {
         serve(transport, verseCounts: false)
     }
 
     /// The same; the index has verse counts when `verseCounts`, and every answer has `headers`.
-    static func serve(_ transport: FakeTransport, verseCounts: Bool, headers: [String: String] = [:]) {
+    public static func serve(_ transport: FakeTransport, verseCounts: Bool, headers: [String: String] = [:]) {
         let pages = OnlineFixtureBible.pages
         transport.answer(listingPath, headers: headers, body: page(pages[0], cursor: "p2"))
         transport.answer(secondPagePath, headers: headers, body: page(pages[1], cursor: nil))
@@ -35,14 +34,14 @@ enum PlainJSONFixture {
     }
 
     /// One page of the listing.
-    static func page(_ listings: [OnlineListing], cursor: String?) -> String {
+    public static func page(_ listings: [OnlineListing], cursor: String?) -> String {
         json(PlainJSONProvider.Listing(items: listings.map {
             .init(id: $0.id, name: $0.name, abbreviation: $0.abbreviation, language: $0.language, notice: $0.attribution)
         }, cursor: cursor))
     }
 
     /// One chapter's answer.
-    static func chapter(_ verses: [Int: String]) -> String {
+    public static func chapter(_ verses: [Int: String]) -> String {
         json(PlainJSONProvider.Chapter(verses: verses.sorted { $0.key < $1.key }.map { .init(number: $0.key, text: $0.value) }))
     }
 
