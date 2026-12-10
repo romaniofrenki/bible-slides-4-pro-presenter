@@ -8,9 +8,10 @@ import SlidesCore
 public protocol OnlineProvider: Sendable {
     /// Who the service is and how the app uses it.
     var service: OnlineService { get }
-    /// The request with the key attached: a header, a query item, the service's way. Kept apart
-    /// from the calls, so no call (and so no cache key) holds the key. Not called when the service
-    /// needs no key.
+    /// The request with the key attached: a header or a query item, the service's way. Kept apart
+    /// from the calls, so no call's request (and so no cache or sharing key, which is the call's
+    /// method, URL and body) holds the key; `ProviderContract` checks that none does. Not called
+    /// when the service needs no key.
     func authorize(_ request: URLRequest, key: String) -> URLRequest
     /// The translations the key may use in one language, one page; `page` is the previous page's
     /// token. Called once per language; a service without a language filter answers its whole
@@ -108,6 +109,8 @@ public struct OnlineListing: Hashable, Sendable {
     public var id: String
     public var name: String
     public var abbreviation: String
+    /// The service's tag (`ru-RU`, `rus`, `en`), in any form: the library normalizes it to the
+    /// two-letter lowercase code the core matches on, so the adapter passes it on as given.
     public var language: String
     /// The copyright notice its licence asks to be shown with its text.
     public var attribution: String?

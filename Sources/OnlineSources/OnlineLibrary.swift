@@ -4,7 +4,7 @@ import SlidesCore
 /// Runs one provider: lists its translations, loads one as an `OnlineTranslation`, and fetches its
 /// chapters. Every call goes the same way: the key (read every time; a new one empties the cache
 /// and ends the cool-down), the cache, the cool-down, the request (checked for `https` and the
-/// service's host, at most 4 at once, one per URL and key however many ask), the status, the
+/// service's host, at most 4 at once, one per request and key however many ask), the status, the
 /// decoding, and, for a chapter, the cleaning. An answer or failure that comes back after the key
 /// changed is given to its callers but neither kept nor allowed to start the cool-down.
 public actor OnlineLibrary {
@@ -45,7 +45,9 @@ public actor OnlineLibrary {
     public nonisolated var service: OnlineService { provider.service }
 
     /// Every page of the translations the key may use, for each of the service's languages in
-    /// order, each translation once.
+    /// order, each translation once. Each listing's language is normalized here, once, to the
+    /// two-letter lowercase code the core matches on (`ru-RU`, `RU`, `rus` are `ru`); a tag
+    /// Foundation has no two-letter code for is kept, lowercased.
     public func translations() async throws -> [OnlineListing] {
         var listed: [OnlineListing] = []
         var seen: Set<String> = []
@@ -58,7 +60,11 @@ public actor OnlineLibrary {
                     notFound: .failure(.notFound(service: service.name, what: "translations in \(language)")),
                     forbidden: .badKey(service: service.name)
                 )
-                listed += answer.translations.filter { seen.insert($0.id).inserted }
+                listed += answer.translations.filter { seen.insert($0.id).inserted }.map {
+                    var listing = $0
+                    listing.language = Self.twoLetterLanguage($0.language)
+                    return listing
+                }
                 page = answer.nextPage
             } while page.map { tokens.insert($0).inserted } ?? false
         }
@@ -85,6 +91,13 @@ public actor OnlineLibrary {
         return OnlineTranslation(info: info, serviceID: translation, index: index, library: self)
     }
 
+    /// The tag's primary subtag as a two-letter lowercase code. Foundation's `Locale.LanguageCode`
+    /// maps a three-letter ISO 639-2 code (`rus`) to its two-letter one; no table of ours.
+    private static func twoLetterLanguage(_ tag: String) -> String {
+        let primary = tag.split(whereSeparator: { $0 == "-" || $0 == "_" }).first?.lowercased() ?? ""
+        return Locale.LanguageCode(primary).identifier(.alpha2) ?? primary
+    }
+
     /// One chapter's verses, verse 0 its title, each cleaned; a 404 is an empty chapter. `name`
     /// is the translation's, for `notAvailable`.
     func chapter(_ chapter: Int, of book: Book, in translation: String, named name: String) async throws -> [Int: String] {
@@ -109,9 +122,9 @@ public actor OnlineLibrary {
         case forbidden
     }
 
-    /// A request as it is shared: its URL and the key it goes with.
+    /// A request as it is shared: the request (before the key is attached) and the key it goes with.
     private struct Asked: Hashable {
-        var url: URL
+        var request: RequestID
         var key: String?
     }
 
@@ -127,13 +140,14 @@ public actor OnlineLibrary {
         case let .answer(value): return value
         case let .request(unauthorized, decoder): (request, decode) = (unauthorized, decoder)
         }
-        guard let url = request.url else { throw OnlineError.unreadable(service: service.name, reason: "no URL") }
+        guard request.url != nil else { throw OnlineError.unreadable(service: service.name, reason: "no URL") }
+        let id = RequestID(request)
         let outcome: Outcome
-        if let kept = cache.answer(for: url) {
+        if let kept = cache.answer(for: id) {
             outcome = .body(kept)
         } else {
             try checkCoolDown()
-            outcome = try await shared(request, url: url, key: key)
+            outcome = try await shared(request, id: id, key: key)
         }
         switch outcome {
         case let .body(data): return try decoded(data, with: decode)
@@ -172,12 +186,12 @@ public actor OnlineLibrary {
         return error
     }
 
-    /// The request's outcome, shared by every caller asking for the same URL with the same key
-    /// while it is open.
-    private func shared(_ request: URLRequest, url: URL, key: String?) async throws -> Outcome {
-        let asked = Asked(url: url, key: key)
+    /// The request's outcome, shared by every caller asking for the same request (method, URL and
+    /// body) with the same key while it is open.
+    private func shared(_ request: URLRequest, id: RequestID, key: String?) async throws -> Outcome {
+        let asked = Asked(request: id, key: key)
         if let open = inFlight[asked] { return try await open.value }
-        let task = Task { try await self.sent(request, url: url, key: key) }
+        let task = Task { try await self.sent(request, id: id, key: key) }
         inFlight[asked] = task
         defer { inFlight[asked] = nil }
         return try await task.value
@@ -185,7 +199,7 @@ public actor OnlineLibrary {
 
     /// Sends the request, tries a 5xx once more after 1 s, and maps the answer; a 2xx is kept
     /// while `key` is still the one in use.
-    private func sent(_ request: URLRequest, url: URL, key: String?) async throws -> Outcome {
+    private func sent(_ request: URLRequest, id: RequestID, key: String?) async throws -> Outcome {
         let authorized = try allowed(key.map { provider.authorize(request, key: $0) } ?? request)
         var (data, response) = try await sentOnce(authorized, key: key)
         if (500...599).contains(response.statusCode) {
@@ -194,7 +208,7 @@ public actor OnlineLibrary {
         }
         switch response.statusCode {
         case 200...299:
-            if key == lastKey { cache.keep(data, from: response, for: url) }
+            if key == lastKey { cache.keep(data, from: response, for: id) }
             return .body(data)
         case 401: throw failed(.badKey(service: service.name), key: key)
         case 403: return .forbidden

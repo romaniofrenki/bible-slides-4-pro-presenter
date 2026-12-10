@@ -15,6 +15,7 @@ The shared library that runs any online Bible service, the YouVersion provider o
 | [E10-T05](T05-swap-test.md) | The swap test: a test-only second provider passes the same contract, touching only its own files | SRC-12 | todo |
 | [E10-T06](T06-catalog.md) | Online translations in the catalog: the online group, load, numbering | — | done |
 | [E10-T07](T07-copyright-slide.md) | The copyright slide's group, planned in the core | — | done |
+| [E10-T08](T08-batch-fixes.md) | Fixes from the first batch review: language tags, the cache key, a key in a query item | — | done |
 
 The order is T01; then T02 and T07 side by side; then T03; then T04 and T06 side by side; then T05. T02 builds on T01's `FetchingVerseSource`, T07 on T01's `attribution`. T03 is the library over T02's parts. T04 (YouVersion) and T06 (the catalog, over any library) both need only T03. T05 waits for T04 so the contract it proves is the one YouVersion passes. T01, T03, T04 and T06 touch the core's sources, the adapter interface, the transport or the catalog: each is reviewed alone.
 

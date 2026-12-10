@@ -109,10 +109,71 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         #expect(try await russian.library.load("7", numbering: nil).translation.numbering.scheme == "rsc")
     }
 
+    @Test(arguments: [
+        ("ru-RU", "ru"), ("RU", "ru"), ("rus", "ru"), ("ru_RU", "ru"), ("en-US", "en"), ("eng", "en"), ("ENG", "en"),
+        ("ukr", "uk"), ("uk-UA", "uk"), ("zh-Hans-CN", "zh"), ("Xx-Qq", "xx"), ("qqq", "qqq"),
+    ])
+    func aListingsLanguageIsTheTwoLetterLowercaseCodeBeforeAnythingUsesIt(tag: String, code: String) async throws {
+        let rig = Rig()
+        var listing = OnlineFixtureBible.listing
+        listing.language = tag
+        rig.transport.answer(PlainJSONFixture.listingPath, body: PlainJSONFixture.page([listing], cursor: nil))
+        #expect(try await rig.library.translations().map(\.language) == [code])
+        let info = try await rig.library.load("7", numbering: nil).translation
+        #expect(info.language == code)
+        #expect(info.numbering == .guessed(language: code))
+    }
+
     @Test func aTranslationTheListingLacksIsNotAvailable() async {
         let rig = Rig()
         #expect(await error { _ = try await rig.library.load("99", numbering: nil) }
             == .notAvailable(service: service, translation: "99"))
+    }
+
+    // MARK: - Requests that differ by more than the URL
+
+    /// The plain provider whose chapters are all POSTs to one URL, told apart by their body.
+    private struct Posting: OnlineProvider {
+        var plain = PlainJSONProvider()
+        var service: OnlineService { plain.service }
+        func authorize(_ request: URLRequest, key: String) -> URLRequest { plain.authorize(request, key: key) }
+        func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+            plain.translations(language: language, page: page)
+        }
+        func index(of translation: String) -> OnlineCall<OnlineIndex> { plain.index(of: translation) }
+        func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+            guard case let .request(request, decode) = plain.chapter(1, of: book, in: translation).form else {
+                fatalError("the plain provider sends a request")
+            }
+            var post = request
+            post.httpMethod = "POST"
+            post.httpBody = Data("chapter=\(chapter)".utf8)
+            return .request(post, decode: decode)
+        }
+    }
+
+    @Test func aKeptAnswerIsNotUsedForARequestThatDiffersOnlyInItsBody() async throws {
+        let rig = Rig(Posting(), serve: false)
+        PlainJSONFixture.serve(rig.transport, verseCounts: false, headers: ["Cache-Control": "max-age=60"])
+        _ = try await rig.chapter(1)
+        _ = try await rig.chapter(2)
+        #expect(rig.sent(genesis1) == 2)
+        _ = try await rig.chapter(1)
+        _ = try await rig.chapter(2)
+        #expect(rig.sent(genesis1) == 2)
+        #expect(rig.transport.requests.compactMap(\.httpBody).map { String(decoding: $0, as: UTF8.self) }
+            == ["chapter=1", "chapter=2"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func twoRequestsThatDifferOnlyInTheirBodyAreBothSent() async throws {
+        let rig = Rig(Posting())
+        rig.transport.hold(genesis1)
+        let fetches = [1, 2].map { chapter in Task { try await rig.chapter(chapter) } }
+        await rig.transport.untilOpen(2)
+        rig.transport.release(genesis1)
+        for fetch in fetches { _ = try await fetch.value }
+        #expect(rig.sent(genesis1) == 2)
     }
 
     // MARK: - The key

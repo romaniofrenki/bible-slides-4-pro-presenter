@@ -1,10 +1,23 @@
 import Foundation
 
+/// What makes two requests ask for the same answer: the method, URL and body (not the headers).
+struct RequestID: Hashable {
+    var method: String
+    var url: URL?
+    var body: Data?
+
+    init(_ request: URLRequest) {
+        method = request.httpMethod ?? "GET"
+        url = request.url
+        body = request.httpBody
+    }
+}
+
 /// A service's answers kept in memory while their `Cache-Control` allows, never on disk; one per
 /// library, gone when the app quits. An answer is kept only when it succeeded (2xx) and its
 /// `Cache-Control` has a `max-age` above 0 and neither `no-store` nor `no-cache`, for that long.
-/// Keyed by the request's URL before the key is attached, so the owner empties it when the key
-/// changes (the answers depend on the key). Expired answers are dropped whenever one is added.
+/// Keyed by the request's method, URL and body before the key is attached, so the owner empties it
+/// when the key changes (the answers depend on the key). Expired answers are dropped whenever one is added.
 /// No revalidation.
 struct HTTPCache {
     private struct Kept {
@@ -13,27 +26,27 @@ struct HTTPCache {
     }
 
     private let now: @Sendable () -> Date
-    private var kept: [URL: Kept] = [:]
+    private var kept: [RequestID: Kept] = [:]
 
     /// `now`: the clock (a test's own in tests).
     init(now: @escaping @Sendable () -> Date = Date.init) {
         self.now = now
     }
 
-    /// The body kept for `url`, while it is fresh.
-    func answer(for url: URL) -> Data? {
-        guard let entry = kept[url], now() < entry.until else { return nil }
+    /// The body kept for `request`, while it is fresh.
+    func answer(for request: RequestID) -> Data? {
+        guard let entry = kept[request], now() < entry.until else { return nil }
         return entry.body
     }
 
-    /// Keeps `body` for `url` when `response` allows, for as long as it allows.
-    mutating func keep(_ body: Data, from response: HTTPURLResponse, for url: URL) {
+    /// Keeps `body` for `request` when `response` allows, for as long as it allows.
+    mutating func keep(_ body: Data, from response: HTTPURLResponse, for request: RequestID) {
         let time = now()
         kept = kept.filter { time < $0.value.until }
         guard (200...299).contains(response.statusCode),
               let maxAge = Self.maxAge(response.value(forHTTPHeaderField: "Cache-Control"))
         else { return }
-        kept[url] = Kept(body: body, until: time + TimeInterval(maxAge))
+        kept[request] = Kept(body: body, until: time + TimeInterval(maxAge))
     }
 
     /// Forgets every answer: the key changed.

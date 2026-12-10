@@ -117,6 +117,19 @@ private func request(_ url: String) -> URLRequest { URLRequest(url: URL(string: 
         }
     }
 
+    @Test func answerAlsoWithAQueryAnswersEveryEntryWithThatQueryAppended() async throws {
+        let transport = FakeTransport()
+        transport.answer("/a", body: "no query")
+        transport.answer("/b?page=2", body: "a query")
+        transport.answerAlso(withQuery: "token=k")
+        let sent = { (url: String) async throws -> String in
+            String(decoding: try await transport.send(request(url)).0, as: UTF8.self)
+        }
+        #expect(try await sent("https://api.example.org/a?token=k") == "no query")
+        #expect(try await sent("https://api.example.org/b?page=2&token=k") == "a query")
+        #expect(try await sent("https://api.example.org/a") == "no query")
+    }
+
     @Test func aLaterAnswerReplacesAnEarlierOne() async throws {
         let transport = FakeTransport()
         transport.answer("/a", status: 500)
