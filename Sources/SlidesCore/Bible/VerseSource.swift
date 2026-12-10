@@ -14,4 +14,14 @@ public protocol VerseSource: Sendable {
 
     /// The verse's text; nil when there is no such verse. Verse 0 is a chapter's title.
     func text(at location: VerseLocation) -> String?
+
+    /// Whether the translation has the verse, its text in memory or not yet fetched.
+    /// By default, whether `text(at:)` answers.
+    func hasVerse(at location: VerseLocation) -> Bool
+}
+
+extension VerseSource {
+    public func hasVerse(at location: VerseLocation) -> Bool {
+        text(at: location) != nil
+    }
 }

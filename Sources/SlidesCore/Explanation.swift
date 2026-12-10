@@ -10,12 +10,23 @@ public protocol ExplainedError: Error {
     func sentence(themeFile: String) -> String
 }
 
+/// A failure that may pass by itself (the network is down, a service is busy), so a run may try
+/// again later; any other failure stays until something is changed.
+public protocol TransientError: Error {}
+
 /// Any error in one sentence: an explained error's own, else that something unexpected went
 /// wrong, with the system's description. Never Swift's description of an error.
 public enum Explanation {
     public static func sentence(of error: any Error, themeFile: String) -> String {
         if let error = error as? any ExplainedError { return error.sentence(themeFile: themeFile) }
         return "something unexpected went wrong: \(error.localizedDescription)"
+    }
+
+    /// Whether the error may pass by itself: a `TransientError`, or a failed fetch of verse text
+    /// whose underlying error is one.
+    public static func isTransient(_ error: any Error) -> Bool {
+        if let error = error as? TextFetchError { return isTransient(error.underlying) }
+        return error is any TransientError
     }
 
     /// `the theme file "Theme"`: how the sentences name the theme file.

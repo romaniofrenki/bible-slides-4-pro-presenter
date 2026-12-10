@@ -33,20 +33,25 @@ public struct Numbering: Hashable, Sendable, Codable {
 }
 
 /// What a translation is: its ID (`russyn`), its name, the short name shown on slides,
-/// its language (`ru`) and its numbering.
+/// its language (`ru`), its numbering and, when its licence asks for one, its copyright notice.
 public struct TranslationInfo: Equatable, Sendable, Codable {
     public var id: String
     public var name: String
     public var shortName: String
     public var language: String
     public var numbering: Numbering
+    /// The copyright notice its licence asks to be shown with its text; nil for none. A nil isn't
+    /// written, so the bundled data files' bytes don't change.
+    public var attribution: String?
 
-    public init(id: String, name: String, shortName: String, language: String, numbering: Numbering) {
+    public init(id: String, name: String, shortName: String, language: String, numbering: Numbering,
+                attribution: String? = nil) {
         self.id = id
         self.name = name
         self.shortName = shortName
         self.language = language
         self.numbering = numbering
+        self.attribution = attribution
     }
 }
 
