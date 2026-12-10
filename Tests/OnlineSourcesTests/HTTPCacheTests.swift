@@ -2,14 +2,6 @@ import Foundation
 @testable import OnlineSources
 import Testing
 
-/// A clock the test moves by hand.
-private final class TestClock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var time = Date(timeIntervalSinceReferenceDate: 0)
-    var now: Date { lock.withLock { time } }
-    func advance(_ seconds: TimeInterval) { lock.withLock { time += seconds } }
-}
-
 private let chapter = URL(string: "https://api.example.org/v1/bibles/1/passages/JHN.3")!
 private let other = URL(string: "https://api.example.org/v1/bibles/1/passages/JHN.4")!
 

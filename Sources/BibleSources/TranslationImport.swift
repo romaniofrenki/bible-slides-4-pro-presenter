@@ -84,11 +84,6 @@ public enum TranslationImport {
         return try confirm(draft, as: draft.proposed, usedIDs: [])
     }
 
-    /// `rsc` for Russian and Ukrainian (`ru`, `uk`), `eng` for any other: as for an installed Bible.
-    public static func guessedScheme(language: String) -> String {
-        ["ru", "uk"].contains(language) ? "rsc" : "eng"
-    }
-
     // MARK: - The formats
 
     private static func decodedTranslationFile(_ file: URL) throws(TranslationImportError) -> TranslationData {
@@ -190,7 +185,7 @@ public enum TranslationImport {
             return TranslationData.BookData(code: usfm.code, name: usfm.name, chapters: chapters)
         }
         let info = TranslationInfo(id: proposedID(name), name: name, shortName: "", language: "",
-                                   numbering: Numbering(scheme: guessedScheme(language: ""), corrections: []))
+                                   numbering: .guessed(language: ""))
         return TranslationData(info: info, books: data)
     }
 

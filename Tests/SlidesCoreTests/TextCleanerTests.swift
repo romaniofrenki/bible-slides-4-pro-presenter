@@ -15,6 +15,16 @@ private func clean(_ text: String, _ rules: [TextCleaner.Rule]) throws -> String
 private let untouchable = "что-нибудь у Ецион-Гавера “Кто там?”"
 
 struct TextCleanerTests {
+    /// An online service's text: only whitespace is collapsed; no dash, quote or letter changes (SRC-8).
+    @Test func onlineCollapsesWhitespaceOnly() throws {
+        let online = TextCleaner.online
+        #expect(try online.clean("  слово\n\tслово  ", at: somewhere) == "слово слово")
+        #expect(try online.clean("a\u{A0} b", at: somewhere) == "a b")
+        #expect(try online.clean("свет - день,- и ^^x^^ `y' --", at: somewhere) == "свет - день,- и ^^x^^ `y' --")
+        #expect(try online.clean(untouchable, at: somewhere) == untouchable)
+        #expect(online.fixes.isEmpty)
+    }
+
     @Test func spacedHyphenIsDash() throws {
         let rule: [TextCleaner.Rule] = [.spacedHyphenIsDash]
         #expect(try clean("свет - это день", rule) == "свет — это день")

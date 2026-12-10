@@ -1,0 +1,511 @@
+import Foundation
+@testable import OnlineSources
+import SlidesCore
+import Testing
+import TestSupport
+
+private let key = "test-key-5150"
+private let service = "Plain"
+private let gen = Book(code: "GEN")!
+
+/// One library over a fake transport, with a test clock and a sleep that doesn't wait.
+private struct Rig {
+    var transport = FakeTransport()
+    var keys: CountedKeys
+    var clock = TestClock()
+    var sleeps = Sleeps()
+    var library: OnlineLibrary
+
+    init(_ provider: some OnlineProvider = PlainJSONProvider(), serve: Bool = true, keys: [String: String] = ["plain": key]) {
+        self.keys = CountedKeys(keys)
+        let (clock, sleeps) = (clock, sleeps)
+        library = OnlineLibrary(provider: provider, keys: self.keys, transport: transport,
+                                now: { clock.now }, sleep: { try await sleeps.sleep($0) })
+        if serve { PlainJSONFixture.serve(transport) }
+    }
+
+    /// Genesis's chapter, as the made-up Bible is called by the library.
+    func chapter(_ number: Int) async throws -> [Int: String] {
+        try await library.chapter(number, of: gen, in: OnlineFixtureBible.id, named: "Made-up Version")
+    }
+
+    func sent(_ path: String) -> Int {
+        transport.requests.filter { request in
+            let components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
+            return components.path + (components.query.map { "?" + $0 } ?? "") == path
+        }.count
+    }
+}
+
+private func error(_ body: () async throws -> Void) async -> OnlineError? {
+    do {
+        try await body()
+        return nil
+    } catch let error as OnlineError {
+        return error
+    } catch {
+        Issue.record("not an OnlineError: \(error)")
+        return nil
+    }
+}
+
+private let genesis1 = PlainJSONFixture.chapterPath("GEN", 1)
+private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
+
+@Suite struct OnlineLibraryTests {
+    // MARK: - Listing and loading
+
+    @Test func theServiceIsTheProviders() {
+        #expect(Rig().library.service == PlainJSONProvider().service)
+    }
+
+    @Test func translationsListsEveryPageOfEveryLanguageInOrderEachOnce() async throws {
+        let rig = Rig(PlainJSONProvider(languages: ["ru", "en"]), serve: false)
+        let listing = { (id: String, language: String) in
+            OnlineListing(id: id, name: "N\(id)", abbreviation: "A\(id)", language: language, attribution: nil)
+        }
+        rig.transport.answer("/api/v2/translations?language=ru",
+                             body: PlainJSONFixture.page([listing("5", "ru"), listing("7", "en")], cursor: "r2"))
+        rig.transport.answer("/api/v2/translations?language=ru&cursor=r2",
+                             body: PlainJSONFixture.page([listing("6", "ru")], cursor: nil))
+        rig.transport.answer("/api/v2/translations?language=en",
+                             body: PlainJSONFixture.page([listing("7", "en"), listing("8", "en")], cursor: nil))
+        #expect(try await rig.library.translations().map(\.id) == ["5", "7", "6", "8"])
+    }
+
+    @Test func pagingStopsWhenAPageTokenComesAgain() async throws {
+        let rig = Rig(serve: false)
+        let page = PlainJSONFixture.page(OnlineFixtureBible.pages[0], cursor: "p2")
+        rig.transport.answer(PlainJSONFixture.listingPath, body: page)
+        rig.transport.answer(PlainJSONFixture.secondPagePath, body: page)
+        #expect(try await rig.library.translations().map(\.id) == ["7", "8"])
+        #expect(rig.transport.requests.count == 2)
+    }
+
+    @Test func loadGivesTheListingsInfoAndTheIndexsBooks() async throws {
+        let translation = try await Rig().library.load(OnlineFixtureBible.id, numbering: nil)
+        let info = translation.translation
+        #expect(info.id == "plain:7")
+        #expect(info.name == "Made-up Version")
+        #expect(info.shortName == "MUV")
+        #expect(info.language == "en")
+        #expect(info.attribution == "© Made-up Society. Invented words only.")
+        #expect(translation.bookName(Book(code: "PSA")!) == "Tehvel")
+        #expect(translation.bookName(Book(code: "1SA")!) == "Primo Saluvan")
+    }
+
+    @Test func theNumberingGivenComesFirstThenTheServicesThenTheLanguagesGuess() async throws {
+        let given = Numbering(scheme: "rsc", corrections: [.init(from: "GEN 1:1", to: "GEN 1:2")])
+        let configured = Numbering(scheme: "rsc", corrections: [.init(from: "PSA 2:1", to: nil)])
+        let rig = Rig(PlainJSONProvider(numberings: ["7": configured]))
+        #expect(try await rig.library.load("7", numbering: given).translation.numbering == given)
+        #expect(try await rig.library.load("7", numbering: nil).translation.numbering == configured)
+        #expect(try await Rig().library.load("7", numbering: nil).translation.numbering == .guessed(language: "en"))
+
+        let russian = Rig()
+        var listing = OnlineFixtureBible.listing
+        listing.language = "ru"
+        russian.transport.answer(PlainJSONFixture.listingPath, body: PlainJSONFixture.page([listing], cursor: nil))
+        #expect(try await russian.library.load("7", numbering: nil).translation.numbering.scheme == "rsc")
+    }
+
+    @Test func aTranslationTheListingLacksIsNotAvailable() async {
+        let rig = Rig()
+        #expect(await error { _ = try await rig.library.load("99", numbering: nil) }
+            == .notAvailable(service: service, translation: "99"))
+    }
+
+    // MARK: - The key
+
+    @Test func noKeyIsNoKeyAndNothingIsSent() async {
+        let rig = Rig(keys: [:])
+        #expect(await error { _ = try await rig.library.translations() } == .noKey(service: service))
+        #expect(await error { _ = try await rig.chapter(1) } == .noKey(service: service))
+        #expect(rig.transport.requests.isEmpty)
+    }
+
+    @Test func anEmptyKeyIsNoKey() async {
+        let rig = Rig(keys: ["plain": ""])
+        #expect(await error { _ = try await rig.chapter(1) } == .noKey(service: service))
+    }
+
+    @Test func aServiceThatNeedsNoKeyRunsWithoutOne() async throws {
+        let rig = Rig(PlainJSONProvider(needsKey: false), keys: [:])
+        #expect(try await rig.library.translations().count == 3)
+        #expect(rig.transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+    }
+
+    @Test func theKeyIsAttachedTheProvidersWayAndReadOnEveryCall() async throws {
+        let rig = Rig()
+        _ = try await rig.chapter(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        _ = try await rig.chapter(2)
+        #expect(rig.transport.requests.map { $0.value(forHTTPHeaderField: "Authorization") }
+            == ["Bearer \(key)", "Bearer second-key"])
+        #expect(rig.transport.requests.allSatisfy { !$0.url!.absoluteString.contains("key") })
+    }
+
+    // MARK: - The cache
+
+    @Test func aKeptAnswerIsUsedWithoutARequestWhileItIsFresh() async throws {
+        let rig = Rig(serve: false)
+        PlainJSONFixture.serve(rig.transport, verseCounts: false, headers: ["Cache-Control": "max-age=60"])
+        let first = try await rig.chapter(1)
+        #expect(try await rig.chapter(1) == first)
+        #expect(rig.sent(genesis1) == 1)
+        rig.clock.advance(60)
+        _ = try await rig.chapter(1)
+        #expect(rig.sent(genesis1) == 2)
+    }
+
+    @Test func aNewKeyEmptiesTheCache() async throws {
+        let rig = Rig(serve: false)
+        PlainJSONFixture.serve(rig.transport, verseCounts: false, headers: ["Cache-Control": "max-age=60"])
+        _ = try await rig.chapter(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        _ = try await rig.chapter(1)
+        #expect(rig.sent(genesis1) == 2)
+    }
+
+    @Test func anAnswerCallIsUsedAsItIsAndSendsNothing() async throws {
+        /// The plain provider, whose index is its own data.
+        struct Answering: OnlineProvider {
+            var plain = PlainJSONProvider()
+            var service: OnlineService { plain.service }
+            func authorize(_ request: URLRequest, key: String) -> URLRequest { plain.authorize(request, key: key) }
+            func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+                plain.translations(language: language, page: page)
+            }
+            func index(of translation: String) -> OnlineCall<OnlineIndex> {
+                .answer(OnlineIndex(books: [gen: .init(name: "Answered", chapters: 1, verseCounts: [2])]))
+            }
+            func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+                plain.chapter(chapter, of: book, in: translation)
+            }
+        }
+        let rig = Rig(Answering())
+        let translation = try await rig.library.load("7", numbering: nil)
+        #expect(translation.bookName(gen) == "Answered")
+        #expect(rig.sent(PlainJSONFixture.indexPath) == 0)
+    }
+
+    // MARK: - The cool-down
+
+    enum Trigger: Sendable, CustomTestStringConvertible {
+        case status(Int)
+        case failure(URLError.Code)
+
+        var testDescription: String {
+            switch self {
+            case let .status(status): "status \(status)"
+            case let .failure(code): "URLError \(code.rawValue)"
+            }
+        }
+
+        func apply(to transport: FakeTransport, at path: String) {
+            switch self {
+            case let .status(status): transport.answer(path, status: status)
+            case let .failure(code): transport.fail(path, with: URLError(code))
+            }
+        }
+    }
+
+    @Test(arguments: [
+        (Trigger.status(401), OnlineError.badKey(service: service)),
+        (.status(429), .rateLimited(service: service)),
+        (.status(503), .serviceFailed(service: service, status: 503)),
+        (.failure(.notConnectedToInternet), .offline(service: service)),
+        (.failure(.secureConnectionFailed), .connectionFailed(service: service)),
+    ])
+    func aFailedRequestIsAnsweredWithItsErrorFor30SecondsWithoutARequest(trigger: Trigger, expected: OnlineError) async {
+        let rig = Rig()
+        trigger.apply(to: rig.transport, at: genesis1)
+        #expect(await error { _ = try await rig.chapter(1) } == expected)
+        let sent = rig.transport.requests.count
+        #expect(await error { _ = try await rig.chapter(2) } == expected)
+        #expect(await error { _ = try await rig.library.translations() } == expected)
+        rig.clock.advance(29.9)
+        #expect(await error { _ = try await rig.chapter(2) } == expected)
+        #expect(rig.transport.requests.count == sent)
+        rig.clock.advance(0.1)
+        #expect(await error { _ = try await rig.chapter(2) } == nil)
+        #expect(rig.sent(genesis2) == 1)
+    }
+
+    @Test func aNewKeyEndsTheCoolDown() async {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: 401)
+        #expect(await error { _ = try await rig.chapter(1) } == .badKey(service: service))
+        rig.keys.setKey("second-key", for: rig.library.service)
+        #expect(await error { _ = try await rig.chapter(2) } == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aRequestWaitingForItsTurnIsNotSentOnceTheCoolDownStarts() async {
+        let rig = Rig(serve: false)
+        let paths = (1...10).map { PlainJSONFixture.chapterPath("GEN", $0) }
+        for path in paths {
+            rig.transport.answer(path, status: 429)
+            rig.transport.hold(path)
+        }
+        let fetches = (1...10).map { chapter in Task { try await rig.chapter(chapter) } }
+        await rig.transport.untilOpen(4)
+        await rig.keys.reads.until(10)
+        paths.forEach(rig.transport.release)
+        for fetch in fetches {
+            #expect(await error { _ = try await fetch.value } == .rateLimited(service: service))
+        }
+        #expect(rig.transport.requests.count <= 4)
+    }
+
+    @Test func aListingRefusedAsABadKeyStartsTheCoolDown() async {
+        let rig = Rig()
+        rig.transport.answer(PlainJSONFixture.listingPath, status: 403)
+        #expect(await error { _ = try await rig.library.translations() } == .badKey(service: service))
+        let sent = rig.transport.requests.count
+        #expect(await error { _ = try await rig.library.translations() } == .badKey(service: service))
+        #expect(await error { _ = try await rig.chapter(1) } == .badKey(service: service))
+        #expect(rig.transport.requests.count == sent)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailureUnderTheOldKeyStartsNoCoolDownForTheNewOne() async {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: 401)
+        rig.transport.hold(genesis1)
+        let old = Task { try await rig.chapter(1) }
+        await rig.transport.untilOpen(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        #expect(await error { _ = try await rig.chapter(2) } == nil)
+        rig.transport.release(genesis1)
+        #expect(await error { _ = try await old.value } == .badKey(service: service))
+        #expect(await error { _ = try await rig.chapter(2) } == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anAnswerUnderTheOldKeyIsNotKeptForTheNewOne() async throws {
+        let rig = Rig(serve: false)
+        PlainJSONFixture.serve(rig.transport, verseCounts: false, headers: ["Cache-Control": "max-age=60"])
+        rig.transport.hold(genesis1)
+        let old = Task { try await rig.chapter(1) }
+        await rig.transport.untilOpen(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        _ = try await rig.chapter(2)
+        rig.transport.release(genesis1)
+        _ = try await old.value
+        _ = try await rig.chapter(1)
+        #expect(rig.sent(genesis1) == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCallWithANewKeyDoesntShareTheOldKeysRequest() async throws {
+        let rig = Rig()
+        rig.transport.hold(genesis1)
+        let old = Task { try await rig.chapter(1) }
+        await rig.keys.reads.until(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        let new = Task { try await rig.chapter(1) }
+        await rig.keys.reads.until(2)
+        rig.transport.release(genesis1)
+        _ = try await (old.value, new.value)
+        #expect(rig.transport.requests.map { $0.value(forHTTPHeaderField: "Authorization") }
+            == ["Bearer \(key)", "Bearer second-key"])
+    }
+
+    @Test(arguments: [403, 404])
+    func aFailureThatWontPassByItselfStartsNoCoolDown(status: Int) async {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: status)
+        _ = await error { _ = try await rig.chapter(1) }
+        #expect(await error { _ = try await rig.chapter(2) } == nil)
+    }
+
+    @Test func aKeptAnswerIsUsedDuringTheCoolDown() async throws {
+        let rig = Rig(serve: false)
+        PlainJSONFixture.serve(rig.transport, verseCounts: false, headers: ["Cache-Control": "max-age=60"])
+        let kept = try await rig.chapter(2)
+        rig.transport.answer(genesis1, status: 429)
+        _ = await error { _ = try await rig.chapter(1) }
+        #expect(try await rig.chapter(2) == kept)
+    }
+
+    // MARK: - The request
+
+    @Test func aRequestForAnotherHostIsRefusedBeforeItLeaves() async {
+        let rig = Rig(PlainJSONProvider(base: "https://elsewhere.example"))
+        #expect(await error { _ = try await rig.chapter(1) }
+            == .notAllowedHost(service: service, host: "elsewhere.example", allowed: "api.plain.example"))
+        #expect(rig.transport.requests.isEmpty)
+    }
+
+    @Test func aRequestWithoutHTTPSIsRefusedBeforeItLeaves() async {
+        let rig = Rig(PlainJSONProvider(base: "http://api.plain.example"))
+        #expect(await error { _ = try await rig.chapter(1) }
+            == .notAllowedHost(service: service, host: "http://api.plain.example", allowed: "api.plain.example"))
+        #expect(rig.transport.requests.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func atMostFourRequestsAreOpenAtOnce() async throws {
+        let rig = Rig(serve: false)
+        let paths = (1...10).map { PlainJSONFixture.chapterPath("GEN", $0) }
+        for path in paths {
+            rig.transport.answer(path, body: PlainJSONFixture.chapter([1: "kelo"]))
+            rig.transport.hold(path)
+        }
+        let fetches = (1...10).map { chapter in Task { try await rig.chapter(chapter) } }
+        await rig.transport.untilOpen(4)
+        await rig.keys.reads.until(10)
+        paths.forEach(rig.transport.release)
+        for fetch in fetches { #expect(try await fetch.value == [1: "kelo"]) }
+        #expect(rig.transport.requests.count == 10)
+        #expect(rig.transport.mostAtOnce == 4)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aChapterBeingFetchedIsAwaitedNotAskedAgain() async throws {
+        let rig = Rig(serve: false)
+        rig.transport.answer(genesis1, body: PlainJSONFixture.chapter([1: "kelo"]))
+        rig.transport.hold(genesis1)
+        let fetches = (1...3).map { _ in Task { try await rig.chapter(1) } }
+        await rig.keys.reads.until(3)
+        rig.transport.release(genesis1)
+        for fetch in fetches { #expect(try await fetch.value == [1: "kelo"]) }
+        #expect(rig.sent(genesis1) == 1)
+    }
+
+    // MARK: - The status
+
+    @Test(arguments: [
+        (401, OnlineError.badKey(service: service)),
+        (403, .notAvailable(service: service, translation: "Made-up Version")),
+        (429, .rateLimited(service: service)),
+        (302, .serviceFailed(service: service, status: 302)),
+        (400, .serviceFailed(service: service, status: 400)),
+        (418, .serviceFailed(service: service, status: 418)),
+    ])
+    func aStatusIsItsError(status: Int, expected: OnlineError) async {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: status)
+        #expect(await error { _ = try await rig.chapter(1) } == expected)
+        #expect(rig.sent(genesis1) == 1)
+        #expect(rig.sleeps.taken.isEmpty)
+    }
+
+    @Test func a404ChapterIsEmpty() async throws {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: 404)
+        #expect(try await rig.chapter(1) == [:])
+    }
+
+    @Test func a404IndexIsNotFound() async {
+        let rig = Rig()
+        rig.transport.answer(PlainJSONFixture.indexPath, status: 404)
+        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+            == .notFound(service: service, what: "translation 7"))
+    }
+
+    @Test func a403IndexIsNotAvailableByName() async {
+        let rig = Rig()
+        rig.transport.answer(PlainJSONFixture.indexPath, status: 403)
+        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+            == .notAvailable(service: service, translation: "Made-up Version"))
+    }
+
+    @Test func aListingThatIsntThereOrIsntAllowedSaysSo() async {
+        let missing = Rig()
+        missing.transport.answer(PlainJSONFixture.listingPath, status: 404)
+        #expect(await error { _ = try await missing.library.translations() }
+            == .notFound(service: service, what: "translations in en"))
+        let refused = Rig()
+        refused.transport.answer(PlainJSONFixture.listingPath, status: 403)
+        #expect(await error { _ = try await refused.library.translations() } == .badKey(service: service))
+    }
+
+    @Test func a5xxIsTriedOnceMoreAfterASecondThenFails() async {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: 503)
+        #expect(await error { _ = try await rig.chapter(1) } == .serviceFailed(service: service, status: 503))
+        #expect(rig.sent(genesis1) == 2)
+        #expect(rig.sleeps.taken == [.seconds(1)])
+    }
+
+    @Test func a5xxThatPassesOnTheSecondTryAnswers() async throws {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: 500)
+        let transport = rig.transport
+        rig.sleeps.then { transport.answer(genesis1, body: PlainJSONFixture.chapter([1: "kelo"])) }
+        #expect(try await rig.chapter(1) == [1: "kelo"])
+        #expect(rig.sent(genesis1) == 2)
+    }
+
+    // MARK: - Transport failures
+
+    @Test(arguments: [
+        URLError.Code.notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .timedOut,
+        .dnsLookupFailed, .dataNotAllowed,
+    ])
+    func aFailureThatMeansNoNetworkIsOffline(code: URLError.Code) async {
+        let rig = Rig()
+        rig.transport.fail(genesis1, with: URLError(code))
+        #expect(await error { _ = try await rig.chapter(1) } == .offline(service: service))
+    }
+
+    @Test func anyOtherFailureIsConnectionFailedWithoutTheSystemsDescription() async {
+        struct Odd: Error {}
+        let withURL = URLError(.badServerResponse, userInfo: [NSURLErrorFailingURLStringErrorKey: "https://x/?key=\(key)"])
+        for failure in [withURL, Odd()] as [any Error] {
+            let rig = Rig()
+            rig.transport.fail(genesis1, with: failure)
+            let failed = await error { _ = try await rig.chapter(1) }
+            #expect(failed == .connectionFailed(service: service))
+            let sentence = failed?.sentence(themeFile: "") ?? ""
+            #expect(!sentence.contains(key))
+        }
+    }
+
+    @Test func theTransportsOwnRefusalPassesThrough() async {
+        let rig = Rig()
+        rig.transport.fail(genesis1, with: OnlineError.networkInTests)
+        #expect(await error { _ = try await rig.chapter(1) } == .networkInTests)
+    }
+
+    // MARK: - Decoding and cleaning
+
+    @Test(arguments: [
+        ("{}", #"no "verses""#),
+        (#"{"verses": "secret-words"}"#, #"unexpected "verses""#),
+        ("<html>secret-words</html>", "not JSON"),
+    ])
+    func anAnswerThatCantBeReadIsUnreadableWithItsReasonNeverItsBytes(body: String, reason: String) async {
+        let rig = Rig()
+        rig.transport.answer(genesis1, body: body)
+        #expect(await error { _ = try await rig.chapter(1) } == .unreadable(service: service, reason: reason))
+    }
+
+    @Test func aProvidersOwnReasonIsKept() async {
+        struct Strict: OnlineProvider {
+            var plain = PlainJSONProvider()
+            var service: OnlineService { plain.service }
+            func authorize(_ request: URLRequest, key: String) -> URLRequest { request }
+            func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+                plain.translations(language: language, page: page)
+            }
+            func index(of translation: String) -> OnlineCall<OnlineIndex> { plain.index(of: translation) }
+            func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+                .request(URLRequest(url: URL(string: "https://api.plain.example/c")!)) { _ in
+                    throw OnlineError.unreadable(service: "", reason: "no verse markers")
+                }
+            }
+        }
+        let rig = Rig(Strict())
+        rig.transport.answer("/c", body: "x")
+        #expect(await error { _ = try await rig.chapter(1) } == .unreadable(service: service, reason: "no verse markers"))
+    }
+
+    @Test func versesAndTitlesAreCleanedAndAVerseWithoutWordsIsLeftOut() async throws {
+        let rig = Rig()
+        rig.transport.answer(genesis1, body: PlainJSONFixture.chapter([0: "  Tehvel\n ana ", 1: "kelo\t\tvesh", 2: " \n "]))
+        #expect(try await rig.chapter(1) == [0: "Tehvel ana", 1: "kelo vesh"])
+    }
+}

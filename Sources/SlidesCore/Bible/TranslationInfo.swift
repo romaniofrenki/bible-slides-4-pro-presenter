@@ -30,6 +30,12 @@ public struct Numbering: Hashable, Sendable, Codable {
         self.scheme = scheme
         self.corrections = corrections
     }
+
+    /// The guess for a translation whose numbering isn't given (imported, online): `rsc` for
+    /// Russian and Ukrainian (`ru`, `uk`), `eng` for any other, with no corrections.
+    public static func guessed(language: String) -> Numbering {
+        Numbering(scheme: ["ru", "uk"].contains(language) ? "rsc" : "eng", corrections: [])
+    }
 }
 
 /// What a translation is: its ID (`russyn`), its name, the short name shown on slides,

@@ -137,6 +137,10 @@ public struct TextCleaner: Sendable {
     /// No slips were found.
     public static let ebibleKJV = TextCleaner(rules: [.removeParagraphMark, .collapseWhitespace], fixes: [])
 
+    /// An online service's text, its markup already removed by its provider: whitespace collapsed,
+    /// nothing else (SRC-8).
+    public static let online = TextCleaner(rules: [.collapseWhitespace], fixes: [])
+
     private static func location(_ code: String, _ chapter: Int, _ verse: Int) -> VerseLocation {
         VerseLocation(book: Book(code: code)!, chapter: chapter, verse: verse)
     }

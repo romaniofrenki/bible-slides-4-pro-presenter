@@ -1,6 +1,6 @@
 # Online sources
 
-Verse text from an online Bible service, behind one seam that a second service fits by adding only its adapter. Everything here is in the library target `OnlineSources` (`Sources/OnlineSources/`), which depends on `SlidesCore` only and on the system's `Foundation`, `Security` and `MachO`; no third-party code, nothing from a service's SDK. Nothing in the app depends on it yet; `TestSupport` (for `FakeTransport`) and `OnlineSourcesTests` do. Built so far: the parts the library is made of. The library itself, the YouVersion adapter, the catalog and the command line are still to come: [design](../designs/online-sources.md).
+Verse text from an online Bible service, behind one seam that a second service fits by adding only its adapter. Everything here is in the library target `OnlineSources` (`Sources/OnlineSources/`), which depends on `SlidesCore` only and on the system's `Foundation`, `Security` and `MachO`; no third-party code, nothing from a service's SDK. Nothing in the app depends on it yet; `TestSupport` (for `FakeTransport`, `OnlineFixtureBible` and `ProviderContract`) and `OnlineSourcesTests` do. Built so far: the adapter interface, its parts, the library that runs any provider and the verse source it loads. The YouVersion adapter, the catalog and the command line are still to come: [design](../designs/online-sources.md).
 
 ## The adapter interface (`OnlineProvider`)
 
@@ -13,6 +13,42 @@ A **provider** speaks one service's dialect and is the only code written per ser
 - `chapter(_:of:in:) -> OnlineCall<[Int: String]>`: one chapter's verses, verse 0 its title.
 
 An `OnlineCall` is either `.request(URLRequest, decode:)`, unauthorized, with how to read a 2xx body, or `.answer(value)` for a service with no such endpoint: no request is sent. Its form is internal to the target; only the library reads it.
+
+## The library (`OnlineLibrary`)
+
+An actor, one per provider: `init(provider:keys:transport:now:sleep:)`; `now` (the clock) and `sleep` (the wait before a 5xx is tried again) default to the system's, and tests give their own.
+
+| Member | Does |
+|---|---|
+| `service` | the provider's |
+| `translations() async throws -> [OnlineListing]` | every page of the listing, for each of the service's languages in order, each translation once (by ID, the first kept). Paging stops when the provider gives no next page or a token it gave before |
+| `load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation` | the translation's listing (from `translations()`; not listed is `notAvailable` with the ID), its index, and its numbering: the one given, else the service's `numberings[translation]`, else `Numbering.guessed(language:)` (SlidesCore: `rsc` for `ru` and `uk`, `eng` otherwise, the import's rule too) |
+| `chapter(_:of:in:named:)` (internal) | one chapter, for `OnlineTranslation`; `named` is the translation's name, for `notAvailable` |
+
+Every call goes the same way:
+
+1. **The key**, read from the key store on every call (none, or empty, is `noKey`; not read when the service needs none). A key other than the last one read empties the cache and ends the cool-down. A call that is an `answer` is then used as it is.
+2. **The cache**: a fresh answer kept for the request's URL is used, with no request.
+3. **The cool-down**: for 30 s after a request failed with `badKey` (a 403 on the listing too), `offline`, `connectionFailed`, `rateLimited` or `serviceFailed`, every call that would send a request fails with that error at once, and so does a request that was waiting for its turn when the cool-down started (an answer still in the cache is still used). A failure under a key that has since been replaced starts none.
+4. **The request**: `authorize`d, then refused with `notAllowedHost` unless it goes over `https` to the service's host (the `host` shown is `http://…` for a request that isn't `https`); at most 4 open at once per library (the others wait their turn); a request for a URL already being sent with the same key is awaited, not sent again, whoever asks for it; with a new key it is sent again.
+5. **The status**: 2xx is kept in the cache when its `Cache-Control` allows and the key it was sent with is still the one in use, and decoded; 401 `badKey`; 403 `notAvailable` with the translation's name (for the listing, which has none, `badKey`); 404 an empty chapter, else `notFound` (`translation 7`, `translations in en`); 429 `rateLimited` at once; 5xx is tried once more after 1 s (the request's turn is given up while it waits), then `serviceFailed(status)`; anything else `serviceFailed(status)`. A transport failure is `offline` for `URLError` `.notConnectedToInternet`, `.networkConnectionLost`, `.cannotFindHost`, `.cannotConnectToHost`, `.timedOut`, `.dnsLookupFailed` and `.dataNotAllowed`, the transport's own `OnlineError` (`networkInTests`) as it is, a cancellation as it is, and anything else `connectionFailed`; none carries the system's description.
+6. **Decoding** through the call's `decode`; a failure is `unreadable` with a reason, never the bytes: a provider's own `OnlineError.unreadable` reason, `no "key"` for a missing JSON key, `unexpected "path"` for a value of the wrong type, `not JSON`, else `an unexpected answer`.
+7. **Cleaning**, for a chapter: each verse and title through `TextCleaner.online` (SlidesCore: whitespace collapsed to one space, none at the ends, nothing else); a verse left with no words is left out.
+
+## The online translation (`OnlineTranslation`)
+
+The `FetchingVerseSource` `load` gives. Its `translation`: the ID `<service>:<translation>` (`youversion:111`), the listing's name, abbreviation (as `shortName`), language and notice (as `attribution`), and the numbering above. `bookName` and `verseCounts` answer from the index; a book whose verse counts the index lacks answers `OnlineTranslation.unknownVerseCount` (300) for each chapter. `hasVerse` is true for verse 1 up to the chapter's count; `text(at:)` is nil.
+
+`withText(of:)` fetches every chapter the locations touch that the index has (others are ignored), in parallel within the library's limit, and returns a `TranslationData` with the index's books (in canon order) and names, and each chapter's verses from verse 0, nil where there's none:
+
+| Chapter | Verse count |
+|---|---|
+| fetched, the index has counts | the index's (a verse past it is left out) |
+| fetched, the index has none | its last verse |
+| not fetched, the index has counts | the index's, every verse nil |
+| not fetched, the index has none | 0 |
+
+The first chapter that fails fails the fetch with its `OnlineError`.
 
 ## Errors (`OnlineError`)
 
@@ -42,7 +78,7 @@ The command line's own `noKey` wording (`set YOUVERSION_API_KEY`) is the command
 
 **`URLSessionTransport`** uses an ephemeral `URLSession` with `urlCache` nil (and a policy that ignores any local cache), no cookie storage or cookies, no credential storage and a 20 s request timeout, so the system writes nothing a service sends to disk. It follows no redirect (a `URLSessionTaskDelegate` answers each with none), so a 3xx comes back as the answer, which the library maps to `serviceFailed`; a followed one would carry the key's header to a host the library never checked. **The guard:** inside a test process (XCTest's `XCTestCase` class, or the `XCTest` or `Testing` framework, loaded) it throws `networkInTests` before sending unless the environment has `YOUVERSION_LIVE=1`, the live tests' switch. Only `init()` is public and it reads the process's own environment and test-process state; an internal `init(environment:inTestProcess:)` lets the target's tests give both, so nothing outside the target can lift the guard.
 
-**`FakeTransport`** (`TestSupport`) answers from a table of path and query (`/v1/bibles?page=2`, the query as written, not percent-encoded) to a status, headers and body, or to a thrown error (`fail(_:with:)`); a later answer replaces an earlier one. It records every request it is sent, in order, answered or not, and throws `FakeTransport.Unanswered` for a request it has no answer for.
+**`FakeTransport`** (`TestSupport`) answers from a table of path and query (`/v1/bibles?page=2`, the query as written, not percent-encoded) to a status, headers and body, or to a thrown error (`fail(_:with:)`); a later answer replaces an earlier one. `hold(_:)` keeps every request for a path open until `release(_:)`, which answers them from the table as it is then; `untilOpen(_:)` returns once that many requests are open; so a test decides when requests are answered, with no clock. It records every request it is sent, in order, answered or not, counts the most open at one time (`mostAtOnce`), and throws `FakeTransport.Unanswered` for a request it has no answer for. Its count is a `Tally` (`TestSupport`): a count shared across tasks, its highest, and `until(_:)`, a wait until it reaches a number.
 
 ## The key (`KeyStore`)
 
@@ -60,6 +96,12 @@ The key is never logged, printed, put in a sentence or a URL, or written to a fi
 
 A value the library holds, internal to the target: in memory only, gone when the app quits. `keep(_:from:for:)` keeps a body only when the answer succeeded (2xx: a 4xx or 5xx never is) and its `Cache-Control` has a `max-age` above 0 and neither `no-store` nor `no-cache`; directives are read whatever their case, spaces and quotes. It is kept for `max-age` seconds, keyed by the request's URL before the key is attached. `answer(for:)` gives the body while it is fresh. Expired answers are dropped whenever one is added; `removeAll()` empties it when the key changes, since the answers depend on the key. No revalidation (`ETag`). Its clock is given to its `init`, so tests move time by hand.
 
+## The fixture Bible and the provider contract (`TestSupport`)
+
+**`OnlineFixtureBible`** is a made-up Bible in code, invented words only: `Orvane` (GEN, chapters of 5 and 3 verses), `Primo Saluvan` (1SA, abbreviation `1 Sal.`, one chapter of 4 verses lacking verse 3) and `Tehvel` (PSA: chapter 1 with a title and 4 verses, chapter 2 of 30). Each book has the name the app shows, a title and the abbreviation a service writes. It is translation `7` (`Made-up Version`, `MUV`, `en`, a notice) in a listing of three translations over two pages. Each provider's test fixture serves it in its service's shape through a `FakeTransport`.
+
+**`ProviderContract.failures(of:serving:withVerseCounts:) async -> [String]`** checks a provider through a library over a `FakeTransport` that `serving` fills with the made-up Bible, one new library per case: the listing gives the three translations and was read over two pages; `load` gives the info (ID, name, abbreviation, language, notice, numbering), each book's name, and the fixture's verse counts or 300s (only the fixture's when `withVerseCounts` says the index it serves has them), and no other book; `withText` gives every verse and title, nil for the missing verse, and the fixture's counts; for the provider's own chapter request (found by fetching one), a 404 is an empty chapter and 401, 403, 429, 500, 302, no network, a failed connection and an unreadable body are their errors; for its index request, a 404 is `notFound` and an unreadable body `unreadable` (a call the provider answers itself has no status to check); no request went anywhere but `https://` and the service's host; the key is in no URL. Each failure is a sentence that names the case (`Plain: PSA 1:0 is nil, not "…"`); for a failed connection it names the last request, which the fixture may not serve. A provider's test: `#expect(await ProviderContract.failures(of: MyProvider(), serving: MyFixture.serve) == [])`. It returns sentences rather than recording issues, so `TestSupport` needn't import a test framework.
+
 ## Tests
 
 `OnlineSourcesTests`, none of which reaches the network or the Keychain:
@@ -67,6 +109,9 @@ A value the library holds, internal to the target: in memory only, gone when the
 - `OnlineProviderTests`: a made-up provider written against the interface; an `answer` holds its value, a `request` its request and decoder; optional verse counts.
 - `OnlineErrorTests`: every sentence; exactly the six transient cases are transient, through `Explanation.isTransient`, inside a `TextFetchError` too.
 - `URLSessionTransportTests`: the real transport refuses in the test process; the switch decides (`1` only); the session keeps nothing and times out after 20 s; its delegate answers a redirect with none.
-- `FakeTransportTests`: answers by path and query, a status with no body, the requests recorded in order, an unknown request, a thrown failure, a replaced answer.
+- `FakeTransportTests`: answers by path and query, a status with no body, the requests recorded in order, an unknown request, a thrown failure, a replaced answer, a held request answered on release and the most open at once.
 - `KeyStoreTests`: the environment's two names, their order, empty and missing variables; the memory store.
+- `OnlineLibraryTests`: a test per rule above, over the test-only `PlainJSONProvider` (its own dialect: the key in `Authorization: Bearer`, a listing in `{ "items", "cursor" }`, an index with chapter counts only unless its fixture adds verse counts, a chapter as `{ "verses": [ { "number", "text" } ] }`) and `PlainJSONFixture`, which serves the made-up Bible in that dialect, with a test clock, a sleep that doesn't wait and a key store that counts its reads; the concurrency rules are checked by holding requests open and releasing them, never by timing.
+- `OnlineTranslationTests`: names and counts from the index, 300 where it has none, `hasVerse`, no text before a fetch, every verse after it, only the touched chapters fetched once each and in parallel, the padding table above, a failed chapter.
+- `ProviderContractTests`: the plain provider keeps the contract, with and without verse counts, and so does one that answers its index itself; a provider with a slip (the key in a URL, the first page only, no titles, another host) gets a sentence naming it, and so does one that drops the verse counts its index was served.
 - `HTTPCacheTests`: kept for `max-age` (a test clock), keyed by URL, each header that isn't kept, case, spaces and quotes, no non-2xx status, `removeAll`, expired answers dropped on insert, a newer answer replacing an older one.

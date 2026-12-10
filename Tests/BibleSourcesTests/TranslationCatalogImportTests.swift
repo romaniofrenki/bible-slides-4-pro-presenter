@@ -139,7 +139,7 @@ struct TranslationCatalogImportTests {
         info.name = "Выдуманный"
         info.shortName = "ВЫД"
         info.language = "uk"
-        info.numbering.scheme = TranslationImport.guessedScheme(language: info.language)
+        info.numbering = .guessed(language: info.language)
 
         let entry = try await catalog.add(draft, as: info)
 
