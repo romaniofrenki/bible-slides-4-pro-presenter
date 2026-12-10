@@ -37,6 +37,7 @@ Native macOS app in Swift with a SwiftUI window ([0001](../decisions/0001-native
 
 - **ProPresenter's files are off-limits.** Never write into ProPresenter's folders. Theme files are read from copies.
 - **Licensing.** Bible text under copyright is never bundled or committed ([bible sources](../research/2026-12-07-bible-sources.md)).
+- **Open source.** The code and docs are MIT-licensed ([LICENSE](../../LICENSE)); third-party parts keep their own terms ([notices](../../THIRD-PARTY-NOTICES.md)). The GitHub repo is public.
 - **Offline.** The app works without internet at the venue.
 - **Fit accuracy.** "Fits in the box" must match how ProPresenter on the Mac wraps the text, or else warn.
 
