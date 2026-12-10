@@ -1,0 +1,91 @@
+import Foundation
+@testable import OnlineSources
+import Testing
+import TestSupport
+
+private func request(_ url: String) -> URLRequest { URLRequest(url: URL(string: url)!) }
+
+@Suite struct URLSessionTransportTests {
+    @Test func itRefusesInATestProcess() async {
+        await #expect(throws: OnlineError.networkInTests) {
+            _ = try await URLSessionTransport().send(request("https://api.example.org/v1/bibles"))
+        }
+    }
+
+    @Test func itRefusesInATestProcessUnlessTheLiveSwitchIsOn() {
+        #expect(URLSessionTransport.isTestProcess)
+        #expect(URLSessionTransport(environment: [:]).refusesNetwork)
+        #expect(URLSessionTransport(environment: ["YOUVERSION_LIVE": "0"]).refusesNetwork)
+        #expect(URLSessionTransport(environment: ["YOUVERSION_LIVE": "yes"]).refusesNetwork)
+        #expect(!URLSessionTransport(environment: ["YOUVERSION_LIVE": "1"]).refusesNetwork)
+        #expect(!URLSessionTransport(environment: [:], inTestProcess: false).refusesNetwork)
+    }
+
+    @Test func itKeepsNothingAndWaitsTwentySeconds() {
+        let configuration = URLSessionTransport(environment: [:]).session.configuration
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(configuration.httpCookieStorage == nil)
+        #expect(!configuration.httpShouldSetCookies)
+        #expect(configuration.httpCookieAcceptPolicy == .never)
+        #expect(configuration.urlCredentialStorage == nil)
+        #expect(configuration.timeoutIntervalForRequest == 20)
+    }
+}
+
+@Suite struct FakeTransportTests {
+    @Test func itAnswersFromItsTableByPathAndQuery() async throws {
+        let transport = FakeTransport()
+        transport.answer("/v1/bibles?language=ru&page=2", status: 200, headers: ["Cache-Control": "max-age=60"],
+                         body: "{}")
+        let (data, response) = try await transport.send(request("https://api.example.org/v1/bibles?language=ru&page=2"))
+        #expect(String(decoding: data, as: UTF8.self) == "{}")
+        #expect(response.statusCode == 200)
+        #expect(response.value(forHTTPHeaderField: "cache-control") == "max-age=60")
+        #expect(response.url?.absoluteString == "https://api.example.org/v1/bibles?language=ru&page=2")
+    }
+
+    @Test func itAnswersAStatusWithoutABody() async throws {
+        let transport = FakeTransport()
+        transport.answer("/v1/bibles/999", status: 404)
+        let (data, response) = try await transport.send(request("https://api.example.org/v1/bibles/999"))
+        #expect(data.isEmpty)
+        #expect(response.statusCode == 404)
+    }
+
+    @Test func itRecordsEveryRequestItIsSentInOrder() async throws {
+        let transport = FakeTransport()
+        transport.answer("/a", body: "1")
+        transport.answer("/b", body: "2")
+        var second = request("https://api.example.org/b")
+        second.setValue("k", forHTTPHeaderField: "Key")
+        _ = try await transport.send(request("https://api.example.org/a"))
+        _ = try await transport.send(second)
+        _ = try? await transport.send(request("https://api.example.org/c"))
+        #expect(transport.requests.map { $0.url?.path } == ["/a", "/b", "/c"])
+        #expect(transport.requests[1].value(forHTTPHeaderField: "Key") == "k")
+    }
+
+    @Test func itFailsOnARequestItHasNoAnswerFor() async {
+        let transport = FakeTransport()
+        transport.answer("/a?x=1", body: "1")
+        await #expect(throws: FakeTransport.Unanswered(pathAndQuery: "/a?x=2")) {
+            _ = try await transport.send(request("https://api.example.org/a?x=2"))
+        }
+    }
+
+    @Test func itThrowsTheFailureItIsGiven() async {
+        let transport = FakeTransport()
+        transport.fail("/a", with: URLError(.notConnectedToInternet))
+        await #expect(throws: URLError(.notConnectedToInternet)) {
+            _ = try await transport.send(request("https://api.example.org/a"))
+        }
+    }
+
+    @Test func aLaterAnswerReplacesAnEarlierOne() async throws {
+        let transport = FakeTransport()
+        transport.answer("/a", status: 500)
+        transport.answer("/a", body: "ok")
+        #expect(try await transport.send(request("https://api.example.org/a")).1.statusCode == 200)
+    }
+}
