@@ -31,7 +31,7 @@ In SlidesCore, these additions:
 | `protocol FetchingVerseSource: VerseSource` | One member: `withText(of locations: Set<VerseLocation>) async throws -> any VerseSource`: a source holding the text of every chapter `locations` touch, and answering as this one does elsewhere. Its own `text(at:)` answers nil |
 | `Job.withText(_ sources: [any VerseSource], typedIn: (any VerseSource)?, names: BookNames) async throws -> (sources: [any VerseSource], typedIn: (any VerseSource)?)` | The same sources and typed-in source, each `FetchingVerseSource` among them replaced by its `withText` for the verses this job reads from it. Sources are matched by their translation's ID, so a translation that is both shown and typed in is fetched once, for both; a typed-in translation that isn't shown (the CLI's `--typed-in`) is fetched too, since the builder asks it whether verses exist. Throws `TextFetchError` (`translationID`, the underlying error; its sentence is the underlying one's) for the first source whose fetch fails; the others' fetches are left to finish (the library shares a chapter's fetch between plans, so none is cancelled) |
 | `VerseSource.hasVerse(at:) -> Bool` | Whether the translation has the verse, with text or not yet fetched. A requirement with a default, `text(at:) != nil`, so every existing source is unchanged; `OnlineTranslation` answers from its index (verse 1 up to the chapter's count). The app's reference builder (IN-10), which lists the typed-in translation's verses, asks this instead of `text(at:)`; the passage builder doesn't (it reads fetched sources) |
-| `TransientError` and `Explanation.isTransient(_:)` | `protocol TransientError: Error {}`: a failure that may pass by itself. `isTransient` is true for a `TransientError`, and for a `TextFetchError` whose underlying error is one |
+| `TransientError` and `Explanation.isTransient(_:)` | `protocol TransientError: Error` with `var isTransient: Bool { get }` (default true): a failure that may pass by itself, per value (`OnlineError` is transient for six of its cases). `Explanation.isTransient` is true for a `TransientError` whose `isTransient` is true, and for a `TextFetchError` whose underlying error is one |
 
 How it finds the verses: every distinct source is wrapped in a recording stand-in that answers a placeholder for every verse 1 up to its verse count and for every chapter's verse 0, and records each location asked; every entry is read as `build` reads it (the parser and `PassageBuilder`, no measuring); each source is then fetched for what its stand-in recorded. The stand-ins ask exactly what `build` will ask, numbering's mapping included, so the two can't drift apart. Missing verses are asked for too; the fetched chapter answers nil for them, as a bundled gap does.
 
@@ -149,7 +149,7 @@ An `ExplainedError`, one sentence each, with the service's and the translation's
 | `notFound(service:, what:)` | `YouVersion has no translation 999` |
 | `serviceFailed(service:, status:)` | `YouVersion couldn't answer (error 503)` |
 | `unreadable(service:, reason:)` | `YouVersion's answer couldn't be read: no "data"` |
-| `notAllowedHost(service:, host:)` | `the app only talks to api.youversion.com, not example.com` (a provider's slip; never seen by a user) |
+| `notAllowedHost(service:, host:, allowed:)` | `the app only talks to api.youversion.com, not example.com` (a provider's slip; never seen by a user) |
 | `networkInTests` | `a test tried to reach the network: use FakeTransport` |
 
 ### The transport and the guard

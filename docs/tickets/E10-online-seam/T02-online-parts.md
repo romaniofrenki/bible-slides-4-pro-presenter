@@ -33,3 +33,5 @@ Covers: — (the shared part of SRC-11 and SRC-12)
 - **The guard** finds a test process by `XCTestCase` or the `XCTest`/`Testing` framework being loaded; the environment and the answer can be given, so the switch is tested without sending.
 - **`FakeTransport`** also has `fail(_:with:)`, so the library's tests can throw a `URLError` for a request.
 - `KeychainKeyStore` is untested by design (checked by hand at the app gate).
+- **Redirects:** the transport follows none (a followed redirect would carry the key header to an unchecked host); the 3xx comes back and the library maps it to `serviceFailed`.
+- **Later (review nits, skipped):** `HTTPCache` ignores the `Age` header, so an answer already old in a CDN is kept a full `max-age`. Nothing stops a later test defaulting to `KeychainKeyStore()` and reading the real Keychain; refusing in a test process is an option.
