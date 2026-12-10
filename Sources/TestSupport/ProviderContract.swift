@@ -4,7 +4,7 @@ import SlidesCore
 
 /// What every provider must give the library, checked over a `FakeTransport` that serves
 /// `OnlineFixtureBible` in the provider's dialect: the listing across two pages; the made-up Bible
-/// loaded with its info, names and counts; every verse's text, verse 0, a missing verse as nil;
+/// loaded with its info, names and counts (the fixture's, or 300s unless it serves them); every verse's text, verse 0, a missing verse as nil;
 /// a 404 chapter as empty; each status and transport failure as its `OnlineError`; no request to
 /// another host; the key in no URL. Each provider's test runs it in one line:
 ///
@@ -16,10 +16,13 @@ public enum ProviderContract {
     /// The key every check uses; it must appear in no URL.
     static let key = "contract-key-3141"
 
+    /// `withVerseCounts`: the index `serve` gives has every chapter's verse count, so the loaded
+    /// translation must have them too, not 300s.
     public static func failures(
-        of provider: any OnlineProvider, serving serve: @escaping @Sendable (FakeTransport) -> Void
+        of provider: any OnlineProvider, serving serve: @escaping @Sendable (FakeTransport) -> Void,
+        withVerseCounts: Bool = false
     ) async -> [String] {
-        let check = Check(provider: provider, serve: serve)
+        let check = Check(provider: provider, serve: serve, withVerseCounts: withVerseCounts)
         await check.run()
         return check.failures
     }
@@ -29,12 +32,14 @@ public enum ProviderContract {
 private final class Check {
     let provider: any OnlineProvider
     let serve: @Sendable (FakeTransport) -> Void
+    let withVerseCounts: Bool
     private(set) var failures: [String] = []
     private var transports: [FakeTransport] = []
 
-    init(provider: any OnlineProvider, serve: @escaping @Sendable (FakeTransport) -> Void) {
+    init(provider: any OnlineProvider, serve: @escaping @Sendable (FakeTransport) -> Void, withVerseCounts: Bool) {
         self.provider = provider
         self.serve = serve
+        self.withVerseCounts = withVerseCounts
     }
 
     private var service: OnlineService { provider.service }
@@ -80,7 +85,9 @@ private final class Check {
                 if name != book.name { fail("\(book.book.code)'s name is \(quoted(name)), not \(quoted(book.name))") }
                 let counts = translation.verseCounts(in: book.book)
                 let unknown = Array(repeating: OnlineTranslation.unknownVerseCount, count: book.chapters.count)
-                if counts != book.verseCounts && counts != unknown {
+                if withVerseCounts, counts != book.verseCounts {
+                    fail("\(book.book.code)'s verse counts are \(counts), not \(book.verseCounts)")
+                } else if counts != book.verseCounts && counts != unknown {
                     fail("\(book.book.code)'s verse counts are \(counts), not \(book.verseCounts) (or \(unknown) unknown)")
                 }
             }

@@ -38,5 +38,7 @@ Covers: — (the shared part of SRC-11 and SRC-12)
 - **A request waiting for one of the 4 turns checks the cool-down again when it gets one**, so a 429 isn't followed by the requests queued behind it; the 5xx retry is checked the same way. Tested deterministically with `FakeTransport`'s `hold` and `release`.
 - **A key changed while a request is open:** requests are shared per URL and key, and an answer or failure that comes back under the old key reaches its callers but is neither kept nor allowed to start the cool-down for the new key.
 - **The concurrency tests use no clock:** `FakeTransport` holds a path's requests until released, and the tests wait on counts (`Tally`) of open requests and key reads.
+- **`ProviderContract` takes `withVerseCounts`:** when the fixture's index has verse counts, a provider that drops them (giving 300s) fails the contract.
+- **`hasVerse` answers true up to 300** for a chapter whose count the index lacks, per the design; for a service without counts, IN-10's reference builder (E10-T04 and later) will list 300 verses for such a chapter until it is fetched.
 - **The design isn't trimmed** to its open part here, as E10-T02 left it whole; the built part is in [online sources](../../system/online-sources.md).
 - **Untested here:** nothing outside a fake transport; the real network is E10-T04's live tests.

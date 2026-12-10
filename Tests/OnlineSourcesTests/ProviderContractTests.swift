@@ -14,7 +14,7 @@ private func mapped<A, B>(_ call: OnlineCall<A>, _ transform: @escaping @Sendabl
 
 /// The plain provider with one slip, to show the contract catches it.
 struct Slipping: OnlineProvider {
-    enum Slip: Sendable { case keyInTheURL, firstPageOnly, noTitles, wrongHost }
+    enum Slip: Sendable { case keyInTheURL, firstPageOnly, noTitles, wrongHost, noVerseCounts }
 
     var slip: Slip
     var plain = PlainJSONProvider()
@@ -33,7 +33,13 @@ struct Slipping: OnlineProvider {
         return mapped(call) { OnlinePage(translations: $0.translations, nextPage: nil) }
     }
 
-    func index(of translation: String) -> OnlineCall<OnlineIndex> { plain.index(of: translation) }
+    func index(of translation: String) -> OnlineCall<OnlineIndex> {
+        let call = plain.index(of: translation)
+        guard slip == .noVerseCounts else { return call }
+        return mapped(call) { index in
+            OnlineIndex(books: index.books.mapValues { .init(name: $0.name, chapters: $0.chapters, verseCounts: nil) })
+        }
+    }
 
     func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
         switch slip {
@@ -64,7 +70,7 @@ private struct OwnIndex: OnlineProvider {
 
 @Suite struct ProviderContractTests {
     @Test func aProviderThatAnswersItsIndexItselfKeepsTheContract() async {
-        #expect(await ProviderContract.failures(of: OwnIndex(), serving: PlainJSONFixture.serve) == [])
+        #expect(await ProviderContract.failures(of: OwnIndex(), serving: PlainJSONFixture.serve, withVerseCounts: true) == [])
     }
 
     @Test func thePlainProviderKeepsTheContract() async {
@@ -74,7 +80,14 @@ private struct OwnIndex: OnlineProvider {
     @Test func itHoldsWhenTheIndexHasVerseCountsToo() async {
         #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: {
             PlainJSONFixture.serve($0, verseCounts: true)
-        }) == [])
+        }, withVerseCounts: true) == [])
+    }
+
+    @Test func aProviderThatDropsTheIndexsVerseCountsIsNamed() async {
+        let failures = await ProviderContract.failures(of: Slipping(slip: .noVerseCounts), serving: {
+            PlainJSONFixture.serve($0, verseCounts: true)
+        }, withVerseCounts: true)
+        #expect(failures.contains { $0.contains("GEN's verse counts are [300, 300], not [5, 3]") }, "\(failures)")
     }
 
     @Test(arguments: [
