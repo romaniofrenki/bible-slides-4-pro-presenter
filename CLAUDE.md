@@ -44,7 +44,7 @@ Full text: [overview, Constraints](docs/product/overview.md#constraints).
 
 - **Committing and branching:** commit, branch and open pull requests freely in this repo.
 - **Merging into `main`:** only when a feature is closed: after you've reviewed the code yourself and the tests pass, through a pull request. Never force-push to `main`.
-- **Before a push:** the GitHub repo is private, but still check every push for copyrighted Bible text, copies of the user's ProPresenter files, and personal data. Files ignored for copyright reasons (`resources/*.pro`, the archived round-trip copies) are never added.
+- **Before a push:** the GitHub repo is public (MIT, see [overview, Constraints](docs/product/overview.md#constraints)), so check every push for copyrighted Bible text, copies of the user's ProPresenter files, and personal data. Files ignored for copyright reasons (`resources/*.pro`, the archived round-trip copies) are never added.
 
 ## Layout
 
