@@ -2,6 +2,7 @@ import Foundation
 @testable import OnlineSources
 import SlidesCore
 import Testing
+import TestSupport
 
 /// The request a call sends, or nil for an answer.
 private func request<V>(of call: OnlineCall<V>) -> URLRequest? {
@@ -29,6 +30,10 @@ private func words(_ verses: [Int: String]) -> [Int: String] {
 }
 
 @Suite struct YouVersionTests {
+    @Test func itKeepsTheContract() async {
+        #expect(await ProviderContract.failures(of: YouVersion(), serving: YouVersionFixture.serve, withVerseCounts: true) == [])
+    }
+
     // MARK: - The configuration
 
     @Test func itIsTheServiceItSaysItIs() {
@@ -147,6 +152,18 @@ private func words(_ verses: [Int: String]) -> [Int: String] {
         """
         let index = try index(body)
         #expect(index.books[Book(code: "GEN")!] == .init(name: "Orvane", chapters: 2, verseCounts: [5, 3]))
+    }
+
+    @Test(arguments: [#""verses": []"#, #""verses": null"#, #""title": "2""#])
+    func aChapterWithoutVersesLeavesItsBooksCountsToTheText(verses: String) throws {
+        let body = """
+        {"id": "GEN", "title": "Liber Orvane", "abbreviation": "Orvane", "chapters": [
+          {"id": "1", "passage_id": "GEN.1", "title": "1", "verses": [{"id": "1"}, {"id": "5"}]},
+          {"id": "2", "passage_id": "GEN.2", \(verses)}
+        ]}
+        """
+        let index = try index(body)
+        #expect(index.books[Book(code: "GEN")!] == .init(name: "Orvane", chapters: 2, verseCounts: nil))
     }
 
     @Test func aBookTheAppDoesntKnowIsLeftOut() throws {

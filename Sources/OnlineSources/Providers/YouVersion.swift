@@ -112,12 +112,14 @@ private struct Index: Decodable {
 
         /// Its name (the abbreviation when that is a whole word, as `Psalm` and `Бытие` are; else the
         /// title, for `Пс.` and the like), its numbered chapters (`INTRO` isn't one) and each one's
-        /// largest verse number.
+        /// largest verse number. A chapter listing no numbered verse leaves the whole book's counts
+        /// nil, so the library counts them from the text rather than taking 0.
         var entry: OnlineIndex.BookEntry {
             let name = abbreviation.flatMap { $0.contains(where: { ".~".contains($0) }) ? nil : $0 } ?? title
             let numbered = chapters.compactMap { chapter in Int(chapter.id).map { ($0, chapter) } }.sorted { $0.0 < $1.0 }
-            let counts = numbered.map { _, chapter in (chapter.verses ?? []).compactMap { Int($0.id) }.max() ?? 0 }
-            return .init(name: name, chapters: numbered.count, verseCounts: counts)
+            let counts = numbered.map { _, chapter in (chapter.verses ?? []).compactMap { Int($0.id) }.max() }
+            let known = counts.allSatisfy { $0 != nil } ? counts.compactMap { $0 } : nil
+            return .init(name: name, chapters: numbered.count, verseCounts: known)
         }
     }
 
