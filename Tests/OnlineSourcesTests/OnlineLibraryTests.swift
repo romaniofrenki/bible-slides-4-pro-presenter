@@ -11,13 +11,13 @@ private let gen = Book(code: "GEN")!
 /// One library over a fake transport, with a test clock and a sleep that doesn't wait.
 private struct Rig {
     var transport = FakeTransport()
-    var keys = MemoryKeyStore(["plain": key])
+    var keys: CountedKeys
     var clock = TestClock()
     var sleeps = Sleeps()
     var library: OnlineLibrary
 
     init(_ provider: some OnlineProvider = PlainJSONProvider(), serve: Bool = true, keys: [String: String] = ["plain": key]) {
-        self.keys = MemoryKeyStore(keys)
+        self.keys = CountedKeys(keys)
         let (clock, sleeps) = (clock, sleeps)
         library = OnlineLibrary(provider: provider, keys: self.keys, transport: transport,
                                 now: { clock.now }, sleep: { try await sleeps.sleep($0) })
@@ -273,27 +273,32 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         #expect(rig.transport.requests.isEmpty)
     }
 
-    @Test func atMostFourRequestsAreOpenAtOnce() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func atMostFourRequestsAreOpenAtOnce() async throws {
         let rig = Rig(serve: false)
-        for chapter in 1...10 {
-            rig.transport.answer(PlainJSONFixture.chapterPath("GEN", chapter), body: PlainJSONFixture.chapter([1: "kelo"]),
-                                 delay: .milliseconds(30))
+        let paths = (1...10).map { PlainJSONFixture.chapterPath("GEN", $0) }
+        for path in paths {
+            rig.transport.answer(path, body: PlainJSONFixture.chapter([1: "kelo"]))
+            rig.transport.hold(path)
         }
-        try await withThrowingTaskGroup(of: [Int: String].self) { group in
-            for chapter in 1...10 { group.addTask { try await rig.chapter(chapter) } }
-            for try await verses in group { #expect(verses == [1: "kelo"]) }
-        }
+        let fetches = (1...10).map { chapter in Task { try await rig.chapter(chapter) } }
+        await rig.transport.untilOpen(4)
+        await rig.keys.reads.until(10)
+        paths.forEach(rig.transport.release)
+        for fetch in fetches { #expect(try await fetch.value == [1: "kelo"]) }
         #expect(rig.transport.requests.count == 10)
         #expect(rig.transport.mostAtOnce == 4)
     }
 
-    @Test func aChapterBeingFetchedIsAwaitedNotAskedAgain() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func aChapterBeingFetchedIsAwaitedNotAskedAgain() async throws {
         let rig = Rig(serve: false)
-        rig.transport.answer(genesis1, body: PlainJSONFixture.chapter([1: "kelo"]), delay: .milliseconds(50))
-        async let first = rig.chapter(1)
-        async let second = rig.chapter(1)
-        async let third = rig.chapter(1)
-        #expect(try await [first, second, third] == Array(repeating: [1: "kelo"], count: 3))
+        rig.transport.answer(genesis1, body: PlainJSONFixture.chapter([1: "kelo"]))
+        rig.transport.hold(genesis1)
+        let fetches = (1...3).map { _ in Task { try await rig.chapter(1) } }
+        await rig.keys.reads.until(3)
+        rig.transport.release(genesis1)
+        for fetch in fetches { #expect(try await fetch.value == [1: "kelo"]) }
         #expect(rig.sent(genesis1) == 1)
     }
 

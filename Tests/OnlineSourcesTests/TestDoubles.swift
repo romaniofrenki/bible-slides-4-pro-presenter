@@ -1,4 +1,6 @@
 import Foundation
+import OnlineSources
+import TestSupport
 
 /// A clock the test moves by hand.
 final class TestClock: @unchecked Sendable {
@@ -27,5 +29,25 @@ final class Sleeps: @unchecked Sendable {
             return self.action
         }
         action?()
+    }
+}
+
+/// A memory key store that counts its reads: the library reads the key once at the start of each
+/// call, so a test waits on `reads` until that many calls have started.
+final class CountedKeys: KeyStore, @unchecked Sendable {
+    private let keys: MemoryKeyStore
+    let reads = Tally()
+
+    init(_ keys: [String: String]) {
+        self.keys = MemoryKeyStore(keys)
+    }
+
+    func key(for service: OnlineService) -> String? {
+        defer { reads.add() }
+        return keys.key(for: service)
+    }
+
+    func setKey(_ key: String?, for service: OnlineService) {
+        keys.setKey(key, for: service)
     }
 }

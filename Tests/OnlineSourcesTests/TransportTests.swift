@@ -80,21 +80,25 @@ private func request(_ url: String) -> URLRequest { URLRequest(url: URL(string: 
         #expect(transport.requests[1].value(forHTTPHeaderField: "Key") == "k")
     }
 
-    @Test func aDelayedAnswerKeepsItsRequestOpenAndTheMostAtOnceAreCounted() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func aHeldRequestStaysOpenUntilReleasedAndTheMostAtOnceAreCounted() async throws {
         let transport = FakeTransport()
-        transport.answer("/slow", body: "1", delay: .milliseconds(50))
+        transport.answer("/slow", body: "1")
         transport.answer("/fast", body: "2")
         #expect(transport.mostAtOnce == 0)
         _ = try await transport.send(request("https://api.example.org/fast"))
         #expect(transport.mostAtOnce == 1)
-        let clock = ContinuousClock()
-        let start = clock.now
-        async let first = transport.send(request("https://api.example.org/slow"))
-        async let second = transport.send(request("https://api.example.org/slow"))
-        async let third = transport.send(request("https://api.example.org/slow"))
-        _ = try await (first, second, third)
-        #expect(clock.now - start >= .milliseconds(50))
-        #expect(transport.mostAtOnce == 3)
+        transport.hold("/slow")
+        let held = (1...3).map { _ in Task { try await transport.send(request("https://api.example.org/slow")) } }
+        await transport.untilOpen(3)
+        let (fast, _) = try await transport.send(request("https://api.example.org/fast"))
+        #expect(fast == Data("2".utf8))
+        #expect(transport.mostAtOnce == 4)
+        transport.answer("/slow", body: "after")
+        transport.release("/slow")
+        for request in held { #expect(try await request.value.0 == Data("after".utf8)) }
+        _ = try await transport.send(request("https://api.example.org/slow"))
+        #expect(transport.mostAtOnce == 4)
     }
 
     @Test func itFailsOnARequestItHasNoAnswerFor() async {

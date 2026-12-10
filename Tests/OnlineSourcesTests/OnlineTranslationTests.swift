@@ -136,13 +136,15 @@ private func chaptersSent(_ transport: FakeTransport) -> [String] {
         }
     }
 
-    @Test func theChaptersAreFetchedInParallel() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func theChaptersAreFetchedInParallel() async throws {
         let (translation, transport) = try await loaded(verseCounts: true)
-        for (book, chapter) in [("GEN", 1), ("GEN", 2), ("PSA", 1)] {
-            transport.answer(PlainJSONFixture.chapterPath(book, chapter), body: PlainJSONFixture.chapter([1: "kelo"]),
-                             delay: .milliseconds(50))
-        }
-        _ = try await translation.withText(of: [at("GEN", 1, 1), at("GEN", 2, 1), at("PSA", 1, 1)])
+        let paths = [("GEN", 1), ("GEN", 2), ("PSA", 1)].map { PlainJSONFixture.chapterPath($0, $1) }
+        paths.forEach(transport.hold)
+        let fetch = Task { try await translation.withText(of: [at("GEN", 1, 1), at("GEN", 2, 1), at("PSA", 1, 1)]) }
+        await transport.untilOpen(3)
+        paths.forEach(transport.release)
+        _ = try await fetch.value
         #expect(transport.mostAtOnce == 3)
     }
 }
