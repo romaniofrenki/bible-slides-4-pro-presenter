@@ -33,9 +33,9 @@ public enum TranslationStoreError: ExplainedError, Equatable {
 
 /// The app's own translations folder (`~/Library/Application Support/Bible Slides/Translations/`;
 /// tests give a temporary one), never inside ProPresenter's folders. It keeps `choices.json`
-/// (`formatVersion` 1): the numbering chosen for each installed Bible, by ID; and each imported
-/// translation as `imported/<id>.json`, the app's own translation file, so no imported ID can name
-/// the choices' file. An ID is lowercase letters, digits and `-` only, so none leaves the folder.
+/// (`formatVersion` 1): the numbering chosen for each installed Bible and online translation, by
+/// ID; and each imported translation as `imported/<id>.json`, the app's own translation file, so no
+/// imported ID can name the choices' file. An ID is lowercase letters, digits and `-` only, so none leaves the folder.
 /// Like the presets store, it reads the files afresh on every call and writes each whole and
 /// atomically; a newer version's choices are never changed. It writes nothing else, and nothing
 /// through an `imported` folder that is a symbolic link.

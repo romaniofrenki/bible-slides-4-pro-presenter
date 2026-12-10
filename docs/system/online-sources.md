@@ -1,12 +1,12 @@
 # Online sources
 
-Verse text from an online Bible service, behind one seam that a second service fits by adding only its adapter. Everything here is in the library target `OnlineSources` (`Sources/OnlineSources/`), which depends on `SlidesCore` only and on the system's `Foundation`, `Security` and `MachO`; no third-party code, nothing from a service's SDK. Nothing in the app depends on it yet; `TestSupport` (for `FakeTransport`, `OnlineFixtureBible` and `ProviderContract`) and `OnlineSourcesTests` do. Built so far: the adapter interface, its parts, the library that runs any provider and the verse source it loads. The YouVersion adapter, the catalog and the command line are still to come: [design](../designs/online-sources.md).
+Verse text from an online Bible service, behind one seam that a second service fits by adding only its adapter. Everything here is in the library target `OnlineSources` (`Sources/OnlineSources/`), which depends on `SlidesCore` only and on the system's `Foundation`, `Security` and `MachO`; no third-party code, nothing from a service's SDK. `BibleSources` depends on it: the catalog lists and loads online translations through the libraries it is given ([sources](sources.md#the-catalog-translationcatalog-and-the-store-translationstore)); `TestSupport` (for `FakeTransport`, `OnlineFixtureBible`, `ProviderContract` and the plain JSON provider) and the tests do too. Built so far: the adapter interface, its parts, the library that runs any provider, the verse source it loads, and the catalog's online group. The YouVersion adapter, the app's libraries and the command line are still to come: [design](../designs/online-sources.md).
 
 ## The adapter interface (`OnlineProvider`)
 
 A **provider** speaks one service's dialect and is the only code written per service. It is pure: no state, no network, no async; it never sends, retries, caches, reads the key, maps statuses to errors, or cleans text beyond removing its own markup.
 
-- `service: OnlineService`: who the service is: `id` (the prefix of its translations' IDs and the name of its key), `name` (in every sentence), `host` (the only host the library may send to, over `https`), `needsKey`, `languages` (listed in this order) and `numberings` (by the service's translation ID, where the language's guess is wrong).
+- `service: OnlineService`: who the service is: `id` (the prefix of its translations' IDs and the name of its key), `name` (in every sentence), `host` (the only host the library may send to, over `https`), `needsKey`, `languages` (listed in this order) and `numberings` (by the service's translation ID, where the language's guess is wrong). `translationID(_:)` builds a translation's app ID (`youversion:111`) and `translation(in:)` reads the service's own ID back (nil for another service's ID); nothing else builds or parses that form. `numbering(for: OnlineListing) -> Numbering` gives a listed translation's numbering when none is chosen: `numberings`' entry, else the language's guess; the library and the catalog both use it.
 - `authorize(_:key:)`: the request with the key attached the service's way. Kept apart from the calls, so no call, and so no cache key, holds the key.
 - `translations(language:page:) -> OnlineCall<OnlinePage>`: one page of the translations the key may use (`OnlineListing`: `id`, `name`, `abbreviation`, `language`, `attribution`), with the next page's token.
 - `index(of:) -> OnlineCall<OnlineIndex>`: each book's name, chapter count and, when one request gives them, verse counts; books the app doesn't know are left out.
@@ -22,7 +22,7 @@ An actor, one per provider: `init(provider:keys:transport:now:sleep:)`; `now` (t
 |---|---|
 | `service` | the provider's |
 | `translations() async throws -> [OnlineListing]` | every page of the listing, for each of the service's languages in order, each translation once (by ID, the first kept). Paging stops when the provider gives no next page or a token it gave before |
-| `load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation` | the translation's listing (from `translations()`; not listed is `notAvailable` with the ID), its index, and its numbering: the one given, else the service's `numberings[translation]`, else `Numbering.guessed(language:)` (SlidesCore: `rsc` for `ru` and `uk`, `eng` otherwise, the import's rule too) |
+| `load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation` | the translation's listing (from `translations()`; not listed is `notAvailable` with the ID), its index, and its numbering: the one given, else (`service.numbering(for:)`) the service's `numberings[translation]`, else `Numbering.guessed(language:)` (SlidesCore: `rsc` for `ru` and `uk`, `eng` otherwise, the import's rule too) |
 | `chapter(_:of:in:named:)` (internal) | one chapter, for `OnlineTranslation`; `named` is the translation's name, for `notAvailable` |
 
 Every call goes the same way:
@@ -37,7 +37,7 @@ Every call goes the same way:
 
 ## The online translation (`OnlineTranslation`)
 
-The `FetchingVerseSource` `load` gives. Its `translation`: the ID `<service>:<translation>` (`youversion:111`), the listing's name, abbreviation (as `shortName`), language and notice (as `attribution`), and the numbering above. `bookName` and `verseCounts` answer from the index; a book whose verse counts the index lacks answers `OnlineTranslation.unknownVerseCount` (300) for each chapter. `hasVerse` is true for verse 1 up to the chapter's count; `text(at:)` is nil.
+The `FetchingVerseSource` `load` gives. Its `translation`: the ID `<service>:<translation>` (`youversion:111`, `service.translationID`), the listing's name, abbreviation (as `shortName`), language and notice (as `attribution`), and the numbering above. `bookName` and `verseCounts` answer from the index; a book whose verse counts the index lacks answers `OnlineTranslation.unknownVerseCount` (300) for each chapter. `hasVerse` is true for verse 1 up to the chapter's count; `text(at:)` is nil.
 
 `withText(of:)` fetches every chapter the locations touch that the index has (others are ignored), in parallel within the library's limit, and returns a `TranslationData` with the index's books (in canon order) and names, and each chapter's verses from verse 0, nil where there's none:
 

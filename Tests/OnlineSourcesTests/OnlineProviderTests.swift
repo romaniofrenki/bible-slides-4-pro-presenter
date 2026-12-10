@@ -63,4 +63,28 @@ private struct StubProvider: OnlineProvider {
         #expect(john.chapters == 21)
         #expect(john.verseCounts == nil)
     }
+
+    /// One form, `<service>:<translation>`, built and read in one place.
+    @Test func aTranslationsAppIDIsTheServicesIDAndItsOwn() {
+        let service = StubProvider().service
+        #expect(service.translationID("111") == "stub:111")
+        #expect(service.translation(in: "stub:111") == "111")
+        #expect(service.translation(in: service.translationID("a:b")) == "a:b")
+        #expect(service.translation(in: "other:111") == nil)
+        #expect(service.translation(in: "stubby:111") == nil)
+        #expect(service.translation(in: "stub:") == nil)
+        #expect(service.translation(in: "russyn") == nil)
+    }
+
+    @Test func aListedTranslationsNumberingIsTheServicesElseTheGuess() {
+        var service = StubProvider().service
+        let configured = Numbering(scheme: "rsc", corrections: [.init(from: "ROM 16:25-27", to: "ROM 14:24-26")])
+        service.numberings = ["1": configured]
+        let listing = { (id: String, language: String) in
+            OnlineListing(id: id, name: "One", abbreviation: "ONE", language: language, attribution: nil)
+        }
+        #expect(service.numbering(for: listing("1", "en")) == configured)
+        #expect(service.numbering(for: listing("2", "uk")) == Numbering(scheme: "rsc", corrections: []))
+        #expect(service.numbering(for: listing("3", "en")) == Numbering(scheme: "eng", corrections: []))
+    }
 }

@@ -28,6 +28,13 @@ private func named(_ name: String, abbreviation: String = "MUB", language: Strin
     return fixture
 }
 
+extension TranslationCatalog {
+    /// `load`, for a source the catalog loads whole (bundled, installed, imported): its data.
+    func loadData(_ id: String) async throws -> TranslationData {
+        try #require(try await load(id) as? TranslationData)
+    }
+}
+
 struct TranslationCatalogTests {
     @Test func theBundledComeFirstThenProPresentersEachByName() async throws {
         let place = CatalogSandbox()
@@ -97,7 +104,7 @@ struct TranslationCatalogTests {
         let place = CatalogSandbox()
         place.install(named("Made-up", books: [genesisLike, psalmsLike]), as: "made-up.rvbible")
         let catalog = place.catalog()
-        let data = try await catalog.load("propresenter:made-up")
+        let data = try await catalog.loadData("propresenter:made-up")
         #expect(data.info.id == "propresenter:made-up")
         #expect(data.info.numbering == Numbering(scheme: "rsc", corrections: []))
         #expect(data.books.map(\.code) == ["GEN", "PSA"])
@@ -106,7 +113,7 @@ struct TranslationCatalogTests {
     }
 
     @Test func loadingABundledTranslation() async throws {
-        let data = try await CatalogSandbox().catalog().load("kjv")
+        let data = try await CatalogSandbox().catalog().loadData("kjv")
         #expect(data.info.id == "kjv")
         #expect(data.books.count == 66)
     }
@@ -136,7 +143,7 @@ struct TranslationCatalogTests {
         let catalog = place.catalog()
         try await catalog.setScheme("eng", for: "propresenter:made-up")
         #expect(await catalog.entries().first { $0.id == "propresenter:made-up" }?.scheme == "eng")
-        #expect(try await catalog.load("propresenter:made-up").info.numbering.scheme == "eng")
+        #expect(try await catalog.load("propresenter:made-up").translation.numbering.scheme == "eng")
         // Kept in the store: a new catalog has it.
         #expect(await place.catalog().entries().first { $0.id == "propresenter:made-up" }?.scheme == "eng")
         #expect(place.store.scheme(for: "propresenter:made-up") == "eng")

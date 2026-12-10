@@ -48,6 +48,25 @@ public struct OnlineService: Hashable, Sendable {
         self.languages = languages
         self.numberings = numberings
     }
+
+    /// The app's ID of one of the service's translations: `youversion:111`. No bundled or imported
+    /// ID has a `:`, and an installed Bible's starts `propresenter:`.
+    public func translationID(_ translation: String) -> String {
+        "\(id):\(translation)"
+    }
+
+    /// The service's own ID in one of its translations' app IDs (`111` in `youversion:111`); nil
+    /// for another service's ID, or none.
+    public func translation(in appID: String) -> String? {
+        let prefix = "\(id):"
+        guard appID.hasPrefix(prefix), appID.count > prefix.count else { return nil }
+        return String(appID.dropFirst(prefix.count))
+    }
+
+    /// A listed translation's numbering when none was chosen: the service's, else the language's guess.
+    public func numbering(for listing: OnlineListing) -> Numbering {
+        numberings[listing.id] ?? .guessed(language: listing.language)
+    }
 }
 
 /// One call a provider asks of its service: a request and how to read its answer, or, for a

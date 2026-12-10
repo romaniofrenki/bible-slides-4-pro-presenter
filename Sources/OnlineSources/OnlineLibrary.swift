@@ -77,9 +77,9 @@ public actor OnlineLibrary {
             forbidden: .notAvailable(service: service.name, translation: listing.name)
         )
         let info = TranslationInfo(
-            id: "\(service.id):\(listing.id)", name: listing.name, shortName: listing.abbreviation,
+            id: service.translationID(listing.id), name: listing.name, shortName: listing.abbreviation,
             language: listing.language,
-            numbering: numbering ?? service.numberings[translation] ?? .guessed(language: listing.language),
+            numbering: numbering ?? service.numbering(for: listing),
             attribution: listing.attribution
         )
         return OnlineTranslation(info: info, serviceID: translation, index: index, library: self)

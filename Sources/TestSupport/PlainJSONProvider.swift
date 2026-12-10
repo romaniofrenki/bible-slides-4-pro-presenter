@@ -12,9 +12,10 @@ public struct PlainJSONProvider: OnlineProvider {
     /// Where its requests go: the service's host, unless a test makes the provider slip.
     public var base: URL
 
-    public init(needsKey: Bool = true, languages: [String] = ["en"], numberings: [String: Numbering] = [:],
-         base: String = "https://api.plain.example") {
-        service = OnlineService(id: "plain", name: "Plain", host: "api.plain.example", needsKey: needsKey,
+    /// `id` and `name`: another service's, where a test runs two.
+    public init(id: String = "plain", name: String = "Plain", needsKey: Bool = true, languages: [String] = ["en"],
+                numberings: [String: Numbering] = [:], base: String = "https://api.plain.example") {
+        service = OnlineService(id: id, name: name, host: "api.plain.example", needsKey: needsKey,
                                 languages: languages, numberings: numberings)
         self.base = URL(string: base)!
     }

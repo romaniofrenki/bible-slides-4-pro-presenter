@@ -201,7 +201,8 @@ From the configuration or the guess ([above](#the-library-onlinelibrary)), chang
 
 `TranslationCatalog.init` takes the online libraries too (`online: [OnlineLibrary] = []`), so tests pass none or one over a fake transport.
 
-- **`entries()`** adds the group `.online`, after the imported ones: each library's translations, by name, ID `<service>:<translation>` (`youversion:111`, which no bundled or imported ID can be, as `propresenter:` can't), `shortName` the abbreviation, `scheme` the one in use, `schemeCanChange` true, `state` `.available`, `attribution` the notice. A library whose listing fails gives no entries; its sentence is in `onlineProblems` (by service ID), a new member beside `entries()`.
+- **`entries()`** stays local: the bundled, installed and imported, never waiting on the network (SRC-6).
+- **`onlineEntries() async -> OnlineEntries`** gives the group `.online` and its problems: `entries`, each library's translations, by name, ID `<service>:<translation>` (`youversion:111`, which no bundled or imported ID can be, as `propresenter:` can't; built and read only by `OnlineService.translationID(_:)` and `translation(in:)`), `shortName` the abbreviation, `scheme` the one in use, `schemeCanChange` true, `state` `.available`, `attribution` the notice; and `problems`, by service ID, the sentence of each library whose listing failed (it gives no entries). The app merges both, the online group after the imported.
 - **`load(_:)`** of an online ID asks its library with the stored choice and returns the `OnlineTranslation`. `load` returns `any VerseSource` instead of `TranslationData`; its callers already take the protocol or change with it. A failed online load doesn't mark the entry unavailable.
 - **`setScheme`** stores an online translation's numbering in the choices, as for an installed Bible.
 

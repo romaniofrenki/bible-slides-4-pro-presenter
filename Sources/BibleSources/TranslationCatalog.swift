@@ -1,4 +1,5 @@
 import Foundation
+import OnlineSources
 import SlidesCore
 
 /// Why the catalog didn't load a source or keep a numbering. Each says itself in one sentence.
@@ -26,12 +27,12 @@ public enum TranslationCatalogError: ExplainedError, Equatable {
 /// group, its state, loading, the numbering choice, importing and removing. The bundled
 /// translations come from the core's bundle; ProPresenter's installed Bibles from the folders it
 /// is given, always through `RVBibleReader`'s copies; the imported ones from the store, read with
-/// the import's checks. An actor, so the app calls it off the main actor and two calls never race
-/// on the store.
+/// the import's checks; the online ones from the libraries it is given, by their listings. An
+/// actor, so the app calls it off the main actor and two calls never race on the store.
 public actor TranslationCatalog {
     public struct Entry: Equatable, Sendable {
         public enum Group: Sendable {
-            case bundled, proPresenter, imported
+            case bundled, proPresenter, imported, online
         }
 
         public enum State: Equatable, Sendable {
@@ -52,6 +53,8 @@ public actor TranslationCatalog {
         public var state: State
         /// What was read as a gap or left out, and why; empty until the source has been loaded.
         public var notes: [String]
+        /// The copyright notice its licence asks to be shown with its text: an online one's.
+        public var attribution: String? = nil
     }
 
     /// The numbering schemes an installed or imported source can take.
@@ -60,6 +63,7 @@ public actor TranslationCatalog {
     private let folders: [URL]
     private let cacheFolder: URL
     private let store: TranslationStore
+    private let online: [OnlineLibrary]
 
     /// The bundled translations' info, read once.
     private var bundled: [String: Result<TranslationInfo, any Error>] = [:]
@@ -78,17 +82,20 @@ public actor TranslationCatalog {
     }
 
     /// `proPresenterFolders`: the two Bible folders, the user's first; `cacheFolder`: where copies
-    /// are read. Copies left in the cache by a crash are removed now.
-    public init(proPresenterFolders: [URL], cacheFolder: URL, store: TranslationStore) {
+    /// are read; `online`: a library per online service. Copies left in the cache by a crash are
+    /// removed now.
+    public init(proPresenterFolders: [URL], cacheFolder: URL, store: TranslationStore, online: [OnlineLibrary] = []) {
         folders = proPresenterFolders
         self.cacheFolder = cacheFolder
         self.store = store
+        self.online = online
         RVBibleReader.removeLeftoverCopies(cacheFolder: cacheFolder)
     }
 
-    /// Every source: the bundled first, then ProPresenter's, then the imported, each group by name.
-    /// Lists the installed Bibles afresh, reading a file again only when it changed, and reads
-    /// every imported file afresh.
+    /// Every source on the Mac: the bundled first, then ProPresenter's, then the imported, each
+    /// group by name. Lists the installed Bibles afresh, reading a file again only when it changed,
+    /// and reads every imported file afresh. Never waits on the network: the online group is
+    /// `onlineEntries()`.
     public func entries() async -> [Entry] {
         await listInstalled()
         let bundledEntries = BundledTranslations.ids.map { id in
@@ -126,11 +133,47 @@ public actor TranslationCatalog {
         return byName(bundledEntries) + byName(installedEntries) + byName(importedEntries)
     }
 
-    /// The source's data, numbered by the scheme in use. A load that fails marks the entry
-    /// unavailable with the error's sentence.
-    public func load(_ id: String) async throws -> TranslationData {
+    /// The online group, and why a library's listing failed: its sentence, by service ID.
+    public struct OnlineEntries: Equatable, Sendable {
+        /// Every library's translations, by name; none from a library whose listing failed.
+        public var entries: [Entry]
+        public var problems: [String: String]
+    }
+
+    /// Asks every library for its listing afresh.
+    public func onlineEntries() async -> OnlineEntries {
+        var listed = OnlineEntries(entries: [], problems: [:])
+        for library in online {
+            let service = library.service
+            do {
+                for listing in try await library.translations() {
+                    let id = service.translationID(listing.id)
+                    listed.entries.append(Entry(
+                        id: id, name: listing.name, shortName: listing.abbreviation, language: listing.language,
+                        group: .online, scheme: store.scheme(for: id) ?? service.numbering(for: listing).scheme,
+                        schemeCanChange: true, state: .available, notes: [], attribution: listing.attribution
+                    ))
+                }
+            } catch {
+                listed.problems[service.id] = Explanation.sentence(of: error, themeFile: "")
+            }
+        }
+        listed.entries = byName(listed.entries)
+        return listed
+    }
+
+    /// The source, numbered by the scheme in use: the whole translation, or, for an online one,
+    /// its `OnlineTranslation` (the index now, the text per job). An installed Bible's load that
+    /// fails marks the entry unavailable with the error's sentence; an online one's doesn't, as
+    /// its failure may pass.
+    public func load(_ id: String) async throws -> any VerseSource {
         if BundledTranslations.ids.contains(id) { return try BundledTranslations.load(id) }
         if store.importedIDs().contains(id) { return try imported(id) }
+        for library in online {
+            if let translation = library.service.translation(in: id) {
+                return try await loadOnline(translation, id: id, from: library)
+            }
+        }
         if installed[id] == nil { await listInstalled() }
         guard let bible = installed[id] else { throw TranslationCatalogError.unknownID(id) }
         do {
@@ -145,8 +188,8 @@ public actor TranslationCatalog {
         }
     }
 
-    /// Keeps another numbering for an installed source (in the store's choices) or an imported one
-    /// (its file is written again); refused for a bundled one.
+    /// Keeps another numbering for an installed or online source (in the store's choices) or an
+    /// imported one (its file is written again); refused for a bundled one.
     public func setScheme(_ scheme: String, for id: String) throws {
         guard Self.schemes.contains(scheme) else { throw TranslationCatalogError.unknownScheme(scheme) }
         if BundledTranslations.ids.contains(id) {
@@ -192,6 +235,19 @@ public actor TranslationCatalog {
     private static func importedEntry(id: String, _ info: TranslationInfo) -> Entry {
         Entry(id: id, name: info.name, shortName: info.shortName, language: info.language, group: .imported,
               scheme: info.numbering.scheme, schemeCanChange: true, state: .available, notes: [])
+    }
+
+    // MARK: - Online
+
+    /// The online translation through its library, with the numbering chosen for it, if any: the
+    /// service's own when it is of the chosen scheme (its corrections kept), else the chosen
+    /// scheme's without corrections.
+    private func loadOnline(_ translation: String, id: String, from library: OnlineLibrary) async throws -> OnlineTranslation {
+        let configured = library.service.numberings[translation]
+        let chosen = store.scheme(for: id).map { scheme in
+            configured.flatMap { $0.scheme == scheme ? $0 : nil } ?? Numbering(scheme: scheme, corrections: [])
+        }
+        return try await library.load(translation, numbering: chosen)
     }
 
     // MARK: - Listing
