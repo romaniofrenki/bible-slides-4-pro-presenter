@@ -6,15 +6,17 @@ import SlidesCore
 /// `OnlineFixtureBible` in the provider's dialect: the listing across two pages; the made-up Bible
 /// loaded with its info, names and counts (the fixture's, or 300s unless it serves them); every verse's text, verse 0, a missing verse as nil;
 /// a 404 chapter as empty; each status and transport failure as its `OnlineError`; no request to
-/// another host; the key in no URL. Each provider's test runs it in one line:
+/// another host; the key in no call's unauthorized request (URL, headers or body: it is attached
+/// by `authorize`, in a header or a query item, the service's way). Each provider's test runs it in one line:
 ///
 ///     #expect(await ProviderContract.failures(of: MyProvider(), serving: MyFixture.serve) == [])
 ///
 /// `serve` answers the listing, the index and every chapter of the made-up Bible, as the
 /// provider asks for them. Each failure is one sentence naming the case.
 public enum ProviderContract {
-    /// The key every check uses; it must appear in no URL.
-    static let key = "contract-key-3141"
+    /// The key every check uses; it must appear in no call's unauthorized request. Public so a
+    /// test of the contract can plant it.
+    public static let key = "contract-key-3141"
 
     /// `withVerseCounts`: the index `serve` gives has every chapter's verse count, so the loaded
     /// translation must have them too, not 300s.
@@ -31,6 +33,8 @@ public enum ProviderContract {
 /// One run of the contract: its libraries' transports and what failed.
 private final class Check {
     let provider: any OnlineProvider
+    /// The provider, recording each request it builds as `authorize` receives it, unauthorized.
+    private let built: BuiltRequests
     let serve: @Sendable (FakeTransport) -> Void
     let withVerseCounts: Bool
     private(set) var failures: [String] = []
@@ -38,6 +42,7 @@ private final class Check {
 
     init(provider: any OnlineProvider, serve: @escaping @Sendable (FakeTransport) -> Void, withVerseCounts: Bool) {
         self.provider = provider
+        built = BuiltRequests(provider)
         self.serve = serve
         self.withVerseCounts = withVerseCounts
     }
@@ -53,7 +58,8 @@ private final class Check {
         let (indexPath, chapterPath) = await paths()
         if let chapterPath { await failuresOfChapters(at: chapterPath) }
         if let indexPath { await failuresOfTheIndex(at: indexPath) }
-        requestsStayedOnTheHostWithoutTheKey()
+        requestsStayedOnTheHost()
+        theKeyStayedOutOfTheCalls()
     }
 
     // MARK: - The cases
@@ -188,14 +194,22 @@ private final class Check {
         }
     }
 
-    private func requestsStayedOnTheHostWithoutTheKey() {
+    private func requestsStayedOnTheHost() {
         let requests = transports.flatMap(\.requests).compactMap(\.url)
         if let stray = requests.first(where: { $0.scheme != "https" || $0.host() != service.host }) {
             fail("a request went to \(stray.scheme ?? "")://\(stray.host() ?? ""), not https://\(service.host)")
         }
-        if let leaking = requests.first(where: { $0.absoluteString.contains(ProviderContract.key) }) {
-            fail("the key is in a URL: \(leaking.path())")
+    }
+
+    /// The requests the provider built, before `authorize`, hold no key: not in the URL, a header or the body.
+    private func theKeyStayedOutOfTheCalls() {
+        let key = ProviderContract.key
+        let leaking = built.requests.first { request in
+            var parts = [request.url?.absoluteString ?? "", request.httpBody.map { String(decoding: $0, as: UTF8.self) } ?? ""]
+            for (name, value) in request.allHTTPHeaderFields ?? [:] { parts += [name, value] }
+            return parts.contains { $0.contains(key) }
         }
+        if let leaking { fail("the key is in a call's request: \(leaking.url?.path() ?? "")") }
     }
 
     // MARK: - Helpers
@@ -206,7 +220,7 @@ private final class Check {
         serve(transport)
         change(transport)
         transports.append(transport)
-        let library = OnlineLibrary(provider: provider, keys: MemoryKeyStore([service.id: ProviderContract.key]),
+        let library = OnlineLibrary(provider: built, keys: MemoryKeyStore([service.id: ProviderContract.key]),
                                     transport: transport, sleep: { _ in })
         return (library, transport)
     }
@@ -235,5 +249,35 @@ private final class Check {
 
     private func quoted(_ text: String?) -> String {
         text.map { "\"\($0)\"" } ?? "nil"
+    }
+}
+
+/// A provider that passes everything to `provider` and records each request given to `authorize`:
+/// the request a call built, before the key is attached.
+private final class BuiltRequests: OnlineProvider, @unchecked Sendable {
+    private let provider: any OnlineProvider
+    private let lock = NSLock()
+    private var seen: [URLRequest] = []
+
+    init(_ provider: any OnlineProvider) {
+        self.provider = provider
+    }
+
+    var requests: [URLRequest] { lock.withLock { seen } }
+    var service: OnlineService { provider.service }
+
+    func authorize(_ request: URLRequest, key: String) -> URLRequest {
+        lock.withLock { seen.append(request) }
+        return provider.authorize(request, key: key)
+    }
+
+    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+        provider.translations(language: language, page: page)
+    }
+
+    func index(of translation: String) -> OnlineCall<OnlineIndex> { provider.index(of: translation) }
+
+    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+        provider.chapter(chapter, of: book, in: translation)
     }
 }

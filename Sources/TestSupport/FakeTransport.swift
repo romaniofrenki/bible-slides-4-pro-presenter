@@ -39,6 +39,16 @@ public final class FakeTransport: Transport, @unchecked Sendable {
         lock.withLock { table[pathAndQuery] = .answer(status: status, headers: headers, body: data) }
     }
 
+    /// Answers, for every entry in the table now, the same for its path and query with `query`
+    /// appended (`token=k`), as a service whose key goes in a query item is asked.
+    public func answerAlso(withQuery query: String) {
+        lock.withLock {
+            for (key, reply) in table {
+                table[key + (key.contains("?") ? "&" : "?") + query] = reply
+            }
+        }
+    }
+
     /// Throws `error` for `pathAndQuery` from now on, as a failed connection does.
     public func fail(_ pathAndQuery: String, with error: any Error) {
         lock.withLock { table[pathAndQuery] = .failure(error) }

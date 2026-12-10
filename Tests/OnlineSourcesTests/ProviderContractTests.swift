@@ -14,18 +14,13 @@ private func mapped<A, B>(_ call: OnlineCall<A>, _ transform: @escaping @Sendabl
 
 /// The plain provider with one slip, to show the contract catches it.
 struct Slipping: OnlineProvider {
-    enum Slip: Sendable { case keyInTheURL, firstPageOnly, noTitles, wrongHost, noVerseCounts }
+    enum Slip: Sendable { case keyInTheRequest, keyInAHeader, keyInABody, firstPageOnly, noTitles, wrongHost, noVerseCounts }
 
     var slip: Slip
     var plain = PlainJSONProvider()
     var service: OnlineService { plain.service }
 
-    func authorize(_ request: URLRequest, key: String) -> URLRequest {
-        guard slip == .keyInTheURL else { return plain.authorize(request, key: key) }
-        var request = request
-        request.url = request.url?.appending(queryItems: [URLQueryItem(name: "token", value: key)])
-        return request
-    }
+    func authorize(_ request: URLRequest, key: String) -> URLRequest { plain.authorize(request, key: key) }
 
     func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
         let call = plain.translations(language: language, page: page)
@@ -43,10 +38,43 @@ struct Slipping: OnlineProvider {
 
     func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
         switch slip {
+        case .keyInTheRequest, .keyInAHeader, .keyInABody:
+            // The slip: the key is in the request the provider builds, before `authorize`.
+            keyed(plain.chapter(chapter, of: book, in: translation))
         case .noTitles: mapped(plain.chapter(chapter, of: book, in: translation)) { $0.filter { $0.key != 0 } }
         case .wrongHost: PlainJSONProvider(base: "https://elsewhere.example").chapter(chapter, of: book, in: translation)
         default: plain.chapter(chapter, of: book, in: translation)
         }
+    }
+
+    private func keyed(_ call: OnlineCall<[Int: String]>) -> OnlineCall<[Int: String]> {
+        guard case let .request(built, decode) = call.form else { return call }
+        var request = built
+        switch slip {
+        case .keyInAHeader: request.setValue(ProviderContract.key, forHTTPHeaderField: "X-Token")
+        case .keyInABody: request.httpBody = Data("token=\(ProviderContract.key)".utf8)
+        default: request.url = request.url?.appending(queryItems: [URLQueryItem(name: "token", value: ProviderContract.key)])
+        }
+        return .request(request, decode: decode)
+    }
+}
+
+/// The plain provider with its key in a query item, which the interface allows: `authorize` adds
+/// `token=<key>` to the URL and no call holds it.
+private struct QueryKey: OnlineProvider {
+    var plain = PlainJSONProvider()
+    var service: OnlineService { plain.service }
+    func authorize(_ request: URLRequest, key: String) -> URLRequest {
+        var request = request
+        request.url = request.url?.appending(queryItems: [URLQueryItem(name: "token", value: key)])
+        return request
+    }
+    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+        plain.translations(language: language, page: page)
+    }
+    func index(of translation: String) -> OnlineCall<OnlineIndex> { plain.index(of: translation) }
+    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+        plain.chapter(chapter, of: book, in: translation)
     }
 }
 
@@ -73,6 +101,13 @@ private struct OwnIndex: OnlineProvider {
         #expect(await ProviderContract.failures(of: OwnIndex(), serving: PlainJSONFixture.serve, withVerseCounts: true) == [])
     }
 
+    @Test func aProviderWhoseKeyGoesInAQueryItemKeepsTheContract() async {
+        #expect(await ProviderContract.failures(of: QueryKey(), serving: {
+            PlainJSONFixture.serve($0)
+            $0.answerAlso(withQuery: "token=\(ProviderContract.key)")
+        }) == [])
+    }
+
     @Test func thePlainProviderKeepsTheContract() async {
         #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: PlainJSONFixture.serve) == [])
     }
@@ -91,7 +126,9 @@ private struct OwnIndex: OnlineProvider {
     }
 
     @Test(arguments: [
-        (Slipping.Slip.keyInTheURL, "the key is in a URL"),
+        (Slipping.Slip.keyInTheRequest, "the key is in a call's request"),
+        (.keyInAHeader, "the key is in a call's request"),
+        (.keyInABody, "the key is in a call's request"),
         (.firstPageOnly, "listing"),
         (.noTitles, "PSA 1:0"),
         (.wrongHost, "elsewhere.example"),
