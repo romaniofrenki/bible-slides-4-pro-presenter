@@ -240,6 +240,78 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         #expect(await error { _ = try await rig.chapter(2) } == nil)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func aRequestWaitingForItsTurnIsNotSentOnceTheCoolDownStarts() async {
+        let rig = Rig(serve: false)
+        let paths = (1...10).map { PlainJSONFixture.chapterPath("GEN", $0) }
+        for path in paths {
+            rig.transport.answer(path, status: 429)
+            rig.transport.hold(path)
+        }
+        let fetches = (1...10).map { chapter in Task { try await rig.chapter(chapter) } }
+        await rig.transport.untilOpen(4)
+        await rig.keys.reads.until(10)
+        paths.forEach(rig.transport.release)
+        for fetch in fetches {
+            #expect(await error { _ = try await fetch.value } == .rateLimited(service: service))
+        }
+        #expect(rig.transport.requests.count <= 4)
+    }
+
+    @Test func aListingRefusedAsABadKeyStartsTheCoolDown() async {
+        let rig = Rig()
+        rig.transport.answer(PlainJSONFixture.listingPath, status: 403)
+        #expect(await error { _ = try await rig.library.translations() } == .badKey(service: service))
+        let sent = rig.transport.requests.count
+        #expect(await error { _ = try await rig.library.translations() } == .badKey(service: service))
+        #expect(await error { _ = try await rig.chapter(1) } == .badKey(service: service))
+        #expect(rig.transport.requests.count == sent)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailureUnderTheOldKeyStartsNoCoolDownForTheNewOne() async {
+        let rig = Rig()
+        rig.transport.answer(genesis1, status: 401)
+        rig.transport.hold(genesis1)
+        let old = Task { try await rig.chapter(1) }
+        await rig.transport.untilOpen(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        #expect(await error { _ = try await rig.chapter(2) } == nil)
+        rig.transport.release(genesis1)
+        #expect(await error { _ = try await old.value } == .badKey(service: service))
+        #expect(await error { _ = try await rig.chapter(2) } == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anAnswerUnderTheOldKeyIsNotKeptForTheNewOne() async throws {
+        let rig = Rig(serve: false)
+        PlainJSONFixture.serve(rig.transport, verseCounts: false, headers: ["Cache-Control": "max-age=60"])
+        rig.transport.hold(genesis1)
+        let old = Task { try await rig.chapter(1) }
+        await rig.transport.untilOpen(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        _ = try await rig.chapter(2)
+        rig.transport.release(genesis1)
+        _ = try await old.value
+        _ = try await rig.chapter(1)
+        #expect(rig.sent(genesis1) == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCallWithANewKeyDoesntShareTheOldKeysRequest() async throws {
+        let rig = Rig()
+        rig.transport.hold(genesis1)
+        let old = Task { try await rig.chapter(1) }
+        await rig.keys.reads.until(1)
+        rig.keys.setKey("second-key", for: rig.library.service)
+        let new = Task { try await rig.chapter(1) }
+        await rig.keys.reads.until(2)
+        rig.transport.release(genesis1)
+        _ = try await (old.value, new.value)
+        #expect(rig.transport.requests.map { $0.value(forHTTPHeaderField: "Authorization") }
+            == ["Bearer \(key)", "Bearer second-key"])
+    }
+
     @Test(arguments: [403, 404])
     func aFailureThatWontPassByItselfStartsNoCoolDown(status: Int) async {
         let rig = Rig()

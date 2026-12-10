@@ -4,10 +4,11 @@ import SlidesCore
 /// Runs one provider: lists its translations, loads one as an `OnlineTranslation`, and fetches its
 /// chapters. Every call goes the same way: the key (read every time; a new one empties the cache
 /// and ends the cool-down), the cache, the cool-down, the request (checked for `https` and the
-/// service's host, at most 4 at once, one per URL however many ask), the status, the decoding,
-/// and, for a chapter, the cleaning.
+/// service's host, at most 4 at once, one per URL and key however many ask), the status, the
+/// decoding, and, for a chapter, the cleaning. An answer or failure that comes back after the key
+/// changed is given to its callers but neither kept nor allowed to start the cool-down.
 public actor OnlineLibrary {
-    /// How long every call that would send a request fails at once after a request failed with a
+    /// How long every request that would be sent fails at once after a request failed with a
     /// failure that may pass.
     static let coolDown: TimeInterval = 30
     /// The most requests open at one time.
@@ -22,7 +23,7 @@ public actor OnlineLibrary {
     private var cache: HTTPCache
     private var lastKey: String?
     private var coolingDown: (error: OnlineError, until: Date)?
-    private var inFlight: [URL: Task<Outcome, any Error>] = [:]
+    private var inFlight: [Asked: Task<Outcome, any Error>] = [:]
     private var open = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
@@ -92,9 +93,9 @@ public actor OnlineLibrary {
             notFound: .success([:]),
             forbidden: .notAvailable(service: service.name, translation: name)
         )
-        return verses.reduce(into: [:]) { cleaned, verse in
+        return try verses.reduce(into: [:]) { cleaned, verse in
             let location = VerseLocation(book: book, chapter: chapter, verse: verse.key)
-            let text = (try? TextCleaner.online.clean(verse.value, at: location)) ?? verse.value
+            let text = try TextCleaner.online.clean(verse.value, at: location)
             if !text.isEmpty { cleaned[verse.key] = text }
         }
     }
@@ -108,7 +109,14 @@ public actor OnlineLibrary {
         case forbidden
     }
 
-    /// Runs `call`: a 404 is `notFound`'s value or error, a 403 `forbidden`.
+    /// A request as it is shared: its URL and the key it goes with.
+    private struct Asked: Hashable {
+        var url: URL
+        var key: String?
+    }
+
+    /// Runs `call`: a 404 is `notFound`'s value or error, a 403 `forbidden` (which, as `badKey`,
+    /// starts the cool-down).
     private func value<Value: Sendable>(
         of call: OnlineCall<Value>, notFound: Result<Value, OnlineError>, forbidden: OnlineError
     ) async throws -> Value {
@@ -124,13 +132,13 @@ public actor OnlineLibrary {
         if let kept = cache.answer(for: url) {
             outcome = .body(kept)
         } else {
-            if let coolingDown, now() < coolingDown.until { throw coolingDown.error }
+            try checkCoolDown()
             outcome = try await shared(request, url: url, key: key)
         }
         switch outcome {
         case let .body(data): return try decoded(data, with: decode)
         case .notFound: return try notFound.get()
-        case .forbidden: throw forbidden
+        case .forbidden: throw failed(forbidden, key: key)
         }
     }
 
@@ -148,42 +156,51 @@ public actor OnlineLibrary {
         return key
     }
 
-    /// The request's outcome, shared by every caller asking for the same URL while it is open.
+    /// The cool-down's error while it lasts.
+    private func checkCoolDown() throws {
+        if let coolingDown, now() < coolingDown.until { throw coolingDown.error }
+    }
+
+    /// `error`, after starting the cool-down when it may pass by itself and `key` is still the one
+    /// in use.
+    private func failed(_ error: OnlineError, key: String?) -> OnlineError {
+        switch error {
+        case .badKey, .offline, .connectionFailed, .rateLimited, .serviceFailed:
+            if key == lastKey { coolingDown = (error, now() + Self.coolDown) }
+        default: break
+        }
+        return error
+    }
+
+    /// The request's outcome, shared by every caller asking for the same URL with the same key
+    /// while it is open.
     private func shared(_ request: URLRequest, url: URL, key: String?) async throws -> Outcome {
-        if let open = inFlight[url] { return try await open.value }
+        let asked = Asked(url: url, key: key)
+        if let open = inFlight[asked] { return try await open.value }
         let task = Task { try await self.sent(request, url: url, key: key) }
-        inFlight[url] = task
-        defer { inFlight[url] = nil }
+        inFlight[asked] = task
+        defer { inFlight[asked] = nil }
         return try await task.value
     }
 
-    /// Sends the request, tries a 5xx once more after 1 s, and maps the answer; a failure that
-    /// may pass starts the cool-down.
+    /// Sends the request, tries a 5xx once more after 1 s, and maps the answer; a 2xx is kept
+    /// while `key` is still the one in use.
     private func sent(_ request: URLRequest, url: URL, key: String?) async throws -> Outcome {
-        do {
-            let authorized = try allowed(key.map { provider.authorize(request, key: $0) } ?? request)
-            var (data, response) = try await sentOnce(authorized)
-            if (500...599).contains(response.statusCode) {
-                try await sleep(.seconds(1))
-                (data, response) = try await sentOnce(authorized)
-            }
-            switch response.statusCode {
-            case 200...299:
-                cache.keep(data, from: response, for: url)
-                return .body(data)
-            case 401: throw OnlineError.badKey(service: service.name)
-            case 403: return .forbidden
-            case 404: return .notFound
-            case 429: throw OnlineError.rateLimited(service: service.name)
-            case let status: throw OnlineError.serviceFailed(service: service.name, status: status)
-            }
-        } catch let error as OnlineError {
-            switch error {
-            case .badKey, .offline, .connectionFailed, .rateLimited, .serviceFailed:
-                coolingDown = (error, now() + Self.coolDown)
-            default: break
-            }
-            throw error
+        let authorized = try allowed(key.map { provider.authorize(request, key: $0) } ?? request)
+        var (data, response) = try await sentOnce(authorized, key: key)
+        if (500...599).contains(response.statusCode) {
+            try await sleep(.seconds(1))
+            (data, response) = try await sentOnce(authorized, key: key)
+        }
+        switch response.statusCode {
+        case 200...299:
+            if key == lastKey { cache.keep(data, from: response, for: url) }
+            return .body(data)
+        case 401: throw failed(.badKey(service: service.name), key: key)
+        case 403: return .forbidden
+        case 404: return .notFound
+        case 429: throw failed(.rateLimited(service: service.name), key: key)
+        case let status: throw failed(.serviceFailed(service: service.name, status: status), key: key)
         }
     }
 
@@ -198,20 +215,22 @@ public actor OnlineLibrary {
         return request
     }
 
-    /// One send through the transport, within the limit; its failure as an `OnlineError`.
-    private func sentOnce(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    /// One send through the transport, within the limit, unless a cool-down started while it
+    /// waited its turn; its failure as an `OnlineError`.
+    private func sentOnce(_ request: URLRequest, key: String?) async throws -> (Data, HTTPURLResponse) {
         await takeSlot()
         defer { giveSlot() }
+        try checkCoolDown()
         do {
             return try await transport.send(request)
         } catch let error as OnlineError {
-            throw error
+            throw failed(error, key: key)
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where Self.noNetwork.contains(error.code) {
-            throw OnlineError.offline(service: service.name)
+            throw failed(.offline(service: service.name), key: key)
         } catch {
-            throw OnlineError.connectionFailed(service: service.name)
+            throw failed(.connectionFailed(service: service.name), key: key)
         }
     }
 
