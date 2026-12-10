@@ -80,6 +80,23 @@ private func request(_ url: String) -> URLRequest { URLRequest(url: URL(string: 
         #expect(transport.requests[1].value(forHTTPHeaderField: "Key") == "k")
     }
 
+    @Test func aDelayedAnswerKeepsItsRequestOpenAndTheMostAtOnceAreCounted() async throws {
+        let transport = FakeTransport()
+        transport.answer("/slow", body: "1", delay: .milliseconds(50))
+        transport.answer("/fast", body: "2")
+        #expect(transport.mostAtOnce == 0)
+        _ = try await transport.send(request("https://api.example.org/fast"))
+        #expect(transport.mostAtOnce == 1)
+        let clock = ContinuousClock()
+        let start = clock.now
+        async let first = transport.send(request("https://api.example.org/slow"))
+        async let second = transport.send(request("https://api.example.org/slow"))
+        async let third = transport.send(request("https://api.example.org/slow"))
+        _ = try await (first, second, third)
+        #expect(clock.now - start >= .milliseconds(50))
+        #expect(transport.mostAtOnce == 3)
+    }
+
     @Test func itFailsOnARequestItHasNoAnswerFor() async {
         let transport = FakeTransport()
         transport.answer("/a?x=1", body: "1")
