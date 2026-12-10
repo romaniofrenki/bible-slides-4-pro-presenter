@@ -164,7 +164,8 @@ public struct Job: Equatable, Sendable {
     }
 
     /// An entry's text as one reference, and its passage: `.planned` when there is one.
-    private static func read(_ text: String, parser: ReferenceParser, typedIn: any VerseSource,
+    /// `withText` reads the list through it too, so both ask the sources the same verses.
+    static func read(_ text: String, parser: ReferenceParser, typedIn: any VerseSource,
                              sources: [any VerseSource]) -> EntryResult {
         let parsed = parser.parse(text)
         guard let first = parsed.first else { return .notRead(.notAReference(.noNumbers, at: 0)) }

@@ -66,4 +66,22 @@ struct FetchingSourceTests {
         #expect(error.translationID == "one")
         #expect(Explanation.sentence(of: error, themeFile: "T") == "the service can't be reached")
     }
+
+    // MARK: - No network
+
+    /// The core fetches nothing itself: a `FetchingVerseSource` does, from another module.
+    @Test func theCoreUsesNoNetwork() throws {
+        let core = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/SlidesCore")
+        let files = FileManager.default.enumerator(at: core, includingPropertiesForKeys: nil)!
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        #expect(files.count > 10)
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for word in ["import Network", "import CFNetwork", "URLSession", "URLRequest"] {
+                #expect(!text.contains(word), "\(file.lastPathComponent) names \(word)")
+            }
+        }
+    }
 }
