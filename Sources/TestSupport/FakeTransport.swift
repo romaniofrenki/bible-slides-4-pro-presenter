@@ -71,7 +71,8 @@ public final class FakeTransport: Transport, @unchecked Sendable {
         }
     }
 
-    private static func pathAndQuery(of request: URLRequest) -> String {
+    /// The table's key for `request`: its path and query, as written.
+    static func pathAndQuery(of request: URLRequest) -> String {
         guard let url = request.url, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return ""
         }

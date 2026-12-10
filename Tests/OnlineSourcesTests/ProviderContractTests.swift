@@ -1,0 +1,90 @@
+import Foundation
+@testable import OnlineSources
+import SlidesCore
+import Testing
+import TestSupport
+
+/// `call` with its value changed by `transform`.
+private func mapped<A, B>(_ call: OnlineCall<A>, _ transform: @escaping @Sendable (A) -> B) -> OnlineCall<B> {
+    switch call.form {
+    case let .request(request, decode): .request(request) { try transform(decode($0)) }
+    case let .answer(value): .answer(transform(value))
+    }
+}
+
+/// The plain provider with one slip, to show the contract catches it.
+struct Slipping: OnlineProvider {
+    enum Slip: Sendable { case keyInTheURL, firstPageOnly, noTitles, wrongHost }
+
+    var slip: Slip
+    var plain = PlainJSONProvider()
+    var service: OnlineService { plain.service }
+
+    func authorize(_ request: URLRequest, key: String) -> URLRequest {
+        guard slip == .keyInTheURL else { return plain.authorize(request, key: key) }
+        var request = request
+        request.url = request.url?.appending(queryItems: [URLQueryItem(name: "token", value: key)])
+        return request
+    }
+
+    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+        let call = plain.translations(language: language, page: page)
+        guard slip == .firstPageOnly else { return call }
+        return mapped(call) { OnlinePage(translations: $0.translations, nextPage: nil) }
+    }
+
+    func index(of translation: String) -> OnlineCall<OnlineIndex> { plain.index(of: translation) }
+
+    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+        switch slip {
+        case .noTitles: mapped(plain.chapter(chapter, of: book, in: translation)) { $0.filter { $0.key != 0 } }
+        case .wrongHost: PlainJSONProvider(base: "https://elsewhere.example").chapter(chapter, of: book, in: translation)
+        default: plain.chapter(chapter, of: book, in: translation)
+        }
+    }
+}
+
+/// The plain provider whose index is its own data, as a service without an index endpoint's is.
+private struct OwnIndex: OnlineProvider {
+    var plain = PlainJSONProvider()
+    var service: OnlineService { plain.service }
+    func authorize(_ request: URLRequest, key: String) -> URLRequest { plain.authorize(request, key: key) }
+    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+        plain.translations(language: language, page: page)
+    }
+    func index(of translation: String) -> OnlineCall<OnlineIndex> {
+        .answer(OnlineIndex(books: Dictionary(uniqueKeysWithValues: OnlineFixtureBible.books.map {
+            ($0.book, OnlineIndex.BookEntry(name: $0.name, chapters: $0.chapters.count, verseCounts: $0.verseCounts))
+        })))
+    }
+    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+        plain.chapter(chapter, of: book, in: translation)
+    }
+}
+
+@Suite struct ProviderContractTests {
+    @Test func aProviderThatAnswersItsIndexItselfKeepsTheContract() async {
+        #expect(await ProviderContract.failures(of: OwnIndex(), serving: PlainJSONFixture.serve) == [])
+    }
+
+    @Test func thePlainProviderKeepsTheContract() async {
+        #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: PlainJSONFixture.serve) == [])
+    }
+
+    @Test func itHoldsWhenTheIndexHasVerseCountsToo() async {
+        #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: {
+            PlainJSONFixture.serve($0, verseCounts: true)
+        }) == [])
+    }
+
+    @Test(arguments: [
+        (Slipping.Slip.keyInTheURL, "the key is in a URL"),
+        (.firstPageOnly, "listing"),
+        (.noTitles, "PSA 1:0"),
+        (.wrongHost, "elsewhere.example"),
+    ])
+    func itNamesAProvidersSlip(slip: Slipping.Slip, said: String) async {
+        let failures = await ProviderContract.failures(of: Slipping(slip: slip), serving: PlainJSONFixture.serve)
+        #expect(failures.contains { $0.contains(said) }, "\(failures)")
+    }
+}
