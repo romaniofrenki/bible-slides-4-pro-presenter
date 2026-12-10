@@ -1,5 +1,6 @@
 ---
-status: in-review
+status: done
+pr: 68
 ---
 
 # E10-T01: Fetching verse sources in the core
