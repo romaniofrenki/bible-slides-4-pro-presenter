@@ -33,6 +33,7 @@ extension TranslationCatalog.Entry.Group {
         case .bundled: "Bundled"
         case .proPresenter: "ProPresenter"
         case .imported: "Imported"
+        case .online: "Online"
         }
     }
 }

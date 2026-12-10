@@ -5,26 +5,28 @@ import SlidesCore
 /// A test-only second service, in its own simple dialect: the key in `Authorization: Bearer`,
 /// a listing in `{ "items": […], "cursor": … }`, an index with chapter counts (verse counts only
 /// when the fixture gives them), and a chapter as `{ "verses": [ { "number": 1, "text": "…" } ] }`,
-/// verse 0 its title. It shows the library runs a provider it was not written for.
-struct PlainJSONProvider: OnlineProvider {
-    var service: OnlineService
+/// verse 0 its title. It shows the library runs a provider it was not written for. Test-only: in
+/// TestSupport so the catalog's tests run it too.
+public struct PlainJSONProvider: OnlineProvider {
+    public var service: OnlineService
     /// Where its requests go: the service's host, unless a test makes the provider slip.
-    var base: URL
+    public var base: URL
 
-    init(needsKey: Bool = true, languages: [String] = ["en"], numberings: [String: Numbering] = [:],
-         base: String = "https://api.plain.example") {
-        service = OnlineService(id: "plain", name: "Plain", host: "api.plain.example", needsKey: needsKey,
+    /// `id` and `name`: another service's, where a test runs two.
+    public init(id: String = "plain", name: String = "Plain", needsKey: Bool = true, languages: [String] = ["en"],
+                numberings: [String: Numbering] = [:], base: String = "https://api.plain.example") {
+        service = OnlineService(id: id, name: name, host: "api.plain.example", needsKey: needsKey,
                                 languages: languages, numberings: numberings)
         self.base = URL(string: base)!
     }
 
-    func authorize(_ request: URLRequest, key: String) -> URLRequest {
+    public func authorize(_ request: URLRequest, key: String) -> URLRequest {
         var request = request
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         return request
     }
 
-    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+    public func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
         var query = [URLQueryItem(name: "language", value: language)]
         if let page { query.append(URLQueryItem(name: "cursor", value: page)) }
         return .request(request("/api/v2/translations", query)) { data in
@@ -39,7 +41,7 @@ struct PlainJSONProvider: OnlineProvider {
         }
     }
 
-    func index(of translation: String) -> OnlineCall<OnlineIndex> {
+    public func index(of translation: String) -> OnlineCall<OnlineIndex> {
         .request(request("/api/v2/translations/\(translation)/books")) { data in
             let index = try JSONDecoder().decode(Index.self, from: data)
             var books: [Book: OnlineIndex.BookEntry] = [:]
@@ -51,7 +53,7 @@ struct PlainJSONProvider: OnlineProvider {
         }
     }
 
-    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+    public func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
         .request(request("/api/v2/translations/\(translation)/books/\(book.code)/chapters/\(chapter)")) { data in
             let verses = try JSONDecoder().decode(Chapter.self, from: data).verses
             return Dictionary(verses.map { ($0.number, $0.text) }) { first, _ in first }
@@ -65,32 +67,32 @@ struct PlainJSONProvider: OnlineProvider {
         return URLRequest(url: components.url!)
     }
 
-    struct Listing: Codable {
-        struct Item: Codable {
-            var id, name, abbreviation, language: String
-            var notice: String?
+    public struct Listing: Codable {
+        public struct Item: Codable {
+            public var id, name, abbreviation, language: String
+            public var notice: String?
         }
 
-        var items: [Item]
-        var cursor: String?
+        public var items: [Item]
+        public var cursor: String?
     }
 
-    struct Index: Codable {
-        struct Entry: Codable {
-            var code, name: String
-            var chapters: Int
-            var verses: [Int]?
+    public struct Index: Codable {
+        public struct Entry: Codable {
+            public var code, name: String
+            public var chapters: Int
+            public var verses: [Int]?
         }
 
-        var books: [Entry]
+        public var books: [Entry]
     }
 
-    struct Chapter: Codable {
-        struct Verse: Codable {
-            var number: Int
-            var text: String
+    public struct Chapter: Codable {
+        public struct Verse: Codable {
+            public var number: Int
+            public var text: String
         }
 
-        var verses: [Verse]
+        public var verses: [Verse]
     }
 }

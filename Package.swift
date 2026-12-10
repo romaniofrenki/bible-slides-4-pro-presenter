@@ -36,8 +36,9 @@ let package = Package(
         // The readers of translations from outside the app: ProPresenter's installed Bibles (`.rvbible`,
         // a ZIP holding a SQLite file) and files you supply (the app's JSON, USFM), with our own ZIP
         // reader, the USFM reader, the system's SQLite3 and Compression. No third-party code.
-        // SlidesCore never imports SQLite3 or Compression.
-        .target(name: "BibleSources", dependencies: ["SlidesCore"]),
+        // SlidesCore never imports SQLite3 or Compression. The catalog lists and loads the online
+        // translations too, through OnlineSources' libraries.
+        .target(name: "BibleSources", dependencies: ["SlidesCore", "OnlineSources"]),
         // Verse text from an online Bible service: the adapter interface, the transport and its
         // no-network guard in tests, the key stores (the Keychain, the environment), the memory
         // cache. The system's Foundation, Security and MachO only; no third-party code, no service's SDK.
@@ -74,7 +75,7 @@ let package = Package(
         ),
         .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore", "TestSupport"]),
         .testTarget(name: "OnlineSourcesTests", dependencies: ["OnlineSources", "SlidesCore", "TestSupport"]),
-        .testTarget(name: "BibleSourcesTests", dependencies: ["BibleSources", "SlidesCore", "TestSupport"]),
+        .testTarget(name: "BibleSourcesTests", dependencies: ["BibleSources", "OnlineSources", "SlidesCore", "TestSupport"]),
         .testTarget(
             name: "ProPresenterFormatTests",
             dependencies: [

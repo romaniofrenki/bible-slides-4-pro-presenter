@@ -84,11 +84,11 @@ struct TranslationCatalogImportTests {
         _ = try await catalog.add(draft, as: draft.proposed)
         try FileManager.default.removeItem(at: original)
 
-        #expect(try await catalog.load("made-up") == madeUpTranslation())
+        #expect(try await catalog.loadData("made-up") == madeUpTranslation())
 
         try await catalog.setScheme("eng", for: "made-up")
 
-        #expect(try await catalog.load("made-up").info.numbering.scheme == "eng")
+        #expect(try await catalog.load("made-up").translation.numbering.scheme == "eng")
         #expect(await catalog.entries().last?.scheme == "eng")
         let file = translations.appendingPathComponent("imported/made-up.json")
         #expect(try TranslationData(decoding: Data(contentsOf: file)).info.numbering.scheme == "eng", "the file is written again")
@@ -145,7 +145,7 @@ struct TranslationCatalogImportTests {
 
         #expect(entry.id == "made-up-usfm")
         #expect(entry.scheme == "rsc")
-        let data = try await catalog.load("made-up-usfm")
+        let data = try await catalog.loadData("made-up-usfm")
         #expect(data.books.map(\.name) == ["Начало", "От Выдуманного"])
         #expect(data.text(at: VerseLocation(book: Book(code: "GEN")!, chapter: 1, verse: 1)) == "Слово одно и дело.")
     }
