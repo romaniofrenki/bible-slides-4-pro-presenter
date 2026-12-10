@@ -51,6 +51,14 @@ private func words(_ verses: [Int: String]) -> [Int: String] {
         ])
     }
 
+    @Test func theCorrectionMapsRomansDoxologyToEnglishNumbering() throws {
+        let mapper = try VerseMapper(from: YouVersion().service.numberings["143"]!, to: Numbering(scheme: "eng", corrections: []))
+        let romans = Book(code: "ROM")!
+        #expect(mapper.map(VerseLocation(book: romans, chapter: 16, verse: 25)) == [VerseLocation(book: romans, chapter: 16, verse: 25)])
+        #expect(mapper.map(VerseLocation(book: romans, chapter: 16, verse: 27)) == [VerseLocation(book: romans, chapter: 16, verse: 27)])
+        #expect(mapper.map(VerseLocation(book: romans, chapter: 14, verse: 23)) == [VerseLocation(book: romans, chapter: 14, verse: 23)])
+    }
+
     @Test func theAppsProvidersAreYouVersion() {
         #expect(OnlineProviders.all.map(\.service.id) == ["youversion"])
     }
@@ -142,6 +150,11 @@ private func words(_ verses: [Int: String]) -> [Int: String] {
         #expect(index.books[Book(code: "1SA")!]?.name == "Primo Saluvan")
     }
 
+    @Test func anEmptyAbbreviationGivesTheTitle() throws {
+        let index = try index(book("PSA", title: "Liber Tehvel", abbreviation: "", verses: [4]))
+        #expect(index.books[Book(code: "PSA")!]?.name == "Liber Tehvel")
+    }
+
     @Test func onlyNumberedChaptersCountAndTheirLargestVerseIsTheCount() throws {
         let body = """
         {"id": "GEN", "title": "Liber Orvane", "abbreviation": "Orvane", "chapters": [
@@ -199,6 +212,17 @@ private func words(_ verses: [Int: String]) -> [Int: String] {
     @Test func notesHeadingsAndLabelsGiveNothing() throws {
         let html = #"<div><div class="s1 yv-h">Orvane Heading</div><div class="p"><span class="yv-v" v="1"></span><span class="yv-vlbl">1</span>Kelo<span class="yv-n f"><span class="fr">1:1 </span><span class="ft">Or <span class="ref" usfm="GEN.2.1">Orvane 2:1</span></span><span class="fqa">pira</span></span> vesh.</div></div>"#
         #expect(words(try verses(html)) == [1: "Kelo vesh."])
+    }
+
+    @Test(arguments: ["iex", "qa", "sp", "ms", "ms1", "ms2", "mr", "r", "sr", "cl", "cd"])
+    func editorialBlocksBetweenVersesGiveNothing(blockClass: String) throws {
+        let html = #"<div><div class="p"><span class="yv-v" v="8"></span><span class="yv-vlbl">8</span>Kelo vesh.</div><div class="\#(blockClass)">Orvane mibe sal toru.</div><div class="p"><span class="yv-v" v="9"></span><span class="yv-vlbl">9</span>Doren ana.</div></div>"#
+        #expect(words(try verses(html)) == [8: "Kelo vesh.", 9: "Doren ana."])
+    }
+
+    @Test func anItalicSpanKeepsItsWords() throws {
+        let html = #"<div><div class="p"><span class="yv-v" v="8"></span><span class="yv-vlbl">8</span>Kelo <span class="it">vesh</span> toru.</div></div>"#
+        #expect(words(try verses(html)) == [8: "Kelo vesh toru."])
     }
 
     @Test func wordsOfJesusTheDivineNameAddedWordsAndSelahGiveTheirWords() throws {

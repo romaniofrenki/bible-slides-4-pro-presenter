@@ -115,7 +115,7 @@ private struct Index: Decodable {
         /// largest verse number. A chapter listing no numbered verse leaves the whole book's counts
         /// nil, so the library counts them from the text rather than taking 0.
         var entry: OnlineIndex.BookEntry {
-            let name = abbreviation.flatMap { $0.contains(where: { ".~".contains($0) }) ? nil : $0 } ?? title
+            let name = abbreviation.flatMap { $0.isEmpty || $0.contains(where: { ".~".contains($0) }) ? nil : $0 } ?? title
             let numbered = chapters.compactMap { chapter in Int(chapter.id).map { ($0, chapter) } }.sorted { $0.0 < $1.0 }
             let counts = numbered.map { _, chapter in (chapter.verses ?? []).compactMap { Int($0.id) }.max() }
             let known = counts.allSatisfy { $0 != nil } ? counts.compactMap { $0 } : nil
@@ -134,10 +134,15 @@ private struct Passage: Decodable {
 
 /// A passage's HTML read into verses: each `yv-v` marker starts a verse; the words before the first
 /// marker inside a Psalm's title (`d`) are verse 0, any other words before it nothing; verse labels
-/// (`yv-vlbl`), notes (`yv-n`) and headings (`yv-h`) give nothing; every other element gives its
+/// (`yv-vlbl`), notes (`yv-n`), headings (`yv-h`) and editorial blocks (`iex`, `qa`, `sp`, `ms`, `mr`, `r` and the like) give nothing; every other element gives its
 /// words; a block's start and end are a space. A verse with no words is left out.
 private final class PassageHTML: NSObject, XMLParserDelegate {
-    private static let silent: Set<String> = ["yv-vlbl", "yv-n", "yv-h"]
+    private static let silent: Set<String> = [
+        "yv-vlbl", "yv-n", "yv-h",
+        // Editorial blocks and labels: NIV's manuscript note (`iex`) is recorded between Mark 16:8 and 9;
+        // the rest are USFM's (acrostic letters, speakers, major sections, references, descriptive titles).
+        "iex", "qa", "sp", "ms", "ms1", "ms2", "mr", "r", "sr", "cl", "cd",
+    ]
 
     private var verses: [Int: String] = [:]
     private var verse: Int?
