@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: in-review
 ---
 
 # E10-T01: Fetching verse sources in the core

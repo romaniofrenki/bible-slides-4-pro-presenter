@@ -67,6 +67,8 @@ private final class Recorder: VerseSource, @unchecked Sendable {
     func verseCounts(in book: Book) -> [Int] { source.verseCounts(in: book) }
 
     func text(at location: VerseLocation) -> String? {
+        // A source with its text answers as it is, so a gap there is a gap here too.
+        guard source is any FetchingVerseSource else { return source.text(at: location) }
         let counts = source.verseCounts(in: location.book)
         guard counts.indices.contains(location.chapter - 1),
               (0...counts[location.chapter - 1]).contains(location.verse)
