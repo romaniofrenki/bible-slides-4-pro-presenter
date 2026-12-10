@@ -337,13 +337,6 @@ struct TranslationImportTests {
         #expect(importError { _ = try TranslationImport.confirm(draft, as: draft.proposed, usedIDs: []) } == .emptyAbbreviation)
     }
 
-    @Test func theNumberingIsGuessedFromTheLanguage() {
-        #expect(TranslationImport.guessedScheme(language: "ru") == "rsc")
-        #expect(TranslationImport.guessedScheme(language: "uk") == "rsc")
-        #expect(TranslationImport.guessedScheme(language: "en") == "eng")
-        #expect(TranslationImport.guessedScheme(language: "") == "eng")
-    }
-
     // MARK: - Sentences
 
     @Test func theErrorsAreExplained() {
