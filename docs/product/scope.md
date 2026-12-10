@@ -31,6 +31,8 @@ Every requirement of the app, one per row. The columns and their values are expl
 | SRC-8 | Show the text exactly as the translation has it, with no editorial changes; only file-format artifacts that aren't part of the printed text are converted | user | now | [translations](../system/translations.md#the-cleaner-src-8) |
 | SRC-9 | Two languages: warn when the two translations number the verses differently (Synodal vs KJV, mostly in Psalms) | research | now | [numbering](../system/numbering.md), [refs](../designs/references-and-verses.md#numbering-src-9-src-10-in-9) |
 | SRC-10 | Respect each translation's verse numbering: a reference is mapped from the numbering it was typed in to every chosen translation's numbering (Psalms most of all) | user | now | [numbering](../system/numbering.md) |
+| SRC-11 | Verse text from an online Bible service, YouVersion first, for translations that can't be bundled (NIV, NLT, НРП); needs a network connection and the user's own API key; the copyright notice the service gives goes with the text | user | now | [online sources](../designs/online-sources.md) |
+| SRC-12 | The online service can be swapped for another by writing only an adapter for its requests and answers | user | now | [online sources](../designs/online-sources.md) |
 
 ## Slides
 
