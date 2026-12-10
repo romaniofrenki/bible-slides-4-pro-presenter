@@ -40,7 +40,7 @@ let package = Package(
         .target(name: "BibleSources", dependencies: ["SlidesCore"]),
         // Verse text from an online Bible service: the adapter interface, the transport and its
         // no-network guard in tests, the key stores (the Keychain, the environment), the memory
-        // cache. Foundation and Security only; no third-party code, no service's SDK.
+        // cache. The system's Foundation, Security and MachO only; no third-party code, no service's SDK.
         .target(name: "OnlineSources", dependencies: ["SlidesCore"]),
         // Test data built in code (a look-alike of the church theme); used by tests only.
         .target(

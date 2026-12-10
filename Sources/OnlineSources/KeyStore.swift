@@ -32,10 +32,16 @@ public struct KeychainKeyStore: KeyStore {
     @discardableResult
     public func setKey(_ key: String?, for service: OnlineService) -> Bool {
         let query = Self.query(for: service)
-        let deleted = SecItemDelete(query as CFDictionary)
-        guard let key, !key.isEmpty else { return deleted == errSecSuccess || deleted == errSecItemNotFound }
+        guard let key, !key.isEmpty else {
+            let deleted = SecItemDelete(query as CFDictionary)
+            return deleted == errSecSuccess || deleted == errSecItemNotFound
+        }
+        let data = Data(key.utf8)
+        // Update in place, so a failed save leaves the old key; add only when there is none.
+        let updated = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updated != errSecItemNotFound { return updated == errSecSuccess }
         var item = query
-        item[kSecValueData as String] = Data(key.utf8)
+        item[kSecValueData as String] = data
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 

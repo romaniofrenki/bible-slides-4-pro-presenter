@@ -21,6 +21,20 @@ private func request(_ url: String) -> URLRequest { URLRequest(url: URL(string: 
         #expect(!URLSessionTransport(environment: [:], inTestProcess: false).refusesNetwork)
     }
 
+    @Test func itAnswersARedirectWithoutFollowingIt() async throws {
+        // A followed redirect would carry the key header to a host the library never checked.
+        let task = URLSession(configuration: .ephemeral).dataTask(with: request("https://api.example.org/a"))
+        let redirect = HTTPURLResponse(
+            url: URL(string: "https://api.example.org/a")!, statusCode: 302, httpVersion: nil,
+            headerFields: ["Location": "https://evil.example.com/a"])!
+        var key = request("https://evil.example.com/a")
+        key.setValue("secret", forHTTPHeaderField: "X-YVP-App-Key")
+        let followed = await NoRedirects().urlSession(
+            URLSession.shared, task: task, willPerformHTTPRedirection: redirect, newRequest: key)
+        #expect(followed == nil)
+        task.cancel()
+    }
+
     @Test func itKeepsNothingAndWaitsTwentySeconds() {
         let configuration = URLSessionTransport(environment: [:]).session.configuration
         #expect(configuration.urlCache == nil)
