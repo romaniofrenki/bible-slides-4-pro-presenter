@@ -89,3 +89,43 @@ struct ListToFileTests {
         #expect(presentation.cues.map { $0.actions.first?.label.text ?? "" } == ["Притчи 9:1", "Притчи 9:1", "Притчи 9:1-2"])
     }
 }
+
+/// E10-T07: a deck with the copyright group appended (made-up notices) is written, validated and
+/// read by protoc with no field it doesn't know.
+@Suite("Copyright slide file")
+struct AttributionFileTests {
+    private func resources(themeFile: ProThemeFile) -> Job.Resources {
+        func translation(_ id: String, notice: String?) -> TranslationData {
+            TranslationData(
+                info: TranslationInfo(id: id, name: id, shortName: id.uppercased(), language: "ru",
+                                      numbering: Numbering(scheme: "rsc", corrections: []), attribution: notice),
+                books: [.init(code: "PRO", name: "Притчи", chapters: Array(repeating: [nil], count: 8) + [[nil, "made up one", "made up two"]])])
+        }
+        let sources = [translation("one", notice: "Made-up notice\nwith a break, long enough to run on over more than one slide of this box"),
+                       translation("two", notice: nil)]
+        return Job.Resources(sources: sources, theme: themeFile.theme,
+                             measurer: FakeMeasurer(charactersPerLine: 20, linesPerBox: 2, perBoxName: [
+                                 "reference_main": (100, 1), "reference_de": (100, 1)]))
+    }
+
+    @Test(.enabled(if: Protoc.url != nil, "protoc is not installed (E02-T02)"))
+    func protocDecodesADeckEndingWithTheNoticeWithoutUnknownFields() throws {
+        let themeFile = try ProThemeFile(data: BasicThemeFixture.data())
+        let resources = resources(themeFile: themeFile)
+        var deck = try Job(name: "Notice", list: "Притчи 9:1-2").build(with: resources).deck
+        let group = try #require(try resources.attributionGroup())
+        #expect(group.slides.count > 1)
+        deck.groups.append(group)
+
+        let data = try ProPresentationFile.data(for: deck, themeFile: themeFile)
+
+        #expect(ProPresentationFile.issues(in: data, themeFile: themeFile).isEmpty)
+        let presentation = try RVData_Presentation(serializedBytes: data)
+        #expect(presentation.cueGroups.last?.group.name == "© ONE")
+        #expect(presentation.cueGroups.last?.cueIdentifiers.count == group.slides.count)
+        let text = try Protoc.decodePresentation(data)
+        #expect(text.contains("cue_groups {"))
+        let unknown = Protoc.unknownFieldLines(in: text)
+        #expect(unknown.isEmpty, "\(unknown.count) fields protoc doesn't know")
+    }
+}
