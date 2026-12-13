@@ -1,6 +1,6 @@
 # Command-line tool
 
-`slides-cli` turns a list file into a `.pro` presentation, prints a deck as text for regression diffs, and checks the app's measurer against ProPresenter's own splits on another Mac. It never writes into ProPresenter's folders (PL-2). The app (Phase 2) will use the same core; what is still to build for it is in the [app design](../designs/app.md).
+`slides-cli` turns a list file into a `.pro` presentation, prints a deck as text for regression diffs, lists the online translations a key may use, and checks the app's measurer against ProPresenter's own splits on another Mac. It never writes into ProPresenter's folders (PL-2). The app (Phase 2) will use the same core; what is still to build for it is in the [app design](../designs/app.md).
 
 ## Where it lives
 
@@ -10,7 +10,7 @@
 | `slides-cli` (`Sources/slides-cli/main.swift`) | Only calls `SlidesTool.run(_:environment: .live)`, prints the result and exits with its code |
 | `OutputLocation` (`Sources/SlidesCore/Safety/`) | The PL-2 check, in the core so that the app asks the same one |
 
-`CommandEnvironment` is everything a command takes from the Mac: the home folder (where ProPresenter's folders and the default theme are), the current folder (relative paths start there), a maker of temporary folders, the installed-version check (PL-3) and the measurer. `.live` is this Mac with `TextKitMeasurer`; tests pass a made-up home folder, their own temporary folders and the fake measurer.
+`CommandEnvironment` is everything a command takes from the Mac: the home folder (where ProPresenter's folders and the default theme are), the current folder (relative paths start there), a maker of temporary folders, the installed-version check (PL-3), the measurer, the environment variables (`variables`: where an online service's key is read) and the `transport` that reaches an online service. `.live` is this Mac with `TextKitMeasurer`, the process's variables and `URLSessionTransport`; tests pass a made-up home folder, their own temporary folders, the fake measurer, their own variables and a `FakeTransport`.
 
 Run it with `swift run slides-cli …`, or build it with `swift build -c release --product slides-cli`. The binary needs the resource bundles the build puts next to it (`BibleVersesForProPresenter_SlidesCore.bundle` holds the bundled Synodal and the book names); copy them with it. Without them `make` ends with `the tool's resources are missing: no BibleVersesForProPresenter_SlidesCore.bundle in <the folders it tried>; keep the .bundle folders next to slides-cli` (exit 2: the load error's own sentence, then the tool's hint) instead of crashing: it loads the translation, which reports the missing bundle, before anything reads the book names ([translations](translations.md)).
 
@@ -30,8 +30,8 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--pr
 | `--print-deck` | Print the deck as text instead of writing it | |
 | `--theme <file>` | The theme file (a theme's `Theme` file) | `~/Documents/ProPresenter/Themes/Basic theme/Theme` |
 | `--preset <file>` | A JSON file with one saved mapping, used for the run's language count instead of the built-in preset ([below](#a-saved-mapping---preset)); given once | the built-in preset |
-| `--translation <id\|path>` | Language 1's translation: a bundled one (`russyn`, `kjv`), or by its path an installed ProPresenter Bible or the app's own translation file ([below](#a-translation-by-its-path)) | `russyn` |
-| `--translation2 <id\|path>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled one or path, also the same as `--translation` (two boxes with the same text) | none: one language |
+| `--translation <id\|path>` | Language 1's translation: a bundled one (`russyn`, `kjv`), an online one (`youversion:143`, [below](#an-online-translation)), or by its path an installed ProPresenter Bible or the app's own translation file ([below](#a-translation-by-its-path)) | `russyn` |
+| `--translation2 <id\|path>` | Language 2's translation (SRC-1): the slides use the two-language layout (OUT-4). Any bundled or online one or path, also the same as `--translation` (two boxes with the same text) | none: one language |
 | `--typed-in <id\|path>` | The translation whose numbering the list is typed in (IN-9): every reference, `--break`, `--join` and `--alone` verse and check of a verse's existence is in its numbering. It need not be shown | `--translation`'s |
 | `--mode join\|verse\|fill` | The list's mode: join verses while they fit (SPL-2), one verse per slide (SPL-1), or fill every slide, a verse that doesn't fit whole running on to the next slide ([planning](planning.md#fill-slides-fillslides), SPL-8). Another value, `lines` (the removed one-line mode, SPL-3) too, ends the run with `--mode is join, verse or fill, not <value>` | `join` |
 | `--mode <entry>=join\|verse\|fill` | That entry's own mode, over the list's (SPL-7); repeatable. Given more than once for one entry, the last one counts, as with `--color` | the list's |
@@ -46,7 +46,7 @@ slides-cli make <list.txt> (-o <file.pro> | --print-deck) [--theme <file>] [--pr
 | `--fixed-reference` | Every reference box keeps the layout's place: turns off the list's setting that moves it up under its verse text ([OUT-18](planning.md#the-reference-box-follows-the-text-out-18)) | the reference follows the text |
 | `--force` | Replace an existing output file | refused |
 
-Each translation option is given at most once; an unknown ID ends the run with `no bundled translation "<id>"; the bundled ones: russyn, kjv`, after `--translation2: ` or `--typed-in: ` when one of those names it.
+Each translation option is given at most once; an unknown ID (one without a known service's prefix) ends the run with `no bundled translation "<id>"; the bundled ones: russyn, kjv`, after `--translation2: ` or `--typed-in: ` when one of those names it.
 
 ### A translation by its path
 
@@ -56,17 +56,28 @@ A `.rvbible` path is an installed ProPresenter Bible, read with [`RVBibleReader.
 
 A file that can't be read ends the run (exit 2) with its sentence ([sources](sources.md#what-a-file-that-cant-be-read-gives)), after `--translation2: ` or `--typed-in: ` when one of those names it: `error: "broken.rvbible" isn't a ProPresenter Bible file`, `error: "other.json" isn't a translation file: no "info"`; a file that isn't there, `error: can't copy "gone.rvbible": ` or `error: can't read "gone.json": ` and the system's reason. `TranslationPathTests` run it over made-up Bibles and files.
 
+### An online translation
+
+`--translation`, `--translation2` and `--typed-in` also take an online translation's ID, `<service>:<id>` (`youversion:143`, НРП; `youversion:111`, NIV), where the service is one of `OnlineProviders.all` ([online sources](online-sources.md)). It is asked before the path and the bundled ID, so `youversion:143` is never taken for either; a prefix that names no service (`nowhere:7`) is a bundled ID, as before. `slides-cli online` lists the IDs a key may use ([below](#slides-cli-online)).
+
+`OnlineServices` (`Sources/SlidesCLI/OnlineCommand.swift`) makes one `OnlineLibrary` per provider for the run, so the options share its cache: its key from `EnvironmentKeyStore` over the command's `variables` (`YOUVERSION_API_KEY`, else `YOUVERSION_API`; never the Keychain), its requests through the command's `transport`. The translation is loaded with its service's numbering (the index: names and verse counts, no text), and its book names are added to the names the list is read with, like any loaded translation's. Before the job is built, `Job.withText` ([planning](planning.md#text-fetched-per-job-jobwithtext)) fetches only the chapters the list reads, from each online translation shown or typed in; the report's book names and chapter ends still come from the loaded one.
+
+Every failure ends the run with its sentence (exit 2, nothing written), after `--translation2: ` or `--typed-in: ` when one of those names it: `error: no API key for YouVersion: set YOUVERSION_API_KEY` (the command line's own sentence for a missing key, `OnlineServices.MissingKey`), `error: YouVersion doesn't accept this API key`, `error: can't reach YouVersion: check the internet connection`, `error: "99" isn't available to this YouVersion API key`, `error: YouVersion is asking the app to slow down: try again in a minute`, and the other [`OnlineError`](online-sources.md) sentences. A chapter whose fetch fails ends the run with its sentence too, naming no option (it comes after every load). There is no fallback.
+
+**The copyright slide.** When a shown translation has a copyright notice (an online one's, from its service), the deck ends with one more group, `Job.Resources.attributionGroup()` ([planning](planning.md#the-copyright-slide-jobresourcesattributiongroup)): `© NIV, НРП`, grey, its slides labeled `©`, after every entry's group. It is made from the final build's resources and appended to the deck that is written or printed; the report's last entry line is `copyright → © NIV, НРП, 1 slide`, with its flagged slides under it, and the summary counts its group and slides. A typed-in translation that isn't shown adds no notice.
+
 **Entries** are counted from 1 across the whole list, each `;` part being one, as the report numbers them. A `--break`, `--join`, `--alone`, `--color` or `--mode <entry>=…` for an entry the list doesn't have is an error that names the option (`--mode 3=fill: there is no entry 3; the list has 2 entries`); a badly written entry form is `--mode <value>: write it as <entry>=join|verse|fill, entries counted from 1`.
 
 **What it does, in order:**
 
 1. Reads the arguments; a mistake prints the error and the usage.
 2. Checks the output path with `OutputLocation.check` before anything else is read or made (below), and refuses an existing file without `--force`.
-3. Reads the list file and loads each translation the options name, once each, a path through a copy ([above](#a-translation-by-its-path)). The list is read with our book names and every loaded translation's own (`BookNames.adding(_ source:)`), the typed-in one's included: a translation's own spelling of a book that our table lacks can be typed too. Our table already has Russian, Ukrainian and English names (`Psalm 23` reads in a `russyn` run), so with the bundled translations this adds nothing yet.
+3. Reads the list file and loads each translation the options name, once each: an online one by its index ([above](#an-online-translation)), a path through a copy ([above](#a-translation-by-its-path)). The list is read with our book names and every loaded translation's own (`BookNames.adding(_ source:)`), the typed-in one's included: a translation's own spelling of a book that our table lacks can be typed too. Our table already has Russian, Ukrainian and English names (`Psalm 23` reads in a `russyn` run), so with the bundled translations this adds nothing yet.
 4. Copies the theme file into a new temporary folder and reads the copy, which is removed afterwards: the original is only ever read, by the copy. A file that isn't a theme, or a theme without the Bible layouts or boxes, is an error that names the theme file and says why. With `--preset`, the preset file is read after the list, and checked against the theme once the theme is read ([below](#a-saved-mapping---preset)).
-5. Builds the [job](planning.md#the-job) with the shown translations in language order and the typed-in one, with the list's mode, and each `--mode <entry>=…` and `--color` set on its entry.
+5. Fetches the online translations' text for the list's chapters (`Job.withText`), then builds the [job](planning.md#the-job) with the shown translations in language order and the typed-in one, with the list's mode, and each `--mode <entry>=…` and `--color` set on its entry.
 6. With `--break`, `--join` or `--alone` (one reader for the three, `MakeArguments.Break` with its `decision`), in the order given: each entry named must have been planned; each verse is turned into its verse unit with `passage.unitID(chapter:verse:)` and set to `newSlide`, `joinPrevious` or `alone` on that entry, and the job is built again. An entry that gives no slides, a verse the entry doesn't have, a verse without its chapter in an entry that spans chapters, or a verse that another of the three options names too (`--join 2=5:17: verse 5:17 of entry 2 "1 Фес 5:16-18" is also given to --break`; the same verse twice in one option is fine), is an error that names the option and the entry; nothing is written.
-7. Prints the report, writes the presentation with `ProPresentationFile.data` (validated by the format module, [format](format.md#writing-a-presentation-propresentationfile)) and writes it atomically.
+7. Makes the copyright group, if any, and appends it to the deck ([above](#an-online-translation)).
+8. Prints the report, writes the presentation with `ProPresentationFile.data` (validated by the format module, [format](format.md#writing-a-presentation-propresentationfile)) and writes it atomically.
 
 ### The report
 
@@ -87,9 +98,10 @@ Every line about an outcome, an error, an issue or the version is the type's own
 - **The version line** (`ProPresenterVersion.Check.sentence`): the target version (PL-3), then `installed: the same`, `warning: the installed ProPresenter is <version>`, or `no ProPresenter is installed on this Mac`.
 - **An entry:** one per entry of the list as the parser splits it, so references on one line separated by `;` or by a comma before another name (`Ин 11:35, Рим 8:28`) are numbered one by one, each shown as it would be typed alone ([bible](bible.md#referenceparser)). `N. <entry> → <group name>, <k> slides`, followed by `; numbering differs: Псалом 22:1-6 / Psalm 23:1-6` (each shown translation's own reference for the whole entry) when its translations number its verses differently from the list's (`passage.numbersDiffer`, SRC-9), then `; mode: <the mode>` when the entry has a mode of its own (also one equal to the list's), in `SplitMode.sentence`'s words: `one verse per slide`, `as many verses as fit`, `fill slides`; or `→ not read: <reason>` (the parser's outcome: no book called "…" and, when `BookNames.suggestions(for:)` has any, `; did you mean Иоанна or Иона?` after it, the suggested books by the typed-in translation's own names (by code where it lacks the book) and over the names the list was read with, [bible](bible.md#booknames); "…" could be A or B, there is text after the reference, …) or `→ failed: <reason>` (no chapter 32 in Притчи, `no verse 99 in Иоанна 11: the chapter ends at verse 57` past a chapter's end, as the app says it, a book the translation lacks, …).
 - **A flagged slide**, under its entry: `   slide <i> "<label>": <box name> overflow|tight|no counterpart|split, …`, the boxes named by the theme's layout ([issues](planning.md#fit-and-issues)). With two languages each box is also named with its language, since the theme's names needn't say it (`Basic theme`'s `_de` boxes hold English with the KJV): `bibleVerse_de (language 2) no counterpart`, `bibleVerse_main (language 1) overflow`. With one language the lines are as they always were.
+- **The copyright group**, after the entries, when the deck has one: `copyright → <group name>, <k> slides`, and its flagged slides under it.
 - **Notes**, after the entries, for options that change nothing: `note: --color <n>=#RRGGBB: entry <n> "<entry>" gives no slides, so its color is unused`, `note: --break <option>: verse <v> is the first verse of entry <n> "<entry>", which starts a slide anyway`, and `note: --join <option>: verse <v> is the first verse of entry <n> "<entry>", which has no slide before it to join`. They don't change the exit code.
 - **Errors** end the run on standard error as `error: <message>`. Every typed error of the core and the format module says its own sentence (`Explanation.sentence(of:themeFile:)`): a theme without a layout or box, a font that isn't installed, a theme without a box for a language, more than two languages, no translation, a deck the writer can't map, a file that fails the format check (its issues listed), an unknown or missing translation, missing resources; anything else is `something unexpected went wrong: <the system's description>`.
-- **The last line** with `-o`: `wrote <file>: <g> groups, <s> slides`, and `; <n> entries left out` when some gave no slides.
+- **The last line** with `-o`: `wrote <file>: <g> groups, <s> slides` (the copyright group and its slides counted), and `; <n> entries left out` when some gave no slides.
 
 ### The printed deck (`--print-deck`)
 
@@ -132,7 +144,7 @@ What stops the run (exit 2, nothing written), on standard error after `error: `:
 |---|---|
 | 0 | Every entry planned, and the file written (or the deck printed) |
 | 1 | Written (or printed), but some entries gave no slides; the report says which and why |
-| 2 | Nothing written: bad arguments, a refused or existing output path, an unreadable list or theme, an unknown translation or one whose file can't be read, a preset file that can't be read or doesn't fit, a `--break`, `--join` or `--alone` error, every entry failed, or the file failed the format check |
+| 2 | Nothing written: bad arguments, a refused or existing output path, an unreadable list or theme, an unknown translation or one whose file can't be read, an online translation that can't be loaded or fetched (no key, a bad key, offline, not available, rate limited, …), a preset file that can't be read or doesn't fit, a `--break`, `--join` or `--alone` error, every entry failed, or the file failed the format check |
 
 ## Safety (PL-2)
 
@@ -146,6 +158,25 @@ It only reads the file system.
 `make` asks it first, before it reads the list or copies the theme, and prints the refusal's sentence (`Refusal.sentence(file:home:)`), `refused: "<file>" would be inside ~/Documents/ProPresenter, and nothing is ever written into ProPresenter's folders`. The theme is read from a copy (step 4 above), so the tool opens nothing in ProPresenter's folders for writing. Tests run with a made-up home folder.
 
 The app's side of PL-2 (its own theme copies, the output folder it asks for) comes with the app, Phase 2.
+
+## `slides-cli online`
+
+```
+slides-cli online
+```
+
+The translations each service's key may use (`OnlineLibrary.translations()`, for each of `OnlineProviders.all`, the key read as for `make`), one per line, tab-separated: the ID to give `make`, the abbreviation, the language and the name.
+
+```
+youversion:143	НРП	ru	Новый русский перевод
+youversion:111	NIV	en	New International Version
+```
+
+A failure ends it with its sentence, as for `make` (`error: no API key for YouVersion: set YOUVERSION_API_KEY`, exit 2); an argument is a usage error (`online takes no arguments`). Exit 0 otherwise.
+
+## Tests of the online parts
+
+`OnlineCommandTests` run `make` and `online` in-process over the sandbox's `FakeTransport`, serving the made-up online Bible (`OnlineFixtureBible`) in YouVersion's shapes (`YouVersionFixture`, `TestSupport`), with a made-up key in the command's variables: the deck and report with the copyright group, only the list's chapters fetched, the written file and its summary, the key under either variable name in every request's header, an online second language after a bundled first, an online typed-in translation that isn't shown (fetched; no copyright slide), an unknown prefix taken as a bundled ID, each failure above as language 1 and language 2, and `online`'s lines, its missing key, its failed listing and its arguments. None reaches the network. `BinaryTests` run the built binary as a child process, which is no test process, so `URLSessionTransport`'s guard wouldn't stop it: it is given no online ID, and its environment has no `*_API_KEY` or `*_API` variable.
 
 ## `slides-cli fit-check`
 
