@@ -18,6 +18,9 @@ struct BinaryTests {
         // Relative paths, from the sandbox's root.
         process.arguments = ["make", "list.txt", "-o", "out/Sunday.pro", "--theme", "theme/Theme"]
         process.currentDirectoryURL = sandbox.root
+        // The child isn't a test process, so the transport's guard wouldn't stop it: it gets no
+        // online key, and no test gives it an online ID.
+        process.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasSuffix("_API_KEY") && !$0.key.hasSuffix("_API") }
         let stdout = Pipe()
         process.standardOutput = stdout
         process.standardError = Pipe()

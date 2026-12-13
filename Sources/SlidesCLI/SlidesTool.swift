@@ -1,4 +1,5 @@
 import Foundation
+import OnlineSources
 import ProPresenterFormat
 import SlidesCore
 
@@ -17,7 +18,8 @@ public struct CommandResult: Equatable, Sendable {
 }
 
 /// Everything a command takes from the Mac it runs on, so tests can run it with a made-up home
-/// folder, their own temporary folders, a fixed installed version and a fake measurer.
+/// folder, their own temporary folders, a fixed installed version, a fake measurer, their own
+/// variables and a fake network.
 public struct CommandEnvironment {
     /// The home folder: where ProPresenter's folders and the default theme are.
     public var home: URL
@@ -27,18 +29,25 @@ public struct CommandEnvironment {
     public var makeTemporaryFolder: () throws -> URL
     public var installedVersion: () -> ProPresenterVersion.Check
     public var measurer: any Measurer
+    /// The environment variables: where an online service's key is read (`YOUVERSION_API_KEY`).
+    public var variables: [String: String]
+    /// What reaches an online service.
+    public var transport: any Transport
 
     public init(home: URL, currentDirectory: URL, makeTemporaryFolder: @escaping () throws -> URL,
-                installedVersion: @escaping () -> ProPresenterVersion.Check, measurer: any Measurer) {
+                installedVersion: @escaping () -> ProPresenterVersion.Check, measurer: any Measurer,
+                variables: [String: String], transport: any Transport) {
         self.home = home
         self.currentDirectory = currentDirectory
         self.makeTemporaryFolder = makeTemporaryFolder
         self.installedVersion = installedVersion
         self.measurer = measurer
+        self.variables = variables
+        self.transport = transport
     }
 
     /// This Mac: the user's home, the process's current folder, the system's temporary folder,
-    /// the installed ProPresenter and TextKit.
+    /// the installed ProPresenter, TextKit, the process's variables and the network.
     public static var live: CommandEnvironment {
         CommandEnvironment(
             home: FileManager.default.homeDirectoryForCurrentUser,
@@ -49,7 +58,9 @@ public struct CommandEnvironment {
                 return folder
             },
             installedVersion: { ProPresenterVersion.check() },
-            measurer: TextKitMeasurer()
+            measurer: TextKitMeasurer(),
+            variables: ProcessInfo.processInfo.environment,
+            transport: URLSessionTransport()
         )
     }
 
@@ -62,13 +73,14 @@ public struct CommandEnvironment {
 /// `slides-cli`: picks the command named by the first argument.
 public enum SlidesTool {
     /// Every command's usage, one per line.
-    static let usage = [MakeArguments.usage, FitCheckCommand.usage].joined(separator: "\n")
+    static let usage = [MakeArguments.usage, OnlineCommand.usage, FitCheckCommand.usage].joined(separator: "\n")
 
     /// `arguments`: the command line without the program's name.
     public static func run(_ arguments: [String], environment: CommandEnvironment) async -> CommandResult {
         let rest = Array(arguments.dropFirst())
         return switch arguments.first {
         case "make": await MakeCommand.run(arguments: rest, environment: environment)
+        case "online": await OnlineCommand.run(arguments: rest, environment: environment)
         case "fit-check": FitCheckCommand.run(arguments: rest, environment: environment)
         case nil: .usageError("no command given", usage: usage)
         case let command?: .usageError("unknown command \(command)", usage: usage)

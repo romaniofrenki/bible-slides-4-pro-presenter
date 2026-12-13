@@ -10,19 +10,19 @@ import TestSupport
 /// verse of every chapter and an `INTRO`, and each chapter as passage HTML: a Psalm's title in a
 /// `d` block, poetry lines in `q1`/`q2`, verse labels, the divine name in `nd`, and the missing
 /// verse as its marker and `[3]` label with no words.
-enum YouVersionFixture {
-    static func listingPath(_ language: String, page: String? = nil) -> String {
+public enum YouVersionFixture {
+    public static func listingPath(_ language: String, page: String? = nil) -> String {
         "/v1/bibles?language_ranges[]=\(language)&page_size=99" + (page.map { "&page_token=\($0)" } ?? "")
     }
 
-    static let detailsPath = "/v1/bibles/\(OnlineFixtureBible.id)"
-    static let indexPath = "/v1/bibles/\(OnlineFixtureBible.id)/index"
+    public static let detailsPath = "/v1/bibles/\(OnlineFixtureBible.id)"
+    public static let indexPath = "/v1/bibles/\(OnlineFixtureBible.id)/index"
 
-    static func chapterPath(_ book: String, _ chapter: Int) -> String {
+    public static func chapterPath(_ book: String, _ chapter: Int) -> String {
         "/v1/bibles/\(OnlineFixtureBible.id)/passages/\(book).\(chapter)?format=html&include_headings=false&include_notes=false"
     }
 
-    @Sendable static func serve(_ transport: FakeTransport) {
+    @Sendable public static func serve(_ transport: FakeTransport) {
         let pages = OnlineFixtureBible.pages
         transport.answer(listingPath("ru"), body: json(["data": [Any](), "next_page_token": NSNull(), "total_size": 0]))
         transport.answer(listingPath("en"), body: page(pages[0], next: "p2", total: pages.joined().count))

@@ -47,7 +47,7 @@ enum MakeCommand {
         let themePath = arguments.theme.map(environment.url(for:))
             ?? environment.home.appendingPathComponent("Documents/ProPresenter/Themes/Basic theme/Theme")
         let themeName = themePath.lastPathComponent
-        let translations = try loadTranslations(arguments, themeName: themeName, in: environment)
+        let translations = try await loadTranslations(arguments, themeName: themeName, in: environment)
         let themeFile = try readCopy(of: themePath, in: environment)
         // The saved mapping replaces the built-in preset for the run's language count.
         let languageCount = arguments.translation2 == nil ? 1 : 2
@@ -69,7 +69,9 @@ enum MakeCommand {
             job.entries[index].color = color.color
         }
 
-        var resources = Job.Resources(sources: translations.shown, typedIn: translations.typedIn, theme: themeFile.theme,
+        // An online translation's text: only the chapters this list reads, fetched before building.
+        let fetched = try await job.withText(translations.shown, typedIn: translations.typedIn, names: translations.names)
+        var resources = Job.Resources(sources: fetched.sources, typedIn: fetched.typedIn, theme: themeFile.theme,
                                       measurer: environment.measurer, names: translations.names)
         if let preset = presetFile?.preset {
             if languageCount == 1 { resources.presetForOneLanguage = preset } else { resources.presetForTwoLanguages = preset }
@@ -89,12 +91,20 @@ enum MakeCommand {
             built = try build(job, with: resources, themeName: themeName)
         }
 
+        // The translations' copyright notices, after the entries' groups: not part of the plan.
+        let copyright: DeckGroup?
+        do {
+            copyright = try resources.attributionGroup()
+        } catch {
+            throw Failure(message: Explanation.sentence(of: error, themeFile: themeName))
+        }
+
         let languages = resources.boxLanguages
-        let report = DeckPrinter.report(job: job, output: built, theme: themeFile.theme, languages: languages,
-                                        source: translations.typedIn, names: translations.names,
+        let report = DeckPrinter.report(job: job, output: built, copyright: copyright, theme: themeFile.theme,
+                                        languages: languages, source: translations.typedIn, names: translations.names,
                                         installed: environment.installedVersion())
             + notes.map { $0 + "\n" }.joined()
-        let deck = built.deck
+        var deck = built.deck
         let leftOut = job.entries.count - deck.groups.count
         guard !deck.groups.isEmpty else {
             // With --print-deck the report goes to standard error, as below.
@@ -102,6 +112,7 @@ enum MakeCommand {
             return arguments.printDeck ? CommandResult(exitCode: 2, stdout: "", stderr: report + error)
                 : CommandResult(exitCode: 2, stdout: report, stderr: error)
         }
+        deck.groups += [copyright].compactMap { $0 }
         let exitCode: Int32 = leftOut > 0 ? 1 : 0
         guard let output else {
             return CommandResult(exitCode: exitCode, stdout: DeckPrinter.deck(deck, theme: themeFile.theme, languages: languages),
@@ -127,25 +138,27 @@ enum MakeCommand {
     }
 
     /// The translations of a run: the shown ones in language order, the one the list is typed in,
-    /// and the book names the list is read with (ours and every loaded translation's own).
+    /// and the book names the list is read with (ours and every loaded translation's own). An
+    /// online one is its index: its text is fetched per job.
     private struct Translations {
-        var shown: [TranslationData]
-        var typedIn: TranslationData
+        var shown: [any VerseSource]
+        var typedIn: any VerseSource
         var names: BookNames
     }
 
     /// Loads each translation the options name once. An unknown one ends the run; a new option
     /// names itself in the error (`--translation`'s words are as they were before there were two).
     private static func loadTranslations(_ arguments: MakeArguments, themeName: String,
-                                         in environment: CommandEnvironment) throws -> Translations {
+                                         in environment: CommandEnvironment) async throws -> Translations {
         let options: [(option: String, id: String?)] = [
             ("--translation", arguments.translation), ("--translation2", arguments.translation2), ("--typed-in", arguments.typedIn),
         ]
-        var loaded: [String: TranslationData] = [:]
+        let online = OnlineServices(environment)
+        var loaded: [String: any VerseSource] = [:]
         var order: [String] = []
         for case let (option, id?) in options where loaded[id] == nil {
             do {
-                loaded[id] = try translation(id, in: environment)
+                loaded[id] = try await translation(id, online: online, in: environment)
                 order.append(id)
             } catch {
                 var problem = Explanation.sentence(of: error, themeFile: themeName)
@@ -169,10 +182,14 @@ enum MakeCommand {
         return argument.contains("/") || lowercased.hasSuffix(".rvbible") || lowercased.hasSuffix(".json")
     }
 
-    /// A bundled translation by its ID; an installed ProPresenter Bible by its path, read through
-    /// a copy in a new temporary folder (removed afterwards), numbered as its language suggests;
-    /// any other path, the app's own translation file, read with the import's checks.
-    private static func translation(_ argument: String, in environment: CommandEnvironment) throws -> TranslationData {
+    /// An online translation by its ID, `<service>:<id>` with a service of `OnlineProviders.all`
+    /// (asked first, so `youversion:143` is never taken for a bundled ID or a path); a bundled
+    /// translation by its ID; an installed ProPresenter Bible by its path, read through a copy in
+    /// a new temporary folder (removed afterwards), numbered as its language suggests; any other
+    /// path, the app's own translation file, read with the import's checks.
+    private static func translation(_ argument: String, online: OnlineServices,
+                                    in environment: CommandEnvironment) async throws -> any VerseSource {
+        if let translation = try await online.translation(argument) { return translation }
         guard isPath(argument) else { return try BundledTranslations.load(argument) }
         let file = environment.url(for: argument)
         guard file.pathExtension.lowercased() == "rvbible" else { return try TranslationImport.translationFile(at: file) }

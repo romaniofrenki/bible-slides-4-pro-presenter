@@ -12,6 +12,10 @@ final class Sandbox {
     let root: URL
     /// The temporary folders the command asked for, in order.
     private(set) var temporaryFolders: [URL] = []
+    /// The command's network: answers only what a test puts in it, and records every request.
+    let transport = FakeTransport()
+    /// The command's environment variables: none unless a test sets them (an online key).
+    var variables: [String: String] = [:]
 
     var home: URL { root.appendingPathComponent("home") }
     var proPresenterFolder: URL { home.appendingPathComponent("Documents/ProPresenter") }
@@ -49,7 +53,9 @@ final class Sandbox {
                 return folder
             },
             installedVersion: { installed },
-            measurer: measurer
+            measurer: measurer,
+            variables: variables,
+            transport: transport
         )
     }
 

@@ -129,7 +129,7 @@ struct FitCheckCommandTests {
         defer { sandbox.remove() }
 
         let result = await SlidesTool.run(["build"], environment: sandbox.environment())
-        #expect(result.stderr == "error: unknown command build\n\(MakeArguments.usage)\n\(FitCheckCommand.usage)\n")
+        #expect(result.stderr == "error: unknown command build\n\(MakeArguments.usage)\n\(OnlineCommand.usage)\n\(FitCheckCommand.usage)\n")
     }
 
     /// E04-T04: the real oracle files with the app's TextKit measurer, as the Mac mini will run
