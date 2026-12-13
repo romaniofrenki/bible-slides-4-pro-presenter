@@ -72,11 +72,11 @@ public actor OnlineLibrary {
     }
 
     /// The translation with its details (the provider's details call when it gives one, else its
-    /// listing), its index and its numbering: the one given (the catalog's stored choice), else the
-    /// service's, else the language's guess. Not listed, or details refused or not found, is
+    /// listing), its index and its numbering by the `scheme` chosen (the catalog's stored choice),
+    /// if any (`OnlineService.numbering(for:scheme:)`). Not listed, or details refused or not found, is
     /// `notAvailable`; a negative chapter or verse count in the index is `unreadable`. The app's ID
     /// is built from `translation`, whatever form the details give theirs in.
-    public func load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation {
+    public func load(_ translation: String, scheme: String?) async throws -> OnlineTranslation {
         let listing = try await details(of: translation)
         let index = try await value(
             of: provider.index(of: translation),
@@ -90,7 +90,7 @@ public actor OnlineLibrary {
         let info = TranslationInfo(
             id: service.translationID(translation), name: listing.name, shortName: listing.abbreviation,
             language: listing.language,
-            numbering: numbering ?? service.numbering(for: listing),
+            numbering: service.numbering(for: listing, scheme: scheme),
             attribution: listing.attribution
         )
         return OnlineTranslation(info: info, serviceID: translation, index: index, library: self)
@@ -162,7 +162,6 @@ public actor OnlineLibrary {
         case let .answer(value): return value
         case let .request(unauthorized, decoder): (request, decode) = (unauthorized, decoder)
         }
-        guard request.url != nil else { throw OnlineError.unreadable(service: service.name, reason: "no URL") }
         let id = RequestID(request)
         let outcome: Outcome
         if let kept = cache.answer(for: id) {
@@ -209,6 +208,8 @@ public actor OnlineLibrary {
     private func shared(_ request: URLRequest, id: RequestID, key: String?) async throws -> Outcome {
         let asked = Asked(request: id, key: key)
         if let open = inFlight[asked] { return try await open.value }
+        // Unstructured on purpose: the request is everyone's who asks for it, so one caller's
+        // cancellation doesn't end it for the others. So nothing cancels a send but its transport.
         let task = Task { try await self.sent(request, id: id, key: key) }
         inFlight[asked] = task
         defer { inFlight[asked] = nil }

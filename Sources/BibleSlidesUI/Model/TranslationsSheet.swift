@@ -6,8 +6,8 @@ import SlidesCore
 
 /// The Translations sheet (SRC-4, SRC-5): the three sections of sources with their state, the
 /// folders ProPresenter's Bibles were looked for in, `Import…` with its step, `Remove…` and the
-/// numbering choice; then the `Online` group (E11-T04): the service's key, its state in one line,
-/// and the key's translations by language. A view shows what is here and sends the actions; it
+/// numbering choice; then an `Online` group per online service (E11-T04, E11-T07): the service's
+/// key, its state in one line, and the key's translations by language. A view shows what is here and sends the actions; it
 /// computes nothing.
 ///
 /// It reads the catalog's newest listing from its model while it is open, so a translation
@@ -72,9 +72,9 @@ public final class TranslationsSheet {
         public let emptyText: String?
     }
 
-    /// The `Online` group: one online service's key, the key's state in one line, and, once the
+    /// An `Online` group: one online service's key, the key's state in one line, and, once the
     /// key is checked, its translations by language.
-    public struct OnlineGroup: Equatable, Sendable {
+    public struct OnlineGroup: Identifiable, Equatable, Sendable {
         public enum State: Equatable, Sendable {
             /// No key is saved.
             case noKey
@@ -95,12 +95,18 @@ public final class TranslationsSheet {
             public let rows: [Row]
         }
 
-        /// `Online`.
+        /// The service's ID: what the key's actions take.
+        public let id: String
+        /// `Online`; `Online · YouVersion` when there are several services.
         public let title: String
         /// `YouVersion API key`: the key field's label.
         public let keyLabel: String
         /// A key is saved: the row shows `Saved` and `Remove`, never the key.
         public let keySaved: Bool
+        /// `Save` is on: a key is typed (spaces and line breaks aside) and none is saved or checked.
+        public let canSaveKey: Bool
+        /// `Remove` is on: a key is saved and isn't being checked (a removal would race the check).
+        public let canRemoveKey: Bool
         public let state: State
         /// The state in words: the ask for a key, `Checking the key…`, the count, or the failure.
         public let stateLine: String
@@ -163,35 +169,38 @@ public final class TranslationsSheet {
     /// Why the last numbering choice, removal, or saving or removing of the key failed, in one
     /// sentence; nil otherwise.
     public private(set) var failure: String?
-    /// The key field's text, as typed; never shown back, kept only until `Save`.
-    public var keyDraft = ""
-    /// A key is saved for the online service, as the store said when the sheet opened, and as
-    /// the sheet's own `Save` and `Remove` changed it since.
-    public private(set) var keySaved: Bool
-    /// The sheet opens scrolled to the `Online` group: no key is saved and the list uses an online
-    /// translation, so the failed-load notice sent the operator here. The view scrolls once and
-    /// says so (`scrolledToOnline()`), so a rebuilt list never scrolls again. The screenshot walk
-    /// sets it to show the group after a key was saved.
-    public internal(set) var opensAtOnline: Bool
+    /// Each key field's text by service ID, as typed; never shown back, kept only until `Save`.
+    public var keyDrafts: [String: String] = [:]
+    /// The services with a key saved, as the store said when the sheet opened, and as the sheet's
+    /// own `Save` and `Remove` changed it since.
+    private var savedKeys: Set<String>
+    /// The service whose `Online` group the sheet opens scrolled to: the first whose key isn't
+    /// saved while the list uses one of its translations, so the failed-load notice sent the
+    /// operator here; nil to open at the top. The view scrolls once and says so
+    /// (`scrolledToOnline()`), so a rebuilt list never scrolls again. The screenshot walk sets it
+    /// to show the group after a key was saved.
+    public internal(set) var opensAtOnline: String?
     /// What VoiceOver says next: a refusal, a failure, or the end of the key's check.
     /// `announcementCount` grows with each, so the same sentence is said again too.
     public private(set) var announcement: String?
     public private(set) var announcementCount = 0
-    /// The failure shown when `Check Again` was last pressed: the same one coming back says so.
-    private var failureAtCheckAgain: OnlineError?
+    /// The failure shown when `Check Again` was last pressed, by service ID: the same one coming
+    /// back says so.
+    private var failuresAtCheckAgain: [String: OnlineError] = [:]
     @ObservationIgnored private weak var model: AppModel?
-    /// The online service whose key the group holds: the catalog's first; nil with none.
-    @ObservationIgnored private let service: OnlineService?
+    /// The catalog's online services, one group each, in its order.
+    @ObservationIgnored private let services: [OnlineService]
     /// The sheet was closed: nothing arriving later changes it.
     @ObservationIgnored private var isClosed = false
 
     init(model: AppModel) {
         self.model = model
-        let service = model.catalog.onlineServices.first
-        self.service = service
-        let keySaved = service.map { model.keys.key(for: $0) != nil } ?? false
-        self.keySaved = keySaved
-        opensAtOnline = service != nil && !keySaved && model.workspace.translationIDs.contains(where: model.catalog.isOnline)
+        services = model.catalog.onlineServices
+        let savedKeys = Set(services.filter { model.keys.key(for: $0) != nil }.map(\.id))
+        self.savedKeys = savedKeys
+        opensAtOnline = services.first { service in
+            !savedKeys.contains(service.id) && model.workspace.translationIDs.contains { service.translation(in: $0) != nil }
+        }?.id
     }
 
     // MARK: - What the sheet shows
@@ -264,9 +273,15 @@ public final class TranslationsSheet {
 
     // MARK: - The online group (E11-T04)
 
-    /// The group, after the three sections; nil when the catalog has no online service.
-    public var online: OnlineGroup? {
-        guard let model, let service else { return nil }
+    /// The groups, after the three sections, one per online service in the catalog's order; none
+    /// when the catalog has no online service.
+    public var onlineGroups: [OnlineGroup] {
+        guard let model else { return [] }
+        return services.map { group(for: $0, in: model) }
+    }
+
+    private func group(for service: OnlineService, in model: AppModel) -> OnlineGroup {
+        let keySaved = savedKeys.contains(service.id)
         let state: OnlineGroup.State
         var line: String
         var canCheckAgain = false
@@ -284,73 +299,77 @@ public final class TranslationsSheet {
             canCheckAgain = Self.passesWithTime(error)
             // The same failure back after `Check Again` (inside the service's cool-down it comes
             // at once): said, so the press doesn't look dead.
-            if error == failureAtCheckAgain { line += " (still the same: wait a minute, then check again)" }
+            if error == failuresAtCheckAgain[service.id] { line += " (still the same: wait a minute, then check again)" }
         } else {
             let entries = (model.onlineListing?.entries ?? []).filter { service.translation(in: $0.id) != nil }
             rows = entries.map { onlineRow(for: $0, in: model) }
             state = .ready(count: rows.count)
             line = OnlineGroup.countLine(rows.count)
         }
-        return OnlineGroup(title: TranslationCatalog.Entry.Group.online.title, keyLabel: "\(service.name) API key",
-                           keySaved: keySaved, state: state, stateLine: line, canCheckAgain: canCheckAgain,
-                           languages: Self.byLanguage(rows))
+        let isOn = !isClosed && !model.isListingOnline
+        let online = TranslationCatalog.Entry.Group.online.title
+        return OnlineGroup(id: service.id, title: services.count > 1 ? "\(online) · \(service.name)" : online,
+                           keyLabel: "\(service.name) API key", keySaved: keySaved,
+                           canSaveKey: isOn && !keySaved && !Self.trimmed(keyDrafts[service.id] ?? "").isEmpty,
+                           canRemoveKey: isOn && keySaved,
+                           state: state, stateLine: line, canCheckAgain: canCheckAgain, languages: Self.byLanguage(rows))
     }
 
-    /// `Save` is on: a key is typed (spaces and line breaks aside) and none is saved or checked.
-    public var canSaveKey: Bool {
-        guard let model, !isClosed, service != nil, !keySaved else { return false }
-        return !Self.trimmed(keyDraft).isEmpty && !model.isListingOnline
+    /// A key is saved for the service.
+    public func keySaved(for serviceID: String) -> Bool {
+        savedKeys.contains(serviceID)
     }
 
-    /// `Remove` is on: a key is saved and isn't being checked (a removal would race the check).
-    public var canRemoveKey: Bool {
-        guard let model, !isClosed, service != nil else { return false }
-        return keySaved && !model.isListingOnline
-    }
-
-    /// `Save`: keeps the typed key, without its spaces and line breaks, in the store; the field is
-    /// emptied and the planner tries the online translations again (`retryOnline`). A refusal of
-    /// the store is `failure`, and what was typed stays.
-    public func saveKey() {
-        guard let model, let service, canSaveKey else { return }
+    /// `Save` in a service's group: keeps the typed key, without its spaces and line breaks, in
+    /// the store; the field is emptied and the planner tries the online translations again
+    /// (`retryOnline`). A refusal of the store is `failure`, and what was typed stays.
+    public func saveKey(for serviceID: String) {
+        guard let model, let service = services.first(where: { $0.id == serviceID }),
+              group(for: service, in: model).canSaveKey else { return }
         failure = nil
-        guard model.keys.setKey(Self.trimmed(keyDraft), for: service) else {
+        guard model.keys.setKey(Self.trimmed(keyDrafts[serviceID] ?? ""), for: service) else {
             fail("Can't save the key: the Keychain refused it")
             return
         }
-        keyDraft = ""
-        keySaved = true
-        failureAtCheckAgain = nil
+        keyDrafts[serviceID] = nil
+        savedKeys.insert(serviceID)
+        failuresAtCheckAgain[serviceID] = nil
         model.retryOnline()
     }
 
-    /// `Remove`: deletes the key from the store, with no question (it can be pasted again), and
-    /// the planner tries the online translations again. A refusal of the store is `failure`.
-    public func removeKey() {
-        guard let model, let service, canRemoveKey else { return }
+    /// `Remove` in a service's group: deletes the key from the store, with no question (it can be
+    /// pasted again), and the planner tries the online translations again. A refusal of the store
+    /// is `failure`.
+    public func removeKey(for serviceID: String) {
+        guard let model, let service = services.first(where: { $0.id == serviceID }),
+              group(for: service, in: model).canRemoveKey else { return }
         failure = nil
         guard model.keys.setKey(nil, for: service) else {
             fail("Can't remove the key: the Keychain refused it")
             return
         }
-        keySaved = false
-        failureAtCheckAgain = nil
+        savedKeys.remove(serviceID)
+        failuresAtCheckAgain[serviceID] = nil
         model.retryOnline()
     }
 
     /// The view scrolled to the `Online` group: it does so once, so it doesn't again.
     func scrolledToOnline() {
-        opensAtOnline = false
+        opensAtOnline = nil
     }
 
-    /// The online listing ended while the sheet was open: its count or its failure is said
-    /// (the same failure again too, as after `Check Again` inside the cool-down).
+    /// The online listing ended while the sheet was open: each group's count or failure is said
+    /// (the same failure again too, as after `Check Again` inside the cool-down), in one sentence.
     func onlineListingEnded() {
-        guard let online, !isClosed else { return }
-        switch online.state {
-        case .ready, .failed: announce(online.stateLine)
-        case .noKey, .checking: break
+        guard !isClosed else { return }
+        let ended = onlineGroups.filter { group in
+            switch group.state {
+            case .ready, .failed: true
+            case .noKey, .checking: false
+            }
         }
+        guard !ended.isEmpty else { return }
+        announce(ended.count == 1 ? ended[0].stateLine : ended.map { "\($0.keyLabel): \($0.stateLine)" }.joined(separator: ". "))
     }
 
     private func fail(_ sentence: String) {
@@ -364,11 +383,11 @@ public final class TranslationsSheet {
         announcementCount += 1
     }
 
-    /// `Check Again`, beside a failure that may pass with time: lists the group again, and the
-    /// planner tries the online translations again.
-    public func checkAgain() {
-        guard let model, !isClosed, let service, online?.canCheckAgain == true else { return }
-        failureAtCheckAgain = model.onlineListing?.problems[service.id]
+    /// `Check Again`, beside a service's failure that may pass with time: lists the groups again,
+    /// and the planner tries the online translations again.
+    public func checkAgain(for serviceID: String) {
+        guard let model, !isClosed, onlineGroups.first(where: { $0.id == serviceID })?.canCheckAgain == true else { return }
+        failuresAtCheckAgain[serviceID] = model.onlineListing?.problems[serviceID]
         model.retryOnline()
     }
 
@@ -524,7 +543,7 @@ public final class TranslationsSheet {
         isClosed = true
         importStep = nil
         pendingRemoval = nil
-        keyDraft = ""
+        keyDrafts = [:]
     }
 }
 

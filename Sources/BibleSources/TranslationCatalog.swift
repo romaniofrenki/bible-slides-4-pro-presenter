@@ -61,7 +61,7 @@ public actor TranslationCatalog {
     private let folders: [URL]
     private let cacheFolder: URL
     private let store: TranslationStore
-    private let online: [OnlineLibrary]
+    private let online: OnlineLibraries
 
     /// The bundled translations' info, read once.
     private var bundled: [String: Result<TranslationInfo, any Error>] = [:]
@@ -86,7 +86,7 @@ public actor TranslationCatalog {
         folders = proPresenterFolders
         self.cacheFolder = cacheFolder
         self.store = store
-        self.online = online
+        self.online = OnlineLibraries(online)
         RVBibleReader.removeLeftoverCopies(cacheFolder: cacheFolder)
     }
 
@@ -143,28 +143,22 @@ public actor TranslationCatalog {
     /// The services the catalog has a library for, in the order given: known at once, without a
     /// listing or the network.
     public nonisolated var onlineServices: [OnlineService] {
-        online.map(\.service)
+        online.services
     }
 
     /// Asks every library for its listing afresh.
     public func onlineEntries() async -> OnlineEntries {
         var listed = OnlineEntries(entries: [], problems: [:])
-        for library in online {
-            let service = library.service
-            do {
-                for listing in try await library.translations() {
-                    let id = service.translationID(listing.id)
-                    listed.entries.append(Entry(
-                        id: id, name: listing.name, shortName: listing.abbreviation, language: listing.language,
-                        group: .online, scheme: store.scheme(for: id) ?? service.numbering(for: listing).scheme,
-                        schemeCanChange: true, state: .available, notes: []
-                    ))
+        for (service, listings) in await online.listings() {
+            switch listings {
+            case let .success(listings):
+                listed.entries += listings.map { id, listing in
+                    Entry(id: id, name: listing.name, shortName: listing.abbreviation, language: listing.language,
+                          group: .online, scheme: store.scheme(for: id) ?? service.numbering(for: listing).scheme,
+                          schemeCanChange: true, state: .available, notes: [])
                 }
-            } catch let error as OnlineError {
+            case let .failure(error):
                 listed.problems[service.id] = error
-            } catch {
-                // The library throws only `OnlineError`s, but for a cancelled listing.
-                listed.problems[service.id] = .connectionFailed(service: service.name)
             }
         }
         listed.entries = byName(listed.entries)
@@ -174,7 +168,7 @@ public actor TranslationCatalog {
     /// Whether `id` names an online translation of a service the catalog has a library for, by its
     /// form (`youversion:111`): known at once, without a listing or the network.
     public nonisolated func isOnline(_ id: String) -> Bool {
-        online.contains { $0.service.translation(in: id) != nil }
+        online.service(of: id) != nil
     }
 
     /// The source, numbered by the scheme in use: the whole translation, or, for an online one,
@@ -184,11 +178,7 @@ public actor TranslationCatalog {
     public func load(_ id: String) async throws -> any VerseSource {
         if BundledTranslations.ids.contains(id) { return try BundledTranslations.load(id) }
         if store.importedIDs().contains(id) { return try imported(id) }
-        for library in online {
-            if let translation = library.service.translation(in: id) {
-                return try await loadOnline(translation, id: id, from: library)
-            }
-        }
+        if let translation = try await online.load(id, scheme: store.scheme(for: id)) { return translation }
         if installed[id] == nil { await listInstalled() }
         guard let bible = installed[id] else { throw TranslationCatalogError.unknownID(id) }
         do {
@@ -250,19 +240,6 @@ public actor TranslationCatalog {
     private static func importedEntry(id: String, _ info: TranslationInfo) -> Entry {
         Entry(id: id, name: info.name, shortName: info.shortName, language: info.language, group: .imported,
               scheme: info.numbering.scheme, schemeCanChange: true, state: .available, notes: [])
-    }
-
-    // MARK: - Online
-
-    /// The online translation through its library, with the numbering chosen for it, if any: the
-    /// service's own when it is of the chosen scheme (its corrections kept), else the chosen
-    /// scheme's without corrections.
-    private func loadOnline(_ translation: String, id: String, from library: OnlineLibrary) async throws -> OnlineTranslation {
-        let configured = library.service.numberings[translation]
-        let chosen = store.scheme(for: id).map { scheme in
-            configured.flatMap { $0.scheme == scheme ? $0 : nil } ?? Numbering(scheme: scheme, corrections: [])
-        }
-        return try await library.load(translation, numbering: chosen)
     }
 
     // MARK: - Listing

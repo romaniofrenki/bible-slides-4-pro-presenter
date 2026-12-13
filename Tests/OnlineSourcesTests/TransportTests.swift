@@ -6,10 +6,18 @@ import TestSupport
 private func request(_ url: String) -> URLRequest { URLRequest(url: URL(string: url)!) }
 
 @Suite struct URLSessionTransportTests {
+    /// Without the live switch, whatever this run's environment holds: with `YOUVERSION_LIVE=1` a
+    /// full run must not send this request.
     @Test func itRefusesInATestProcess() async {
         await #expect(throws: OnlineError.networkInTests) {
-            _ = try await URLSessionTransport().send(request("https://api.example.org/v1/bibles"))
+            _ = try await URLSessionTransport(environment: [:]).send(request("https://api.example.org/v1/bibles"))
         }
+    }
+
+    /// The public transport reads the switch from this process's environment (nothing is sent).
+    @Test func thePublicTransportReadsTheSwitchFromTheProcess() {
+        let live = ProcessInfo.processInfo.environment["YOUVERSION_LIVE"] == "1"
+        #expect(URLSessionTransport().refusesNetwork == !live)
     }
 
     @Test func itRefusesInATestProcessUnlessTheLiveSwitchIsOn() {

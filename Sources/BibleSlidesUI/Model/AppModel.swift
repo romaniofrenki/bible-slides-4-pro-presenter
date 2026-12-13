@@ -87,7 +87,7 @@ public final class AppModel {
         /// from the Keychain and sending through `URLSessionTransport`. Only `live()` gives them to
         /// the catalog; tests give libraries over a `MemoryKeyStore` and a `FakeTransport`, or none.
         static func onlineLibraries() -> [OnlineLibrary] {
-            OnlineProviders.all.map { OnlineLibrary(provider: $0, keys: KeychainKeyStore(), transport: URLSessionTransport()) }
+            OnlineLibraries(providers: OnlineProviders.all, keys: KeychainKeyStore(), transport: URLSessionTransport()).all
         }
 
         /// `live()` over the given home and caches folders (tests give temporary ones), with the

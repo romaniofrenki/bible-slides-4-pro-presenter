@@ -89,7 +89,7 @@ private final class Check {
     private func loading() async {
         let (library, transport) = rig()
         do {
-            let translation = try await library.load(id, numbering: nil)
+            let translation = try await library.load(id, scheme: nil)
             let listing = OnlineFixtureBible.listing
             let expected = TranslationInfo(
                 id: "\(service.id):\(id)", name: listing.name, shortName: listing.abbreviation, language: listing.language,
@@ -122,7 +122,7 @@ private final class Check {
     private func text() async {
         let (library, transport) = rig()
         do {
-            let fetched = try await library.load(id, numbering: nil).withText(of: OnlineFixtureBible.locations)
+            let fetched = try await library.load(id, scheme: nil).withText(of: OnlineFixtureBible.locations)
             let wrong = OnlineFixtureBible.locations.sorted().compactMap { location -> String? in
                 let got = fetched.text(at: location)
                 let expected = OnlineFixtureBible.text(at: location)
@@ -150,7 +150,7 @@ private final class Check {
             _ = try await library.translations()
             let listed = Set(sent())
             let before = sent().count
-            let translation = try await library.load(id, numbering: nil)
+            let translation = try await library.load(id, scheme: nil)
             let loading = sent().dropFirst(before).filter { !listed.contains($0) }
             var details: String?
             var index: String?
@@ -171,7 +171,7 @@ private final class Check {
     private func kind(of path: String, details: inout String?, index: inout String?) async {
         let (library, _) = rig { $0.answer(path, status: 404) }
         do {
-            _ = try await library.load(id, numbering: nil)
+            _ = try await library.load(id, scheme: nil)
         } catch let error as OnlineError {
             switch error {
             case .notAvailable: details = path
@@ -184,7 +184,7 @@ private final class Check {
     private func failuresOfChapters(at path: String) async {
         let (library, _) = rig { $0.answer(path, status: 404) }
         do {
-            let fetched = try await library.load(id, numbering: nil).withText(of: [firstVerse])
+            let fetched = try await library.load(id, scheme: nil).withText(of: [firstVerse])
             if let text = fetched.text(at: firstVerse) { fail("a 404 chapter isn't empty: GEN 1:1 is \(quoted(text))") }
         } catch {
             fail("a 404 chapter failed instead of being empty: \(said(error, nil))")
@@ -204,7 +204,7 @@ private final class Check {
         for (what, change, expected) in cases {
             let (library, _) = rig(change)
             do {
-                let translation = try await library.load(id, numbering: nil)
+                let translation = try await library.load(id, scheme: nil)
                 _ = try await translation.withText(of: [firstVerse])
                 fail("\(what) gave no error")
             } catch {
@@ -221,7 +221,7 @@ private final class Check {
         for (what, change, expected) in cases {
             let (library, _) = rig(change)
             do {
-                _ = try await library.load(id, numbering: nil)
+                _ = try await library.load(id, scheme: nil)
                 fail("\(what) gave no error")
             } catch {
                 expect(error, expected, for: what)
@@ -239,7 +239,7 @@ private final class Check {
         for (what, change, expected) in cases {
             let (library, _) = rig(change)
             do {
-                _ = try await library.load(id, numbering: nil)
+                _ = try await library.load(id, scheme: nil)
                 fail("\(what) gave no error")
             } catch {
                 expect(error, expected, for: what)

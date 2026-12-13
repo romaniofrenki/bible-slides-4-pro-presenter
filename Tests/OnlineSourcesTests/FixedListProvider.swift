@@ -1,5 +1,5 @@
 import Foundation
-@testable import OnlineSources
+import OnlineSources
 import SlidesCore
 import Testing
 import TestSupport
