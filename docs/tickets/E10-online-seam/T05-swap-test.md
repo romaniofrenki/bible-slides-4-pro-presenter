@@ -13,7 +13,7 @@ Covers: SRC-12
 
 - [x] `FixedListProvider` and its fixture, in the test target only, as the [design's swap test](../../designs/online-sources.md#tests) says: keyless, its listing an `OnlineCall.answer`, its own URL scheme and JSON shape.
 - [x] `ProviderContract` passes for it, in one line in its own test file.
-- [ ] The PR's `git diff --stat main...` lists only its own files (plus this ticket and the board), shown in the gate file.
+- [x] The PR's `git diff --stat main...` lists only its own files (plus this ticket and the board), shown in the gate file.
 - [x] If the contract can't pass without a change elsewhere, that change is made in a separate PR first, and the reason goes in the Notes and the design.
 
 ## Sub-tickets
