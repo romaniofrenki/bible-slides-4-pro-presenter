@@ -110,6 +110,24 @@ private struct OwnIndex: OnlineProvider {
         }, withVerseCounts: true) == [])
     }
 
+    @Test func aProviderWithDetailsKeepsTheContractThoughItsListingHasNoNotice() async {
+        #expect(await ProviderContract.failures(of: Detailed(), serving: { Detailed.serve($0) }) == [])
+    }
+
+    @Test(arguments: [
+        (Detailed.Slip.detailsLoseTheNotice, "attribution: nil"),
+        (.detailsNameAnother, "Another Version"),
+    ])
+    func itNamesDetailsThatDifferFromTheListing(slip: Detailed.Slip, said: String) async {
+        let failures = await ProviderContract.failures(of: Detailed(slip: slip), serving: { Detailed.serve($0) })
+        #expect(failures.contains { $0.contains("translation's details") && $0.contains(said) }, "\(failures)")
+    }
+
+    @Test func itChecksTheDetailsRequestsFailures() async {
+        let failures = await ProviderContract.failures(of: Detailed(slip: .detailsReadAnything), serving: { Detailed.serve($0) })
+        #expect(failures.contains { $0.contains("details that can't be read gave no error") }, "\(failures)")
+    }
+
     @Test func aProviderThatDropsTheIndexsVerseCountsIsNamed() async {
         let failures = await ProviderContract.failures(of: Slipping(slip: .noVerseCounts), serving: {
             PlainJSONFixture.serve($0, verseCounts: true)

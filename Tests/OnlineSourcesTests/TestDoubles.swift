@@ -65,7 +65,7 @@ func mapped<A, B>(_ call: OnlineCall<A>, _ transform: @escaping @Sendable (A) ->
 /// `{"id", "name", "abbreviation", "language", "notice"}`; its listing leaves every notice out, as
 /// YouVersion's does. `slip` shows the contract catches details that differ from the listing.
 struct Detailed: OnlineProvider {
-    enum Slip: Sendable { case none, detailsLoseTheNotice, detailsNameAnother }
+    enum Slip: Sendable { case none, detailsLoseTheNotice, detailsNameAnother, detailsReadAnything }
 
     var slip = Slip.none
     var plain = PlainJSONProvider()
@@ -101,6 +101,7 @@ struct Detailed: OnlineProvider {
     func translation(_ id: String) -> OnlineCall<OnlineListing>? {
         let request = URLRequest(url: URL(string: "https://\(service.host)\(Self.detailsPath(id))")!)
         return .request(request) { [slip] data in
+            if slip == .detailsReadAnything { return OnlineFixtureBible.listing }
             let item = try JSONDecoder().decode(PlainJSONProvider.Listing.Item.self, from: data)
             return OnlineListing(id: item.id, name: slip == .detailsNameAnother ? "Another Version" : item.name,
                                  abbreviation: item.abbreviation, language: item.language,
