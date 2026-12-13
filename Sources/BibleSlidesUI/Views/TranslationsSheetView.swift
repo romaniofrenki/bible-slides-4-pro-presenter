@@ -10,8 +10,12 @@ import SwiftUI
 struct TranslationsSheetView: View {
     @Environment(AppModel.self) private var model
     let sheet: TranslationsSheet
-    /// The key field has the keys: ↩ saves the key, and `Done` gives up ↩ meanwhile.
-    @FocusState private var keyFieldFocused: Bool
+    /// Where the focus is among the key row's controls: ↩ in the field saves the key and `Done`
+    /// gives up ↩ meanwhile; once the key is saved or removed the focus moves to the control that
+    /// takes its place, so ↩ is `Done`'s again and VoiceOver's cursor stays in the row.
+    @FocusState private var focus: KeyRowFocus?
+    /// A key was just saved: the focus goes to `Remove` once it is on (it is off while the key is checked).
+    @State private var focusRemoveWhenOn = false
 
     /// The `Online` title's row, which the list scrolls to.
     private static let onlineID = "translations.online"
@@ -28,20 +32,10 @@ struct TranslationsSheetView: View {
         .padding(20)
         .frame(width: 640)
         .screenRegion("translations")
-        // A refusal and a failure appear away from the button that caused them.
-        .onChange(of: sheet.importRefusal) {
-            if let sentence = sheet.importRefusal { AccessibilityNotification.Announcement(sentence).post() }
-        }
-        .onChange(of: sheet.failure) {
-            if let sentence = sheet.failure { AccessibilityNotification.Announcement(sentence).post() }
-        }
-        // The key's check ended: its count or its failure is said once; `Checking…` isn't.
-        .onChange(of: sheet.online?.state) {
-            guard let online = sheet.online else { return }
-            switch online.state {
-            case .ready, .failed: AccessibilityNotification.Announcement(online.stateLine).post()
-            case .noKey, .checking: break
-            }
+        // A refusal, a failure (the same one again too) and the end of the key's check appear away
+        // from the button that caused them.
+        .onChange(of: sheet.announcementCount) {
+            if let sentence = sheet.announcement { AccessibilityNotification.Announcement(sentence).post() }
         }
         .confirmationDialog(sheet.pendingRemoval?.title ?? "",
                             isPresented: Binding(get: { sheet.pendingRemoval != nil }, set: { if !$0 { sheet.cancelRemoval() } })) {
@@ -81,15 +75,23 @@ struct TranslationsSheetView: View {
                     }
                 }
                 .listStyle(.inset)
+                // Fixed: with a `minHeight`, the sheet opens at it (220, as `56` showed), not at the ideal.
                 .frame(height: 440)
                 .border(.separator)
                 .screenRegion("translations.list")
-                // Once, when the sheet opens: what changes in the list later never moves it. After a
-                // beat, when the list has laid its rows out: scrolled sooner, it ends at an estimate.
+                // Once, when the sheet opens: what changes in the list later never moves it. Scrolled at
+                // once, and again after the list's first layout (scrolled before it, the list ends at
+                // an estimate): the scroll is the same twice, and the model forgets it after the second.
+                .onAppear {
+                    if sheet.opensAtOnline { scroller.scrollTo(Self.onlineID, anchor: .top) }
+                }
                 .task {
                     guard sheet.opensAtOnline else { return }
-                    try? await Task.sleep(for: .milliseconds(150))
+                    // Two turns of the run loop: the layout pass of the list is one of them.
+                    await nextRunLoopTurn()
+                    await nextRunLoopTurn()
                     scroller.scrollTo(Self.onlineID, anchor: .top)
+                    sheet.scrolledToOnline()
                 }
             }
             // Under the list, so a refusal is in view however far the list is scrolled.
@@ -106,7 +108,7 @@ struct TranslationsSheetView: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Done") { model.closeTranslationsSheet() }
-                    .keyboardShortcut(keyFieldFocused ? nil : .defaultAction)
+                    .keyboardShortcut(focus == .key ? nil : .defaultAction)
                     .disabled(!sheet.canClose)
                     .help("Close (↩)")
             }
@@ -120,6 +122,13 @@ struct TranslationsSheetView: View {
                     .accessibilityHidden(true)
             }
             .screenRegion("translations.buttons")
+        }
+    }
+
+    /// Returns after the main run loop has gone round once: what the views asked to lay out is laid out.
+    private func nextRunLoopTurn() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
         }
     }
 
@@ -141,7 +150,7 @@ struct TranslationsSheetView: View {
             title(online.title)
                 .id(Self.onlineID)
             VStack(alignment: .leading, spacing: 4) {
-                OnlineKeyRow(sheet: sheet, group: online, focused: $keyFieldFocused)
+                OnlineKeyRow(sheet: sheet, group: online, focus: $focus, focusRemoveWhenOn: $focusRemoveWhenOn)
                     .screenRegion("translations.online.key")
                 OnlineStateLine(sheet: sheet, group: online)
                     .screenRegion("translations.online.state")
@@ -151,7 +160,7 @@ struct TranslationsSheetView: View {
                 switch line {
                 case let .heading(_, text):
                     Text(text)
-                        .font(.callout)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .padding(.top, 8)
                         .accessibilityAddTraits(.isHeader)
@@ -332,13 +341,19 @@ private struct TranslationRowView: View {
     }
 }
 
+/// The key row's controls that take the focus.
+private enum KeyRowFocus: Hashable {
+    case key, remove
+}
+
 /// The `Online` group's key: its label, then a secure field with `Save`, or, once a key is saved,
 /// `Saved` with `Remove`; the same places in every state, so nothing moves. The key is never
 /// shown, nor its length or any part of it.
 private struct OnlineKeyRow: View {
     let sheet: TranslationsSheet
     let group: TranslationsSheet.OnlineGroup
-    var focused: FocusState<Bool>.Binding
+    var focus: FocusState<KeyRowFocus?>.Binding
+    @Binding var focusRemoveWhenOn: Bool
 
     var body: some View {
         @Bindable var sheet = sheet
@@ -351,8 +366,9 @@ private struct OnlineKeyRow: View {
                 Text("Saved")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel(group.keyLabel + ", saved")
-                Button("Remove") { sheet.removeKey() }
+                Button("Remove") { remove() }
                     .fixedSize()
+                    .focused(focus, equals: .remove)
                     .disabled(!sheet.canRemoveKey)
                     .help("Delete the key from this Mac's Keychain")
                     .accessibilityLabel("Remove " + group.keyLabel)
@@ -362,19 +378,41 @@ private struct OnlineKeyRow: View {
                     .textContentType(nil)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
-                    .focused(focused)
-                    .onSubmit { sheet.saveKey() }
-                Button("Save") { sheet.saveKey() }
+                    .focused(focus, equals: .key)
+                    .onSubmit { save() }
+                Button("Save") { save() }
                     .fixedSize()
                     .disabled(!sheet.canSaveKey)
                     .help("Keep the key in this Mac's Keychain")
                     .accessibilityLabel("Save " + group.keyLabel)
             }
         }
+        // `Remove` is off while the key is checked: the focus goes to it when it comes on.
+        .onChange(of: sheet.canRemoveKey) {
+            if focusRemoveWhenOn, sheet.canRemoveKey {
+                focus.wrappedValue = .remove
+                focusRemoveWhenOn = false
+            }
+        }
+    }
+
+    /// `Remove`: the field is back once the key is gone, and takes the focus.
+    private func remove() {
+        sheet.removeKey()
+        if !sheet.keySaved { focus.wrappedValue = .key }
+    }
+
+    /// `Save`: the field is gone once the key is kept, so the focus must not stay on it.
+    private func save() {
+        sheet.saveKey()
+        if sheet.keySaved {
+            focus.wrappedValue = nil
+            focusRemoveWhenOn = true
+        }
     }
 }
 
-/// The key's state in one line: the ask for a key or the count in `.secondary`, the spinner with
+/// The key's state in one line: the ask for a key in primary text, the count in `.secondary`, the spinner with
 /// `Checking the key…`, or the failure as a notice line, with `Check Again` at the trailing edge
 /// when it may pass with time.
 private struct OnlineStateLine: View {
@@ -400,7 +438,11 @@ private struct OnlineStateLine: View {
                         .help("List the key's translations again")
                 }
             }
-        case .noKey, .ready:
+        case .noKey:
+            // An instruction, so primary: the system's secondary label is under 4.5:1 on white.
+            Text(group.stateLine)
+                .fixedSize(horizontal: false, vertical: true)
+        case .ready:
             Text(group.stateLine)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

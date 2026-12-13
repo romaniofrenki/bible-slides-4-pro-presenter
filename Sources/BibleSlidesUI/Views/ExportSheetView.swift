@@ -63,6 +63,7 @@ struct ExportSheetView: View {
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .screenRegion("export.copyright")
                             }
                         }
                     } else if let nothing = sheet.nothingToExport {

@@ -53,8 +53,6 @@ public actor TranslationCatalog {
         public var state: State
         /// What was read as a gap or left out, and why; empty until the source has been loaded.
         public var notes: [String]
-        /// The copyright notice its licence asks to be shown with its text: an online one's.
-        public var attribution: String? = nil
     }
 
     /// The numbering schemes an installed or imported source can take.
@@ -159,7 +157,7 @@ public actor TranslationCatalog {
                     listed.entries.append(Entry(
                         id: id, name: listing.name, shortName: listing.abbreviation, language: listing.language,
                         group: .online, scheme: store.scheme(for: id) ?? service.numbering(for: listing).scheme,
-                        schemeCanChange: true, state: .available, notes: [], attribution: listing.attribution
+                        schemeCanChange: true, state: .available, notes: []
                     ))
                 }
             } catch let error as OnlineError {

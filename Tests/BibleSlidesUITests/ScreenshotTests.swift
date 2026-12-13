@@ -92,8 +92,13 @@ struct ScreenshotTests {
         // preview; and the Export sheet with its first item saying the file holds language 1 only.
         all["59-translation-cant-load"] = workspace + ["problem"]
         all["59b-export-one-language"] = clean + ["export.look", "export.item.1"]
+        // E11-T06: the Export sheet over a made-up online translation with a made-up notice: the
+        // sentence that the file ends with the copyright notice.
+        all["12f-export-copyright"] = clean + ["export.copyright"]
         for (name, regions) in all { all[name + "-dark"] = regions }
         all["73-translations-online-smallest"] = ready
+        // Two notices under the list at the smallest window: the failure of `Remove` and the file refused.
+        all["76-translations-online-notices-smallest"] = online + ["translations.refusal", "translations.failure"]
         let translationsSheet = all
         return translationsSheet.merging([
             "01-paste-empty": paste,

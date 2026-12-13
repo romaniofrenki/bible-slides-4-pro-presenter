@@ -53,7 +53,6 @@ struct TranslationCatalogOnlineTests {
         #expect(online.map(\.language) == ["en", "en", "en"])
         #expect(online.map(\.scheme) == ["eng", "rsc", "eng"], "the guess, else the service's numbering")
         #expect(online.allSatisfy { $0.schemeCanChange && $0.state == .available && $0.notes.isEmpty })
-        #expect(online.map(\.attribution) == ["© Made-up Society. Invented words only.", nil, "© Nobody"])
         #expect(listed.problems.isEmpty)
     }
 
@@ -81,7 +80,6 @@ struct TranslationCatalogOnlineTests {
 
         #expect(entries == without)
         #expect(entries.map(\.id) == ["kjv", "russyn", "made-up"])
-        #expect(entries.allSatisfy { $0.attribution == nil })
         #expect(place.transport.requests.isEmpty)
     }
 

@@ -151,6 +151,7 @@ extension AppModel {
             guard number == onlineListingGeneration else { return }
             onlineListing = listed
             isListingOnline = false
+            translationsSheet?.onlineListingEnded()
         }
     }
 

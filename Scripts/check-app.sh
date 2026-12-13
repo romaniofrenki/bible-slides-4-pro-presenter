@@ -12,7 +12,7 @@
 # package writes them into a temporary folder (never ProPresenter's), and pictures 50 to 52 must
 # name each one's row in their region file, so an empty ProPresenter section fails the run; 59
 # and 59b (a chosen Bible that can't be loaded) must name the problem bar and the Export sheet's
-# first item; 16b and 17 must name the Add button. The
+# first item; 12f (the copyright sentence) must name `export.copyright`; 16b and 17 must name the Add button. The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -83,7 +83,7 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           09-preview-two-languages-dark 58-preview-translation-name 09-preview-two-languages-inspector-smallest 10-preview-marks 10-preview-marks-dark 11-preview-large
           11-preview-large-dark
           12-export 12-export-dark 13-export-refused 13-export-refused-smallest 14-export-saved
-          12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest 14-export-saved-dark
+          12f-export-copyright 12f-export-copyright-dark 12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest 14-export-saved-dark
           15-review-states 15-review-states-dark 15-review-states-inspector-smallest
           16-review-editing 16-review-editing-dark 17-review-empty 17-review-empty-dark
           15b-review-dense 16b-review-adding 16c-review-adding-smallest
@@ -122,10 +122,12 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "17-review-empty-dark review.add.button"
          "59b-export-one-language export.item.1"
          "59b-export-one-language-dark export.item.1"
+         "12f-export-copyright export.copyright"
+         "12f-export-copyright-dark export.copyright"
          "61-breaks-fill-large preview.large.note"
          "60-preview-fill preview.slide.2"
          "60b-preview-fill-two-languages preview.slide.2")
-LIMIT=120   # seconds a run may take
+LIMIT=180   # seconds a run may take (the walk writes about 113 pictures, about 1 s each)
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"
 THEME_ARGS=()
