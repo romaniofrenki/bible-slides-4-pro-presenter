@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: in-review
 depends_on: [E11-T06]
 ---
 
@@ -25,3 +25,5 @@ Covers: — (SRC-12)
 ## Notes
 
 From `local/run-yv/reviews/final.md`.
+- Kept on purpose: `TransientError`'s default `isTransient` and `HTTPCache.count`; tests use both.
+- The groups are written by a small recursive view: with a `ForEach` the sheet didn't open scrolled to its group. Two services are tested in the view model; the pictures show one.
