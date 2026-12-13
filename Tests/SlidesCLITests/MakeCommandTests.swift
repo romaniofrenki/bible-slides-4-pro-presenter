@@ -14,11 +14,11 @@ import TestSupport
 struct MakeCommandTests {
     private let target = ProPresenterVersion.target.description
 
-    @Test func writesAValidatedPresentation() throws {
+    @Test func writesAValidatedPresentation() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", sandbox.outFile.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path])
 
         #expect(result == CommandResult(exitCode: 0, stdout: """
             writes for ProPresenter \(target); installed: the same
@@ -37,19 +37,19 @@ struct MakeCommandTests {
                 == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17"])
     }
 
-    @Test func nameOptionNamesThePresentation() throws {
+    @Test func nameOptionNamesThePresentation() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", sandbox.outFile.path, "--name", "Sunday service"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", sandbox.outFile.path, "--name", "Sunday service"]).exitCode == 0)
         #expect(try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile)).name == "Sunday service")
     }
 
-    @Test func printDeckIsStableAndLiteral() throws {
+    @Test func printDeckIsStableAndLiteral() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--color", "2=#3A7BD5"])
+        let result = await sandbox.make(["--print-deck", "--color", "2=#3A7BD5"])
 
         // The verse box is 20 characters wide: 16 and 17 together take 19 + 1 + 23 characters,
         // more than its 2 lines. The fake's lines are 1 pt high, so every reference box rises to its
@@ -72,18 +72,18 @@ struct MakeCommandTests {
             """)
         // The report goes to standard error, so the deck alone can be diffed.
         #expect(result.stderr.hasPrefix("writes for ProPresenter \(target); installed: the same\n1. Ин 11:35"))
-        #expect(sandbox.make(["--print-deck", "--color", "2=#3A7BD5"]).stdout == result.stdout)
+        #expect(await sandbox.make(["--print-deck", "--color", "2=#3A7BD5"]).stdout == result.stdout)
         #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.outFolder.path).isEmpty)
     }
 
-    @Test func printDeckShowsIssuesAndWithoutNumbers() throws {
+    @Test func printDeckShowsIssuesAndWithoutNumbers() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
         // The verse doesn't fit the 10-character verse box: it is split, and its second word
         // alone is still too wide. The fake's 1-pt lines lift the reference to the verse box's top.
         let tiny = FakeMeasurer(charactersPerLine: 10, linesPerBox: 1)
-        let result = sandbox.make(["--print-deck", "--no-verse-numbers"], measurer: tiny)
+        let result = await sandbox.make(["--print-deck", "--no-verse-numbers"], measurer: tiny)
 
         #expect(result.stdout == """
             # list
@@ -103,11 +103,11 @@ struct MakeCommandTests {
     /// The fake measurer's lines are 1 pt high, so in the fixture's 676-pt verse box a short
     /// verse leaves hundreds of lines empty and the reference rises to the verse box's top:
     /// 695.7 − 54.8 = 640.9 pt. The mark is on the moved box's line only.
-    @Test func printedDeckMarksAMovedReferenceBox() throws {
+    @Test func printedDeckMarksAMovedReferenceBox() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck"])
+        let result = await sandbox.make(["--print-deck"])
 
         #expect(result.stdout == """
             # list
@@ -120,21 +120,21 @@ struct MakeCommandTests {
     }
 
     /// The mark comes before the issues.
-    @Test func markComesBeforeTheIssues() throws {
+    @Test func markComesBeforeTheIssues() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
         let tiny = FakeMeasurer(charactersPerLine: 20, linesPerBox: 2, perBoxName: ["Reference": (5, 1)])
-        let result = sandbox.make(["--print-deck"], measurer: tiny)
+        let result = await sandbox.make(["--print-deck"], measurer: tiny)
 
         #expect(result.stdout.contains("    Reference: Иоанна 11:35 (3 lines) (moved up 641 pt) ! overflow\n"))
     }
 
-    @Test func fixedReferenceKeepsEveryLayoutFrame() throws {
+    @Test func fixedReferenceKeepsEveryLayoutFrame() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        let printed = sandbox.make(["--print-deck", "--fixed-reference"])
+        let printed = await sandbox.make(["--print-deck", "--fixed-reference"])
         #expect(printed.stdout == """
             # list
             ## Иоанна 11:35  #1E88E5
@@ -144,17 +144,17 @@ struct MakeCommandTests {
 
             """)
 
-        #expect(sandbox.make(["-o", sandbox.outFile.path, "--fixed-reference"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", sandbox.outFile.path, "--fixed-reference"]).exitCode == 0)
         let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
         let layout = BasicThemeFixture.document().slides[0].baseSlide.elements.map(\.element.bounds)
         #expect(presentation.cues[0].actions[0].slide.presentation.baseSlide.elements.map(\.element.bounds) == layout)
     }
 
-    @Test func referenceFollowsTheTextInTheWrittenFileByDefault() throws {
+    @Test func referenceFollowsTheTextInTheWrittenFileByDefault() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", sandbox.outFile.path]).exitCode == 0)
+        #expect(await sandbox.make(["-o", sandbox.outFile.path]).exitCode == 0)
         let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
         let elements = presentation.cues[0].actions[0].slide.presentation.baseSlide.elements.map(\.element)
         let reference = try #require(elements.first { $0.name == "Reference" })
@@ -162,11 +162,11 @@ struct MakeCommandTests {
         #expect(reference.bounds.origin.y == verse.bounds.origin.y)
     }
 
-    @Test func reportListsEntriesAndFlaggedSlides() throws {
+    @Test func reportListsEntriesAndFlaggedSlides() async throws {
         let sandbox = try Sandbox(list: "Ин 11:34-35\nНечто 1:1\nИн 99:1")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", sandbox.outFile.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path])
 
         // Verse 34 is longer than the verse box's 40 characters: it is split in two.
         #expect(result.stdout == """
@@ -181,11 +181,11 @@ struct MakeCommandTests {
             """)
     }
 
-    @Test func failingEntryStillWritesTheOthersWithExitCode1() throws {
+    @Test func failingEntryStillWritesTheOthersWithExitCode1() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35; 11:99\nИн 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", sandbox.outFile.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path])
 
         #expect(result.exitCode == 1)
         #expect(result.stdout.contains("2. Ин 11:99 → failed: no verse 99 in Иоанна 11: the chapter ends at verse 57\n"))
@@ -195,22 +195,22 @@ struct MakeCommandTests {
     }
 
     /// IN-5: the report's line for an unknown book adds the suggestions.
-    @Test func reportSaysWhatWasProbablyMeant() throws {
+    @Test func reportSaysWhatWasProbablyMeant() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\nИоана 3:16")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", sandbox.outFile.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path])
 
         #expect(result.stdout.contains("2. Иоана 3:16 → not read: no book called \"Иоана\"; did you mean Иоанна or Иона?\n"))
     }
 
     /// A comma before another book's name ends an entry: each one is counted and numbered, and
     /// one without a name takes the book before it.
-    @Test func entriesOnOneLineAreNumberedLikeAnyOther() throws {
+    @Test func entriesOnOneLineAreNumberedLikeAnyOther() async throws {
         let sandbox = try Sandbox(list: "• Ин 11:35, Нечто 1:1; 11:35\nИн 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", sandbox.outFile.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path])
 
         #expect(result.stdout.contains("""
             1. Ин 11:35 → Иоанна 11:35, 1 slide
@@ -222,11 +222,11 @@ struct MakeCommandTests {
         #expect(result.stdout.hasSuffix("wrote Sunday.pro: 2 groups, 2 slides; 2 entries left out\n"))
     }
 
-    @Test func everyEntryFailingWritesNothing() throws {
+    @Test func everyEntryFailingWritesNothing() async throws {
         let sandbox = try Sandbox(list: "Нечто 1:1\nИн 99:1")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", sandbox.outFile.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path])
 
         #expect(result.exitCode == 2)
         #expect(result.stdout.contains("1. Нечто 1:1 → not read"))
@@ -234,7 +234,7 @@ struct MakeCommandTests {
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
     }
 
-    @Test func refusesAProPresenterFolderBeforeDoingAnything() throws {
+    @Test func refusesAProPresenterFolderBeforeDoingAnything() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
         let link = sandbox.root.appendingPathComponent("shortcut")
@@ -244,7 +244,7 @@ struct MakeCommandTests {
         for output in [link.path + "/ProPresenter/Sunday.pro", "../home/documents/PROPRESENTER/Sunday.pro",
                        sandbox.outFolder.path + "/../home/Documents/ProPresenter/Library/Sunday.pro"] {
             // A list file that doesn't exist: the refusal comes before the list is read.
-            let result = SlidesTool.run(["make", "missing.txt", "-o", output, "--theme", sandbox.themeFile.path],
+            let result = await SlidesTool.run(["make", "missing.txt", "-o", output, "--theme", sandbox.themeFile.path],
                                         environment: sandbox.environment())
             #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: """
                 error: refused: "Sunday.pro" would be inside ~/Documents/ProPresenter, and nothing is ever written into ProPresenter's folders
@@ -255,28 +255,28 @@ struct MakeCommandTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.proPresenterFolder.path).isEmpty)
     }
 
-    @Test func existingFileNeedsForce() throws {
+    @Test func existingFileNeedsForce() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
         try Data("old".utf8).write(to: sandbox.outFile)
 
-        let refused = sandbox.make(["-o", "Sunday.pro"])
+        let refused = await sandbox.make(["-o", "Sunday.pro"])
         #expect(refused == CommandResult(exitCode: 2, stdout: "",
                                          stderr: "error: Sunday.pro exists; add --force to replace it\n"))
         #expect(try Data(contentsOf: sandbox.outFile) == Data("old".utf8))
         #expect(sandbox.temporaryFolders.isEmpty)
 
-        #expect(sandbox.make(["-o", "Sunday.pro", "--force"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", "Sunday.pro", "--force"]).exitCode == 0)
         #expect(try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile)).cueGroups.count == 1)
     }
 
-    @Test func breaksBecomeNewSlides() throws {
+    @Test func breaksBecomeNewSlides() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
         defer { sandbox.remove() }
         let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
 
-        #expect(sandbox.make(["-o", "Sunday.pro"], measurer: wide).stdout.contains("1 Фессалоникийцам 5:16-18, 1 slide\n"))
-        let result = sandbox.make(["-o", "Sunday.pro", "--force", "--break", "2=17", "--break", "2=5:18"], measurer: wide)
+        #expect(await sandbox.make(["-o", "Sunday.pro"], measurer: wide).stdout.contains("1 Фессалоникийцам 5:16-18, 1 slide\n"))
+        let result = await sandbox.make(["-o", "Sunday.pro", "--force", "--break", "2=17", "--break", "2=5:18"], measurer: wide)
 
         #expect(result.exitCode == 0)
         let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
@@ -284,7 +284,7 @@ struct MakeCommandTests {
                 == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17", "1 Фессалоникийцам 5:18"])
     }
 
-    @Test func joinPullsAVerseBackAndAloneGivesItASlide() throws {
+    @Test func joinPullsAVerseBackAndAloneGivesItASlide() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
         defer { sandbox.remove() }
         let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
@@ -295,37 +295,37 @@ struct MakeCommandTests {
         // One line of 30: 16 (19 characters with its number) and 17 (23) each fit alone, not
         // together; joined by hand, 17 overflows 16's slide and is still joined.
         let narrow = FakeMeasurer(charactersPerLine: 30, linesPerBox: 1)
-        #expect(sandbox.make(["-o", "Sunday.pro"], measurer: narrow).exitCode == 0)
+        #expect(await sandbox.make(["-o", "Sunday.pro"], measurer: narrow).exitCode == 0)
         #expect(try labels().prefix(3) == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17"])
-        let joined = sandbox.make(["-o", "Sunday.pro", "--force", "--join", "2=17"], measurer: narrow)
+        let joined = await sandbox.make(["-o", "Sunday.pro", "--force", "--join", "2=17"], measurer: narrow)
         #expect(joined.exitCode == 0)
         #expect(try labels().prefix(2) == ["Иоанна 11:35", "1 Фессалоникийцам 5:16-17"])
 
         // In a wide box all three share a slide; 17 alone splits it in three.
-        let alone = sandbox.make(["-o", "Sunday.pro", "--force", "--alone", "2=17"], measurer: wide)
+        let alone = await sandbox.make(["-o", "Sunday.pro", "--force", "--alone", "2=17"], measurer: wide)
         #expect(alone.exitCode == 0)
         #expect(try labels() == ["Иоанна 11:35", "1 Фессалоникийцам 5:16", "1 Фессалоникийцам 5:17",
                                  "1 Фессалоникийцам 5:18"])
     }
 
-    @Test func aVerseInTwoOfTheOptionsIsAnError() throws {
+    @Test func aVerseInTwoOfTheOptionsIsAnError() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--break", "2=17", "--join", "2=5:17"])
+        let result = await sandbox.make(["-o", "Sunday.pro", "--break", "2=17", "--join", "2=5:17"])
 
         #expect(result == CommandResult(exitCode: 2, stdout: "", stderr:
             "error: --join 2=5:17: verse 5:17 of entry 2 \"1 Фес 5:16-18\" is also given to --break\n"))
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
         // The same verse twice in one option is no conflict.
-        #expect(sandbox.make(["-o", "Sunday.pro", "--alone", "2=17", "--alone", "2=17"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", "Sunday.pro", "--alone", "2=17", "--alone", "2=17"]).exitCode == 0)
     }
 
-    @Test func joinOnAnEntrysFirstVerseSaysSo() throws {
+    @Test func joinOnAnEntrysFirstVerseSaysSo() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-18")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--join", "2=16"])
+        let result = await sandbox.make(["-o", "Sunday.pro", "--join", "2=16"])
 
         #expect(result.exitCode == 0)
         #expect(result.stdout.split(separator: "\n").contains(
@@ -338,11 +338,11 @@ struct MakeCommandTests {
         ("Нечто 1:1\nИн 11:35", "--alone", "2=36", "error: --alone 2=36: entry 2 \"Ин 11:35\" has no verse 36\n"),
         ("Нечто 1:1\nИн 11:35", "--alone", "3=1", "error: --alone 3=1: there is no entry 3; the list has 2 entries\n"),
     ])
-    func joinAndAloneErrorsNameTheirOption(list: String, option: String, value: String, message: String) throws {
+    func joinAndAloneErrorsNameTheirOption(list: String, option: String, value: String, message: String) async throws {
         let sandbox = try Sandbox(list: list)
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", "Sunday.pro", option, value]) == CommandResult(exitCode: 2, stdout: "", stderr: message))
+        #expect(await sandbox.make(["-o", "Sunday.pro", option, value]) == CommandResult(exitCode: 2, stdout: "", stderr: message))
     }
 
     @Test(arguments: [
@@ -351,11 +351,11 @@ struct MakeCommandTests {
         ("Нечто 1:1\nИн 11:35", "2=36", "error: --break 2=36: entry 2 \"Ин 11:35\" has no verse 36\n"),
         ("Нечто 1:1\nИн 11:35", "2=12:35", "error: --break 2=12:35: entry 2 \"Ин 11:35\" has no verse 12:35\n"),
     ])
-    func breakErrorsNameTheEntryAndWriteNothing(list: String, break: String, message: String) throws {
+    func breakErrorsNameTheEntryAndWriteNothing(list: String, break: String, message: String) async throws {
         let sandbox = try Sandbox(list: list)
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--break", `break`])
+        let result = await sandbox.make(["-o", "Sunday.pro", "--break", `break`])
 
         #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: message))
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
@@ -363,7 +363,7 @@ struct MakeCommandTests {
 
     /// An entry that spans chapters: the passage is built from the reference directly, and the
     /// break set the way the command sets it.
-    @Test func aVerseWithoutItsChapterInAnEntryThatSpansChaptersIsAnError() throws {
+    @Test func aVerseWithoutItsChapterInAnEntryThatSpansChaptersIsAnError() async throws {
         let source = try BundledTranslations.load("russyn")
         let span = Reference.Span(start: .init(chapter: 11, verse: 57), end: .init(chapter: 12, verse: 1))
         let passage = try PassageBuilder.passage(for: Reference(book: Book(code: "JHN")!, spans: [span]),
@@ -382,11 +382,11 @@ struct MakeCommandTests {
         #expect(job.entries[0].overrides == [passage.units[1].id: .newSlide])
     }
 
-    @Test func colorsApplyToTheirEntries() throws {
+    @Test func colorsApplyToTheirEntries() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\nИн 11:35\nИн 11:35")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", "Sunday.pro", "--color", "2=#3A7BD5"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", "Sunday.pro", "--color", "2=#3A7BD5"]).exitCode == 0)
 
         let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
         let colors = presentation.cueGroups.map { group in
@@ -395,19 +395,19 @@ struct MakeCommandTests {
         // The palette's first two colors go to the entries without one.
         #expect(colors == [[0x1E, 0x88, 0xE5], [0x3A, 0x7B, 0xD5], [0xFB, 0x8C, 0x00]])
 
-        let outOfRange = sandbox.make(["-o", "Sunday.pro", "--force", "--color", "4=#3A7BD5"])
+        let outOfRange = await sandbox.make(["-o", "Sunday.pro", "--force", "--color", "4=#3A7BD5"])
         #expect(outOfRange == CommandResult(exitCode: 2, stdout: "",
                                             stderr: "error: --color 4=#3A7BD5: there is no entry 4; the list has 3 entries\n"))
     }
 
     /// A `--color` for an entry left out and a `--break` at an entry's first verse change
     /// nothing: each says so in one line, and the run goes on.
-    @Test func colorAndBreakThatChangeNothingSaySo() throws {
+    @Test func colorAndBreakThatChangeNothingSaySo() async throws {
         let sandbox = try Sandbox(list: "Нечто 1:1\nИн 11:35\n1 Фес 5:16-18")
         defer { sandbox.remove() }
         let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--color", "1=#3A7BD5", "--break", "3=16,17"], measurer: wide)
+        let result = await sandbox.make(["-o", "Sunday.pro", "--color", "1=#3A7BD5", "--break", "3=16,17"], measurer: wide)
 
         #expect(result.exitCode == 1)
         let lines = result.stdout.split(separator: "\n").map(String.init)
@@ -416,7 +416,7 @@ struct MakeCommandTests {
         #expect(lines.last == "wrote Sunday.pro: 2 groups, 3 slides; 1 entry left out")
     }
 
-    @Test func themeIsReadFromACopy() throws {
+    @Test func themeIsReadFromACopy() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sandbox.themeFile.deletingLastPathComponent().path)
@@ -426,7 +426,7 @@ struct MakeCommandTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: sandbox.themeFile.path)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: themeFolder.path)
 
-        #expect(sandbox.make(["-o", "Sunday.pro"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", "Sunday.pro"]).exitCode == 0)
 
         #expect(sandbox.temporaryFolders.count == 1)
         // The copy is removed once read.
@@ -434,43 +434,43 @@ struct MakeCommandTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: themeFolder.path) == ["Theme"])
     }
 
-    @Test func notAThemeIsAClearError() throws {
+    @Test func notAThemeIsAClearError() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35", theme: Data("not a theme".utf8))
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", "Sunday.pro"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+        #expect(await sandbox.make(["-o", "Sunday.pro"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
             error: the theme file "Theme" can't be used: it can't be read as a ProPresenter theme
 
             """))
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
     }
 
-    @Test func themeWithoutTheBibleLayoutsIsAClearError() throws {
+    @Test func themeWithoutTheBibleLayoutsIsAClearError() async throws {
         var document = BasicThemeFixture.document()
         document.slides[0].name = "Something else"
         let sandbox = try Sandbox(list: "Ин 11:35", theme: try document.serializedData())
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", "Sunday.pro"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+        #expect(await sandbox.make(["-o", "Sunday.pro"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
             error: the theme file "Theme" can't be used: it has no layout named "BibleVerses Regular"
 
             """))
     }
 
-    @Test func missingThemeOrListOrTranslationIsAClearError() throws {
+    @Test func missingThemeOrListOrTranslationIsAClearError() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        let noTheme = SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro", "--theme", "nowhere/Theme"],
+        let noTheme = await SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro", "--theme", "nowhere/Theme"],
                                      environment: sandbox.environment())
         #expect(noTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't find the theme file \"Theme\"\n"))
         // Without --theme, the church's theme in the (made-up) home folder, which isn't there.
-        let defaultTheme = SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro"], environment: sandbox.environment())
+        let defaultTheme = await SlidesTool.run(["make", sandbox.listFile.path, "-o", "a.pro"], environment: sandbox.environment())
         #expect(defaultTheme == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't find the theme file \"Theme\"\n"))
-        let noList = SlidesTool.run(["make", "missing.txt", "-o", "a.pro", "--theme", sandbox.themeFile.path],
+        let noList = await SlidesTool.run(["make", "missing.txt", "-o", "a.pro", "--theme", sandbox.themeFile.path],
                                     environment: sandbox.environment())
         #expect(noList == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the list file \"missing.txt\"\n"))
-        #expect(sandbox.make(["-o", "a.pro", "--translation", "nkjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+        #expect(await sandbox.make(["-o", "a.pro", "--translation", "nkjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
             error: no bundled translation "nkjv"; the bundled ones: russyn, kjv
 
             """))
@@ -479,11 +479,11 @@ struct MakeCommandTests {
 
     // MARK: - Two translations and the typed-in numbering
 
-    @Test func secondTranslationUsesTheTwoLanguageLayout() throws {
+    @Test func secondTranslationUsesTheTwoLanguageLayout() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--translation", "russyn", "--translation2", "kjv"])
+        let result = await sandbox.make(["--print-deck", "--translation", "russyn", "--translation2", "kjv"])
 
         #expect(result.exitCode == 0)
         #expect(result.stdout == """
@@ -499,28 +499,28 @@ struct MakeCommandTests {
     }
 
     /// The same Bible twice is allowed: two boxes with the same text.
-    @Test func theSameTranslationTwiceShowsItTwice() throws {
+    @Test func theSameTranslationTwiceShowsItTwice() async throws {
         let sandbox = try Sandbox(list: "John 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--translation", "kjv", "--translation2", "kjv"])
+        let result = await sandbox.make(["-o", "Sunday.pro", "--translation", "kjv", "--translation2", "kjv"])
 
         #expect(result.exitCode == 0)
         let presentation = try RVData_Presentation(serializedBytes: Data(contentsOf: sandbox.outFile))
         #expect(presentation.cueGroups.map(\.group.name) == ["John 11:35"])
-        let printed = sandbox.make(["--print-deck", "--translation", "kjv", "--translation2", "kjv"]).stdout
+        let printed = await sandbox.make(["--print-deck", "--translation", "kjv", "--translation2", "kjv"]).stdout
         #expect(printed.contains("    bibleVerse_main (language 1): ⁽³⁵⁾Jesus wept. (1 line)\n"))
         #expect(printed.contains("    bibleVerse_de (language 2): ⁽³⁵⁾Jesus wept. (1 line)\n"))
     }
 
     /// Typed in the KJV's numbering, shown in the Synodal only: `Ps 23` is Synodal Psalm 22, and
     /// `--break` counts the KJV's verses.
-    @Test func typedInATranslationThatIsNotShown() throws {
+    @Test func typedInATranslationThatIsNotShown() async throws {
         let sandbox = try Sandbox(list: "Ps 23:1-6")
         defer { sandbox.remove() }
         let wide = FakeMeasurer(charactersPerLine: 200, linesPerBox: 5)
 
-        let result = sandbox.make(["--print-deck", "--translation", "russyn", "--typed-in", "kjv", "--break", "1=3"],
+        let result = await sandbox.make(["--print-deck", "--translation", "russyn", "--typed-in", "kjv", "--break", "1=3"],
                                   measurer: wide)
 
         #expect(result.exitCode == 0)
@@ -531,45 +531,45 @@ struct MakeCommandTests {
         #expect(!lines.contains { $0.contains("bibleVerse_de") })
     }
 
-    @Test func unknownTranslationsNameTheirOption() throws {
+    @Test func unknownTranslationsNameTheirOption() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", "a.pro", "--translation2", "nkjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+        #expect(await sandbox.make(["-o", "a.pro", "--translation2", "nkjv"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
             error: --translation2: no bundled translation "nkjv"; the bundled ones: russyn, kjv
 
             """))
-        #expect(sandbox.make(["-o", "a.pro", "--translation2", "kjv", "--typed-in", "x"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
+        #expect(await sandbox.make(["-o", "a.pro", "--translation2", "kjv", "--typed-in", "x"]) == CommandResult(exitCode: 2, stdout: "", stderr: """
             error: --typed-in: no bundled translation "x"; the bundled ones: russyn, kjv
 
             """))
         #expect(try FileManager.default.contentsOfDirectory(atPath: sandbox.outFolder.path).isEmpty)
     }
 
-    @Test func badArgumentsPrintTheUsage() throws {
+    @Test func badArgumentsPrintTheUsage() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
 
-        let result = SlidesTool.run(["make", "list.txt"], environment: sandbox.environment())
+        let result = await SlidesTool.run(["make", "list.txt"], environment: sandbox.environment())
         #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: """
             error: give either -o <file.pro> or --print-deck
             \(MakeArguments.usage)
 
             """))
-        let unknown = SlidesTool.run(["build"], environment: sandbox.environment())
+        let unknown = await SlidesTool.run(["build"], environment: sandbox.environment())
         #expect(unknown.exitCode == 2)
         #expect(unknown.stderr.hasPrefix("error: unknown command build\n"))
-        #expect(SlidesTool.run([], environment: sandbox.environment()).exitCode == 2)
+        #expect(await SlidesTool.run([], environment: sandbox.environment()).exitCode == 2)
     }
 
-    @Test func showsTargetVersionAndWarnsWhenInstalledDiffers() throws {
+    @Test func showsTargetVersionAndWarnsWhenInstalledDiffers() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
         let older = ProPresenterVersion(major: 20, minor: 1, patch: 0, build: "1")
 
-        let differs = sandbox.make(["-o", "a.pro"], installed: .differs(installed: older))
+        let differs = await sandbox.make(["-o", "a.pro"], installed: .differs(installed: older))
         #expect(differs.stdout.hasPrefix("writes for ProPresenter \(target); warning: the installed ProPresenter is 20.1\n"))
-        let missing = sandbox.make(["-o", "b.pro"], installed: .notInstalled)
+        let missing = await sandbox.make(["-o", "b.pro"], installed: .notInstalled)
         #expect(missing.stdout.hasPrefix("writes for ProPresenter \(target); no ProPresenter is installed on this Mac\n"))
         #expect(differs.exitCode == 0 && missing.exitCode == 0)
     }

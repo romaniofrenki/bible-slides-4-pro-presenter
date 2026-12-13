@@ -9,7 +9,7 @@ import Testing
 /// It writes into a temporary folder only.
 @Suite("slides-cli binary")
 struct BinaryTests {
-    @Test func makesAPresentationEndToEnd() throws {
+    @Test func makesAPresentationEndToEnd() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-17\nНечто 1:1")
         defer { sandbox.remove() }
 
@@ -38,7 +38,7 @@ struct BinaryTests {
     }
 
     /// Without its resource bundles next to it, the tool says what is missing instead of crashing.
-    @Test func withoutItsResourcesSaysWhatIsMissing() throws {
+    @Test func withoutItsResourcesSaysWhatIsMissing() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35")
         defer { sandbox.remove() }
         let alone = sandbox.root.appendingPathComponent("alone/slides-cli")

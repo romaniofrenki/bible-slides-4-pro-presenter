@@ -29,13 +29,13 @@ struct TranslationPathTests {
         #expect(MakeCommand.isPath("/Bibles/rst-ru"))
     }
 
-    @Test func anInstalledBibleByItsPathIsReadThroughACopy() throws {
+    @Test func anInstalledBibleByItsPathIsReadThroughACopy() async throws {
         let sandbox = try Sandbox(list: "Ин 1:1-2")
         defer { sandbox.remove() }
         let bible = try madeUpBible(in: sandbox)
         let bytes = try Data(contentsOf: bible)
 
-        let result = sandbox.make(["--print-deck", "--mode", "verse", "--translation", bible.path])
+        let result = await sandbox.make(["--print-deck", "--mode", "verse", "--translation", bible.path])
 
         #expect(result.exitCode == 0)
         #expect(result.stderr.contains("1. Ин 1:1-2 → От Выдуманного 1:1-2, 2 slides"))
@@ -47,12 +47,12 @@ struct TranslationPathTests {
     }
 
     /// A relative path starts at the current folder; `--typed-in` names the same path as the translation it means.
-    @Test func aRelativePathAsTheSecondLanguageAndTheTypedInOne() throws {
+    @Test func aRelativePathAsTheSecondLanguageAndTheTypedInOne() async throws {
         let sandbox = try Sandbox(list: "Ин 1:2")
         defer { sandbox.remove() }
         _ = try madeUpBible(in: sandbox)
 
-        let result = sandbox.make(["--print-deck", "--translation", "russyn", "--translation2", "../made-up-ru.rvbible",
+        let result = await sandbox.make(["--print-deck", "--translation", "russyn", "--translation2", "../made-up-ru.rvbible",
                                    "--typed-in", "../made-up-ru.rvbible"])
 
         #expect(result.exitCode == 0)
@@ -60,31 +60,31 @@ struct TranslationPathTests {
         #expect(result.stdout.contains("⁽²⁾Второе слово."))
     }
 
-    @Test func aFileThatCantBeReadEndsTheRunWithItsSentence() throws {
+    @Test func aFileThatCantBeReadEndsTheRunWithItsSentence() async throws {
         let sandbox = try Sandbox(list: "Ин 1:1")
         defer { sandbox.remove() }
         let broken = sandbox.root.appendingPathComponent("broken.rvbible")
         try Data("not a Bible".utf8).write(to: broken)
 
-        #expect(sandbox.make(["--print-deck", "--translation", broken.path])
+        #expect(await sandbox.make(["--print-deck", "--translation", broken.path])
             == CommandResult(exitCode: 2, stdout: "", stderr: "error: \"broken.rvbible\" isn't a ProPresenter Bible file\n"))
-        #expect(sandbox.make(["--print-deck", "--translation2", broken.path])
+        #expect(await sandbox.make(["--print-deck", "--translation2", broken.path])
             == CommandResult(exitCode: 2, stdout: "", stderr: "error: --translation2: \"broken.rvbible\" isn't a ProPresenter Bible file\n"))
         #expect(sandbox.temporaryFolders.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
     }
 
-    @Test func aMissingFileIsAnErrorWithItsName() throws {
+    @Test func aMissingFileIsAnErrorWithItsName() async throws {
         let sandbox = try Sandbox(list: "Ин 1:1")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--typed-in", "gone.rvbible"])
+        let result = await sandbox.make(["--print-deck", "--typed-in", "gone.rvbible"])
 
         #expect(result.exitCode == 2)
         #expect(result.stderr.hasPrefix("error: --typed-in: can't copy \"gone.rvbible\": "))
     }
 
     /// Any other path is the app's own translation file (SRC-5), read with the import's checks.
-    @Test func aTranslationFileByItsPathIsRead() throws {
+    @Test func aTranslationFileByItsPathIsRead() async throws {
         let sandbox = try Sandbox(list: "Ин 1:1-2")
         defer { sandbox.remove() }
         let data = TranslationData(
@@ -95,14 +95,14 @@ struct TranslationPathTests {
         let file = sandbox.root.appendingPathComponent("mine.json")
         try data.encoded().write(to: file)
 
-        let result = sandbox.make(["--print-deck", "--mode", "verse", "--translation", file.path])
+        let result = await sandbox.make(["--print-deck", "--mode", "verse", "--translation", file.path])
 
         #expect(result.exitCode == 0)
         #expect(result.stderr.contains("1. Ин 1:1-2 → От Выдуманного 1:1-2, 2 slides"))
         #expect(result.stdout.contains("⁽¹⁾Первое слово."))
     }
 
-    @Test func aTranslationFileThatCantBeReadEndsTheRunWithItsSentence() throws {
+    @Test func aTranslationFileThatCantBeReadEndsTheRunWithItsSentence() async throws {
         let sandbox = try Sandbox(list: "Ин 1:1")
         defer { sandbox.remove() }
         let other = sandbox.root.appendingPathComponent("other.json")
@@ -112,13 +112,13 @@ struct TranslationPathTests {
                                                   numbering: Numbering(scheme: "rsc", corrections: [])),
                             books: []).encoded().write(to: empty)
 
-        #expect(sandbox.make(["--print-deck", "--translation", other.path]) == CommandResult(
+        #expect(await sandbox.make(["--print-deck", "--translation", other.path]) == CommandResult(
             exitCode: 2, stdout: "", stderr: "error: \"other.json\" isn't a translation file: no \"info\"\n"
         ))
-        #expect(sandbox.make(["--print-deck", "--translation2", empty.path]) == CommandResult(
+        #expect(await sandbox.make(["--print-deck", "--translation2", empty.path]) == CommandResult(
             exitCode: 2, stdout: "", stderr: "error: --translation2: \"empty.json\" holds no verses\n"
         ))
-        let gone = sandbox.make(["--print-deck", "--typed-in", "gone.json"])
+        let gone = await sandbox.make(["--print-deck", "--typed-in", "gone.json"])
         #expect(gone.exitCode == 2)
         #expect(gone.stderr.hasPrefix("error: --typed-in: can't read \"gone.json\": "))
     }

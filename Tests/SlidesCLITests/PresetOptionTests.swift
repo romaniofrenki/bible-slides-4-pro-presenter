@@ -71,7 +71,7 @@ struct PresetOptionTests {
 
     // MARK: - Arguments
 
-    @Test func readsThePresetOption() throws {
+    @Test func readsThePresetOption() async throws {
         #expect(try MakeArguments(["list.txt", "--print-deck", "--preset", "p.json"]).preset == "p.json")
         #expect(try MakeArguments(["list.txt", "--print-deck"]).preset == nil)
         #expect(MakeArguments.usage.contains("[--theme <file>] [--preset <file>]"))
@@ -86,12 +86,12 @@ struct PresetOptionTests {
 
     // MARK: - Runs over the second fixture theme
 
-    @Test func aBareSlotPresetMapsOneLanguageOntoScripture() throws {
+    @Test func aBareSlotPresetMapsOneLanguageOntoScripture() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePreset(scripture, in: sandbox)
 
-        let result = sandbox.make(["-o", sandbox.outFile.path, "--preset", preset.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path, "--preset", preset.path])
 
         #expect(result.exitCode == 0)
         #expect(result.stderr == "")
@@ -99,40 +99,40 @@ struct PresetOptionTests {
         #expect(try writtenElementNames(sandbox) == [["Heading", "Passage", "Source"]])
     }
 
-    @Test func aStoredPresetMapsTwoLanguagesOntoScriptureTwo() throws {
+    @Test func aStoredPresetMapsTwoLanguagesOntoScriptureTwo() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePreset(stored(scriptureTwo, languages: 2), in: sandbox)
 
-        let result = sandbox.make(["-o", sandbox.outFile.path, "--translation2", "kjv", "--preset", preset.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path, "--translation2", "kjv", "--preset", preset.path])
 
         #expect(result.exitCode == 0)
         #expect(result.stderr == "")
         #expect(try writtenElementNames(sandbox) == [["Lower source", "Upper text", "Upper source", "Lower text"]])
     }
 
-    @Test func aStoredPresetForOneLanguageIsUsedForOne() throws {
+    @Test func aStoredPresetForOneLanguageIsUsedForOne() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePreset(stored(scripture, languages: 1), in: sandbox)
 
-        #expect(sandbox.make(["-o", sandbox.outFile.path, "--preset", preset.path]).exitCode == 0)
+        #expect(await sandbox.make(["-o", sandbox.outFile.path, "--preset", preset.path]).exitCode == 0)
         #expect(try writtenElementNames(sandbox) == [["Heading", "Passage", "Source"]])
     }
 
-    @Test func thePrintedDeckUsesThePresetsBoxes() throws {
+    @Test func thePrintedDeckUsesThePresetsBoxes() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePreset(scripture, in: sandbox)
 
-        let result = sandbox.make(["--print-deck", "--preset", preset.path])
+        let result = await sandbox.make(["--print-deck", "--preset", preset.path])
 
         #expect(result.exitCode == 0)
         #expect(result.stdout.contains("\n    Passage: ⁽³⁵⁾"))
         #expect(result.stdout.contains("\n    Source: Иоанна 11:35"))
     }
 
-    @Test func aVerseBoxThatIsNotTopAlignedIsANote() throws {
+    @Test func aVerseBoxThatIsNotTopAlignedIsANote() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         // `Source` is middle-aligned: odd as a verse box, but usable.
@@ -140,7 +140,7 @@ struct PresetOptionTests {
         odd.boxes = [verse1: .init(name: "Source", id: Second.sourceID), reference1: .init(name: "Passage", id: Second.passageID)]
         let preset = try writePreset(odd, in: sandbox)
 
-        let result = sandbox.make(["-o", sandbox.outFile.path, "--preset", preset.path])
+        let result = await sandbox.make(["-o", sandbox.outFile.path, "--preset", preset.path])
 
         #expect(result.exitCode == 0)
         #expect(result.stdout.contains(
@@ -150,39 +150,39 @@ struct PresetOptionTests {
     // MARK: - What is wrong
 
     private func expectFailure(_ arguments: [String], in sandbox: Sandbox, _ message: String,
-                               sourceLocation: SourceLocation = #_sourceLocation) {
-        let result = sandbox.make(["-o", sandbox.outFile.path] + arguments)
+                               sourceLocation: SourceLocation = #_sourceLocation) async {
+        let result = await sandbox.make(["-o", sandbox.outFile.path] + arguments)
         #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: "error: \(message)\n"), sourceLocation: sourceLocation)
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path), sourceLocation: sourceLocation)
     }
 
-    @Test func aMissingPresetFileIsNamed() throws {
+    @Test func aMissingPresetFileIsNamed() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
 
-        expectFailure(["--preset", sandbox.root.appendingPathComponent("nope.json").path], in: sandbox,
+        await expectFailure(["--preset", sandbox.root.appendingPathComponent("nope.json").path], in: sandbox,
                       "--preset: can't read the preset file \"nope.json\"")
     }
 
-    @Test func aFileThatIsNotJSONIsNamed() throws {
+    @Test func aFileThatIsNotJSONIsNamed() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePresetText("RU only: Passage, Source", in: sandbox)
 
-        expectFailure(["--preset", preset.path], in: sandbox,
+        await expectFailure(["--preset", preset.path], in: sandbox,
                       "--preset: the preset file \"preset.json\" can't be used: it isn't a JSON object")
     }
 
-    @Test func aMissingKeyIsNamedWithItsPlace() throws {
+    @Test func aMissingKeyIsNamedWithItsPlace() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePresetText(#"{"name": "x", "boxes": []}"#, in: sandbox)
 
-        expectFailure(["--preset", preset.path], in: sandbox,
+        await expectFailure(["--preset", preset.path], in: sandbox,
                       "--preset: the preset file \"preset.json\" can't be used: \"layout\" is missing")
     }
 
-    @Test func aWrongValueInsideAStoredPresetIsNamedWithItsPlace() throws {
+    @Test func aWrongValueInsideAStoredPresetIsNamedWithItsPlace() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePresetText(#"""
@@ -191,20 +191,20 @@ struct PresetOptionTests {
                         "boxes": [{"role": "title", "language": 1, "name": "Heading", "id": null}]}}
             """#, in: sandbox)
 
-        expectFailure(["--preset", preset.path], in: sandbox,
+        await expectFailure(["--preset", preset.path], in: sandbox,
                       "--preset: the preset file \"preset.json\" can't be used: \"preset.boxes[0].role\" isn't valid")
     }
 
-    @Test func aStoredPresetForAnotherLanguageCountIsRefused() throws {
+    @Test func aStoredPresetForAnotherLanguageCountIsRefused() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePreset(stored(scriptureTwo, languages: 2), in: sandbox)
 
-        expectFailure(["--preset", preset.path], in: sandbox,
+        await expectFailure(["--preset", preset.path], in: sandbox,
                       "--preset: the preset \"RU + EN\" is for 2 languages, but this run shows 1")
     }
 
-    @Test func aMappingThatDoesntFitTheThemeGivesTheChecksSentences() throws {
+    @Test func aMappingThatDoesntFitTheThemeGivesTheChecksSentences() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         var broken = scriptureTwo
@@ -212,18 +212,18 @@ struct PresetOptionTests {
         broken.boxes[reference2] = nil
         let preset = try writePreset(broken, in: sandbox)
 
-        expectFailure(["--translation2", "kjv", "--preset", preset.path], in: sandbox,
+        await expectFailure(["--translation2", "kjv", "--preset", preset.path], in: sandbox,
                       "--preset: the preset \"RU + EN\" doesn't fit the theme file \"Theme\": "
                       + "the mapping has no box for the reference of language 2; "
                       + "the box \"Upper text\" is used more than once: for the verse of language 1 and the verse of language 2")
     }
 
-    @Test func aMappingOfAnotherThemeGivesTheResolvingSentence() throws {
+    @Test func aMappingOfAnotherThemeGivesTheResolvingSentence() async throws {
         let sandbox = try sandbox()
         defer { sandbox.remove() }
         let preset = try writePreset(SlotPreset.basicThemeSingle, in: sandbox)
 
-        expectFailure(["--preset", preset.path], in: sandbox,
+        await expectFailure(["--preset", preset.path], in: sandbox,
                       "--preset: the preset \"BibleVerses Regular\" doesn't fit the theme file \"Theme\": "
                       + "the theme file \"Theme\" can't be used: it has no layout named \"BibleVerses Regular\"")
     }

@@ -55,8 +55,8 @@ final class Sandbox {
 
     /// `slides-cli make <list> --theme <theme> <arguments>`.
     func make(_ arguments: [String], measurer: any Measurer = Sandbox.measurer,
-              installed: ProPresenterVersion.Check = .matches) -> CommandResult {
-        SlidesTool.run(["make", listFile.path, "--theme", themeFile.path] + arguments,
+              installed: ProPresenterVersion.Check = .matches) async -> CommandResult {
+        await SlidesTool.run(["make", listFile.path, "--theme", themeFile.path] + arguments,
                        environment: environment(measurer: measurer, installed: installed))
     }
 }

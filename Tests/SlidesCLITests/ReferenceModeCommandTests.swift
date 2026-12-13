@@ -12,7 +12,7 @@ import TestSupport
 /// which `--print-deck` has to show.
 @Suite("make, reference modes")
 struct ReferenceModeCommandTests {
-    @Test func readsLastAndNone() throws {
+    @Test func readsLastAndNone() async throws {
         #expect(try MakeArguments(["list.txt", "--print-deck", "--reference", "last"]).referenceMode == .last)
         #expect(try MakeArguments(["list.txt", "--print-deck", "--reference", "none"]).referenceMode == ReferenceMode.none)
     }
@@ -34,28 +34,28 @@ struct ReferenceModeCommandTests {
         }
     }
 
-    @Test func lastWritesTheReferenceOnEachGroupsLastSlideOnly() throws {
+    @Test func lastWritesTheReferenceOnEachGroupsLastSlideOnly() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", sandbox.outFile.path, "--reference", "last"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", sandbox.outFile.path, "--reference", "last"]).exitCode == 0)
         #expect(try references(in: sandbox) == ["Иоанна 11:35", "", "1 Фессалоникийцам 5:16-17"])
     }
 
-    @Test func noneWritesNoReferenceText() throws {
+    @Test func noneWritesNoReferenceText() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\n1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["-o", sandbox.outFile.path, "--reference", "none"]).exitCode == 0)
+        #expect(await sandbox.make(["-o", sandbox.outFile.path, "--reference", "none"]).exitCode == 0)
         #expect(try references(in: sandbox) == ["", "", ""])
     }
 
     /// An empty reference box prints as any empty box, and doesn't move; the label is the slide's own.
-    @Test func printedDeckShowsEmptyReferenceBoxes() throws {
+    @Test func printedDeckShowsEmptyReferenceBoxes() async throws {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        #expect(sandbox.make(["--print-deck", "--reference", "last"]).stdout == """
+        #expect(await sandbox.make(["--print-deck", "--reference", "last"]).stdout == """
             # list
             ## 1 Фессалоникийцам 5:16-17  #1E88E5
             - 1 Фессалоникийцам 5:16
@@ -66,7 +66,7 @@ struct ReferenceModeCommandTests {
                 bibleVerse: ⁽¹⁷⁾Непрестанно молитесь. (2 lines)
 
             """)
-        #expect(sandbox.make(["--print-deck", "--reference", "none"]).stdout == """
+        #expect(await sandbox.make(["--print-deck", "--reference", "none"]).stdout == """
             # list
             ## 1 Фессалоникийцам 5:16-17  #1E88E5
             - 1 Фессалоникийцам 5:16

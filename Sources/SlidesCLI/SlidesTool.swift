@@ -65,10 +65,10 @@ public enum SlidesTool {
     static let usage = [MakeArguments.usage, FitCheckCommand.usage].joined(separator: "\n")
 
     /// `arguments`: the command line without the program's name.
-    public static func run(_ arguments: [String], environment: CommandEnvironment) -> CommandResult {
+    public static func run(_ arguments: [String], environment: CommandEnvironment) async -> CommandResult {
         let rest = Array(arguments.dropFirst())
         return switch arguments.first {
-        case "make": MakeCommand.run(arguments: rest, environment: environment)
+        case "make": await MakeCommand.run(arguments: rest, environment: environment)
         case "fit-check": FitCheckCommand.run(arguments: rest, environment: environment)
         case nil: .usageError("no command given", usage: usage)
         case let command?: .usageError("unknown command \(command)", usage: usage)

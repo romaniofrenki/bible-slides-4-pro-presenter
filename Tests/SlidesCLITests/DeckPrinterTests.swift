@@ -12,7 +12,7 @@ private let synodal = Result { try BundledTranslations.load("russyn") }
 struct DeckPrinterTests {
     private func book(_ code: String) -> Book { Book(code: code)! }
 
-    @Test func notReadReasons() throws {
+    @Test func notReadReasons() async throws {
         let source = try synodal.get()
         let cases: [(ParsedEntry.Outcome, String)] = [
             (.bookNotFound(name: "Нечто"), "not read: no book called \"Нечто\""),
@@ -31,7 +31,7 @@ struct DeckPrinterTests {
 
     /// IN-5: a book the table doesn't know adds the suggestions, in the typed-in translation's own
     /// names (by code where it lacks the book); a name with none adds nothing.
-    @Test func anUnknownBookSaysWhatWasProbablyMeant() throws {
+    @Test func anUnknownBookSaysWhatWasProbablyMeant() async throws {
         let source = try synodal.get()
         #expect(DeckPrinter.reason(.notRead(.bookNotFound(name: "Иоана")), source: source)
             == "not read: no book called \"Иоана\"; did you mean Иоанна or Иона?")
@@ -41,7 +41,7 @@ struct DeckPrinterTests {
             == "not read: no book called \"Мл\"")
     }
 
-    @Test func failedReasons() throws {
+    @Test func failedReasons() async throws {
         let source = try synodal.get()
         let cases: [(PassageError, String)] = [
             (.noSuchChapter(book: "Притчи", chapter: 32), "failed: no chapter 32 in Притчи"),

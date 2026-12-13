@@ -7,9 +7,9 @@ import SlidesCore
 /// out. The work is the core's `Job` and the format module's writer; this reads the options,
 /// checks the output path first (PL-2), and prints.
 enum MakeCommand {
-    static func run(arguments: [String], environment: CommandEnvironment) -> CommandResult {
+    static func run(arguments: [String], environment: CommandEnvironment) async -> CommandResult {
         do {
-            return try make(MakeArguments(arguments), in: environment)
+            return try await make(MakeArguments(arguments), in: environment)
         } catch let error as ArgumentError {
             return .usageError(error.message, usage: MakeArguments.usage)
         } catch let failure as Failure {
@@ -25,7 +25,7 @@ enum MakeCommand {
         var stdout = ""
     }
 
-    private static func make(_ arguments: MakeArguments, in environment: CommandEnvironment) throws -> CommandResult {
+    private static func make(_ arguments: MakeArguments, in environment: CommandEnvironment) async throws -> CommandResult {
         // PL-2: before anything else is read or made.
         let output = arguments.output.map(environment.url(for:))
         if let output {

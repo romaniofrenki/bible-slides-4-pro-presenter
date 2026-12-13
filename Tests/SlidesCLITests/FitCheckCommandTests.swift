@@ -36,12 +36,12 @@ struct FitCheckCommandTests {
         Entry(group: "Madeup 3:1", gi: 2, text: BoxText([.init(text: "xyz")])),
     ]
 
-    @Test func reportsMatchesAndMismatchesOnBothSides() throws {
+    @Test func reportsMatchesAndMismatchesOnBothSides() async throws {
         let sandbox = try Sandbox(list: "")
         defer { sandbox.remove() }
         try Self.write(Self.mixed, to: sandbox.root.appendingPathComponent("made-up.slides.json"))
 
-        let result = SlidesTool.run(["fit-check", sandbox.root.appendingPathComponent("made-up.slides.json").path],
+        let result = await SlidesTool.run(["fit-check", sandbox.root.appendingPathComponent("made-up.slides.json").path],
                                     environment: sandbox.environment(measurer: Self.measurer))
 
         #expect(result == CommandResult(exitCode: 1, stdout: """
@@ -59,20 +59,20 @@ struct FitCheckCommandTests {
         }
     }
 
-    @Test func passesWhenEveryPointMatches() throws {
+    @Test func passesWhenEveryPointMatches() async throws {
         let sandbox = try Sandbox(list: "")
         defer { sandbox.remove() }
         try Self.write(Array(Self.mixed.prefix(4)), to: sandbox.root.appendingPathComponent("one.slides.json"))
 
         // A relative path, from the current folder.
-        let result = SlidesTool.run(["fit-check", "../one.slides.json"], environment: sandbox.environment(measurer: Self.measurer))
+        let result = await SlidesTool.run(["fit-check", "../one.slides.json"], environment: sandbox.environment(measurer: Self.measurer))
 
         #expect(result.exitCode == 0)
         #expect(result.stdout.hasSuffix("\n1 split point, 0 mismatches\n"))
         #expect(result.stdout.hasPrefix("one.slides.json: 1 split point, 0 mismatches\n"))
     }
 
-    @Test func noSplitPointIsAFailure() throws {
+    @Test func noSplitPointIsAFailure() async throws {
         let sandbox = try Sandbox(list: "")
         defer { sandbox.remove() }
         let file = sandbox.root.appendingPathComponent("whole-verses.slides.json")
@@ -81,7 +81,7 @@ struct FitCheckCommandTests {
             Entry(group: "Madeup 4:1-2", gi: 0, text: BoxText([.init(text: "beta", verseNumber: 2)])),
         ], to: file)
 
-        let result = SlidesTool.run(["fit-check", file.path], environment: sandbox.environment(measurer: Self.measurer))
+        let result = await SlidesTool.run(["fit-check", file.path], environment: sandbox.environment(measurer: Self.measurer))
 
         #expect(result == CommandResult(exitCode: 1, stdout: """
             whole-verses.slides.json: 0 split points, 0 mismatches
@@ -91,7 +91,7 @@ struct FitCheckCommandTests {
     }
 
     /// A later save repeats an earlier file's groups: counted once, in the first file.
-    @Test func groupsRepeatedFromAnEarlierFileAreSkipped() throws {
+    @Test func groupsRepeatedFromAnEarlierFileAreSkipped() async throws {
         let sandbox = try Sandbox(list: "")
         defer { sandbox.remove() }
         let first = sandbox.root.appendingPathComponent("a.slides.json")
@@ -100,7 +100,7 @@ struct FitCheckCommandTests {
         try Self.write(Array(Self.mixed.prefix(4)) + Array(Self.mixed[4...5]).map { var entry = $0; entry.gi = 1; return entry },
                        to: second)
 
-        let result = SlidesTool.run(["fit-check", first.path, second.path], environment: sandbox.environment(measurer: Self.measurer))
+        let result = await SlidesTool.run(["fit-check", first.path, second.path], environment: sandbox.environment(measurer: Self.measurer))
 
         let lines = result.stdout.split(separator: "\n").map(String.init)
         #expect(lines.contains("b.slides.json: 1 split point, 1 mismatch; 1 group repeats an earlier file's, skipped"))
@@ -108,27 +108,27 @@ struct FitCheckCommandTests {
         #expect(result.exitCode == 1)
     }
 
-    @Test func badArgumentsAndUnreadableFiles() throws {
+    @Test func badArgumentsAndUnreadableFiles() async throws {
         let sandbox = try Sandbox(list: "")
         defer { sandbox.remove() }
         let environment = sandbox.environment(measurer: Self.measurer)
 
-        let none = SlidesTool.run(["fit-check"], environment: environment)
+        let none = await SlidesTool.run(["fit-check"], environment: environment)
         #expect(none == CommandResult(exitCode: 2, stdout: "", stderr: "error: no oracle file given\n\(FitCheckCommand.usage)\n"))
-        let option = SlidesTool.run(["fit-check", "--fast"], environment: environment)
+        let option = await SlidesTool.run(["fit-check", "--fast"], environment: environment)
         #expect(option.exitCode == 2 && option.stderr.hasPrefix("error: unknown option --fast\n"))
-        let missing = SlidesTool.run(["fit-check", "missing.slides.json"], environment: environment)
+        let missing = await SlidesTool.run(["fit-check", "missing.slides.json"], environment: environment)
         #expect(missing == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the oracle file \"missing.slides.json\"\n"))
         try Data("not json".utf8).write(to: sandbox.root.appendingPathComponent("bad.slides.json"))
-        let bad = SlidesTool.run(["fit-check", "../bad.slides.json"], environment: environment)
+        let bad = await SlidesTool.run(["fit-check", "../bad.slides.json"], environment: environment)
         #expect(bad == CommandResult(exitCode: 2, stdout: "", stderr: "error: can't read the oracle file \"bad.slides.json\"\n"))
     }
 
-    @Test func unknownCommandShowsEveryCommand() throws {
+    @Test func unknownCommandShowsEveryCommand() async throws {
         let sandbox = try Sandbox(list: "")
         defer { sandbox.remove() }
 
-        let result = SlidesTool.run(["build"], environment: sandbox.environment())
+        let result = await SlidesTool.run(["build"], environment: sandbox.environment())
         #expect(result.stderr == "error: unknown command build\n\(MakeArguments.usage)\n\(FitCheckCommand.usage)\n")
     }
 
@@ -137,7 +137,7 @@ struct FitCheckCommandTests {
     /// committed boxes (spikes/fit/boxes.json) add the 19th point.
     @Test(.enabled(if: LocalFiles.url(env: "ORACLE_DIR", default: "local/oracle") != nil,
                    "no oracle folder at ORACLE_DIR or local/oracle (E04-T04)"))
-    func matchesProPresenterOnTheOracleFiles() throws {
+    func matchesProPresenterOnTheOracleFiles() async throws {
         let folder = try #require(LocalFiles.url(env: "ORACLE_DIR", default: "local/oracle"))
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasSuffix(".slides.json") }
@@ -145,7 +145,7 @@ struct FitCheckCommandTests {
         let roundOne = OracleFiles.roundOneFile
         let expectedPoints = roundOne == nil ? 18 : 19
 
-        let result = SlidesTool.run(["fit-check"] + (files + [roundOne].compactMap { $0 }).map(\.path), environment: .live)
+        let result = await SlidesTool.run(["fit-check"] + (files + [roundOne].compactMap { $0 }).map(\.path), environment: .live)
 
         let last = try #require(result.stdout.split(separator: "\n").last)
         let points = try #require(Int(last.prefix { $0.isNumber }))
