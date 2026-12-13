@@ -9,6 +9,8 @@ final class Planner: @unchecked Sendable {
     struct Plan: Sendable {
         /// The job's output; nil when nothing could be planned.
         var output: Job.Output?
+        /// The translations' copyright notices as a group, for the export to append; nil when none has one.
+        var copyright: DeckGroup?
         /// Why nothing could be planned, in one sentence.
         var problem: String?
         /// The workspace's translations, those that could be loaded, in language order.
@@ -168,6 +170,7 @@ final class Planner: @unchecked Sendable {
         plan.boxLanguages = resources.boxLanguages
         do {
             plan.output = try workspace.job.build(with: resources)
+            plan.copyright = try resources.attributionGroup()
             plan.resources = resources
         } catch {
             plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence

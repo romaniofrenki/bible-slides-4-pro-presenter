@@ -136,6 +136,14 @@ public final class ExportSheet {
         return model?.languageWasLeftOut == true ? counts + " · one language" : counts
     }
 
+    /// Says the presentation ends with the copyright notice, naming the translations that have
+    /// one (language order); nil when none has, or with nothing to export.
+    public var copyrightLine: String? {
+        guard deck != nil, model?.copyright != nil else { return nil }
+        let names = (model?.translations ?? []).filter { $0.attribution != nil }.map(\.shortName)
+        return "The presentation ends with the copyright notice for " + names.joined(separator: ", ")
+    }
+
     /// The one sentence when there is nothing to write: why nothing can be planned (the problem
     /// bar's sentence, a theme that can't be read included), else that no entry gives slides;
     /// nil when there is something.
@@ -243,6 +251,13 @@ public final class ExportSheet {
         return deck
     }
 
+    /// `deck` and the copyright notices' group after its entries' groups: what is written.
+    private var deckToWrite: Deck? {
+        guard var deck, let copyright = model?.copyright else { return deck }
+        deck.groups.append(copyright)
+        return deck
+    }
+
     private var file: URL? {
         fileName.map { folder.appendingPathComponent($0, isDirectory: false) }
     }
@@ -250,7 +265,7 @@ public final class ExportSheet {
     /// Checks the place again (it may have become a link since), builds the validated bytes,
     /// then creates the folder and writes atomically: on any failure no file is left.
     private func write(replacing: Bool) {
-        guard canSave, let model, let file, let deck, let theme = model.theme else { return }
+        guard canSave, let model, let file, let deck = deckToWrite, let theme = model.theme else { return }
         failure = nil
         if let refused = Self.refusal(of: file, home: dependencies.home) {
             refusal = refused

@@ -55,7 +55,16 @@ struct ExportSheetView: View {
                 .screenRegion("export.folder")
                 LabeledContent("Contents") {
                     if let summary = sheet.summary {
-                        Text(summary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(summary)
+                            // Supports the counts above it.
+                            if let copyright = sheet.copyrightLine {
+                                Text(copyright)
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     } else if let nothing = sheet.nothingToExport {
                         NoticeLine(sentence: nothing, label: "Nothing to export")
                     }
