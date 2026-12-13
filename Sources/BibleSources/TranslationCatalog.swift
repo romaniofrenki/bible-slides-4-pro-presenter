@@ -133,11 +133,19 @@ public actor TranslationCatalog {
         return byName(bundledEntries) + byName(installedEntries) + byName(importedEntries)
     }
 
-    /// The online group, and why a library's listing failed: its sentence, by service ID.
+    /// The online group, and why a library's listing failed, by service ID.
     public struct OnlineEntries: Equatable, Sendable {
         /// Every library's translations, by name; none from a library whose listing failed.
         public var entries: [Entry]
-        public var problems: [String: String]
+        /// The failure of each library whose listing failed: the app words it and decides from its
+        /// case (no key, a key refused, a failure that may pass with time).
+        public var problems: [String: OnlineError]
+    }
+
+    /// The services the catalog has a library for, in the order given: known at once, without a
+    /// listing or the network.
+    public nonisolated var onlineServices: [OnlineService] {
+        online.map(\.service)
     }
 
     /// Asks every library for its listing afresh.
@@ -154,8 +162,11 @@ public actor TranslationCatalog {
                         schemeCanChange: true, state: .available, notes: [], attribution: listing.attribution
                     ))
                 }
+            } catch let error as OnlineError {
+                listed.problems[service.id] = error
             } catch {
-                listed.problems[service.id] = Explanation.sentence(of: error, themeFile: "")
+                // The library throws only `OnlineError`s, but for a cancelled listing.
+                listed.problems[service.id] = .connectionFailed(service: service.name)
             }
         }
         listed.entries = byName(listed.entries)

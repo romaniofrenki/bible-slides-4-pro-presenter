@@ -52,19 +52,25 @@ public final class ScreenshotWalk {
     private let folder: URL
     private let cacheFolder: URL
     private let madeUpBibles: URL?
+    /// The made-up online service the model's catalog lists.
+    private let online: OnlinePictures
     let regions = ScreenRegions()
 
     /// The app's own dependencies, but the settings in memory, the cache, the presets and the
-    /// translations' catalog in temporary folders (no installed Bible is read), and `theme` (only
-    /// read, through its copy) instead of the default theme when given.
-    public static func dependencies(theme: URL?) -> AppModel.Dependencies {
+    /// translations' catalog in temporary folders (no installed Bible is read), the online group
+    /// over `online`'s made-up service and its key in memory, and `theme` (only read, through its
+    /// copy) instead of the default theme when given.
+    static func dependencies(theme: URL?, online: OnlinePictures = OnlinePictures()) -> AppModel.Dependencies {
         var dependencies = AppModel.Dependencies.live()
         dependencies.cacheFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlides-screenshots-" + UUID().uuidString, isDirectory: true)
         // The real catalog is never built: it would tidy the app's own cache folder. The walk's
-        // has no online library, so neither the Keychain nor the network is touched.
+        // online library is a made-up one in memory, and its key store too, so neither the
+        // Keychain nor the network is touched.
         let folder = dependencies.cacheFolder
-        dependencies.makeCatalog = { AppModel.Dependencies.temporaryCatalog(in: folder) }
+        let library = online.library
+        dependencies.makeCatalog = { AppModel.Dependencies.temporaryCatalog(in: folder, online: [library]) }
+        dependencies.keys = online.keys
         (dependencies.bibleFolders, dependencies.home) = (AppModel.Dependencies.temporaryBibleFolders(in: folder), folder)
         dependencies.translationsProblem = nil
         dependencies.preferences = MemorySettings()
@@ -79,10 +85,11 @@ public final class ScreenshotWalk {
     /// is loaded. The walk fails when one isn't there.
     static let madeUpBibles = ["readable", "newer", "notes", "empty"]
 
-    init(model: AppModel, folder: URL, cacheFolder: URL, madeUpBibles: URL? = nil) {
+    init(model: AppModel, folder: URL, cacheFolder: URL, online: OnlinePictures = OnlinePictures(), madeUpBibles: URL? = nil) {
         self.model = model
         self.folder = folder
         self.cacheFolder = cacheFolder
+        self.online = online
         self.madeUpBibles = madeUpBibles
     }
 
@@ -121,6 +128,7 @@ public final class ScreenshotWalk {
             try await shootExport(window)
             try await shootThemeSheet(window)
             try await shootTranslationsSheet(window)
+            try await shootOnlineGroup(window)
             try await shootTranslationThatCantLoad(window)
             let theme = model.themeFile
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
@@ -688,6 +696,60 @@ public final class ScreenshotWalk {
         await model.settled()
     }
 
+    /// The Translations sheet's `Online` group (E11-T04) over the made-up service, scrolled to it:
+    /// no key, a key typed (dots only), the key being checked, its 25 made-up translations with a
+    /// chosen one's notice (at the smallest window too), a key refused, and no network with
+    /// `Check Again`. The key is a made-up one and is removed at the end.
+    private func shootOnlineGroup(_ window: NSWindow) async throws {
+        let sheet = try openAtOnline()
+        try await shootLightAndDark("70-translations-online-no-key", window)
+        sheet.keyDraft = "made-up-key-for-pictures"
+        try await shootLightAndDark("71-translations-online-typing", window)
+
+        online.reply = .held
+        sheet.saveKey()
+        guard sheet.keySaved else { throw Failure(description: "the made-up key wasn't saved") }
+        for _ in 0..<Self.settleTries where online.held == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        guard online.held > 0 else { throw Failure(description: "the made-up listing request wasn't held") }
+        try await shootLightAndDark("72-translations-online-checking", window, settling: false)
+        online.release()
+        model.closeTranslationsSheet()
+
+        // Chosen for language 2, so it is loaded and its notice is shown.
+        model.language2ID = "madeup:1"
+        await model.settled()
+        _ = try openAtOnline()
+        try await shootLightAndDark("73-translations-online", window)
+        try await shoot("73-translations-online-smallest", window, size: Self.smallestWindowSize)
+        model.closeTranslationsSheet()
+        model.language2ID = nil
+        await model.settled()
+
+        online.reply = .status(401)
+        _ = try openAtOnline()
+        try await shootLightAndDark("74-translations-online-bad-key", window)
+        model.closeTranslationsSheet()
+        // Another key: the refused one's cool-down ends with it.
+        model.keys.setKey("another-made-up-key", for: OnlinePictures.service)
+        online.reply = .offline
+        _ = try openAtOnline()
+        try await shootLightAndDark("75-translations-online-offline", window)
+        model.closeTranslationsSheet()
+
+        model.keys.setKey(nil, for: OnlinePictures.service)
+        online.reply = .listing
+        model.retryOnline()
+        await model.settled()
+    }
+
+    /// Opens the Translations sheet scrolled to its `Online` group.
+    private func openAtOnline() throws -> TranslationsSheet {
+        model.openTranslationsSheet()
+        guard let sheet = model.translationsSheet else { throw Failure(description: "the Translations sheet didn't open") }
+        sheet.opensAtOnline = true
+        return sheet
+    }
+
     /// A chosen translation that can't be loaded (E08 gate): a made-up Bible that lists as
     /// available and holds no verses, chosen as language 2. The problem bar over the one-language
     /// preview, then the Export sheet saying the file holds language 1 only (the two entries that
@@ -811,18 +873,19 @@ public final class ScreenshotWalk {
     }
 
     /// `<name>` in light mode, then `<name>-dark`.
-    private func shootLightAndDark(_ name: String, _ window: NSWindow) async throws {
-        try await shoot(name, window)
+    private func shootLightAndDark(_ name: String, _ window: NSWindow, settling: Bool = true) async throws {
+        try await shoot(name, window, settling: settling)
         NSApp.appearance = NSAppearance(named: .darkAqua)
-        try await shoot(name + "-dark", window)
+        try await shoot(name + "-dark", window, settling: settling)
         NSApp.appearance = NSAppearance(named: .aqua)
     }
 
-    /// Waits for the newest plan, brings the window to `size` and draws it until the last few
+    /// Waits for the newest plan (unless not `settling`: a request held on purpose would never
+    /// let the model settle), brings the window to `size` and draws it until the last few
     /// drawings and the parts' frames are the same (the layout has settled), then writes the
     /// picture and its regions.
-    private func shoot(_ name: String, _ window: NSWindow, size: CGSize = windowSize) async throws {
-        await model.settled()
+    private func shoot(_ name: String, _ window: NSWindow, size: CGSize = windowSize, settling: Bool = true) async throws {
+        if settling { await model.settled() }
         guard let frameView = window.contentView?.superview else { throw Failure(description: "the window has no frame view") }
         // SwiftUI applies a change on a later turn of the run loop, the inspector slides in on its
         // own clock, and a busy Mac makes both slower: a fixed wait isn't enough. The window is

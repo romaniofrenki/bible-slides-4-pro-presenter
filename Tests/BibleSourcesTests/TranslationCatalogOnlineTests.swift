@@ -32,10 +32,6 @@ private struct OnlinePlace {
     }
 }
 
-private func sentence(_ error: OnlineError) -> String {
-    error.sentence(themeFile: "")
-}
-
 /// Romans' doxology, as a service's configuration may correct it.
 private let doxology = Numbering.Correction(from: "ROM 16:25-27", to: "ROM 14:24-26")
 
@@ -89,13 +85,21 @@ struct TranslationCatalogOnlineTests {
         #expect(place.transport.requests.isEmpty)
     }
 
-    @Test func withNoKeyTheGroupIsEmptyAndItsSentenceIsAProblem() async {
+    /// The services the catalog has a library for, known at once (the Translations sheet's key row).
+    @Test func theOnlineServicesAreTheLibraries() {
+        let place = OnlinePlace()
+        let other = PlainJSONProvider(id: "other", name: "Other")
+        #expect(place.catalog(online: [place.library(other), place.library()]).onlineServices.map(\.id) == ["other", "plain"])
+        #expect(place.catalog(online: []).onlineServices.isEmpty)
+    }
+
+    @Test func withNoKeyTheGroupIsEmptyAndItsErrorIsAProblem() async {
         let place = OnlinePlace()
         place.keys.setKey(nil, for: PlainJSONProvider().service)
         let listed = await place.catalog().onlineEntries()
 
         #expect(listed.entries.isEmpty)
-        #expect(listed.problems == ["plain": sentence(.noKey(service: "Plain"))])
+        #expect(listed.problems == ["plain": .noKey(service: "Plain")])
         #expect(place.transport.requests.isEmpty)
     }
 
@@ -107,7 +111,7 @@ struct TranslationCatalogOnlineTests {
         let listed = await catalog.onlineEntries()
 
         #expect(listed.entries.isEmpty)
-        #expect(listed.problems == ["plain": sentence(.offline(service: "Plain"))])
+        #expect(listed.problems == ["plain": .offline(service: "Plain")])
         #expect(await catalog.entries().map(\.id) == ["kjv", "russyn"])
     }
 
@@ -124,7 +128,7 @@ struct TranslationCatalogOnlineTests {
         let listed = await catalog.onlineEntries()
 
         #expect(listed.entries.map(\.id) == ["plain:7", "plain:8", "plain:9"])
-        #expect(listed.problems == ["other": sentence(.badKey(service: "Other"))])
+        #expect(listed.problems == ["other": .badKey(service: "Other")])
     }
 
     @Test func aProblemIsGoneOnceTheListingWorks() async {
