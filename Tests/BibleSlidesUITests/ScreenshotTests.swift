@@ -80,7 +80,7 @@ struct ScreenshotTests {
         // key row and the state line; with the key's translations, the chosen one's row (its
         // notice) and the Cyrillic one's.
         let online = ["review", "preview", "translations", "translations.list", "translations.buttons",
-                      "translations.online.key", "translations.online.state"]
+                      "translations.online.madeup.key", "translations.online.madeup.state"]
         let ready = online + ["translations.row.madeup:1", "translations.row.madeup:2"]
         all["70-translations-online-no-key"] = online
         all["71-translations-online-typing"] = online

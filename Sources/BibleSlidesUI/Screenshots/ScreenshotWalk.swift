@@ -707,16 +707,16 @@ public final class ScreenshotWalk {
         model.language2ID = "madeup:1"
         await model.settled()
         model.openTranslationsSheet()
-        guard let sheet = model.translationsSheet, sheet.opensAtOnline else {
+        guard let sheet = model.translationsSheet, sheet.opensAtOnline == OnlinePictures.service.id else {
             throw Failure(description: "the Translations sheet didn't open at the Online group by itself")
         }
         try await shootLightAndDark("70-translations-online-no-key", window)
-        sheet.keyDraft = "made-up-key-for-pictures"
+        sheet.keyDrafts[OnlinePictures.service.id] = "made-up-key-for-pictures"
         try await shootLightAndDark("71-translations-online-typing", window)
 
         online.reply = .held
-        sheet.saveKey()
-        guard sheet.keySaved else { throw Failure(description: "the made-up key wasn't saved") }
+        sheet.saveKey(for: OnlinePictures.service.id)
+        guard sheet.keySaved(for: OnlinePictures.service.id) else { throw Failure(description: "the made-up key wasn't saved") }
         for _ in 0..<Self.settleTries where online.held == 0 { try await Task.sleep(for: .milliseconds(50)) }
         guard online.held > 0 else { throw Failure(description: "the made-up listing request wasn't held") }
         try await shootLightAndDark("72-translations-online-checking", window, settling: false)
@@ -754,7 +754,7 @@ public final class ScreenshotWalk {
         let notes = cacheFolder.appendingPathComponent("Notes.txt")
         try Data("not a translation".utf8).write(to: notes)
         online.keys.refusesChanges = true
-        offline.removeKey()
+        offline.removeKey(for: OnlinePictures.service.id)
         online.keys.refusesChanges = false
         offline.importFile(notes)
         await model.settled()
@@ -771,7 +771,7 @@ public final class ScreenshotWalk {
     private func openAtOnline() throws -> TranslationsSheet {
         model.openTranslationsSheet()
         guard let sheet = model.translationsSheet else { throw Failure(description: "the Translations sheet didn't open") }
-        sheet.opensAtOnline = true
+        sheet.opensAtOnline = OnlinePictures.service.id
         return sheet
     }
 

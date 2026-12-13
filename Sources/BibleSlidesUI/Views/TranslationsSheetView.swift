@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The Translations sheet (`AppModel.translationsSheet`): the sources in three sections, each
 /// row with its name, abbreviation, language and numbering (or why it can't be used), the folders
-/// ProPresenter's Bibles were looked for in, `Import…` and `Remove…`; then the `Online` group
-/// (the key, its state, the key's translations by language); then `Done`. A file chosen to import
+/// ProPresenter's Bibles were looked for in, `Import…` and `Remove…`; then an `Online` group per
+/// online service (the key, its state, the key's translations by language); then `Done`. A file chosen to import
 /// turns the sheet into the import step (`ImportStepView`). It shows what the model says and
 /// sends its actions; nothing here is decided.
 struct TranslationsSheetView: View {
@@ -14,11 +14,14 @@ struct TranslationsSheetView: View {
     /// gives up ↩ meanwhile; once the key is saved or removed the focus moves to the control that
     /// takes its place, so ↩ is `Done`'s again and VoiceOver's cursor stays in the row.
     @FocusState private var focus: KeyRowFocus?
-    /// A key was just saved: the focus goes to `Remove` once it is on (it is off while the key is checked).
-    @State private var focusRemoveWhenOn = false
+    /// The service whose key was just saved: the focus goes to its `Remove` once it is on (it is
+    /// off while the key is checked).
+    @State private var focusRemoveWhenOn: String?
 
-    /// The `Online` title's row, which the list scrolls to.
-    private static let onlineID = "translations.online"
+    /// A service's `Online` title's row, which the list scrolls to.
+    private static func onlineID(_ serviceID: String) -> String {
+        "translations.online.\(serviceID)"
+    }
 
     var body: some View {
         @Bindable var sheet = sheet
@@ -70,7 +73,7 @@ struct TranslationsSheetView: View {
                             extras(of: section)
                         }
                     }
-                    if let online = sheet.online {
+                    ForEach(sheet.onlineGroups) { online in
                         onlineSection(online)
                     }
                 }
@@ -83,14 +86,14 @@ struct TranslationsSheetView: View {
                 // once, and again after the list's first layout (scrolled before it, the list ends at
                 // an estimate): the scroll is the same twice, and the model forgets it after the second.
                 .onAppear {
-                    if sheet.opensAtOnline { scroller.scrollTo(Self.onlineID, anchor: .top) }
+                    if let service = sheet.opensAtOnline { scroller.scrollTo(Self.onlineID(service), anchor: .top) }
                 }
                 .task {
-                    guard sheet.opensAtOnline else { return }
+                    guard let service = sheet.opensAtOnline else { return }
                     // Two turns of the run loop: the layout pass of the list is one of them.
                     await nextRunLoopTurn()
                     await nextRunLoopTurn()
-                    scroller.scrollTo(Self.onlineID, anchor: .top)
+                    scroller.scrollTo(Self.onlineID(service), anchor: .top)
                     sheet.scrolledToOnline()
                 }
             }
@@ -108,7 +111,7 @@ struct TranslationsSheetView: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Done") { model.closeTranslationsSheet() }
-                    .keyboardShortcut(focus == .key ? nil : .defaultAction)
+                    .keyboardShortcut(focus?.isKeyField == true ? nil : .defaultAction)
                     .disabled(!sheet.canClose)
                     .help("Close (↩)")
             }
@@ -142,18 +145,18 @@ struct TranslationsSheetView: View {
             .selectionDisabled()
     }
 
-    /// The `Online` group: its title, the key row with the state line under it, then, once the key
-    /// is checked, its translations under their languages' headings (when there are several).
+    /// A service's `Online` group: its title, the key row with the state line under it, then, once
+    /// the key is checked, its translations under their languages' headings (when there are several).
     @ViewBuilder
     private func onlineSection(_ online: TranslationsSheet.OnlineGroup) -> some View {
         Section {
             title(online.title)
-                .id(Self.onlineID)
+                .id(Self.onlineID(online.id))
             VStack(alignment: .leading, spacing: 4) {
                 OnlineKeyRow(sheet: sheet, group: online, focus: $focus, focusRemoveWhenOn: $focusRemoveWhenOn)
-                    .screenRegion("translations.online.key")
+                    .screenRegion("translations.online.\(online.id).key")
                 OnlineStateLine(sheet: sheet, group: online)
-                    .screenRegion("translations.online.state")
+                    .screenRegion("translations.online.\(online.id).state")
             }
             .selectionDisabled()
             ForEach(online.lines) { line in
@@ -341,9 +344,13 @@ private struct TranslationRowView: View {
     }
 }
 
-/// The key row's controls that take the focus.
+/// The key rows' controls that take the focus, by service ID.
 private enum KeyRowFocus: Hashable {
-    case key, remove
+    case key(String), remove(String)
+
+    var isKeyField: Bool {
+        if case .key = self { true } else { false }
+    }
 }
 
 /// The `Online` group's key: its label, then a secure field with `Save`, or, once a key is saved,
@@ -353,10 +360,9 @@ private struct OnlineKeyRow: View {
     let sheet: TranslationsSheet
     let group: TranslationsSheet.OnlineGroup
     var focus: FocusState<KeyRowFocus?>.Binding
-    @Binding var focusRemoveWhenOn: Bool
+    @Binding var focusRemoveWhenOn: String?
 
     var body: some View {
-        @Bindable var sheet = sheet
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             // The field is named after it; read once.
             Text(group.keyLabel)
@@ -368,46 +374,52 @@ private struct OnlineKeyRow: View {
                     .accessibilityLabel(group.keyLabel + ", saved")
                 Button("Remove") { remove() }
                     .fixedSize()
-                    .focused(focus, equals: .remove)
-                    .disabled(!sheet.canRemoveKey)
+                    .focused(focus, equals: .remove(group.id))
+                    .disabled(!group.canRemoveKey)
                     .help("Delete the key from this Mac's Keychain")
                     .accessibilityLabel("Remove " + group.keyLabel)
             } else {
-                SecureField(group.keyLabel, text: $sheet.keyDraft, prompt: Text("Paste the key"))
+                SecureField(group.keyLabel, text: draft, prompt: Text("Paste the key"))
                     .labelsHidden()
                     .textContentType(nil)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
-                    .focused(focus, equals: .key)
+                    .focused(focus, equals: .key(group.id))
                     .onSubmit { save() }
                 Button("Save") { save() }
                     .fixedSize()
-                    .disabled(!sheet.canSaveKey)
+                    .disabled(!group.canSaveKey)
                     .help("Keep the key in this Mac's Keychain")
                     .accessibilityLabel("Save " + group.keyLabel)
             }
         }
         // `Remove` is off while the key is checked: the focus goes to it when it comes on.
-        .onChange(of: sheet.canRemoveKey) {
-            if focusRemoveWhenOn, sheet.canRemoveKey {
-                focus.wrappedValue = .remove
-                focusRemoveWhenOn = false
+        .onChange(of: group.canRemoveKey) {
+            if focusRemoveWhenOn == group.id, group.canRemoveKey {
+                focus.wrappedValue = .remove(group.id)
+                focusRemoveWhenOn = nil
             }
         }
     }
 
+    /// The group's key field's text.
+    private var draft: Binding<String> {
+        let (sheet, id) = (sheet, group.id)
+        return Binding(get: { sheet.keyDrafts[id] ?? "" }, set: { sheet.keyDrafts[id] = $0 })
+    }
+
     /// `Remove`: the field is back once the key is gone, and takes the focus.
     private func remove() {
-        sheet.removeKey()
-        if !sheet.keySaved { focus.wrappedValue = .key }
+        sheet.removeKey(for: group.id)
+        if !sheet.keySaved(for: group.id) { focus.wrappedValue = .key(group.id) }
     }
 
     /// `Save`: the field is gone once the key is kept, so the focus must not stay on it.
     private func save() {
-        sheet.saveKey()
-        if sheet.keySaved {
+        sheet.saveKey(for: group.id)
+        if sheet.keySaved(for: group.id) {
             focus.wrappedValue = nil
-            focusRemoveWhenOn = true
+            focusRemoveWhenOn = group.id
         }
     }
 }
@@ -433,7 +445,7 @@ private struct OnlineStateLine: View {
                     .textSelection(.enabled)
                 Spacer(minLength: 12)
                 if group.canCheckAgain {
-                    Button("Check Again") { sheet.checkAgain() }
+                    Button("Check Again") { sheet.checkAgain(for: group.id) }
                         .fixedSize()
                         .help("List the key's translations again")
                 }
