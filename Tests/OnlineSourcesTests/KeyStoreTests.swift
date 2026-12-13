@@ -15,6 +15,10 @@ private let service = OnlineService(
         #expect(EnvironmentKeyStore(environment: ["STUB_API_KEY": "k1", "STUB_API": "k2"]).key(for: service) == "k1")
     }
 
+    @Test func theStoreNamesTheVariablesItReads() {
+        #expect(EnvironmentKeyStore.variables(for: service) == ["STUB_API_KEY", "STUB_API"])
+    }
+
     @Test func anEmptyOrMissingVariableIsNoKey() {
         #expect(EnvironmentKeyStore(environment: [:]).key(for: service) == nil)
         #expect(EnvironmentKeyStore(environment: ["STUB_API_KEY": ""]).key(for: service) == nil)

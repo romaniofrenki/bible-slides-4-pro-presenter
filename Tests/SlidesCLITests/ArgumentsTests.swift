@@ -4,7 +4,7 @@ import Testing
 
 @Suite("make's arguments")
 struct ArgumentsTests {
-    @Test func readsEveryOption() async throws {
+    @Test func readsEveryOption() throws {
         let arguments = try MakeArguments([
             "list.txt", "-o", "out/Sunday.pro", "--theme", "theme/Theme", "--translation", "russyn",
             "--mode", "verse", "--reference", "passage", "--no-verse-numbers", "--name", "Sunday service",
@@ -34,7 +34,7 @@ struct ArgumentsTests {
         #expect(arguments.force)
     }
 
-    @Test func defaults() async throws {
+    @Test func defaults() throws {
         let arguments = try MakeArguments(["list.txt", "--print-deck"])
         #expect(arguments.output == nil)
         #expect(arguments.printDeck)
@@ -51,7 +51,7 @@ struct ArgumentsTests {
         #expect(!arguments.force)
     }
 
-    @Test func readsTheTranslationOptions() async throws {
+    @Test func readsTheTranslationOptions() throws {
         let both = try MakeArguments(["list.txt", "--print-deck", "--translation", "russyn", "--translation2", "kjv", "--typed-in", "kjv"])
         #expect(both.translation == "russyn")
         #expect(both.translation2 == "kjv")
@@ -111,7 +111,7 @@ struct ArgumentsTests {
         }
     }
 
-    @Test func joinAndAloneAreReadLikeBreakInTheOrderGiven() async throws {
+    @Test func joinAndAloneAreReadLikeBreakInTheOrderGiven() throws {
         let arguments = try MakeArguments([
             "list.txt", "--print-deck", "--join", "2=3,5", "--break", "1=4", "--alone", "4=6:1,7", "--join", "1=2",
         ])

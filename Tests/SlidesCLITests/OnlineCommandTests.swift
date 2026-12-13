@@ -81,6 +81,36 @@ struct OnlineCommandTests {
         #expect(FileManager.default.fileExists(atPath: sandbox.outFile.path))
     }
 
+    /// A notice too long for one line is split over slides, each flagged under the `copyright →` line.
+    @Test func aSplitCopyrightNoticeIsFlaggedUnderItsLine() async throws {
+        let sandbox = try sandbox("Genesis 1:1")
+        defer { sandbox.remove() }
+        let oneLine = FakeMeasurer(charactersPerLine: 20, linesPerBox: 1, perBoxName: ["Reference": (40, 1)])
+
+        let result = await sandbox.make(["--print-deck", "--translation", "youversion:7"], measurer: oneLine)
+
+        #expect(result.stderr.hasSuffix("""
+            copyright → © MUV, 2 slides
+               slide 1 "©": bibleVerse split
+               slide 2 "©": bibleVerse split
+
+            """), "\(result.stderr)")
+    }
+
+    /// No entry gives slides, so no copyright group is written and the report doesn't list one.
+    @Test func aListThatGivesNoSlidesReportsNoCopyrightGroup() async throws {
+        let sandbox = try sandbox("Нечто 1:1")
+        defer { sandbox.remove() }
+
+        let result = await sandbox.make(["-o", sandbox.outFile.path, "--translation", "youversion:7"])
+
+        #expect(result == CommandResult(exitCode: 2, stdout: """
+            writes for ProPresenter \(target); installed: the same
+            1. Нечто 1:1 → not read: no book called "Нечто"
+
+            """, stderr: "error: nothing written: no entry of the list gives slides\n"))
+    }
+
     @Test func theKeyComesFromTheCommandsVariablesUnderEitherName() async throws {
         for name in ["YOUVERSION_API_KEY", "YOUVERSION_API"] {
             let sandbox = try sandbox("Genesis 1:1", variables: [name: Self.key])
@@ -214,6 +244,13 @@ struct OnlineCommandTests {
 
         #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: "error: no API key for YouVersion: set YOUVERSION_API_KEY\n"))
         #expect(sandbox.transport.requests.isEmpty)
+    }
+
+    /// The variable named is the first one the key store reads, whatever the service.
+    @Test func theMissingKeySentenceNamesTheStoresFirstVariable() {
+        let service = OnlineService(id: "stub", name: "Stub", host: "api.example.org", needsKey: true,
+                                    languages: ["en"], numberings: [:])
+        #expect(OnlineServices.MissingKey(service: service).sentence(themeFile: "") == "no API key for Stub: set STUB_API_KEY")
     }
 
     @Test func onlineWhoseListingFailsEndsWithItsSentence() async throws {

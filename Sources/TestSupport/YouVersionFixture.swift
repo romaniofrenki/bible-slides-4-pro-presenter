@@ -1,7 +1,6 @@
 import Foundation
 import OnlineSources
 import SlidesCore
-import TestSupport
 
 /// `OnlineFixtureBible` served through a `FakeTransport` in YouVersion's real shapes
 /// (`docs/research/2026-12-10-youversion-api.md`), with made-up words only: the listing per

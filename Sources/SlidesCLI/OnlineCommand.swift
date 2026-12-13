@@ -49,7 +49,7 @@ struct OnlineServices {
         var service: OnlineService
 
         func sentence(themeFile: String) -> String {
-            "no API key for \(service.name): set \(service.id.uppercased())_API_KEY"
+            "no API key for \(service.name): set \(EnvironmentKeyStore.variables(for: service)[0])"
         }
     }
 }

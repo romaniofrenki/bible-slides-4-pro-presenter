@@ -64,9 +64,15 @@ public struct EnvironmentKeyStore: KeyStore {
         self.environment = environment
     }
 
-    public func key(for service: OnlineService) -> String? {
+    /// The variables read for `service`, in the order they are tried: the first is the one to tell a
+    /// user to set.
+    public static func variables(for service: OnlineService) -> [String] {
         let prefix = service.id.uppercased()
-        return ["\(prefix)_API_KEY", "\(prefix)_API"].lazy.compactMap { environment[$0] }.first { !$0.isEmpty }
+        return ["\(prefix)_API_KEY", "\(prefix)_API"]
+    }
+
+    public func key(for service: OnlineService) -> String? {
+        Self.variables(for: service).lazy.compactMap { environment[$0] }.first { !$0.isEmpty }
     }
 }
 

@@ -91,10 +91,11 @@ enum MakeCommand {
             built = try build(job, with: resources, themeName: themeName)
         }
 
-        // The translations' copyright notices, after the entries' groups: not part of the plan.
+        // The translations' copyright notices, after the entries' groups: not part of the plan,
+        // and none when no entry gives slides (nothing is written then).
         let copyright: DeckGroup?
         do {
-            copyright = try resources.attributionGroup()
+            copyright = built.deck.groups.isEmpty ? nil : try resources.attributionGroup()
         } catch {
             throw Failure(message: Explanation.sentence(of: error, themeFile: themeName))
         }
