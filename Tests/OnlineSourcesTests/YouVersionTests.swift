@@ -125,6 +125,39 @@ private func words(_ verses: [Int: String]) -> [Int: String] {
         }
     }
 
+    // MARK: - A Bible's details
+
+    @Test func theDetailsAreOneBiblesPath() {
+        let details = YouVersion().translation("7").flatMap { request(of: $0) }?.url
+        #expect(details?.absoluteString == "https://api.youversion.com/v1/bibles/7")
+    }
+
+    @Test func theDetailsGiveTheBibleWithItsCopyrightNotice() throws {
+        let body = """
+        {"id": 7, "abbreviation": "MUV", "localized_abbreviation": "MUV-L", "title": "Made-up Version",
+         "localized_title": "Made-up Version L", "language_tag": "en",
+         "copyright": "  © Made-up Society.\\nInvented words only.\\n", "promotional_content": "Read more made-up words",
+         "publisher_name": null, "books": ["GEN"]}
+        """
+        let details = try decoded(try #require(YouVersion().translation("7")), body)
+        #expect(details == OnlineListing(id: "7", name: "Made-up Version L", abbreviation: "MUV-L", language: "en",
+                                         attribution: "© Made-up Society.\nInvented words only."))
+    }
+
+    @Test(arguments: [#""copyright": null"#, #""copyright": " \n ""#, #""copyright": """#])
+    func withoutACopyrightThePromotionalContentIsTheNotice(copyright: String) throws {
+        let body = """
+        {"id": 8, "abbreviation": "SMU", "title": "Second Made-up", "language_tag": "en", \(copyright),
+         "promotional_content": " Promo only "}
+        """
+        #expect(try decoded(try #require(YouVersion().translation("8")), body).attribution == "Promo only")
+    }
+
+    @Test func withNeitherThereIsNoNotice() throws {
+        let body = #"{"id": 9, "abbreviation": "TMU", "title": "Third Made-up", "language_tag": "en", "copyright": " "}"#
+        #expect(try decoded(try #require(YouVersion().translation("9")), body).attribution == nil)
+    }
+
     // MARK: - The index
 
     private func index(_ books: String) throws -> OnlineIndex {

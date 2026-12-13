@@ -17,10 +17,19 @@ public protocol OnlineProvider: Sendable {
     /// token. Called once per language; a service without a language filter answers its whole
     /// list each time (cached).
     func translations(language: String, page: String?) -> OnlineCall<OnlinePage>
+    /// One translation's details, for a service whose listing leaves something out (YouVersion's
+    /// has no copyright notice): when given, `load` reads the translation from it, not the listing.
+    /// Nil, the default, for a service whose listing holds everything.
+    func translation(_ id: String) -> OnlineCall<OnlineListing>?
     /// One translation's books.
     func index(of translation: String) -> OnlineCall<OnlineIndex>
     /// One chapter's verses, verse 0 its title; a verse without words is left out.
     func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]>
+}
+
+public extension OnlineProvider {
+    /// No details call: the listing holds everything.
+    func translation(_ id: String) -> OnlineCall<OnlineListing>? { nil }
 }
 
 /// Who a service is, in one value, with its configuration kept beside its adapter so nothing

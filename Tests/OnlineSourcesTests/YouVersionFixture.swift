@@ -5,7 +5,8 @@ import TestSupport
 
 /// `OnlineFixtureBible` served through a `FakeTransport` in YouVersion's real shapes
 /// (`docs/research/2026-12-10-youversion-api.md`), with made-up words only: the listing per
-/// language (none in Russian, the made-up Bibles over two English pages), the index with every
+/// language (none in Russian, the made-up Bibles over two English pages, without their notices, as
+/// the live listing sends them), the made-up Bible's details with its notice, the index with every
 /// verse of every chapter and an `INTRO`, and each chapter as passage HTML: a Psalm's title in a
 /// `d` block, poetry lines in `q1`/`q2`, verse labels, the divine name in `nd`, and the missing
 /// verse as its marker and `[3]` label with no words.
@@ -14,6 +15,7 @@ enum YouVersionFixture {
         "/v1/bibles?language_ranges[]=\(language)&page_size=99" + (page.map { "&page_token=\($0)" } ?? "")
     }
 
+    static let detailsPath = "/v1/bibles/\(OnlineFixtureBible.id)"
     static let indexPath = "/v1/bibles/\(OnlineFixtureBible.id)/index"
 
     static func chapterPath(_ book: String, _ chapter: Int) -> String {
@@ -25,6 +27,7 @@ enum YouVersionFixture {
         transport.answer(listingPath("ru"), body: json(["data": [Any](), "next_page_token": NSNull(), "total_size": 0]))
         transport.answer(listingPath("en"), body: page(pages[0], next: "p2", total: pages.joined().count))
         transport.answer(listingPath("en", page: "p2"), body: page(pages[1], next: nil, total: pages.joined().count))
+        transport.answer(detailsPath, body: json(bible(OnlineFixtureBible.listing)))
         transport.answer(indexPath, body: json(["text_direction": "ltr", "books": OnlineFixtureBible.books.map(book)]))
         for book in OnlineFixtureBible.books {
             for (index, verses) in book.chapters.enumerated() {
@@ -37,20 +40,25 @@ enum YouVersionFixture {
         }
     }
 
-    /// One page of `GET /v1/bibles`.
+    /// One page of `GET /v1/bibles`: no Bible's notice, as the live listing sends none.
     private static func page(_ listings: [OnlineListing], next: String?, total: Int) -> String {
         json([
-            "data": listings.map { listing -> [String: Any] in
-                [
-                    "id": Int(listing.id)!, "abbreviation": listing.abbreviation, "localized_abbreviation": listing.abbreviation,
-                    "title": listing.name, "localized_title": listing.name, "language_tag": listing.language,
-                    "copyright": listing.attribution ?? NSNull(), "promotional_content": NSNull(), "info": NSNull(),
-                    "publisher_name": NSNull(), "publisher_url": NSNull(), "books": ["GEN", "1SA", "PSA"],
-                    "youversion_deep_link": "https://example.org/bible/\(listing.id)", "organization_id": NSNull(),
-                ]
-            },
+            "data": listings.map { listing in bible(listing, notice: false) },
             "next_page_token": next ?? NSNull(), "total_size": total,
         ])
+    }
+
+    /// One Bible, as the listing and `GET /v1/bibles/{id}` give it; the notice, made up, is its
+    /// `copyright`, ending in a line break, when `notice`.
+    private static func bible(_ listing: OnlineListing, notice: Bool = true) -> [String: Any] {
+        let copyright = notice ? listing.attribution.map { $0 + "\n" } : nil
+        return [
+            "id": Int(listing.id)!, "abbreviation": listing.abbreviation, "localized_abbreviation": listing.abbreviation,
+            "title": listing.name, "localized_title": listing.name, "language_tag": listing.language,
+            "copyright": copyright ?? NSNull(), "promotional_content": NSNull(), "info": NSNull(),
+            "publisher_name": NSNull(), "publisher_url": NSNull(), "books": ["GEN", "1SA", "PSA"],
+            "youversion_deep_link": "https://example.org/bible/\(listing.id)", "organization_id": NSNull(),
+        ]
     }
 
     /// One book of `GET /v1/bibles/{id}/index`: every verse up to each chapter's last, the missing

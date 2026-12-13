@@ -60,23 +60,19 @@ public actor OnlineLibrary {
                     notFound: .failure(.notFound(service: service.name, what: "translations in \(language)")),
                     forbidden: .badKey(service: service.name)
                 )
-                listed += answer.translations.filter { seen.insert($0.id).inserted }.map {
-                    var listing = $0
-                    listing.language = Self.twoLetterLanguage($0.language)
-                    return listing
-                }
+                listed += answer.translations.filter { seen.insert($0.id).inserted }.map(Self.normalized)
                 page = answer.nextPage
             } while page.map { tokens.insert($0).inserted } ?? false
         }
         return listed
     }
 
-    /// The translation with its listing, its index and its numbering: the one given (the catalog's
-    /// stored choice), else the service's, else the language's guess. Not listed is `notAvailable`.
+    /// The translation with its details (the provider's details call when it gives one, else its
+    /// listing), its index and its numbering: the one given (the catalog's stored choice), else the
+    /// service's, else the language's guess. Not listed, or details refused or not found, is
+    /// `notAvailable`.
     public func load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation {
-        guard let listing = try await translations().first(where: { $0.id == translation }) else {
-            throw OnlineError.notAvailable(service: service.name, translation: translation)
-        }
+        let listing = try await details(of: translation)
         let index = try await value(
             of: provider.index(of: translation),
             notFound: .failure(.notFound(service: service.name, what: "translation \(translation)")),
@@ -89,6 +85,23 @@ public actor OnlineLibrary {
             attribution: listing.attribution
         )
         return OnlineTranslation(info: info, serviceID: translation, index: index, library: self)
+    }
+
+    /// The translation as its details call gives it, else as listed.
+    private func details(of translation: String) async throws -> OnlineListing {
+        let notAvailable = OnlineError.notAvailable(service: service.name, translation: translation)
+        if let call = provider.translation(translation) {
+            return Self.normalized(try await value(of: call, notFound: .failure(notAvailable), forbidden: notAvailable))
+        }
+        guard let listing = try await translations().first(where: { $0.id == translation }) else { throw notAvailable }
+        return listing
+    }
+
+    /// The listing with its language normalized.
+    private static func normalized(_ listing: OnlineListing) -> OnlineListing {
+        var listing = listing
+        listing.language = twoLetterLanguage(listing.language)
+        return listing
     }
 
     /// The tag's primary subtag as a two-letter lowercase code. Foundation's `Locale.LanguageCode`

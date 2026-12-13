@@ -3,16 +3,18 @@ import OnlineSources
 import SlidesCore
 
 /// What every provider must give the library, checked over a `FakeTransport` that serves
-/// `OnlineFixtureBible` in the provider's dialect: the listing across two pages; the made-up Bible
-/// loaded with its info, names and counts (the fixture's, or 300s unless it serves them); every verse's text, verse 0, a missing verse as nil;
-/// a 404 chapter as empty; each status and transport failure as its `OnlineError`; no request to
+/// `OnlineFixtureBible` in the provider's dialect: the listing across two pages (without notices,
+/// when the provider gives a translation's details); the made-up Bible loaded with its info (from
+/// the details when the provider gives them: the same translation as listed, its notice kept), names and counts (the fixture's, or 300s unless it serves them); every verse's text, verse 0, a missing verse as nil;
+/// a 404 chapter as empty; each status and transport failure as its `OnlineError`; a 403 or 404 on the
+/// details as `notAvailable`, details that can't be read as `unreadable`; no request to
 /// another host; the key in no call's unauthorized request (URL, headers or body: it is attached
 /// by `authorize`, in a header or a query item, the service's way). Each provider's test runs it in one line:
 ///
 ///     #expect(await ProviderContract.failures(of: MyProvider(), serving: MyFixture.serve) == [])
 ///
-/// `serve` answers the listing, the index and every chapter of the made-up Bible, as the
-/// provider asks for them. Each failure is one sentence naming the case.
+/// `serve` answers the listing, the details (when the provider asks for them), the index and every
+/// chapter of the made-up Bible, as the provider asks for them. Each failure is one sentence naming the case.
 public enum ProviderContract {
     /// The key every check uses; it must appear in no call's unauthorized request. Public so a
     /// test of the contract can plant it.
@@ -55,9 +57,10 @@ private final class Check {
         await listing()
         await loading()
         await text()
-        let (indexPath, chapterPath) = await paths()
-        if let chapterPath { await failuresOfChapters(at: chapterPath) }
-        if let indexPath { await failuresOfTheIndex(at: indexPath) }
+        let paths = await paths()
+        if let chapter = paths.chapter { await failuresOfChapters(at: chapter) }
+        if let index = paths.index { await failuresOfTheIndex(at: index) }
+        if let details = paths.details { await failuresOfTheDetails(at: details) }
         requestsStayedOnTheHost()
         theKeyStayedOutOfTheCalls()
     }
@@ -67,7 +70,14 @@ private final class Check {
     private func listing() async {
         let (library, transport) = rig()
         do {
-            let listed = try await library.translations()
+            // A provider with details may leave the notice out of its listing, as YouVersion's does.
+            let listed = try await library.translations().map { listing in
+                var listing = listing
+                if hasDetails(listing.id), listing.attribution == nil {
+                    listing.attribution = OnlineFixtureBible.pages.joined().first { $0.id == listing.id }?.attribution
+                }
+                return listing
+            }
             let expected = OnlineFixtureBible.pages.flatMap { $0 }
             if listed != expected { fail("the listing gave \(listed.map(\.id)), not \(expected.map(\.id)) (or their details differ)") }
             if transport.requests.count < 2 { fail("the listing wasn't read over its two pages") }
@@ -85,7 +95,10 @@ private final class Check {
                 id: "\(service.id):\(id)", name: listing.name, shortName: listing.abbreviation, language: listing.language,
                 numbering: service.numberings[id] ?? .guessed(language: listing.language), attribution: listing.attribution
             )
-            if translation.translation != expected { fail("the loaded info is \(translation.translation), not \(expected)") }
+            if translation.translation != expected {
+                let from = hasDetails(id) ? " (from the translation's details)" : ""
+                fail("the loaded info\(from) is \(translation.translation), not \(expected)")
+            }
             for book in OnlineFixtureBible.books {
                 let name = translation.bookName(book.book)
                 if name != book.name { fail("\(book.book.code)'s name is \(quoted(name)), not \(quoted(book.name))") }
@@ -127,23 +140,45 @@ private final class Check {
         }
     }
 
-    /// The index's request and the first chapter's, as the provider makes them; nil for one the
-    /// provider answers itself (no request, so no status to check).
-    private func paths() async -> (index: String?, chapter: String?) {
+    /// The details' request, the index's and the first chapter's, as the provider makes them, each told
+    /// apart by its own failure; nil for one the provider doesn't give or answers itself (no request,
+    /// so no status to check).
+    private func paths() async -> (details: String?, index: String?, chapter: String?) {
         let (library, transport) = rig()
         let sent = { transport.requests.map(FakeTransport.pathAndQuery(of:)) }
         do {
             _ = try await library.translations()
             let listed = Set(sent())
-            let translation = try await library.load(id, numbering: nil)
-            let index = sent().last.flatMap { listed.contains($0) ? nil : $0 }
             let before = sent().count
+            let translation = try await library.load(id, numbering: nil)
+            let loading = sent().dropFirst(before).filter { !listed.contains($0) }
+            var details: String?
+            var index: String?
+            for path in loading {
+                if hasDetails(id) { await kind(of: path, details: &details, index: &index) } else { index = path }
+            }
+            let fetching = sent().count
             _ = try await translation.withText(of: [firstVerse])
-            return (index, sent().count > before ? sent().last : nil)
+            return (details, index, sent().count > fetching ? sent().last : nil)
         } catch {
-            fail("finding the index's and a chapter's requests failed: \(said(error, transport))")
-            return (nil, nil)
+            fail("finding the details', the index's and a chapter's requests failed: \(said(error, transport))")
+            return (nil, nil, nil)
         }
+    }
+
+    /// Which of `load`'s requests `path` is, by what a 404 on it gives: the details' `notAvailable`,
+    /// the index's `notFound`; not by the order they came in.
+    private func kind(of path: String, details: inout String?, index: inout String?) async {
+        let (library, _) = rig { $0.answer(path, status: 404) }
+        do {
+            _ = try await library.load(id, numbering: nil)
+        } catch let error as OnlineError {
+            switch error {
+            case .notAvailable: details = path
+            case .notFound: index = path
+            default: break
+            }
+        } catch {}
     }
 
     private func failuresOfChapters(at path: String) async {
@@ -182,6 +217,24 @@ private final class Check {
         let cases: [(String, (FakeTransport) -> Void, OnlineError?)] = [
             ("a 404 index", { $0.answer(path, status: 404) }, .notFound(service: service.name, what: "translation \(id)")),
             ("an index that can't be read", { $0.answer(path, body: "\u{1}not an answer") }, nil),
+        ]
+        for (what, change, expected) in cases {
+            let (library, _) = rig(change)
+            do {
+                _ = try await library.load(id, numbering: nil)
+                fail("\(what) gave no error")
+            } catch {
+                expect(error, expected, for: what)
+            }
+        }
+    }
+
+    private func failuresOfTheDetails(at path: String) async {
+        let notAvailable = OnlineError.notAvailable(service: service.name, translation: id)
+        let cases: [(String, (FakeTransport) -> Void, OnlineError?)] = [
+            ("details refused with a 403", { $0.answer(path, status: 403) }, notAvailable),
+            ("details not found (a 404)", { $0.answer(path, status: 404) }, notAvailable),
+            ("details that can't be read", { $0.answer(path, body: "\u{1}not an answer") }, nil),
         ]
         for (what, change, expected) in cases {
             let (library, _) = rig(change)
@@ -236,6 +289,11 @@ private final class Check {
         }
     }
 
+    /// Whether the provider gives the translation's details.
+    private func hasDetails(_ translation: String) -> Bool {
+        provider.translation(translation) != nil
+    }
+
     private func fail(_ what: String) {
         failures.append("\(service.name): \(what)")
     }
@@ -274,6 +332,8 @@ private final class BuiltRequests: OnlineProvider, @unchecked Sendable {
     func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
         provider.translations(language: language, page: page)
     }
+
+    func translation(_ id: String) -> OnlineCall<OnlineListing>? { provider.translation(id) }
 
     func index(of translation: String) -> OnlineCall<OnlineIndex> { provider.index(of: translation) }
 

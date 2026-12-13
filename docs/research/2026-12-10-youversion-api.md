@@ -5,6 +5,9 @@ kind: literature
 
 # The YouVersion Platform API
 
+> [!NOTE] Correction 2026-12-13
+> **The listing has no copyright notice (confirmed, 2026-12-10, in E10-T04).** `GET /bibles` answers `copyright` and `promotional_content` as null for the key's Bibles, even when asked for them by `fields[]`. Only `GET /bibles/{id}` has them, so the notice is read from there ([system](../system/online-sources.md#youversion-providersyouversionswift)). For NIV and НРП it is plain text.
+
 What the YouVersion Platform API offers for fetching modern translations at run time, what its documentation and the Bibles' licence ask of an app, and what one key's calls showed. The design that follows from it: [online sources](../designs/online-sources.md). No Bible text is quoted here; the recorded responses stay in the gitignored `local/scratch/youversion/`.
 
 ## Sources

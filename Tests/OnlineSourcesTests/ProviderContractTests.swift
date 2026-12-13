@@ -4,14 +4,6 @@ import SlidesCore
 import Testing
 import TestSupport
 
-/// `call` with its value changed by `transform`.
-private func mapped<A, B>(_ call: OnlineCall<A>, _ transform: @escaping @Sendable (A) -> B) -> OnlineCall<B> {
-    switch call.form {
-    case let .request(request, decode): .request(request) { try transform(decode($0)) }
-    case let .answer(value): .answer(transform(value))
-    }
-}
-
 /// The plain provider with one slip, to show the contract catches it.
 struct Slipping: OnlineProvider {
     enum Slip: Sendable { case keyInTheRequest, keyInAHeader, keyInABody, firstPageOnly, noTitles, wrongHost, noVerseCounts }
@@ -96,7 +88,31 @@ private struct OwnIndex: OnlineProvider {
     }
 }
 
+/// A provider with details, whose index is its own data: of its three loading calls, only the
+/// details are a request before the chapters.
+private struct DetailedOwnIndex: OnlineProvider {
+    var detailed = Detailed()
+    var service: OnlineService { detailed.service }
+    func authorize(_ request: URLRequest, key: String) -> URLRequest { detailed.authorize(request, key: key) }
+    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+        detailed.translations(language: language, page: page)
+    }
+    func translation(_ id: String) -> OnlineCall<OnlineListing>? { detailed.translation(id) }
+    func index(of translation: String) -> OnlineCall<OnlineIndex> {
+        .answer(OnlineIndex(books: Dictionary(uniqueKeysWithValues: OnlineFixtureBible.books.map {
+            ($0.book, OnlineIndex.BookEntry(name: $0.name, chapters: $0.chapters.count, verseCounts: $0.verseCounts))
+        })))
+    }
+    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+        detailed.chapter(chapter, of: book, in: translation)
+    }
+}
+
 @Suite struct ProviderContractTests {
+    @Test func aProviderWithDetailsAndItsOwnIndexKeepsTheContract() async {
+        #expect(await ProviderContract.failures(of: DetailedOwnIndex(), serving: { Detailed.serve($0) }, withVerseCounts: true) == [])
+    }
+
     @Test func aProviderThatAnswersItsIndexItselfKeepsTheContract() async {
         #expect(await ProviderContract.failures(of: OwnIndex(), serving: PlainJSONFixture.serve, withVerseCounts: true) == [])
     }
@@ -116,6 +132,24 @@ private struct OwnIndex: OnlineProvider {
         #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: {
             PlainJSONFixture.serve($0, verseCounts: true)
         }, withVerseCounts: true) == [])
+    }
+
+    @Test func aProviderWithDetailsKeepsTheContractThoughItsListingHasNoNotice() async {
+        #expect(await ProviderContract.failures(of: Detailed(), serving: { Detailed.serve($0) }) == [])
+    }
+
+    @Test(arguments: [
+        (Detailed.Slip.detailsLoseTheNotice, "attribution: nil"),
+        (.detailsNameAnother, "Another Version"),
+    ])
+    func itNamesDetailsThatDifferFromTheListing(slip: Detailed.Slip, said: String) async {
+        let failures = await ProviderContract.failures(of: Detailed(slip: slip), serving: { Detailed.serve($0) })
+        #expect(failures.contains { $0.contains("translation's details") && $0.contains(said) }, "\(failures)")
+    }
+
+    @Test func itChecksTheDetailsRequestsFailures() async {
+        let failures = await ProviderContract.failures(of: Detailed(slip: .detailsReadAnything), serving: { Detailed.serve($0) })
+        #expect(failures.contains { $0.contains("details that can't be read gave no error") }, "\(failures)")
     }
 
     @Test func aProviderThatDropsTheIndexsVerseCountsIsNamed() async {

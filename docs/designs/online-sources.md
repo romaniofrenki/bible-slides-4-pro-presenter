@@ -71,6 +71,9 @@ public protocol OnlineProvider: Sendable {
     /// The translations the key may use in one language, one page; `page` is the previous page's token.
     /// Called once per language; a service without a language filter answers its whole list each time (cached).
     func translations(language: String, page: String?) -> OnlineCall<OnlinePage>
+    /// One translation's details, for a service whose listing leaves something out; nil (the
+    /// default, in an extension) when the listing holds everything.
+    func translation(_ id: String) -> OnlineCall<OnlineListing>?
     /// One translation's books.
     func index(of translation: String) -> OnlineCall<OnlineIndex>
     /// One chapter's verses, verse 0 its title; a verse without words is left out.
@@ -104,6 +107,7 @@ Every member earns its place:
 - **`service`**: who the service is, in one value: the library sends only to `https://` + `host` and refuses anything else before it leaves; the ID prefixes the translations' IDs and names the key; the name goes in every sentence; `needsKey` false lets a keyless service run without `noKey`; `languages` and `numberings` are its configuration, kept with the adapter so nothing outside it changes for a new service.
 - **`authorize`**: services put the key in different places (`X-YVP-App-Key`, `Authorization: Bearer`, `api-key`). Kept apart from the calls so no call, and so no cache key, holds the key. Not called when `needsKey` is false.
 - **`translations`**: what the key may use, with each one's details and copyright notice. Paged, because services page their lists.
+- **`translation`** (optional): one translation's details, for a service whose listing leaves something out (YouVersion's listing has no copyright notice; only `GET /v1/bibles/{id}` has it). When a provider gives it, `load` reads the translation from it instead of the listing. A default `nil` in a protocol extension, so a provider whose listing holds everything writes nothing.
 - **`index`**: names and chapter counts, with verse counts when one request gives them. A service that gives verse counts only per chapter leaves them nil: the library then counts each chapter's verses from its text when it is fetched ([below](#the-library-onlinelibrary)).
 - **`chapter`**: the text. A chapter, not a passage: every service has chapters; one request covers a whole entry however much of the chapter it uses, and caches well while a list is typed.
 - **`OnlineCall.answer`**: a service with no listing or index endpoint (the ESV API has neither) answers from its adapter's own data, with no request.
@@ -120,7 +124,7 @@ An actor, one per provider: `init(provider: any OnlineProvider, keys: any KeySto
 |---|---|
 | `service` | the provider's |
 | `translations() async throws -> [OnlineListing]` | every page of the listing, for each of the service's languages in order, each translation once |
-| `load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation` | its listing (from `translations()`, through the cache; not listed is `notAvailable`), its index, and the numbering: the one given (the catalog's stored choice), else the service's `numberings[translation]`, else the language's guess (`rsc` for `ru` and `uk`, `eng` otherwise, as for an installed Bible) |
+| `load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation` | its details (the provider's `translation` call when it gives one, a 403 or 404 on it `notAvailable`; else its listing, from `translations()`, through the cache; not listed is `notAvailable`), its index, and the numbering: the one given (the catalog's stored choice), else the service's `numberings[translation]`, else the language's guess (`rsc` for `ru` and `uk`, `eng` otherwise, as for an installed Bible) |
 
 Inside, every call goes the same way:
 
@@ -181,7 +185,8 @@ The whole adapter, its configuration included:
 
 - **`service`**: `youversion`, `YouVersion`, `api.youversion.com`, needs a key, languages `["ru", "en"]`, numberings: `143` (НРП) is `rsc` with the correction `ROM 16:25-27` → `ROM 14:24-26`. NIV (`111`) is `eng`, as the guess gives. No Bible ID is anywhere else.
 - **`authorize`**: the header `X-YVP-App-Key`.
-- **`translations`**: `GET /v1/bibles?language_ranges[]=<lang>&page_size=99[&page_token=…]`; each Bible gives the ID (`111`, a number written as a string), the name (`localized_title`, else `title`), the abbreviation (`localized_abbreviation`, else `abbreviation`), the language (`language_tag`), the notice (`copyright`, else `promotional_content`, else nil).
+- **`translations`**: `GET /v1/bibles?language_ranges[]=<lang>&page_size=99[&page_token=…]`; each Bible gives the ID (`111`, a number written as a string), the name (`localized_title`, else `title`), the abbreviation (`localized_abbreviation`, else `abbreviation`), the language (`language_tag`), the notice (`copyright`, else `promotional_content`, else nil; the live listing sends both as null).
+- **`translation`**: `GET /v1/bibles/<id>`, the same Bible shape with its notice: `copyright`, else `promotional_content`, as plain text.
 - **`index`**: `GET /v1/bibles/<id>/index`; per book its USFM code (others left out), its name, its chapter count (the numbered chapters; `INTRO` isn't one) and verse counts (each numbered chapter's largest verse number). **The name** is the book's `abbreviation` when that is a whole word (no `.` and no `~`), else its `title`: NIV gives `Genesis`, `1 Samuel`, `Psalm`, `John`; НРП gives `Бытие`, `Псалтирь`, `От Иоанна`, the forms its own references use (`От Иоанна 3:16`).
 - **`chapter`**: `GET /v1/bibles/<id>/passages/<BOOK>.<c>?format=html&include_headings=false&include_notes=false`, decoded with Foundation's `XMLParser` over the `content` wrapped in one root element: each `yv-v` marker starts a verse; the words before the first marker, inside `<div class="d">`, are verse 0; `yv-vlbl`, `yv-n` (notes) and `yv-h` (headings) give nothing, in case they come anyway; every other element gives its words; a paragraph or line break between words is a space. A verse with no words is left out.
 
@@ -212,10 +217,10 @@ From the configuration or the guess ([above](#the-library-onlinelibrary)), chang
 
 ### Attribution
 
-`TranslationInfo` gets `attribution: String?`: the copyright notice its licence asks to be shown with its text. Nil for the bundled, installed and imported translations (the bundled files' bytes don't change: an optional nil isn't written); for an online translation, the listing's notice when it was loaded.
+`TranslationInfo` gets `attribution: String?`: the copyright notice its licence asks to be shown with its text. Nil for the bundled, installed and imported translations (the bundled files' bytes don't change: an optional nil isn't written); for an online translation, its notice when it was loaded (from its details when the provider gives them, else its listing). A listing may leave it out (YouVersion's does), so `onlineEntries()` stays listing-only, with no request per translation, and its entries' `attribution` may be nil.
 
 - **In the exported presentation:** one more slide at the end, made at export and not in the plan, so the review, the preview's entries and the idle decisions don't change. `Job.Resources.attributionGroup() throws -> DeckGroup?` (SlidesCore) gives it when any source has an attribution: the group `©` and the translations' short names (`© NIV, НРП`), no entry, the colour `#808080`, in the list's layout. Its slides are planned by `SlidePlanner` from one unit whose text in each language is that translation's notice, its line breaks as spaces (empty for one without), with no verse number and no reference, in the mode `As Many as Fit`: a notice longer than its box runs on over more slides as a long verse does (SPL-5), so it never overflows but for a word too wide, which is marked as on any slide. It can throw only what the plan's build would have thrown first. The app's export and `slides-cli make` append it to the deck they write, the one line each adds. The export sheet says the presentation ends with the notice; the CLI's report lists the group like any other.
-- **In the app:** the Translations sheet shows each online translation's notice under it.
+- **In the app:** the Translations sheet shows a chosen online translation's notice under it, read from the loaded translation (`TranslationCatalog.load` → `info.attribution`, so the details call for a provider that has one), not from the listing's entry; a row not yet loaded shows none.
 
 It is covered by SRC-11's wording (the notice goes with the text) and built because the service's guides ask for it; a line on every slide is proposed, not built ([open questions](#open-questions)).
 
@@ -235,7 +240,7 @@ A new group, `Online`, under the imported ones ([app](../system/app.md#the-trans
 
 - **The key:** `YouVersion API key`, a secure field with `Save`; once saved, the field shows `Saved` with `Remove`, never the key. Saving or removing makes the planner try the online translations again.
 - **Its state, one line:** no key; checking; `25 translations available to this key`; or the failure's sentence.
-- **The translations:** each row as an installed Bible's (name, abbreviation, language, the numbering picker), with its notice under it in the secondary text style.
+- **The translations:** each row as an installed Bible's (name, abbreviation, language, the numbering picker), with its notice under it in the secondary text style, once the translation is loaded (the listing may have none; see [Attribution](#attribution)).
 - **The pickers** list the online translations after the others. Choosing one that then fails shows the existing failed-load notice and falls back.
 - **Relisting:** an online entry never makes the sheet's listing stale (`listingIsStale` asks it of installed Bibles, whose files change); the online group is listed when the sheet opens and after the key changes.
 

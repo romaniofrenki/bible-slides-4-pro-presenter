@@ -23,8 +23,8 @@ private let liveKeys: EnvironmentKeyStore? = {
     return keys.key(for: YouVersion().service) == nil ? nil : keys
 }()
 
-/// One library for every live test, so its cache spares the service: two listing requests, two
-/// indexes and six chapters in all.
+/// One library for every live test, so its cache spares the service: the listing (a page or two),
+/// two Bibles' details (`load` reads no listing), two indexes and six chapters in all.
 private let liveLibrary = liveKeys.map {
     OnlineLibrary(provider: YouVersion(), keys: $0, transport: URLSessionTransport())
 }
@@ -45,6 +45,14 @@ private func hasWords(_ source: any VerseSource, _ book: Book, _ chapter: Int, _
 struct YouVersionLiveTests {
     private func load(_ translation: String) async throws -> OnlineTranslation {
         try await liveLibrary!.load(translation, numbering: nil)
+    }
+
+    /// The catalog lists from this, and `load` doesn't read it, so only this test covers the listing's
+    /// paging and decoding. IDs only: nothing listed is printed.
+    @Test func theListingHasTheNIVAndTheNRP() async throws {
+        let ids = try await liveLibrary!.translations().map(\.id)
+        #expect(ids.contains("111"), "the key's listing has no 111")
+        #expect(ids.contains("143"), "the key's listing has no 143")
     }
 
     @Test(arguments: ["111", "143"])
@@ -86,24 +94,24 @@ struct YouVersionLiveTests {
     @Test func theLanguagesAndNumberingsAreTheExpectedOnes() async throws {
         let niv = try await load("111").translation
         let nrp = try await load("143").translation
-        // The listing's `language_tag` as it comes: the library, not the adapter, would normalize it.
+        // The details' `language_tag` as it comes: the library, not the adapter, would normalize it.
         #expect(niv.language == "en")
         #expect(nrp.language == "ru")
         #expect(niv.numbering == Numbering(scheme: "eng", corrections: []))
         #expect(nrp.numbering == Numbering(scheme: "rsc", corrections: [.init(from: "ROM 16:25-27", to: "ROM 14:24-26")]))
     }
 
-    /// The design reads the notice from the listing, but the live listing answers `copyright` and
-    /// `promotional_content` as null; only `GET /v1/bibles/{id}` has them. Kept as a known issue
-    /// until the design gives the provider a call for them, so the fix shows here as a known issue
-    /// no longer recorded.
-    @Test func eachBibleHasItsCopyrightNotice() async throws {
-        let niv = try await load("111").translation
-        let nrp = try await load("143").translation
-        withKnownIssue("E10-T04 open point: YouVersion's listing has no copyright notice") {
-            #expect(niv.attribution.map { !$0.isEmpty } == true, "111 has no copyright notice")
-            #expect(nrp.attribution.map { !$0.isEmpty } == true, "143 has no copyright notice")
+    /// The notice comes from the Bible's details (the listing sends none), as plain text. Checked
+    /// with Booleans only: a notice is never printed or compared with a copy.
+    @Test(arguments: ["111", "143"])
+    func eachBibleHasItsCopyrightNotice(translation: String) async throws {
+        let notice = try await load(translation).translation.attribution
+        #expect(notice.map { !$0.isEmpty } == true, "\(translation) has no copyright notice")
+        let markup = "<[a-zA-Z/]|&[a-zA-Z0-9#]+;"
+        let plain = notice.map {
+            $0.range(of: markup, options: .regularExpression) == nil && $0 == $0.trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        #expect(plain != false, "\(translation)'s notice isn't plain text")
     }
 
     @Test(arguments: ["111", "143"])
