@@ -1,0 +1,339 @@
+@testable import BibleSlidesUI
+import BibleSources
+import Foundation
+import OnlineSources
+import SlidesCore
+import Testing
+import TestSupport
+
+/// The Translations sheet's `Online` group (E11-T04), without any view: the key, the state line,
+/// the rows with their notice. Its catalog has one online library: the made-up Bible served in the
+/// plain JSON dialect through a `FakeTransport`, the key in the harness's `MemoryKeyStore`. Never
+/// the Keychain, never the network.
+@MainActor
+struct OnlineGroupTests {
+    let harness: Harness
+    let transport = FakeTransport()
+    let provider = PlainJSONProvider()
+    /// The models of the open sheets, kept for the test's length: a sheet holds its model weakly.
+    let models = Recorder<AppModel>()
+
+    /// The library's clock: a test moves it past the cool-down that follows a failure.
+    let clock = OnlineClock()
+
+    init() throws {
+        harness = try Harness()
+        PlainJSONFixture.serve(transport, verseCounts: true)
+        newLibrary()
+    }
+
+    /// A library of its own for the next model: no cache, no cool-down. A 5xx is tried again at once.
+    func newLibrary() {
+        let clock = clock
+        harness.online = [OnlineLibrary(provider: provider, keys: harness.keys, transport: transport,
+                                        now: { clock.now }, sleep: { _ in })]
+    }
+
+    var service: OnlineService { provider.service }
+
+    /// A model whose store holds `key`, choosing `chosen` when given, settled.
+    func model(key: String? = "made-up-key", chosen: [String]? = nil) async -> AppModel {
+        harness.keys.setKey(key, for: service)
+        if let chosen { harness.preferences.set(chosen, forKey: "translationIDs") }
+        let model = await harness.model()
+        models.record(model)
+        return model
+    }
+
+    func opened(_ model: AppModel) async throws -> TranslationsSheet {
+        model.openTranslationsSheet()
+        await model.settled()
+        return try #require(model.translationsSheet)
+    }
+
+    func group(_ sheet: TranslationsSheet) throws -> TranslationsSheet.OnlineGroup {
+        try #require(sheet.online)
+    }
+
+    func rows(_ sheet: TranslationsSheet) throws -> [TranslationsSheet.Row] {
+        try group(sheet).languages.flatMap(\.rows)
+    }
+
+    /// The listing's one page holds `listings` (the made-up Bible's ID serves its index).
+    func list(_ listings: [OnlineListing]) {
+        transport.answer(PlainJSONFixture.listingPath, body: PlainJSONFixture.page(listings, cursor: nil))
+    }
+
+    func requests(to path: String) -> Int {
+        transport.requests.filter { $0.url?.path == path }.count
+    }
+
+    // MARK: - The group
+
+    @Test func noOnlineLibraryMeansNoGroup() async throws {
+        harness.online = []
+        let sheet = try await opened(await model())
+        #expect(sheet.online == nil)
+        #expect(sheet.sections.map(\.title) == ["Bundled", "ProPresenter", "Imported"])
+    }
+
+    @Test func withNoKeyTheGroupAsksForOne() async throws {
+        let sheet = try await opened(await model(key: nil))
+        let group = try group(sheet)
+        #expect(group.title == "Online")
+        #expect(group.keyLabel == "Plain API key")
+        #expect(!group.keySaved)
+        #expect(group.state == .noKey)
+        #expect(group.stateLine == "Add a Plain API key to use its translations.")
+        #expect(!group.canCheckAgain)
+        #expect(group.languages.isEmpty)
+    }
+
+    @Test func withAKeyTheGroupCountsAndListsTheKeysTranslations() async throws {
+        let sheet = try await opened(await model())
+        let group = try group(sheet)
+        #expect(group.keySaved)
+        #expect(group.state == .ready(count: 3))
+        #expect(group.stateLine == "3 translations available to this key")
+        // One language: no heading.
+        #expect(group.languages.map(\.heading) == [nil])
+        let rows = try rows(sheet)
+        #expect(rows.map(\.name) == ["Made-up Version", "Second Made-up", "Third Made-up"])
+        #expect(rows.map(\.detail) == ["MUV · en", "SMU · en", "TMU · en"])
+        #expect(rows.allSatisfy { $0.numberingChoices.map(\.scheme) == ["rsc", "eng"] && $0.removal == nil })
+        #expect(rows.map(\.numbering) == ["English (eng)", "English (eng)", "English (eng)"])
+    }
+
+    @Test func theCountIsWordedForOneAndNone() {
+        typealias Group = TranslationsSheet.OnlineGroup
+        #expect(Group.countLine(25) == "25 translations available to this key")
+        #expect(Group.countLine(1) == "1 translation available to this key")
+        #expect(Group.countLine(0) == "No translations available to this key")
+    }
+
+    /// Two or more languages: a heading for each, by the language's name in English, the rows by
+    /// name under it; a language whose code has no name is shown by its code.
+    @Test func severalLanguagesAreHeadedByName() async throws {
+        list([
+            OnlineListing(id: "1", name: "Zeta", abbreviation: "Z", language: "ru", attribution: nil),
+            OnlineListing(id: "2", name: "Beta", abbreviation: "B", language: "en", attribution: nil),
+            OnlineListing(id: "3", name: "Alpha", abbreviation: "A", language: "ru", attribution: nil),
+            OnlineListing(id: "4", name: "Gamma", abbreviation: "G", language: "de", attribution: nil),
+        ])
+        let sheet = try await opened(await model())
+        let group = try group(sheet)
+        #expect(group.languages.map(\.heading) == ["English", "German", "Russian"])
+        #expect(group.languages.map { $0.rows.map(\.name) } == [["Beta"], ["Gamma"], ["Alpha", "Zeta"]])
+    }
+
+    // MARK: - The state line
+
+    @Test func whileTheKeyIsCheckedTheLineSaysSoAndNoRowsShow() async throws {
+        let model = await model()
+        transport.hold(PlainJSONFixture.listingPath)
+        model.openTranslationsSheet()
+        await transport.untilOpen(1)
+        let sheet = try #require(model.translationsSheet)
+        let group = try group(sheet)
+        #expect(group.state == .checking)
+        #expect(group.stateLine == "Checking the key…")
+        #expect(group.languages.isEmpty, "a stale listing isn't shown while the key is checked")
+        #expect(!sheet.canRemoveKey, "a removal during the check would race it")
+        transport.release(PlainJSONFixture.listingPath)
+        await model.settled()
+        #expect(try self.group(sheet).state == .ready(count: 3))
+        #expect(sheet.canRemoveKey)
+    }
+
+    @Test func aRefusedKeyIsItsSentenceWithNoCheckAgain() async throws {
+        transport.answer(PlainJSONFixture.listingPath, status: 401)
+        let sheet = try await opened(await model())
+        let group = try group(sheet)
+        #expect(group.state == .failed)
+        #expect(group.stateLine == "Plain doesn't accept this API key")
+        #expect(!group.canCheckAgain, "the same key would be refused again")
+        #expect(group.languages.isEmpty)
+    }
+
+    @Test func aFailureThatMayPassOffersCheckAgain() async throws {
+        transport.fail(PlainJSONFixture.listingPath, with: URLError(.notConnectedToInternet))
+        let model = await model(chosen: ["plain:\(OnlineFixtureBible.id)"])
+        let sheet = try await opened(model)
+        var group = try group(sheet)
+        #expect(group.state == .failed)
+        #expect(group.stateLine == "Can't reach Plain: check the internet connection")
+        #expect(group.canCheckAgain)
+
+        PlainJSONFixture.serve(transport, verseCounts: true)
+        clock.now += 31
+        sheet.checkAgain()
+        await model.settled()
+        group = try self.group(sheet)
+        #expect(group.state == .ready(count: 3))
+    }
+
+    @Test func theOtherTransientFailuresOfferCheckAgainToo() async throws {
+        for (status, line) in [(429, "Plain is asking the app to slow down: try again in a minute"),
+                               (503, "Plain couldn't answer (error 503)")] {
+            transport.answer(PlainJSONFixture.listingPath, status: status)
+            newLibrary()
+            let model = await model()
+            let sheet = try await opened(model)
+            #expect(try group(sheet).stateLine == line)
+            #expect(try group(sheet).canCheckAgain)
+            model.closeTranslationsSheet()
+        }
+    }
+
+    // MARK: - The key
+
+    @Test func saveIsOnlyOnForAKeyTyped() async throws {
+        let sheet = try await opened(await model(key: nil))
+        #expect(!sheet.canSaveKey)
+        sheet.keyDraft = "  \n "
+        #expect(!sheet.canSaveKey)
+        sheet.keyDraft = "made-up-key\n"
+        #expect(sheet.canSaveKey)
+    }
+
+    /// Saving keeps the key without its spaces and line breaks, clears the field, and makes the
+    /// planner try the online translations again: the chosen one is used at once.
+    @Test func savingTheKeyStoresItAndTriesTheOnlineTranslationsAgain() async throws {
+        let id = "plain:\(OnlineFixtureBible.id)"
+        let model = await model(key: nil, chosen: [id])
+        await model.read("Быт 1:2")
+        #expect(model.failedLoads.map(\.id) == [id])
+        let sheet = try await opened(model)
+
+        sheet.keyDraft = " made-up-key\n"
+        sheet.saveKey()
+        #expect(harness.keys.key(for: service) == "made-up-key")
+        #expect(sheet.keyDraft.isEmpty, "the key leaves the field once kept")
+        #expect(try group(sheet).keySaved)
+        #expect(!sheet.canSaveKey)
+        await model.settled()
+
+        #expect(try group(sheet).state == .ready(count: 3))
+        #expect(model.failedLoads.isEmpty)
+        #expect(model.translations.map(\.id) == [id])
+    }
+
+    @Test func aRefusedSaveKeepsWhatWasTypedAndSaysWhy() async throws {
+        let model = await model(key: nil)
+        let sheet = try await opened(model)
+        harness.keys.refusesChanges = true
+        sheet.keyDraft = "made-up-key"
+        sheet.saveKey()
+        #expect(sheet.failure == "Can't save the key: the Keychain refused it")
+        #expect(sheet.keyDraft == "made-up-key")
+        #expect(try !group(sheet).keySaved)
+        #expect(sheet.canSaveKey, "Save is on again")
+        #expect(harness.keys.key(for: service) == nil)
+    }
+
+    /// Removing deletes the key, and the planner tries again: the chosen online translation can't
+    /// be loaded without one, and the list falls back with the failed-load notice.
+    @Test func removingTheKeyDeletesItAndTriesTheOnlineTranslationsAgain() async throws {
+        let id = "plain:\(OnlineFixtureBible.id)"
+        let model = await model(chosen: [id])
+        await model.read("Быт 1:2")
+        #expect(model.translations.map(\.id) == [id])
+        let sheet = try await opened(model)
+        #expect(sheet.canRemoveKey)
+
+        sheet.removeKey()
+        #expect(harness.keys.key(for: service) == nil)
+        await model.settled()
+        let group = try group(sheet)
+        #expect(!group.keySaved)
+        #expect(group.state == .noKey)
+        #expect(group.languages.isEmpty)
+        #expect(model.failedLoads.map(\.id) == [id])
+        #expect(!sheet.canRemoveKey)
+    }
+
+    @Test func aRefusedRemovalKeepsTheKeyAndSaysWhy() async throws {
+        let sheet = try await opened(await model())
+        harness.keys.refusesChanges = true
+        sheet.removeKey()
+        #expect(sheet.failure == "Can't remove the key: the Keychain refused it")
+        #expect(try group(sheet).keySaved)
+        #expect(harness.keys.key(for: service) == "made-up-key")
+    }
+
+    // MARK: - The notice
+
+    /// A chosen online translation's row has its notice, read from the loaded translation, as one
+    /// paragraph; the other rows have none, and opening the sheet loads nothing more.
+    @Test func aChosenTranslationsRowHasItsNoticeFromTheLoad() async throws {
+        let id = "plain:\(OnlineFixtureBible.id)"
+        var listing = OnlineFixtureBible.listing
+        listing.attribution = "  © Made-up Society.\nInvented words\n\nonly.\n"
+        list([listing, OnlineListing(id: "8", name: "Second Made-up", abbreviation: "SMU", language: "en",
+                                     attribution: "© Listed only")])
+        let model = await model(chosen: [id])
+        await model.read("Быт 1:2")
+        let indexRequests = requests(to: PlainJSONFixture.indexPath)
+
+        let sheet = try await opened(model)
+        let rows = try rows(sheet)
+        #expect(rows.map(\.notice) == ["© Made-up Society. Invented words only.", nil],
+                "a row not loaded has none, even when its listing gives one")
+        #expect(requests(to: PlainJSONFixture.indexPath) == indexRequests, "the sheet loads nothing")
+    }
+
+    @Test func noRowOutsideTheOnlineGroupHasANotice() async throws {
+        let sheet = try await opened(await model())
+        #expect(sheet.sections.flatMap(\.rows).allSatisfy { $0.notice == nil })
+    }
+
+    // MARK: - Opening at the group
+
+    /// With no key and a list in an online translation, the sheet opens at the `Online` group,
+    /// where the failed-load notice sends the operator; otherwise at the top.
+    @Test func itOpensAtTheGroupWhenAListNeedsAKey() async throws {
+        let id = "plain:\(OnlineFixtureBible.id)"
+        var model = await model(key: nil, chosen: [id])
+        #expect(try await opened(model).opensAtOnline)
+        model.closeTranslationsSheet()
+
+        model = await self.model(key: nil, chosen: ["one"])
+        #expect(try await opened(model).opensAtOnline == false)
+        model.closeTranslationsSheet()
+
+        model = await self.model(chosen: [id])
+        #expect(try await opened(model).opensAtOnline == false)
+    }
+
+    // MARK: - The pickers
+
+    /// The pickers' online section lists its translations as the sheet does: by language, then name.
+    @Test func thePickersListTheOnlineTranslationsByLanguageThenName() async throws {
+        list([
+            OnlineListing(id: "1", name: "Alpha", abbreviation: "A", language: "ru", attribution: nil),
+            OnlineListing(id: "2", name: "Beta", abbreviation: "B", language: "en", attribution: nil),
+        ])
+        let model = await model()
+        #expect(model.translationGroups.map(\.title) == ["Bundled", "Imported", "Online"])
+        #expect(model.translationGroups.last?.choices.map(\.name) == ["Beta", "Alpha"])
+    }
+
+    // MARK: - The app's store
+
+    /// Only `live()` keeps the key in the Keychain (not read here: it would touch the app's
+    /// folders); the testable live dependencies keep it in memory.
+    @Test func theTestableDependenciesKeepTheKeyInMemory() throws {
+        #expect(AppModel.Dependencies.live(home: harness.home, caches: harness.cacheFolder).keys is MemoryKeyStore)
+    }
+}
+
+/// A clock a test moves by hand.
+final class OnlineClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time = Date(timeIntervalSince1970: 1_000_000)
+
+    var now: Date {
+        get { lock.withLock { time } }
+        set { lock.withLock { time = newValue } }
+    }
+}

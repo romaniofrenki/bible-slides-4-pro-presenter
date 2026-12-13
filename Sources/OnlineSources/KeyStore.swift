@@ -9,9 +9,17 @@ public protocol KeyStore: Sendable {
     func key(for service: OnlineService) -> String?
 }
 
+/// A store the app can change: the Translations sheet saves and removes a key through it.
+public protocol WritableKeyStore: KeyStore {
+    /// Saves the service's key, replacing the one before; nil or empty deletes it. Returns whether
+    /// the store did it: when it didn't, the key before stays.
+    @discardableResult
+    func setKey(_ key: String?, for service: OnlineService) -> Bool
+}
+
 /// The app's store: a generic password in the login Keychain, service `Bible Slides`, account the
 /// service's ID. No test touches it; it is checked by hand at the app gate.
-public struct KeychainKeyStore: KeyStore {
+public struct KeychainKeyStore: WritableKeyStore {
     private static let keychainService = "Bible Slides"
 
     public init() {}
@@ -76,10 +84,12 @@ public struct EnvironmentKeyStore: KeyStore {
     }
 }
 
-/// The tests' store: keys by service ID, changeable while a library reads them.
-public final class MemoryKeyStore: KeyStore, @unchecked Sendable {
+/// The tests' store and the screenshot walk's: keys by service ID, changeable while a library
+/// reads them.
+public final class MemoryKeyStore: WritableKeyStore, @unchecked Sendable {
     private let lock = NSLock()
     private var keys: [String: String]
+    private var refuses = false
 
     /// `keys`: by service ID.
     public init(_ keys: [String: String] = [:]) {
@@ -90,8 +100,20 @@ public final class MemoryKeyStore: KeyStore, @unchecked Sendable {
         lock.withLock { keys[service.id] }
     }
 
-    /// Replaces the service's key; nil deletes it.
-    public func setKey(_ key: String?, for service: OnlineService) {
-        lock.withLock { keys[service.id] = key }
+    /// Every change is refused from now on, as the Keychain may refuse one.
+    public var refusesChanges: Bool {
+        get { lock.withLock { refuses } }
+        set { lock.withLock { refuses = newValue } }
+    }
+
+    /// Replaces the service's key; nil or empty deletes it. False, changing nothing, while it
+    /// `refusesChanges`.
+    @discardableResult
+    public func setKey(_ key: String?, for service: OnlineService) -> Bool {
+        lock.withLock {
+            guard !refuses else { return false }
+            keys[service.id] = key.flatMap { $0.isEmpty ? nil : $0 }
+            return true
+        }
     }
 }

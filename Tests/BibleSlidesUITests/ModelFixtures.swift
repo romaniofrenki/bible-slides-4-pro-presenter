@@ -116,6 +116,9 @@ final class Harness: @unchecked Sendable {
     /// The online libraries the catalog is given: none unless a test sets them, and only ever
     /// over a `MemoryKeyStore` and a `FakeTransport`.
     var online: [OnlineLibrary] = []
+    /// The store the model saves and removes keys in (the Translations sheet); a test gives its
+    /// online libraries the same one.
+    let keys = MemoryKeyStore()
     /// The theme reads still running.
     private let reads = DispatchGroup()
     private let lock = NSLock()
@@ -201,6 +204,7 @@ final class Harness: @unchecked Sendable {
             exportFolder: exportFolder)
         dependencies.bibleFolders = bibleFolders
         dependencies.home = home
+        dependencies.keys = keys
         dependencies.readTheme = { [self] (file: URL, folder: URL) throws(ProThemeFileError) -> ProThemeFile in
             reads.enter()
             defer { reads.leave() }

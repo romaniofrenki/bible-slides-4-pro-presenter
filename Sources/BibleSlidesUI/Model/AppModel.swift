@@ -55,6 +55,9 @@ public final class AppModel {
         /// What the Export sheet needs: the home folder for the PL-2 check, the clock, the
         /// installed-version check, the writer and Finder.
         public var exporting = ExportSheet.Dependencies()
+        /// Where the Translations sheet saves and removes an online service's key: the same store
+        /// the online libraries read. In memory by default; only `live()` gives the Keychain.
+        public var keys: any WritableKeyStore = MemoryKeyStore()
 
         init(makeCatalog: @escaping @Sendable () -> TranslationCatalog, measurer: any Measurer, renderer: SlideRenderer,
              themeFile: URL, cacheFolder: URL, preferences: any SettingsStore, exportFolder: URL) {
@@ -74,8 +77,10 @@ public final class AppModel {
         public static func live() -> Dependencies {
             let files = FileManager.default
             let home = files.homeDirectoryForCurrentUser
-            return live(home: home, caches: files.urls(for: .cachesDirectory, in: .userDomainMask).first
+            var dependencies = live(home: home, caches: files.urls(for: .cachesDirectory, in: .userDomainMask).first
                 ?? home.appendingPathComponent("Library/Caches", isDirectory: true), online: onlineLibraries)
+            dependencies.keys = KeychainKeyStore()
+            return dependencies
         }
 
         /// The app's online libraries: one per provider of `OnlineProviders.all`, reading the key
@@ -157,6 +162,8 @@ public final class AppModel {
     }
     /// The catalog is listing its sources: ProPresenter's and the imported ones aren't offered yet.
     public internal(set) var isListingTranslations = false
+    /// The online group is being listed: what `onlineListing` says may be about another key.
+    public internal(set) var isListingOnline = false
     /// The translation the list is typed in, as the newest plan loaded it: its book names name an
     /// ambiguous book's candidates, and the builder offers its books, chapters and verses.
     private(set) var typedInTranslation: (any VerseSource)?
@@ -256,6 +263,8 @@ public final class AppModel {
     /// theme sheet can show it. Nil when they are.
     public let presetsProblem: String?
     @ObservationIgnored let exporting: ExportSheet.Dependencies
+    /// Where an online service's key is saved and removed (the Translations sheet).
+    @ObservationIgnored let keys: any WritableKeyStore
     /// The newest change's number; a plan of an older one is dropped when it ends.
     @ObservationIgnored private var generation = 0
     /// How many plans were started: for tests.
@@ -293,6 +302,7 @@ public final class AppModel {
         presetsProblem = dependencies.presetsProblem
         readTheme = dependencies.readTheme
         exporting = dependencies.exporting
+        keys = dependencies.keys
         preview = PreviewModel(preferences: preferences, renderer: dependencies.renderer)
         preview.selectEntry = { [weak self] in self?.selection = $0 }
         listTranslations()

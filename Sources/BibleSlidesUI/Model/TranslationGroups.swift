@@ -75,12 +75,22 @@ extension AppModel {
             let entry = listedTranslations?.first { $0.id == id }
             choices[entry?.group ?? group(ofUnlisted: id), default: []].append(TranslationChoice(id: id, name: entry?.name ?? id))
         }
+        // The online group as the Translations sheet lists it: by language, then by name.
+        let languages = Dictionary((onlineListing?.entries ?? []).map { ($0.id, Self.languageName($0.language)) }) { first, _ in first }
         return order.compactMap { group in
             guard let found = choices[group], !found.isEmpty else { return nil }
             return TranslationGroup(title: group.title, choices: found.sorted {
-                $0.name.localizedStandardCompare($1.name) == .orderedAscending
+                let (left, right) = (languages[$0.id] ?? "", languages[$1.id] ?? "")
+                if left != right { return left.localizedStandardCompare(right) == .orderedAscending }
+                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
             })
         }
+    }
+
+    /// A language code's name in English (`ru`: `Russian`), as the Translations sheet's online
+    /// headings name it; the code itself when it has none.
+    nonisolated static func languageName(_ code: String) -> String {
+        Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code
     }
 
     /// The group of an ID no listing has named yet, by its form: ProPresenter's are `propresenter:…`,
@@ -133,11 +143,13 @@ extension AppModel {
         onlineListingGeneration += 1
         let number = onlineListingGeneration
         let catalog = catalog
+        isListingOnline = true
         onlineListings[number] = Task {
             let listed = await catalog.onlineEntries()
             onlineListings[number] = nil
             guard number == onlineListingGeneration else { return }
             onlineListing = listed
+            isListingOnline = false
         }
     }
 
