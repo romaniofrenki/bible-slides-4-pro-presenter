@@ -256,6 +256,8 @@ A `FetchingVerseSource` knows its books, names and verse counts but holds no tex
 2. **Fetches** every fetching source for what its stand-in recorded, all at once. A translation both shown and typed in is fetched once, for both places; a typed-in translation that isn't shown is fetched too, since the builder reads it. Sources that don't fetch come back as they were.
 3. **Fails** with `TextFetchError` (`translationID`, `underlying`) for the first source, in order with the typed-in one last, whose fetch fails. Its sentence is the underlying error's. The other fetches are left to finish, not cancelled.
 
+**Its callers** resolve their fallbacks first, then fetch, and fetch again after any substitution: the app's `Planner.plan` treats a `TextFetchError`'s translation as one that couldn't be loaded for that plan and runs `withText` again over the new set ([app](app.md#planning-and-the-newest-wins)).
+
 `TransientError` marks a failure that may pass by itself (the network); its `isTransient` is true unless the type says otherwise per value, as `OnlineError` does for its lasting cases ([online sources](online-sources.md)). `Explanation.isTransient(_:)` is true for a `TransientError` whose `isTransient` is, and for a `TextFetchError` whose underlying error is one, so a caller can try again on its next plan without knowing what a network is.
 
 ### The deck it builds
