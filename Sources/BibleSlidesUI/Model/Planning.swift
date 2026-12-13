@@ -43,7 +43,9 @@ final class Planner: @unchecked Sendable {
     /// Guards `loads` and `failed`.
     private let lock = NSLock()
     /// Each translation's load, started by the first plan that needs it and awaited by every
-    /// later one, so each loads once; one that failed isn't tried again. A loaded one stays in
+    /// later one, so each loads once; one that failed isn't tried again, unless its failure may
+    /// pass by itself (`Explanation.isTransient`). An online translation's text isn't kept: it is
+    /// fetched per plan. A loaded one stays in
     /// memory (the KJV is 4.6 MB) on purpose: choosing it again replans at once.
     private var loads: [String: Task<any VerseSource, any Error>] = [:]
     /// The IDs whose load in `loads` failed.
@@ -63,12 +65,65 @@ final class Planner: @unchecked Sendable {
     /// A chosen translation that can't be loaded doesn't stop the plan: language 2's is left out,
     /// and language 1's is replaced by the default translation, for this plan only (`failedLoads`
     /// says which). Language 1 with no stand-in that loads (the default is language 1, or can't be
-    /// loaded either) stops it: the last load's sentence is the problem, and nothing is planned. The workspace isn't changed. `theme`: nil while it is read, which plans
-    /// nothing but loads the translations.
-    /// `themeFile`: the theme file's name, for the sentences about the theme. `presets`: the
-    /// presets in use for one language and for two.
+    /// loaded either) stops it: the last load's sentence is the problem, and nothing is planned.
+    /// The workspace isn't changed. Before the build, the text the job reads is fetched
+    /// (`Job.withText`); a translation whose fetch fails is treated as one that couldn't be loaded,
+    /// and the fetch runs again over the new set (the typed-in translation may have changed with
+    /// it, and so the verses asked). Each round drops one fetching translation, so it ends.
+    /// `theme`: nil while it is read, which plans nothing but loads the translations (and fetches
+    /// nothing). `themeFile`: the theme file's name, for the sentences about the theme. `presets`:
+    /// the presets in use for one language and for two.
     func plan(_ workspace: Workspace, theme: Result<Theme, ThemeProblem>?, themeFile: String,
               presets: (one: SlotPreset, two: SlotPreset) = (.basicThemeSingle, .basicThemeDouble)) async -> Plan {
+        // The translations whose text couldn't be fetched in an earlier round of this plan.
+        var unfetched: [String: any Error] = [:]
+        while true {
+            let loaded: Loaded
+            switch await load(workspace, unfetched: unfetched, themeFile: themeFile) {
+            case .success(let found): loaded = found
+            case .failure(let stopped): return stopped.plan
+            }
+            var plan = Plan(translations: loaded.sources.map(\.translation), typedIn: loaded.typedIn ?? loaded.sources.first,
+                            failedLoads: loaded.failedLoads)
+            switch theme {
+            case nil:
+                return plan
+            case .failure(let problem):
+                plan.problem = problem.sentence
+                return plan
+            case .success(let theme):
+                let fetched: (sources: [any VerseSource], typedIn: (any VerseSource)?)
+                do {
+                    fetched = try await workspace.job.withText(loaded.sources, typedIn: loaded.typedIn, names: .standard)
+                } catch let error as TextFetchError {
+                    unfetched[error.translationID] = error
+                    continue
+                } catch {
+                    plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
+                    return plan
+                }
+                build(workspace, over: fetched, theme: theme, themeFile: themeFile, presets: presets, into: &plan)
+                return plan
+            }
+        }
+    }
+
+    /// The translations a plan goes ahead with, beside the chosen ones it went without.
+    private struct Loaded {
+        var sources: [any VerseSource]
+        /// The typed-in choice when it is among them; nil: language 1's.
+        var typedIn: (any VerseSource)?
+        var failedLoads: [FailedLoad]
+    }
+
+    /// Nothing can be planned: language 1 has no stand-in that loads.
+    private struct Stopped: Error {
+        var plan: Plan
+    }
+
+    /// The workspace's translations, loaded (or kept from before), with language 1's replaced by
+    /// the default and language 2's left out when it can't be loaded or is among `unfetched`.
+    private func load(_ workspace: Workspace, unfetched: [String: any Error], themeFile: String) async -> Result<Loaded, Stopped> {
         // The IDs planned, beside their sources: language 1's may be the default instead.
         var ids: [String] = []
         var sources: [any VerseSource] = []
@@ -78,42 +133,40 @@ final class Planner: @unchecked Sendable {
                 : chosen == AppModel.defaultTranslationID ? [chosen] : [chosen, AppModel.defaultTranslationID]
             for id in candidates where !ids.contains(id) {
                 do {
+                    if let error = unfetched[id] { throw error }
                     sources.append(try await source(id))
                     ids.append(id)
                     break
                 } catch {
                     let sentence = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
                     if id == chosen { failedLoads.append(FailedLoad(id: id, sentence: sentence)) }
-                    if index == 0 && id == candidates.last { return Plan(problem: sentence, failedLoads: failedLoads) }
+                    if index == 0 && id == candidates.last { return .failure(Stopped(plan: Plan(problem: sentence, failedLoads: failedLoads))) }
                 }
             }
         }
-        let translations = sources.map(\.translation)
         let typedIn = workspace.typedInID.flatMap { ids.firstIndex(of: $0) }.map { sources[$0] }
-        var plan = Plan(translations: translations, typedIn: typedIn ?? sources.first, failedLoads: failedLoads)
-        switch theme {
-        case nil:
-            break
-        case .failure(let problem):
-            plan.problem = problem.sentence
-        case .success(let theme):
-            let resources = Job.Resources(sources: sources, typedIn: typedIn, theme: theme,
-                                          presetForOneLanguage: presets.one, presetForTwoLanguages: presets.two,
-                                          measurer: measurer)
-            plan.slots = resources.boxSlots
-            plan.boxLanguages = resources.boxLanguages
-            do {
-                plan.output = try workspace.job.build(with: resources)
-                plan.resources = resources
-            } catch {
-                plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
-                plan.failedOnMapping = switch error {
-                case is SlotPresetError, SlidePlannerError.noBox: true
-                default: false
-                }
+        return .success(Loaded(sources: sources, typedIn: typedIn, failedLoads: failedLoads))
+    }
+
+    /// Builds the job over the fetched sources and the theme into `plan`: its output, or the
+    /// problem that stopped it.
+    private func build(_ workspace: Workspace, over fetched: (sources: [any VerseSource], typedIn: (any VerseSource)?),
+                       theme: Theme, themeFile: String, presets: (one: SlotPreset, two: SlotPreset), into plan: inout Plan) {
+        let resources = Job.Resources(sources: fetched.sources, typedIn: fetched.typedIn, theme: theme,
+                                      presetForOneLanguage: presets.one, presetForTwoLanguages: presets.two,
+                                      measurer: measurer)
+        plan.slots = resources.boxSlots
+        plan.boxLanguages = resources.boxLanguages
+        do {
+            plan.output = try workspace.job.build(with: resources)
+            plan.resources = resources
+        } catch {
+            plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
+            plan.failedOnMapping = switch error {
+            case is SlotPresetError, SlidePlannerError.noBox: true
+            default: false
             }
         }
-        return plan
     }
 
     /// Drops what is remembered of the translation `id`, so the next plan that needs it loads it
@@ -125,12 +178,12 @@ final class Planner: @unchecked Sendable {
         }
     }
 
-    /// Drops the failed loads among `ids` and returns their IDs, so the next plan that needs one
-    /// loads it again: for sources a listing shows as available again (an installed Bible whose
-    /// file changed since it failed).
-    func forgetFailures(among ids: Set<String>) -> Set<String> {
+    /// Drops the failed loads whose ID `isDropped` picks and returns their IDs, so the next plan
+    /// that needs one loads it again: for sources a listing shows as available again (an installed
+    /// Bible whose file changed since it failed), and for the online ones once their key changed.
+    func forgetFailures(where isDropped: (String) -> Bool) -> Set<String> {
         lock.withLock {
-            let dropped = failed.intersection(ids)
+            let dropped = failed.filter(isDropped)
             for id in dropped { loads[id] = nil }
             failed.subtract(dropped)
             return dropped
@@ -207,8 +260,12 @@ final class Planner: @unchecked Sendable {
         do {
             return try await load.value
         } catch {
-            // Only while it is still the load kept: one forgotten meanwhile isn't marked.
-            lock.withLock { if loads[id] == load { failed.insert(id) } }
+            // Only while it is still the load kept: one forgotten meanwhile isn't marked. A
+            // failure that may pass (the network) isn't kept: the next plan loads it again.
+            lock.withLock {
+                guard loads[id] == load else { return }
+                if Explanation.isTransient(error) { loads[id] = nil } else { failed.insert(id) }
+            }
             throw error
         }
     }

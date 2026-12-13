@@ -111,7 +111,7 @@ extension AppModel {
             listedTranslations = entries
             isListingTranslations = false
             let available = Set(entries.filter { $0.state == .available }.map(\.id))
-            let retried = planner.forgetFailures(among: available).contains { listUses($0) }
+            let retried = planner.forgetFailures(where: available.contains).contains { listUses($0) }
             // Only the first listing corrects the remembered choices: a later one (after an
             // import, or a failed load) never takes a chosen translation away.
             let next = isFirstListing ? fallingBack(workspace) : workspace
