@@ -24,3 +24,5 @@ Covers: — (extends SRC-11 to the app's screen)
 - [ ] The views and the pickers; the screenshots; the docs.
 
 ## Notes
+
+- A translation's notice comes from the loaded translation (`load` → `info.attribution`, the details call), not from the listing, which YouVersion sends without notices (E10-T09); `onlineEntries()` stays listing-only.
