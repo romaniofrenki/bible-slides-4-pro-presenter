@@ -381,6 +381,8 @@ struct OnlineGroupTests {
         #expect(AppModel.Dependencies.live(home: harness.home, caches: harness.cacheFolder).keys is MemoryKeyStore)
         let online = OnlinePictures()
         let walk = ScreenshotWalk.dependencies(theme: nil, online: online)
+        // The walk's catalog is built in a temporary cache folder, made when asked for: removed again.
+        defer { try? FileManager.default.removeItem(at: walk.cacheFolder) }
         #expect(walk.keys as? MemoryKeyStore === online.keys)
         #expect(walk.makeCatalog().onlineServices == [OnlinePictures.service])
     }

@@ -722,6 +722,15 @@ public final class ScreenshotWalk {
         try await shootLightAndDark("73-translations-online", window)
         try await shoot("73-translations-online-smallest", window, size: Self.smallestWindowSize)
         model.closeTranslationsSheet()
+
+        // The same translation in the Export sheet: the sentence that the file ends with its
+        // notice (the two entries that need attention removed, then put back by undo, as for `12-export`).
+        let attention = model.reviewRows.filter(\.needsAttention).map(\.id)
+        for entry in attention { model.remove(entry) }
+        _ = try openExport(in: cacheFolder.appendingPathComponent("Exports", isDirectory: true))
+        try await shootLightAndDark("12f-export-copyright", window)
+        model.closeExport()
+        for _ in attention { model.undo() }
         model.language2ID = nil
         await model.settled()
 
