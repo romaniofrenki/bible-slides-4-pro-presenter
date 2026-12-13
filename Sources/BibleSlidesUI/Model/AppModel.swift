@@ -1,6 +1,7 @@
 import BibleSources
 import Foundation
 import Observation
+import OnlineSources
 import ProPresenterFormat
 import SlidesCore
 
@@ -17,7 +18,8 @@ public final class AppModel {
     /// `Sendable` (the settings store isn't, so the whole isn't).
     public struct Dependencies {
         /// Builds the catalog of every translation source, listed and loaded off the main actor:
-        /// the bundled ones, ProPresenter's installed Bibles and the imported ones (SRC-4, SRC-5).
+        /// the bundled ones, ProPresenter's installed Bibles, the imported ones (SRC-4, SRC-5) and,
+        /// in the app, the online ones through a library per provider (`onlineLibraries()`).
         /// Called once, by `AppModel.init`, and never by `live()` itself: building the real catalog
         /// removes the copies a crash left in the app's own cache, so only the running app may
         /// do it, and a test or the screenshot walk that reads `live()` for its other values
@@ -66,19 +68,27 @@ public final class AppModel {
         }
 
         /// The catalog over ProPresenter's two Bible folders (only read, through copies in the
-        /// cache) and the app's own translations folder, TextKit, the church theme's place under
+        /// cache), the app's own translations folder and the online libraries, TextKit, the church theme's place under
         /// the home folder (only read), the user's cache folder and preferences, and
         /// `~/Documents/BibleSlides/`.
         public static func live() -> Dependencies {
             let files = FileManager.default
             let home = files.homeDirectoryForCurrentUser
             return live(home: home, caches: files.urls(for: .cachesDirectory, in: .userDomainMask).first
-                ?? home.appendingPathComponent("Library/Caches", isDirectory: true))
+                ?? home.appendingPathComponent("Library/Caches", isDirectory: true), online: onlineLibraries)
         }
 
-        /// `live()` over the given home and caches folders (tests give temporary ones). Reads
-        /// and writes nothing: the catalog is built by `makeCatalog`.
-        static func live(home: URL, caches: URL) -> Dependencies {
+        /// The app's online libraries: one per provider of `OnlineProviders.all`, reading the key
+        /// from the Keychain and sending through `URLSessionTransport`. Only `live()` gives them to
+        /// the catalog; tests give libraries over a `MemoryKeyStore` and a `FakeTransport`, or none.
+        static func onlineLibraries() -> [OnlineLibrary] {
+            OnlineProviders.all.map { OnlineLibrary(provider: $0, keys: KeychainKeyStore(), transport: URLSessionTransport()) }
+        }
+
+        /// `live()` over the given home and caches folders (tests give temporary ones), with the
+        /// online libraries `online` makes (none unless given). Reads and writes nothing: the
+        /// catalog is built by `makeCatalog`.
+        static func live(home: URL, caches: URL, online: @escaping @Sendable () -> [OnlineLibrary] = { [] }) -> Dependencies {
             let cacheFolder = caches.appendingPathComponent("app.bibleslides.BibleSlides", isDirectory: true)
             let (store, translationsProblem) = liveTranslationStore(home: home)
             let bibleFolders = proPresenterBibleFolders(home: home)
@@ -87,7 +97,7 @@ public final class AppModel {
                 makeCatalog: {
                     TranslationCatalog(proPresenterFolders: bibleFolders,
                                        cacheFolder: cacheFolder.appendingPathComponent("Bibles", isDirectory: true),
-                                       store: store)
+                                       store: store, online: online())
                 },
                 measurer: measurer,
                 renderer: SlideRenderer(measurer: measurer),
@@ -130,9 +140,18 @@ public final class AppModel {
     /// The chosen translations as the newest plan loaded them, in language order: the choices
     /// of the translation the list is typed in.
     public private(set) var translations: [TranslationInfo] = []
-    /// The catalog's sources as its newest listing gave them; nil until the first one ends. The
-    /// pickers' groups come from it (`translationGroups`).
-    var listedTranslations: [TranslationCatalog.Entry]?
+    /// The sources on the Mac as the catalog's newest listing gave them (`entries()`); nil until
+    /// the first one ends.
+    var localListing: [TranslationCatalog.Entry]?
+    /// The online group and its problems by service as the newest online listing gave them
+    /// (`onlineEntries()`); nil until the first one ends.
+    var onlineListing: TranslationCatalog.OnlineEntries?
+    /// The catalog's sources as its newest listings gave them, the online group after the
+    /// others; nil until the first listing of the sources on the Mac ends. The pickers' groups
+    /// come from it (`translationGroups`).
+    var listedTranslations: [TranslationCatalog.Entry]? {
+        localListing.map { $0 + (onlineListing?.entries ?? []) }
+    }
     /// The catalog is listing its sources: ProPresenter's and the imported ones aren't offered yet.
     public internal(set) var isListingTranslations = false
     /// The translation the list is typed in, as the newest plan loaded it: its book names name an
@@ -225,6 +244,9 @@ public final class AppModel {
     @ObservationIgnored var listingGeneration = 0
     /// The listings still running, by their number.
     @ObservationIgnored var listings: [Int: Task<Void, Never>] = [:]
+    /// The newest online listing's number, and the online listings still running.
+    @ObservationIgnored var onlineListingGeneration = 0
+    @ObservationIgnored var onlineListings: [Int: Task<Void, Never>] = [:]
     /// The saved presets (TH-4); read afresh whenever a preset in use is needed.
     @ObservationIgnored let presetStore: PresetStore
     /// Why the saved presets aren't the app's own (its folder was refused), in one sentence; the
@@ -478,7 +500,7 @@ public final class AppModel {
     /// Returns once no listing, no theme read, no work of the Translations sheet and no plan is
     /// running, whichever change it is of. For tests and the screenshot walk.
     public func settled() async {
-        while let task = listings.values.first ?? themeReads.values.first ?? sheetWork.values.first
+        while let task = listings.values.first ?? onlineListings.values.first ?? themeReads.values.first ?? sheetWork.values.first
                 ?? plans.values.first ?? idlePlans.values.first {
             await task.value
         }

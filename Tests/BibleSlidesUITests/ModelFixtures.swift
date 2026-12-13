@@ -2,6 +2,7 @@
 import BibleSources
 import Foundation
 import Observation
+import OnlineSources
 import ProPresenterFixtures
 import ProPresenterFormat
 import ProPresenterSchema
@@ -112,6 +113,9 @@ final class GateThemeReader: @unchecked Sendable {
 final class Harness: @unchecked Sendable {
     let folder: URL
     let preferences = MemorySettings()
+    /// The online libraries the catalog is given: none unless a test sets them, and only ever
+    /// over a `MemoryKeyStore` and a `FakeTransport`.
+    var online: [OnlineLibrary] = []
     /// The theme reads still running.
     private let reads = DispatchGroup()
     private let lock = NSLock()
@@ -180,11 +184,12 @@ final class Harness: @unchecked Sendable {
 
     func dependencies(measurer: any Measurer = fakeMeasurer, themeFile: URL? = nil,
                       readTheme: GateThemeReader? = nil) -> AppModel.Dependencies {
-        let (bibleFolders, cacheFolder, store) = (self.bibleFolders, self.cacheFolder, self.store)
+        let (bibleFolders, cacheFolder, store, online) = (self.bibleFolders, self.cacheFolder, self.store, self.online)
         var dependencies = AppModel.Dependencies(
             makeCatalog: {
                 TranslationCatalog(proPresenterFolders: bibleFolders,
-                                   cacheFolder: cacheFolder.appendingPathComponent("Bibles", isDirectory: true), store: store)
+                                   cacheFolder: cacheFolder.appendingPathComponent("Bibles", isDirectory: true), store: store,
+                                   online: online)
             },
             measurer: measurer,
             // Planned with the fake measurer, drawn with real fonts: the model's tests count

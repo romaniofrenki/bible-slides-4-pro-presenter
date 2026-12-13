@@ -61,7 +61,8 @@ public final class ScreenshotWalk {
         var dependencies = AppModel.Dependencies.live()
         dependencies.cacheFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("BibleSlides-screenshots-" + UUID().uuidString, isDirectory: true)
-        // The real catalog is never built: it would tidy the app's own cache folder.
+        // The real catalog is never built: it would tidy the app's own cache folder. The walk's
+        // has no online library, so neither the Keychain nor the network is touched.
         let folder = dependencies.cacheFolder
         dependencies.makeCatalog = { AppModel.Dependencies.temporaryCatalog(in: folder) }
         (dependencies.bibleFolders, dependencies.home) = (AppModel.Dependencies.temporaryBibleFolders(in: folder), folder)

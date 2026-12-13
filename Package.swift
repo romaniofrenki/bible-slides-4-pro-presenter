@@ -62,7 +62,8 @@ let package = Package(
         // `swift run slides-cli make <list.txt> -o <file.pro>`: only calls SlidesCLI.
         .executableTarget(name: "slides-cli", dependencies: ["SlidesCLI"]),
         // The app's state model and its views. No SwiftProtobuf and no schema types (decision 0005).
-        .target(name: "BibleSlidesUI", dependencies: ["SlidesCore", "ProPresenterFormat", "BibleSources"]),
+        // The online libraries it gives the catalog: the Keychain's key and the URLSession transport.
+        .target(name: "BibleSlidesUI", dependencies: ["SlidesCore", "ProPresenterFormat", "BibleSources", "OnlineSources"]),
         // The app: `@main` only, which starts BibleSlidesUI's app. Wrapped into `Bible Slides.app` by a script.
         .executableTarget(name: "BibleSlides", dependencies: ["BibleSlidesUI"]),
         .testTarget(
@@ -112,6 +113,7 @@ let package = Package(
                 // Built before the tests, so the screenshot test can run the app's binary.
                 "BibleSlides",
                 "BibleSources",
+                "OnlineSources",
                 "SlidesCore",
                 "ProPresenterFormat",
                 "ProPresenterFixtures",
