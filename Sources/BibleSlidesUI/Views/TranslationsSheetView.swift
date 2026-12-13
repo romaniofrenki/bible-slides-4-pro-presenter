@@ -3,12 +3,18 @@ import SwiftUI
 
 /// The Translations sheet (`AppModel.translationsSheet`): the sources in three sections, each
 /// row with its name, abbreviation, language and numbering (or why it can't be used), the folders
-/// ProPresenter's Bibles were looked for in, `Import…` and `Remove…`, then `Done`. A file chosen
-/// to import turns the sheet into the import step (`ImportStepView`). It shows what the model
-/// says and sends its actions; nothing here is decided.
+/// ProPresenter's Bibles were looked for in, `Import…` and `Remove…`; then the `Online` group
+/// (the key, its state, the key's translations by language); then `Done`. A file chosen to import
+/// turns the sheet into the import step (`ImportStepView`). It shows what the model says and
+/// sends its actions; nothing here is decided.
 struct TranslationsSheetView: View {
     @Environment(AppModel.self) private var model
     let sheet: TranslationsSheet
+    /// The key field has the keys: ↩ saves the key, and `Done` gives up ↩ meanwhile.
+    @FocusState private var keyFieldFocused: Bool
+
+    /// The `Online` title's row, which the list scrolls to.
+    private static let onlineID = "translations.online"
 
     var body: some View {
         @Bindable var sheet = sheet
@@ -29,6 +35,14 @@ struct TranslationsSheetView: View {
         .onChange(of: sheet.failure) {
             if let sentence = sheet.failure { AccessibilityNotification.Announcement(sentence).post() }
         }
+        // The key's check ended: its count or its failure is said once; `Checking…` isn't.
+        .onChange(of: sheet.online?.state) {
+            guard let online = sheet.online else { return }
+            switch online.state {
+            case .ready, .failed: AccessibilityNotification.Announcement(online.stateLine).post()
+            case .noKey, .checking: break
+            }
+        }
         .confirmationDialog(sheet.pendingRemoval?.title ?? "",
                             isPresented: Binding(get: { sheet.pendingRemoval != nil }, set: { if !$0 { sheet.cancelRemoval() } })) {
             Button("Remove", role: .destructive) { sheet.confirmRemoval() }
@@ -48,29 +62,34 @@ struct TranslationsSheetView: View {
                     .textSelection(.enabled)
                     .screenRegion("translations.problem")
             }
-            List(selection: selection) {
-                ForEach(sheet.sections) { section in
-                    // The title is the section's first row, not a list header: a header is pinned
-                    // and banded by the list, and only the first would be.
-                    Section {
-                        Text(section.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 8)
-                            .accessibilityAddTraits(.isHeader)
-                            .selectionDisabled()
-                        ForEach(section.rows) { row in
-                            TranslationRowView(sheet: sheet, row: row)
-                                .screenRegion("translations.row.\(row.id)")
+            ScrollViewReader { scroller in
+                List(selection: selection) {
+                    ForEach(sheet.sections) { section in
+                        // The title is the section's first row, not a list header: a header is pinned
+                        // and banded by the list, and only the first would be.
+                        Section {
+                            title(section.title)
+                            ForEach(section.rows) { row in
+                                TranslationRowView(sheet: sheet, row: row)
+                                    .screenRegion("translations.row.\(row.id)")
+                            }
+                            extras(of: section)
                         }
-                        extras(of: section)
+                    }
+                    if let online = sheet.online {
+                        onlineSection(online)
                     }
                 }
+                .listStyle(.inset)
+                .frame(height: 440)
+                .border(.separator)
+                .screenRegion("translations.list")
+                // Again when the key's translations arrive: scrolled before, the list ended at the
+                // state line, and the rows would come in below the fold.
+                .task(id: [sheet.opensAtOnline ? 1 : 0, sheet.online?.lines.count ?? 0]) {
+                    if sheet.opensAtOnline { scroller.scrollTo(Self.onlineID, anchor: .top) }
+                }
             }
-            .listStyle(.inset)
-            .frame(height: 440)
-            .border(.separator)
-            .screenRegion("translations.list")
             // Under the list, so a refusal is in view however far the list is scrolled.
             if let refusal = sheet.importRefusal {
                 NoticeLine(sentence: refusal, label: "File not taken")
@@ -85,7 +104,7 @@ struct TranslationsSheetView: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Done") { model.closeTranslationsSheet() }
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(keyFieldFocused ? nil : .defaultAction)
                     .disabled(!sheet.canClose)
                     .help("Close (↩)")
             }
@@ -99,6 +118,47 @@ struct TranslationsSheetView: View {
                     .accessibilityHidden(true)
             }
             .screenRegion("translations.buttons")
+        }
+    }
+
+    /// A group's title: the section's first row.
+    private func title(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
+            .selectionDisabled()
+    }
+
+    /// The `Online` group: its title, the key row with the state line under it, then, once the key
+    /// is checked, its translations under their languages' headings (when there are several).
+    @ViewBuilder
+    private func onlineSection(_ online: TranslationsSheet.OnlineGroup) -> some View {
+        Section {
+            title(online.title)
+                .id(Self.onlineID)
+            VStack(alignment: .leading, spacing: 4) {
+                OnlineKeyRow(sheet: sheet, group: online, focused: $keyFieldFocused)
+                    .screenRegion("translations.online.key")
+                OnlineStateLine(sheet: sheet, group: online)
+                    .screenRegion("translations.online.state")
+            }
+            .selectionDisabled()
+            ForEach(online.lines) { line in
+                switch line {
+                case let .heading(_, text):
+                    Text(text)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 8)
+                        .accessibilityAddTraits(.isHeader)
+                        .selectionDisabled()
+                case let .row(row):
+                    TranslationRowView(sheet: sheet, row: row)
+                        .screenRegion("translations.row.\(row.id)")
+                }
+            }
         }
     }
 
@@ -207,6 +267,14 @@ private struct TranslationRowView: View {
                 NoticeLine(sentence: warning, label: "Can't be used")
                     .textSelection(.enabled)
             }
+            if let notice = row.notice {
+                // The licence's notice: shown whole, never cut or only in a tooltip.
+                Text(notice)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             ForEach(row.notes, id: \.self) { note in
                 Text(note)
                     .font(.callout)
@@ -259,6 +327,82 @@ private struct TranslationRowView: View {
             .fixedSize()
             .disabled(!isOn)
             .help(help)
+    }
+}
+
+/// The `Online` group's key: its label, then a secure field with `Save`, or, once a key is saved,
+/// `Saved` with `Remove`; the same places in every state, so nothing moves. The key is never
+/// shown, nor its length or any part of it.
+private struct OnlineKeyRow: View {
+    let sheet: TranslationsSheet
+    let group: TranslationsSheet.OnlineGroup
+    var focused: FocusState<Bool>.Binding
+
+    var body: some View {
+        @Bindable var sheet = sheet
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // The field is named after it; read once.
+            Text(group.keyLabel)
+                .fixedSize()
+                .accessibilityHidden(true)
+            if group.keySaved {
+                Text("Saved")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel(group.keyLabel + ", saved")
+                Button("Remove") { sheet.removeKey() }
+                    .fixedSize()
+                    .disabled(!sheet.canRemoveKey)
+                    .help("Delete the key from this Mac's Keychain")
+                    .accessibilityLabel("Remove " + group.keyLabel)
+            } else {
+                SecureField(group.keyLabel, text: $sheet.keyDraft, prompt: Text("Paste the key"))
+                    .labelsHidden()
+                    .textContentType(nil)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .focused(focused)
+                    .onSubmit { sheet.saveKey() }
+                Button("Save") { sheet.saveKey() }
+                    .fixedSize()
+                    .disabled(!sheet.canSaveKey)
+                    .help("Keep the key in this Mac's Keychain")
+                    .accessibilityLabel("Save " + group.keyLabel)
+            }
+        }
+    }
+}
+
+/// The key's state in one line: the ask for a key or the count in `.secondary`, the spinner with
+/// `Checking the key…`, or the failure as a notice line, with `Check Again` at the trailing edge
+/// when it may pass with time.
+private struct OnlineStateLine: View {
+    let sheet: TranslationsSheet
+    let group: TranslationsSheet.OnlineGroup
+
+    var body: some View {
+        switch group.state {
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text(group.stateLine).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        case .failed:
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                NoticeLine(sentence: group.stateLine, label: "Can't list translations")
+                    .textSelection(.enabled)
+                Spacer(minLength: 12)
+                if group.canCheckAgain {
+                    Button("Check Again") { sheet.checkAgain() }
+                        .fixedSize()
+                        .help("List the key's translations again")
+                }
+            }
+        case .noKey, .ready:
+            Text(group.stateLine)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

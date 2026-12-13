@@ -110,6 +110,27 @@ public final class TranslationsSheet {
         /// By the languages' names, each language's rows by name; none unless `ready`.
         public let languages: [Language]
 
+        /// One line of the list under the state line: a language's heading, or a row.
+        public enum Line: Identifiable, Equatable, Sendable {
+            case heading(id: String, text: String)
+            case row(Row)
+
+            public var id: String {
+                switch self {
+                case let .heading(id, _): "heading." + id
+                case let .row(row): row.id
+                }
+            }
+        }
+
+        /// The languages' headings and rows in one sequence, as the list draws them: a list's
+        /// rows nested two levels deep weren't drawn when they arrived after the list.
+        public var lines: [Line] {
+            languages.flatMap { language in
+                (language.heading.map { [Line.heading(id: language.id, text: $0)] } ?? []) + language.rows.map(Line.row)
+            }
+        }
+
         /// `25 translations available to this key`, `1 translation…`, `No translations…`.
         static func countLine(_ count: Int) -> String {
             switch count {
@@ -148,8 +169,9 @@ public final class TranslationsSheet {
     /// the sheet's own `Save` and `Remove` changed it since.
     public private(set) var keySaved: Bool
     /// The sheet opens scrolled to the `Online` group: no key is saved and the list uses an online
-    /// translation, so the failed-load notice sent the operator here.
-    public let opensAtOnline: Bool
+    /// translation, so the failed-load notice sent the operator here. The screenshot walk sets it
+    /// to show the group.
+    public internal(set) var opensAtOnline: Bool
     @ObservationIgnored private weak var model: AppModel?
     /// The online service whose key the group holds: the catalog's first; nil with none.
     @ObservationIgnored private let service: OnlineService?

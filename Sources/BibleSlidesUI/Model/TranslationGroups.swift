@@ -1,5 +1,6 @@
 import BibleSources
 import Foundation
+import OnlineSources
 import SlidesCore
 
 /// A translation as the language pickers offer it: known before its text is loaded.
@@ -220,11 +221,13 @@ extension AppModel.Dependencies {
     }
 
     /// A catalog that reads and writes only under `folder`: no installed Bible (its ProPresenter
-    /// folders are empty ones there), the store and the cache in it. For the screenshot walk.
-    static func temporaryCatalog(in folder: URL) -> TranslationCatalog {
+    /// folders are empty ones there), the store and the cache in it, and the `online` libraries
+    /// given. For the screenshot walk.
+    static func temporaryCatalog(in folder: URL, online: [OnlineLibrary] = []) -> TranslationCatalog {
         TranslationCatalog(proPresenterFolders: temporaryBibleFolders(in: folder),
                            cacheFolder: folder.appendingPathComponent("Bibles", isDirectory: true),
-                           store: temporaryTranslationStore(in: folder.appendingPathComponent("Translations", isDirectory: true)))
+                           store: temporaryTranslationStore(in: folder.appendingPathComponent("Translations", isDirectory: true)),
+                           online: online)
     }
 
     /// The ProPresenter folders of `temporaryCatalog(in:)`.

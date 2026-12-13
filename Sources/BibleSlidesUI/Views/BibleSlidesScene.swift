@@ -25,10 +25,12 @@ public struct BibleSlidesApp: App {
             // Not a foreground app: no Dock icon, no menu bar, never takes the keyboard.
             NSApplication.shared.setActivationPolicy(.accessory)
             UserDefaults.standard.setVolatileDomain(["ApplePersistenceIgnoreState": true], forName: UserDefaults.argumentDomain)
-            let dependencies = ScreenshotWalk.dependencies(theme: theme)
+            let online = OnlinePictures()
+            let dependencies = ScreenshotWalk.dependencies(theme: theme, online: online)
             let model = AppModel(dependencies)
             _model = State(initialValue: model)
-            walk = ScreenshotWalk(model: model, folder: folder, cacheFolder: dependencies.cacheFolder, madeUpBibles: bibles)
+            walk = ScreenshotWalk(model: model, folder: folder, cacheFolder: dependencies.cacheFolder, online: online,
+                                  madeUpBibles: bibles)
         }
     }
 

@@ -124,6 +124,7 @@ struct OnlineGroupTests {
         let group = try group(sheet)
         #expect(group.languages.map(\.heading) == ["English", "German", "Russian"])
         #expect(group.languages.map { $0.rows.map(\.name) } == [["Beta"], ["Gamma"], ["Alpha", "Zeta"]])
+        #expect(group.lines.map(\.id) == ["heading.en", "plain:2", "heading.de", "plain:4", "heading.ru", "plain:3", "plain:1"])
     }
 
     // MARK: - The state line
@@ -320,10 +321,16 @@ struct OnlineGroupTests {
 
     // MARK: - The app's store
 
-    /// Only `live()` keeps the key in the Keychain (not read here: it would touch the app's
-    /// folders); the testable live dependencies keep it in memory.
-    @Test func theTestableDependenciesKeepTheKeyInMemory() throws {
+    /// Only `live()` keeps the key in the Keychain (its type is checked; nothing is read from
+    /// it); the testable live dependencies and the screenshot walk keep it in memory, and the
+    /// walk's catalog lists its made-up service only.
+    @Test func onlyTheAppKeepsTheKeyInTheKeychain() throws {
+        #expect(AppModel.Dependencies.live().keys is KeychainKeyStore)
         #expect(AppModel.Dependencies.live(home: harness.home, caches: harness.cacheFolder).keys is MemoryKeyStore)
+        let online = OnlinePictures()
+        let walk = ScreenshotWalk.dependencies(theme: nil, online: online)
+        #expect(walk.keys as? MemoryKeyStore === online.keys)
+        #expect(walk.makeCatalog().onlineServices == [OnlinePictures.service])
     }
 }
 

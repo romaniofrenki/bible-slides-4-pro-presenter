@@ -76,11 +76,24 @@ struct ScreenshotTests {
             // The imported translation kept, chosen for language 2: its row selected, the pickers beside the sheet.
             "57-translations-imported": translations + ["inspector", "translations.row.made-up-import"],
         ]
+        // E11-T04: the sheet scrolled to its `Online` group over the walk's made-up service: the
+        // key row and the state line; with the key's translations, the chosen one's row (its
+        // notice) and the Cyrillic one's.
+        let online = ["review", "preview", "translations", "translations.list", "translations.buttons",
+                      "translations.online.key", "translations.online.state"]
+        let ready = online + ["translations.row.madeup:1", "translations.row.madeup:2"]
+        all["70-translations-online-no-key"] = online
+        all["71-translations-online-typing"] = online
+        all["72-translations-online-checking"] = online
+        all["73-translations-online"] = ready
+        all["74-translations-online-bad-key"] = online
+        all["75-translations-online-offline"] = online
         // E08 gate: a chosen Bible that can't be loaded: the problem bar over the one-language
         // preview; and the Export sheet with its first item saying the file holds language 1 only.
         all["59-translation-cant-load"] = workspace + ["problem"]
         all["59b-export-one-language"] = clean + ["export.look", "export.item.1"]
         for (name, regions) in all { all[name + "-dark"] = regions }
+        all["73-translations-online-smallest"] = ready
         let translationsSheet = all
         return translationsSheet.merging([
             "01-paste-empty": paste,
