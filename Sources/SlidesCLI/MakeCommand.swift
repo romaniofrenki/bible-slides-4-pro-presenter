@@ -183,8 +183,8 @@ enum MakeCommand {
         return argument.contains("/") || lowercased.hasSuffix(".rvbible") || lowercased.hasSuffix(".json")
     }
 
-    /// An online translation by its ID, `<service>:<id>` with a service of `OnlineProviders.all`
-    /// (asked first, so `youversion:143` is never taken for a bundled ID or a path); a bundled
+    /// An online translation by its ID, `<service>:<id>` with a service of the environment's
+    /// providers (asked first, so `youversion:143` is never taken for a bundled ID or a path); a bundled
     /// translation by its ID; an installed ProPresenter Bible by its path, read through a copy in
     /// a new temporary folder (removed afterwards), numbered as its language suggests; any other
     /// path, the app's own translation file, read with the import's checks.

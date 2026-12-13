@@ -128,6 +128,15 @@ private struct DetailedOwnIndex: OnlineProvider {
         #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: PlainJSONFixture.serve) == [])
     }
 
+    /// A service whose listing is one request with no next page (one language), as API.Bible's
+    /// and helloao's are; a dropped page is still caught (`firstPageOnly`).
+    @Test func aProviderWhoseListingIsOneUnpagedRequestKeepsTheContract() async {
+        #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: {
+            PlainJSONFixture.serve($0)
+            $0.answer(PlainJSONFixture.listingPath, body: PlainJSONFixture.page(OnlineFixtureBible.pages.flatMap { $0 }, cursor: nil))
+        }) == [])
+    }
+
     @Test func itHoldsWhenTheIndexHasVerseCountsToo() async {
         #expect(await ProviderContract.failures(of: PlainJSONProvider(), serving: {
             PlainJSONFixture.serve($0, verseCounts: true)

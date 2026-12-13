@@ -19,7 +19,7 @@ public struct CommandResult: Equatable, Sendable {
 
 /// Everything a command takes from the Mac it runs on, so tests can run it with a made-up home
 /// folder, their own temporary folders, a fixed installed version, a fake measurer, their own
-/// variables and a fake network.
+/// variables, a fake network and their own online services.
 public struct CommandEnvironment {
     /// The home folder: where ProPresenter's folders and the default theme are.
     public var home: URL
@@ -33,10 +33,13 @@ public struct CommandEnvironment {
     public var variables: [String: String]
     /// What reaches an online service.
     public var transport: any Transport
+    /// The online services `make` and `online` know, one library each.
+    public var providers: [any OnlineProvider]
 
     public init(home: URL, currentDirectory: URL, makeTemporaryFolder: @escaping () throws -> URL,
                 installedVersion: @escaping () -> ProPresenterVersion.Check, measurer: any Measurer,
-                variables: [String: String], transport: any Transport) {
+                variables: [String: String], transport: any Transport,
+                providers: [any OnlineProvider] = OnlineProviders.all) {
         self.home = home
         self.currentDirectory = currentDirectory
         self.makeTemporaryFolder = makeTemporaryFolder
@@ -44,10 +47,12 @@ public struct CommandEnvironment {
         self.measurer = measurer
         self.variables = variables
         self.transport = transport
+        self.providers = providers
     }
 
     /// This Mac: the user's home, the process's current folder, the system's temporary folder,
-    /// the installed ProPresenter, TextKit, the process's variables and the network.
+    /// the installed ProPresenter, TextKit, the process's variables, the network and the app's
+    /// online services.
     public static var live: CommandEnvironment {
         CommandEnvironment(
             home: FileManager.default.homeDirectoryForCurrentUser,

@@ -69,7 +69,7 @@ public protocol OnlineProvider: Sendable {
     /// The request with the key attached: a header, a query item, the service's way.
     func authorize(_ request: URLRequest, key: String) -> URLRequest
     /// The translations the key may use in one language, one page; `page` is the previous page's token.
-    /// Called once per language; a service without a language filter answers its whole list each time (cached).
+    /// Called once per language; a service without a language filter answers its whole list each time, and the library keeps only the service's languages.
     func translations(language: String, page: String?) -> OnlineCall<OnlinePage>
     /// One translation's details, for a service whose listing leaves something out; nil (the
     /// default, in an extension) when the listing holds everything.
@@ -123,7 +123,7 @@ An actor, one per provider: `init(provider: any OnlineProvider, keys: any KeySto
 | Member | Does |
 |---|---|
 | `service` | the provider's |
-| `translations() async throws -> [OnlineListing]` | every page of the listing, for each of the service's languages in order, each translation once |
+| `translations() async throws -> [OnlineListing]` | every page of the listing, for each of the service's languages in order, each translation once; only listings in the service's languages are kept |
 | `load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation` | its details (the provider's `translation` call when it gives one, a 403 or 404 on it `notAvailable`; else its listing, from `translations()`, through the cache; not listed is `notAvailable`), its index, and the numbering: the one given (the catalog's stored choice), else the service's `numberings[translation]`, else the language's guess (`rsc` for `ru` and `uk`, `eng` otherwise, as for an installed Bible) |
 
 Inside, every call goes the same way:
@@ -252,7 +252,7 @@ SRC-6 still holds for every translation that is on the Mac: bundled, installed a
 
 - **No network:** every test uses `FakeTransport`; `URLSessionTransport` refuses inside a test process, and a test checks that refusal.
 - **Made-up fixtures:** `OnlineFixtureBible` (TestSupport) is a made-up Bible in code: three books of invented words, a Psalm with a title, a missing verse, a chapter of 30 verses, a book name with a dot in its abbreviation. Each provider's test fixture serves it in its service's real JSON and HTML shape. No recorded answer is committed.
-- **The provider contract** (`ProviderContract` in TestSupport): given a provider and its fixture, the library over a `FakeTransport` lists the made-up Bible across two pages, loads it with the right names and counts, gives every verse's text and verse 0, a missing verse as nil, a 404 chapter as empty, and each status and transport failure as its `OnlineError`; no request goes to another host; the key appears in no recorded URL. Each provider's test file runs it in one line.
+- **The provider contract** (`ProviderContract` in TestSupport): given a provider and its fixture, the library over a `FakeTransport` lists the made-up Bible however many pages the fixture serves it over (a dropped page is caught by the listing's comparison; one unpaged request passes), loads it with the right names and counts, gives every verse's text and verse 0, a missing verse as nil, a 404 chapter as empty, and each status and transport failure as its `OnlineError`; no request goes to another host; the key appears in no recorded URL. Each provider's test file runs it in one line.
 - **The swap test (SRC-12):** the library's own tests run over a test-only provider, `PlainJSONProvider` (in TestSupport: paths `/api/v2/…`, the key in `Authorization: Bearer`, its own JSON, an index with chapter counts only). The proof that a service needs only its adapter is a third test-only provider, `FixedListProvider`, added alone in its own PR: a keyless service (`needsKey` false) whose listing is an `OnlineCall.answer` (no listing endpoint, as the ESV API), with yet another URL scheme and JSON shape. It passes the same contract; adding it changes no file outside its own two (it and its fixture), shown by `git diff --stat` in the gate. Building it found one check in the contract that assumed a listing is always requested (E10-T10 relaxed it in its own PR first).
 - **The core:** `Job.withText` with an in-memory fetching source: the verses asked for (one entry, a range to a chapter's end, a whole chapter, a Psalm's title, a reference mapped into a second translation, a typed-in translation that isn't shown), one fetch per translation shown and typed in, a failure naming its translation, and a job built over the result equal to one built over the whole translation.
 - **The catalog, the planner and the CLI** over a library with a fake transport: the online group, load, the fallback and a second fetch after it, a transient failure tried again on the next plan, the sentence, offline.
@@ -273,6 +273,7 @@ SRC-6 still holds for every translation that is on the Mac: bundled, installed a
 | HTML decoded with `XMLParser` inside the YouVersion adapter | only the HTML marks verses; the answers are well-formed with no entities; a shared markup layer would only pass calls through |
 | The listing drives the online group | the service's guide: build the choice from what the key may use; no ID in shared code |
 | Memory cache by `Cache-Control`, emptied on a new key; ephemeral session | the guides: reuse only while allowed, no permanent storage; answers depend on the key |
+| Answers kept only as the service's `Cache-Control` allows, with no keep time of our own; a service without `max-age` is asked again each time (every chapter on every fetch) | the services' terms allow reuse only as their headers say; a keep time of ours would break them. A service that needs one can say so in its headers |
 | No waiting on 429; a 30 s cool-down after a failed request instead | plans aren't cancelled; a wait would stall every keystroke's plan, and a retry per keystroke would prolong the limit |
 | `VerseSource.hasVerse` with a default | the reference builder lists an online typed-in translation's verses before any is fetched; no existing source changes |
 | The key in the Keychain (app) and the given environment (CLI) | never in a file of the app's or the repo |

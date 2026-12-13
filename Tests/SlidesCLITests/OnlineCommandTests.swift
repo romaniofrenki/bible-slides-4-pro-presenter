@@ -8,8 +8,9 @@ import TestSupport
 
 /// `slides-cli make` with an online translation and `slides-cli online`, in-process, over the
 /// sandbox's `FakeTransport` serving the made-up Bible (`OnlineFixtureBible`, translation `7`) in
-/// YouVersion's shapes. No test reaches the network; the key is a made-up one in the command's
-/// own variables, never the process's.
+/// the dialect of `PlainJSONProvider`, the sandbox's only provider: the command runs whatever
+/// providers its environment gives. No test reaches the network; the key is a made-up one in the
+/// command's own variables, never the process's.
 @Suite("make and online, an online translation")
 struct OnlineCommandTests {
     private static let key = "made-up-key"
@@ -17,9 +18,9 @@ struct OnlineCommandTests {
     private let target = ProPresenterVersion.target.description
 
     /// A sandbox whose network serves the made-up Bible and whose variables hold `variables`.
-    private func sandbox(_ list: String, variables: [String: String] = ["YOUVERSION_API_KEY": key]) throws -> Sandbox {
+    private func sandbox(_ list: String, variables: [String: String] = ["PLAIN_API_KEY": key]) throws -> Sandbox {
         let sandbox = try Sandbox(list: list)
-        YouVersionFixture.serve(sandbox.transport)
+        PlainJSONFixture.serve(sandbox.transport)
         sandbox.variables = variables
         return sandbox
     }
@@ -31,7 +32,7 @@ struct OnlineCommandTests {
 
     /// The chapters the command asked the service for, in order.
     private func chapters(_ sandbox: Sandbox) -> [String] {
-        sandbox.transport.requests.compactMap(\.url?.path).filter { $0.contains("/passages/") }
+        sandbox.transport.requests.compactMap(\.url?.path).filter { $0.contains("/chapters/") }
     }
 
     // MARK: - make
@@ -40,7 +41,7 @@ struct OnlineCommandTests {
         let sandbox = try sandbox("Genesis 1:1")
         defer { sandbox.remove() }
 
-        let result = await sandbox.make(["--print-deck", "--translation", "youversion:7"])
+        let result = await sandbox.make(["--print-deck", "--translation", "plain:7"])
 
         #expect(result.exitCode == 0, "\(result.stderr)")
         #expect(result.stdout.contains("## Orvane 1:1  #1E88E5\n- Orvane 1:1\n"), "\(result.stdout)")
@@ -64,17 +65,17 @@ struct OnlineCommandTests {
         let sandbox = try sandbox("Genesis 1:2-3; Psalm 1")
         defer { sandbox.remove() }
 
-        let result = await sandbox.make(["--print-deck", "--translation", "youversion:7"])
+        let result = await sandbox.make(["--print-deck", "--translation", "plain:7"])
 
         #expect(result.exitCode == 0, "\(result.stderr)")
-        #expect(chapters(sandbox).sorted() == ["/v1/bibles/7/passages/GEN.1", "/v1/bibles/7/passages/PSA.1"])
+        #expect(chapters(sandbox).sorted() == [PlainJSONFixture.chapterPath("GEN", 1), PlainJSONFixture.chapterPath("PSA", 1)])
     }
 
     @Test func theWrittenFileHoldsTheCopyrightGroupAndTheSummaryCountsIt() async throws {
         let sandbox = try sandbox("Genesis 1:1")
         defer { sandbox.remove() }
 
-        let result = await sandbox.make(["-o", sandbox.outFile.path, "--translation", "youversion:7"])
+        let result = await sandbox.make(["-o", sandbox.outFile.path, "--translation", "plain:7"])
 
         #expect(result.exitCode == 0, "\(result.stderr)")
         #expect(result.stdout.hasSuffix("copyright → © MUV, 1 slide\nwrote Sunday.pro: 2 groups, 2 slides\n"), "\(result.stdout)")
@@ -87,7 +88,7 @@ struct OnlineCommandTests {
         defer { sandbox.remove() }
         let oneLine = FakeMeasurer(charactersPerLine: 20, linesPerBox: 1, perBoxName: ["Reference": (40, 1)])
 
-        let result = await sandbox.make(["--print-deck", "--translation", "youversion:7"], measurer: oneLine)
+        let result = await sandbox.make(["--print-deck", "--translation", "plain:7"], measurer: oneLine)
 
         #expect(result.stderr.hasSuffix("""
             copyright → © MUV, 2 slides
@@ -102,7 +103,7 @@ struct OnlineCommandTests {
         let sandbox = try sandbox("Нечто 1:1")
         defer { sandbox.remove() }
 
-        let result = await sandbox.make(["-o", sandbox.outFile.path, "--translation", "youversion:7"])
+        let result = await sandbox.make(["-o", sandbox.outFile.path, "--translation", "plain:7"])
 
         #expect(result == CommandResult(exitCode: 2, stdout: """
             writes for ProPresenter \(target); installed: the same
@@ -112,15 +113,15 @@ struct OnlineCommandTests {
     }
 
     @Test func theKeyComesFromTheCommandsVariablesUnderEitherName() async throws {
-        for name in ["YOUVERSION_API_KEY", "YOUVERSION_API"] {
+        for name in ["PLAIN_API_KEY", "PLAIN_API"] {
             let sandbox = try sandbox("Genesis 1:1", variables: [name: Self.key])
             defer { sandbox.remove() }
 
-            let result = await sandbox.make(["--print-deck", "--translation", "youversion:7"])
+            let result = await sandbox.make(["--print-deck", "--translation", "plain:7"])
 
             #expect(result.exitCode == 0, "\(name): \(result.stderr)")
             #expect(!sandbox.transport.requests.isEmpty)
-            #expect(sandbox.transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "X-YVP-App-Key") == Self.key })
+            #expect(sandbox.transport.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(Self.key)" })
         }
     }
 
@@ -128,14 +129,14 @@ struct OnlineCommandTests {
         let sandbox = try sandbox("Быт 1:1")
         defer { sandbox.remove() }
 
-        let result = await sandbox.make(["--print-deck", "--translation", "russyn", "--translation2", "youversion:7"])
+        let result = await sandbox.make(["--print-deck", "--translation", "russyn", "--translation2", "plain:7"])
 
         #expect(result.exitCode == 0, "\(result.stderr)")
         #expect(result.stdout.contains("bibleVerse_de (language 2): ⁽¹⁾\(orvane(1)) "), "\(result.stdout)")
         // The bundled Synodal has no notice: its side of the copyright slide is empty.
         #expect(result.stdout.contains("## © MUV  #808080\n- ©\n    bibleVerse_main (language 1):  (0 lines)\n"), "\(result.stdout)")
         #expect(result.stdout.contains("    bibleVerse_de (language 2): \(Self.notice) (2 lines)\n"), "\(result.stdout)")
-        #expect(chapters(sandbox) == ["/v1/bibles/7/passages/GEN.1"])
+        #expect(chapters(sandbox) == [PlainJSONFixture.chapterPath("GEN", 1)])
     }
 
     /// The typed-in translation that isn't shown is fetched too: the builder asks it whether the
@@ -144,13 +145,13 @@ struct OnlineCommandTests {
         let sandbox = try sandbox("Genesis 1:1")
         defer { sandbox.remove() }
 
-        let result = await sandbox.make(["--print-deck", "--translation", "russyn", "--typed-in", "youversion:7"])
+        let result = await sandbox.make(["--print-deck", "--translation", "russyn", "--typed-in", "plain:7"])
 
         #expect(result.exitCode == 0, "\(result.stderr)")
         #expect(result.stdout.contains("## Бытие 1:1"), "\(result.stdout)")
         #expect(!result.stdout.contains("©"))
         #expect(!result.stderr.contains("copyright"))
-        #expect(chapters(sandbox) == ["/v1/bibles/7/passages/GEN.1"])
+        #expect(chapters(sandbox) == [PlainJSONFixture.chapterPath("GEN", 1)])
     }
 
     /// Only a known service's prefix makes an online ID; any other is a bundled ID, as before.
@@ -176,30 +177,29 @@ struct OnlineCommandTests {
     func eachFailureEndsTheRunWithItsSentence(problem: Problem, option: String) async throws {
         let sandbox = try sandbox("Genesis 1:1")
         defer { sandbox.remove() }
-        var id = "youversion:7"
+        var id = "plain:7"
         // Load reads the index whichever way it finds the translation's listing.
-        let index = YouVersionFixture.indexPath
+        let index = PlainJSONFixture.indexPath
         let sentence: String
         switch problem {
         case .noKey:
             sandbox.variables = [:]
-            sentence = "no API key for YouVersion: set YOUVERSION_API_KEY"
+            sentence = "no API key for Plain: set PLAIN_API_KEY"
         case .badKey:
             sandbox.transport.answer(index, status: 401)
-            sentence = "YouVersion doesn't accept this API key"
+            sentence = "Plain doesn't accept this API key"
         case .offline:
             sandbox.transport.fail(index, with: URLError(.notConnectedToInternet))
-            sentence = "can't reach YouVersion: check the internet connection"
+            sentence = "can't reach Plain: check the internet connection"
         case .notAvailable:
-            id = "youversion:99"
-            sandbox.transport.answer("/v1/bibles/99", status: 403)
-            sentence = "\"99\" isn't available to this YouVersion API key"
+            id = "plain:99"
+            sentence = "\"99\" isn't available to this Plain API key"
         case .rateLimited:
             sandbox.transport.answer(index, status: 429)
-            sentence = "YouVersion is asking the app to slow down: try again in a minute"
+            sentence = "Plain is asking the app to slow down: try again in a minute"
         case .rateLimitedChapter:
-            sandbox.transport.answer(YouVersionFixture.chapterPath("GEN", 1), status: 429)
-            sentence = "YouVersion is asking the app to slow down: try again in a minute"
+            sandbox.transport.answer(PlainJSONFixture.chapterPath("GEN", 1), status: 429)
+            sentence = "Plain is asking the app to slow down: try again in a minute"
         }
         let languages = option == "--translation" ? ["--translation", id] : ["--translation", "russyn", "--translation2", id]
 
@@ -212,12 +212,26 @@ struct OnlineCommandTests {
         if problem == .noKey { #expect(sandbox.transport.requests.isEmpty) }
     }
 
-    /// The tool on this Mac reads the key from the process's variables and sends through
-    /// URLSession, whose guard refuses inside this test process.
-    @Test func theLiveEnvironmentReadsTheProcesssVariablesAndTheNetwork() {
+    /// The tool on this Mac runs the app's providers, reads the key from the process's variables
+    /// and sends through URLSession, whose guard refuses inside this test process.
+    @Test func theLiveEnvironmentRunsTheAppsProvidersOverTheProcesssVariablesAndTheNetwork() {
         let live = CommandEnvironment.live
+        #expect(live.providers.map(\.service) == OnlineProviders.all.map(\.service))
         #expect(live.variables == ProcessInfo.processInfo.environment)
         #expect(live.transport is URLSessionTransport)
+    }
+
+    /// Every provider the environment gives is listed, service by service.
+    @Test func onlineListsEveryProviderTheEnvironmentGives() async throws {
+        let sandbox = try sandbox("", variables: ["PLAIN_API_KEY": Self.key, "OTHER_API_KEY": Self.key])
+        defer { sandbox.remove() }
+        sandbox.providers.append(PlainJSONProvider(id: "other", name: "Other"))
+
+        let result = await SlidesTool.run(["online"], environment: sandbox.environment())
+
+        #expect(result.exitCode == 0, "\(result.stderr)")
+        #expect(result.stdout.split(separator: "\n").map { $0.prefix { $0 != "\t" } }
+            == ["plain:7", "plain:8", "plain:9", "other:7", "other:8", "other:9"])
     }
 
     // MARK: - online
@@ -229,9 +243,9 @@ struct OnlineCommandTests {
         let result = await SlidesTool.run(["online"], environment: sandbox.environment())
 
         #expect(result == CommandResult(exitCode: 0, stdout: """
-            youversion:7\tMUV\ten\tMade-up Version
-            youversion:8\tSMU\ten\tSecond Made-up
-            youversion:9\tTMU\ten\tThird Made-up
+            plain:7\tMUV\ten\tMade-up Version
+            plain:8\tSMU\ten\tSecond Made-up
+            plain:9\tTMU\ten\tThird Made-up
 
             """, stderr: ""))
     }
@@ -242,7 +256,7 @@ struct OnlineCommandTests {
 
         let result = await SlidesTool.run(["online"], environment: sandbox.environment())
 
-        #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: "error: no API key for YouVersion: set YOUVERSION_API_KEY\n"))
+        #expect(result == CommandResult(exitCode: 2, stdout: "", stderr: "error: no API key for Plain: set PLAIN_API_KEY\n"))
         #expect(sandbox.transport.requests.isEmpty)
     }
 
@@ -256,12 +270,12 @@ struct OnlineCommandTests {
     @Test func onlineWhoseListingFailsEndsWithItsSentence() async throws {
         let sandbox = try sandbox("")
         defer { sandbox.remove() }
-        sandbox.transport.fail(YouVersionFixture.listingPath("ru"), with: URLError(.notConnectedToInternet))
+        sandbox.transport.fail(PlainJSONFixture.listingPath, with: URLError(.notConnectedToInternet))
 
         let result = await SlidesTool.run(["online"], environment: sandbox.environment())
 
         #expect(result == CommandResult(exitCode: 2, stdout: "",
-                                        stderr: "error: can't reach YouVersion: check the internet connection\n"))
+                                        stderr: "error: can't reach Plain: check the internet connection\n"))
     }
 
     @Test func onlineTakesNoArguments() async throws {

@@ -47,10 +47,12 @@ public actor OnlineLibrary {
     /// Every page of the translations the key may use, for each of the service's languages in
     /// order, each translation once. Each listing's language is normalized here, once, to the
     /// two-letter lowercase code the core matches on (`ru-RU`, `RU`, `rus` are `ru`); a tag
-    /// Foundation has no two-letter code for is kept, lowercased.
+    /// Foundation has no two-letter code for is kept, lowercased. Only the service's languages
+    /// (normalized alike) are kept: a service without a language filter answers its whole list.
     public func translations() async throws -> [OnlineListing] {
         var listed: [OnlineListing] = []
         var seen: Set<String> = []
+        let languages = Set(service.languages.map(Self.twoLetterLanguage))
         for language in service.languages {
             var page: String?
             var tokens: Set<String> = []
@@ -60,7 +62,9 @@ public actor OnlineLibrary {
                     notFound: .failure(.notFound(service: service.name, what: "translations in \(language)")),
                     forbidden: .badKey(service: service.name)
                 )
-                listed += answer.translations.filter { seen.insert($0.id).inserted }.map(Self.normalized)
+                listed += answer.translations.map(Self.normalized).filter {
+                    languages.contains($0.language) && seen.insert($0.id).inserted
+                }
                 page = answer.nextPage
             } while page.map { tokens.insert($0).inserted } ?? false
         }
@@ -70,7 +74,8 @@ public actor OnlineLibrary {
     /// The translation with its details (the provider's details call when it gives one, else its
     /// listing), its index and its numbering: the one given (the catalog's stored choice), else the
     /// service's, else the language's guess. Not listed, or details refused or not found, is
-    /// `notAvailable`.
+    /// `notAvailable`; a negative chapter or verse count in the index is `unreadable`. The app's ID
+    /// is built from `translation`, whatever form the details give theirs in.
     public func load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation {
         let listing = try await details(of: translation)
         let index = try await value(
@@ -78,8 +83,12 @@ public actor OnlineLibrary {
             notFound: .failure(.notFound(service: service.name, what: "translation \(translation)")),
             forbidden: .notAvailable(service: service.name, translation: listing.name)
         )
+        let counts = index.books.values.flatMap { [$0.chapters] + ($0.verseCounts ?? []) }
+        if counts.contains(where: { $0 < 0 }) {
+            throw OnlineError.unreadable(service: service.name, reason: "a negative chapter or verse count")
+        }
         let info = TranslationInfo(
-            id: service.translationID(listing.id), name: listing.name, shortName: listing.abbreviation,
+            id: service.translationID(translation), name: listing.name, shortName: listing.abbreviation,
             language: listing.language,
             numbering: numbering ?? service.numbering(for: listing),
             attribution: listing.attribution
@@ -188,14 +197,10 @@ public actor OnlineLibrary {
         if let coolingDown, now() < coolingDown.until { throw coolingDown.error }
     }
 
-    /// `error`, after starting the cool-down when it may pass by itself and `key` is still the one
-    /// in use.
+    /// `error`, after starting the cool-down when it may pass by itself (`isTransient`) and `key`
+    /// is still the one in use.
     private func failed(_ error: OnlineError, key: String?) -> OnlineError {
-        switch error {
-        case .badKey, .offline, .connectionFailed, .rateLimited, .serviceFailed:
-            if key == lastKey { coolingDown = (error, now() + Self.coolDown) }
-        default: break
-        }
+        if error.isTransient, key == lastKey { coolingDown = (error, now() + Self.coolDown) }
         return error
     }
 

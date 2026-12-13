@@ -1,9 +1,10 @@
 import OnlineSources
 import SlidesCore
 
-/// A command's online services: one library for each of `OnlineProviders.all`, its key read from
-/// the command's variables (`EnvironmentKeyStore`: `YOUVERSION_API_KEY`, else `YOUVERSION_API`;
-/// never the Keychain), its requests sent through the command's transport. Made once per run, so
+/// A command's online services: one library for each of the environment's providers
+/// (`OnlineProviders.all` on this Mac), its key read from the command's variables
+/// (`EnvironmentKeyStore`: `YOUVERSION_API_KEY`, else `YOUVERSION_API`; never the Keychain), its
+/// requests sent through the command's transport. Made once per run, so
 /// the arguments of one run share a library's cache. A missing key is said the command line's way:
 /// which variable to set.
 struct OnlineServices {
@@ -11,7 +12,7 @@ struct OnlineServices {
 
     init(_ environment: CommandEnvironment) {
         let keys = EnvironmentKeyStore(environment: environment.variables)
-        libraries = OnlineProviders.all.map { OnlineLibrary(provider: $0, keys: keys, transport: environment.transport) }
+        libraries = environment.providers.map { OnlineLibrary(provider: $0, keys: keys, transport: environment.transport) }
     }
 
     /// The online translation an argument names, `<service>:<id>` with a known service, loaded
