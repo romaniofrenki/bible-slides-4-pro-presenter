@@ -14,8 +14,9 @@ public protocol OnlineProvider: Sendable {
     /// when the service needs no key.
     func authorize(_ request: URLRequest, key: String) -> URLRequest
     /// The translations the key may use in one language, one page; `page` is the previous page's
-    /// token. Called once per language; a service without a language filter answers its whole
-    /// list each time (cached).
+    /// token, nil for a service whose listing is one page. Called once per language; a service
+    /// without a language filter answers its whole list each time, and the library keeps only the
+    /// listings in the service's languages.
     func translations(language: String, page: String?) -> OnlineCall<OnlinePage>
     /// One translation's details, for a service whose listing leaves something out (YouVersion's
     /// has no copyright notice): when given, `load` reads the translation from it, not the listing.

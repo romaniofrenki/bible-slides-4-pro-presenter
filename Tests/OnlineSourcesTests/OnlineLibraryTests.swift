@@ -73,6 +73,23 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         #expect(try await rig.library.translations().map(\.id) == ["5", "7", "6", "8"])
     }
 
+    /// A service without a language filter answers its whole list for each language: only the
+    /// service's languages (its own and the listings' tags normalized alike) are kept.
+    @Test func aListingOutsideTheServicesLanguagesIsLeftOut() async throws {
+        let rig = Rig(PlainJSONProvider(languages: ["en", "rus"]), serve: false)
+        let listing = { (id: String, language: String) in
+            OnlineListing(id: id, name: "N\(id)", abbreviation: "A\(id)", language: language, attribution: nil)
+        }
+        let everything = PlainJSONFixture.page(
+            [listing("5", "en"), listing("6", "de"), listing("7", "ru-RU"), listing("8", "eng"), listing("9", "uk")], cursor: nil
+        )
+        rig.transport.answer("/api/v2/translations?language=en", body: everything)
+        rig.transport.answer("/api/v2/translations?language=rus", body: everything)
+        #expect(try await rig.library.translations().map(\.id) == ["5", "7", "8"])
+        #expect(await error { _ = try await rig.library.load("6", numbering: nil) }
+            == .notAvailable(service: service, translation: "6"))
+    }
+
     @Test func pagingStopsWhenAPageTokenComesAgain() async throws {
         let rig = Rig(serve: false)
         let page = PlainJSONFixture.page(OnlineFixtureBible.pages[0], cursor: "p2")
@@ -102,10 +119,10 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         #expect(try await rig.library.load("7", numbering: nil).translation.numbering == configured)
         #expect(try await Rig().library.load("7", numbering: nil).translation.numbering == .guessed(language: "en"))
 
-        let russian = Rig()
+        let russian = Rig(PlainJSONProvider(languages: ["ru"]))
         var listing = OnlineFixtureBible.listing
         listing.language = "ru"
-        russian.transport.answer(PlainJSONFixture.listingPath, body: PlainJSONFixture.page([listing], cursor: nil))
+        russian.transport.answer("/api/v2/translations?language=ru", body: PlainJSONFixture.page([listing], cursor: nil))
         #expect(try await russian.library.load("7", numbering: nil).translation.numbering.scheme == "rsc")
     }
 
@@ -114,10 +131,11 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         ("ukr", "uk"), ("uk-UA", "uk"), ("zh-Hans-CN", "zh"), ("Xx-Qq", "xx"), ("qqq", "qqq"),
     ])
     func aListingsLanguageIsTheTwoLetterLowercaseCodeBeforeAnythingUsesIt(tag: String, code: String) async throws {
-        let rig = Rig()
+        // The service lists the code's language, so the listing is one of its languages.
+        let rig = Rig(PlainJSONProvider(languages: [code]))
         var listing = OnlineFixtureBible.listing
         listing.language = tag
-        rig.transport.answer(PlainJSONFixture.listingPath, body: PlainJSONFixture.page([listing], cursor: nil))
+        rig.transport.answer("/api/v2/translations?language=\(code)", body: PlainJSONFixture.page([listing], cursor: nil))
         #expect(try await rig.library.translations().map(\.language) == [code])
         let info = try await rig.library.load("7", numbering: nil).translation
         #expect(info.language == code)
@@ -156,6 +174,17 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         let info = try await rig.library.load("7", numbering: nil).translation
         #expect(info.language == "en")
         #expect(info.numbering == .guessed(language: "en"))
+    }
+
+    /// The app's ID is built from the ID asked for, whatever form the details give theirs in.
+    @Test func theAppIDIsTheOneAskedForNotTheDetails() async throws {
+        let rig = Rig(Detailed())
+        Detailed.serve(rig.transport)
+        let listing = OnlineFixtureBible.listing
+        rig.transport.answer(Detailed.detailsPath("7"), body: """
+            {"id": "seven", "name": "\(listing.name)", "abbreviation": "\(listing.abbreviation)", "language": "en"}
+            """)
+        #expect(try await rig.library.load("7", numbering: nil).translation.id == "plain:7")
     }
 
     @Test(arguments: [403, 404])
@@ -282,6 +311,30 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         rig.keys.setKey("second-key", for: rig.library.service)
         _ = try await rig.chapter(1)
         #expect(rig.sent(genesis1) == 2)
+    }
+
+    /// A negative chapter or verse count from a service would trap where the chapters are built.
+    @Test(arguments: [
+        OnlineIndex.BookEntry(name: "Orvane", chapters: -1, verseCounts: nil),
+        OnlineIndex.BookEntry(name: "Orvane", chapters: 2, verseCounts: [5, -3]),
+    ])
+    func aNegativeCountInTheIndexIsUnreadable(entry: OnlineIndex.BookEntry) async {
+        struct Negative: OnlineProvider {
+            var entry: OnlineIndex.BookEntry
+            var plain = PlainJSONProvider()
+            var service: OnlineService { plain.service }
+            func authorize(_ request: URLRequest, key: String) -> URLRequest { plain.authorize(request, key: key) }
+            func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+                plain.translations(language: language, page: page)
+            }
+            func index(of translation: String) -> OnlineCall<OnlineIndex> { .answer(OnlineIndex(books: [gen: entry])) }
+            func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+                plain.chapter(chapter, of: book, in: translation)
+            }
+        }
+        let rig = Rig(Negative(entry: entry))
+        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+            == .unreadable(service: service, reason: "a negative chapter or verse count"))
     }
 
     @Test func anAnswerCallIsUsedAsItIsAndSendsNothing() async throws {
@@ -429,7 +482,8 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
             == ["Bearer \(key)", "Bearer second-key"])
     }
 
-    @Test(arguments: [403, 404])
+    /// Only a 5xx of the other statuses may pass by itself; a 400 or 422 stays until something changes.
+    @Test(arguments: [403, 404, 302, 400, 412, 422])
     func aFailureThatWontPassByItselfStartsNoCoolDown(status: Int) async {
         let rig = Rig()
         rig.transport.answer(genesis1, status: status)

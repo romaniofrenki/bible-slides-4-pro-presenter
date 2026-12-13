@@ -28,11 +28,13 @@ import Testing
         let transient: [OnlineError] = [
             .noKey(service: "S"), .badKey(service: "S"), .offline(service: "S"),
             .connectionFailed(service: "S"), .rateLimited(service: "S"), .serviceFailed(service: "S", status: 500),
+            .serviceFailed(service: "S", status: 599),
         ]
         let lasting: [OnlineError] = [
             .notAvailable(service: "S", translation: "T"), .notFound(service: "S", what: "translation 1"),
             .unreadable(service: "S", reason: "r"), .notAllowedHost(service: "S", host: "h", allowed: "a"),
-            .networkInTests,
+            .networkInTests, .serviceFailed(service: "S", status: 400), .serviceFailed(service: "S", status: 422),
+            .serviceFailed(service: "S", status: 302),
         ]
         for error in transient { #expect(Explanation.isTransient(error), "\(error)") }
         for error in lasting { #expect(!Explanation.isTransient(error), "\(error)") }

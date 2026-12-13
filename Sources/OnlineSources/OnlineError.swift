@@ -18,7 +18,8 @@ public enum OnlineError: ExplainedError, TransientError, Equatable, Sendable {
     case notAvailable(service: String, translation: String)
     /// The service has no such thing (404): `what` is `translation 999`.
     case notFound(service: String, what: String)
-    /// The service failed to answer (5xx after one more try, or an unexpected status).
+    /// The service failed to answer (5xx after one more try, or an unexpected status: only a 5xx
+    /// may pass by itself).
     case serviceFailed(service: String, status: Int)
     /// The answer couldn't be decoded; `reason` in the service's terms (`no "data"`), never the bytes.
     case unreadable(service: String, reason: String)
@@ -44,10 +45,11 @@ public enum OnlineError: ExplainedError, TransientError, Equatable, Sendable {
     }
 
     /// The failures that may pass by themselves: a key added or changed, the network back, the
-    /// service less busy. The others stay until something else changes.
+    /// service less busy or back up (a 5xx). The others stay until something else changes.
     public var isTransient: Bool {
         switch self {
-        case .noKey, .badKey, .offline, .connectionFailed, .rateLimited, .serviceFailed: true
+        case .noKey, .badKey, .offline, .connectionFailed, .rateLimited: true
+        case let .serviceFailed(_, status): (500...599).contains(status)
         case .notAvailable, .notFound, .unreadable, .notAllowedHost, .networkInTests: false
         }
     }

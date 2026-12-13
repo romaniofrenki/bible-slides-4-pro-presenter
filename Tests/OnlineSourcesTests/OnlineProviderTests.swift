@@ -50,22 +50,8 @@ private struct StubProvider: OnlineProvider {
         #expect(try decode(Data("words".utf8)) == [1: "words"])
     }
 
-    @Test func authorizeAddsTheKeyTheServicesWay() {
-        let request = URLRequest(url: URL(string: "https://api.example.org/x")!)
-        #expect(StubProvider().authorize(request, key: "k").value(forHTTPHeaderField: "Stub-Key") == "k")
-    }
-
     @Test func aProviderGivesNoDetailsCallUnlessItHasOne() {
         #expect(StubProvider().translation("1") == nil)
-    }
-
-    @Test func anIndexLeavesVerseCountsOptional() throws {
-        let call = StubProvider().index(of: "1")
-        guard case let .answer(index) = call.form else { Issue.record("not an answer"); return }
-        let john = try #require(index.books[Book(code: "JHN")!])
-        #expect(john.name == "John")
-        #expect(john.chapters == 21)
-        #expect(john.verseCounts == nil)
     }
 
     /// One form, `<service>:<translation>`, built and read in one place.

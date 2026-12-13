@@ -3,7 +3,7 @@ import OnlineSources
 import SlidesCore
 
 /// What every provider must give the library, checked over a `FakeTransport` that serves
-/// `OnlineFixtureBible` in the provider's dialect: the listing across two pages (without notices,
+/// `OnlineFixtureBible` in the provider's dialect: the whole listing, however many pages `serve` gives (without notices,
 /// when the provider gives a translation's details); the made-up Bible loaded with its info (from
 /// the details when the provider gives them: the same translation as listed, its notice kept), names and counts (the fixture's, or 300s unless it serves them); every verse's text, verse 0, a missing verse as nil;
 /// a 404 chapter as empty; each status and transport failure as its `OnlineError`; a 403 or 404 on the
@@ -79,9 +79,8 @@ private final class Check {
                 return listing
             }
             let expected = OnlineFixtureBible.pages.flatMap { $0 }
+            // A dropped page leaves its translations out: the comparison names it.
             if listed != expected { fail("the listing gave \(listed.map(\.id)), not \(expected.map(\.id)) (or their details differ)") }
-            // A listing given as an answer sends no request; one sent as requests must read both pages.
-            if transport.requests.count == 1 { fail("the listing wasn't read over its two pages") }
         } catch {
             fail("the listing failed: \(said(error, transport))")
         }
