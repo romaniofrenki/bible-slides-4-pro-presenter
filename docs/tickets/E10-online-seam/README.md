@@ -12,7 +12,7 @@ The shared library that runs any online Bible service, the YouVersion provider o
 | [E10-T02](T02-online-parts.md) | The `OnlineSources` target and its parts: the interface's types, errors, transport and guard, key stores, cache | — | done |
 | [E10-T03](T03-online-library.md) | The library that runs any provider, and the provider contract | — | done |
 | [E10-T04](T04-youversion.md) | The YouVersion provider, its contract test and its live tests | — | done |
-| [E10-T05](T05-swap-test.md) | The swap test: a test-only second provider passes the same contract, touching only its own files | SRC-12 | in-progress |
+| [E10-T05](T05-swap-test.md) | The swap test: a test-only second provider passes the same contract, touching only its own files | SRC-12 | done |
 | [E10-T06](T06-catalog.md) | Online translations in the catalog: the online group, load, numbering | — | done |
 | [E10-T07](T07-copyright-slide.md) | The copyright slide's group, planned in the core | — | done |
 | [E10-T08](T08-batch-fixes.md) | Fixes from the first batch review: language tags, the cache key, a key in a query item | — | done |
