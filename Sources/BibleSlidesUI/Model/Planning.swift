@@ -80,8 +80,8 @@ final class Planner: @unchecked Sendable {
         while true {
             let loaded: Loaded
             switch await load(workspace, unfetched: unfetched, themeFile: themeFile) {
-            case .success(let found): loaded = found
-            case .failure(let stopped): return stopped.plan
+            case .loaded(let found): loaded = found
+            case .stopped(let stopped): return stopped
             }
             var plan = Plan(translations: loaded.sources.map(\.translation), typedIn: loaded.typedIn ?? loaded.sources.first,
                             failedLoads: loaded.failedLoads)
@@ -96,6 +96,12 @@ final class Planner: @unchecked Sendable {
                 do {
                     fetched = try await workspace.job.withText(loaded.sources, typedIn: loaded.typedIn, names: .standard)
                 } catch let error as TextFetchError {
+                    // Only a translation of this round, not yet dropped, can be: any other error
+                    // would repeat the round for good.
+                    guard unfetched[error.translationID] == nil, loaded.ids.contains(error.translationID) else {
+                        plan.problem = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
+                        return plan
+                    }
                     unfetched[error.translationID] = error
                     continue
                 } catch {
@@ -110,20 +116,23 @@ final class Planner: @unchecked Sendable {
 
     /// The translations a plan goes ahead with, beside the chosen ones it went without.
     private struct Loaded {
+        /// The IDs the sources were loaded by, in the same order.
+        var ids: [String]
         var sources: [any VerseSource]
         /// The typed-in choice when it is among them; nil: language 1's.
         var typedIn: (any VerseSource)?
         var failedLoads: [FailedLoad]
     }
 
-    /// Nothing can be planned: language 1 has no stand-in that loads.
-    private struct Stopped: Error {
-        var plan: Plan
+    private enum Loading {
+        case loaded(Loaded)
+        /// Nothing can be planned: language 1 has no stand-in that loads.
+        case stopped(Plan)
     }
 
     /// The workspace's translations, loaded (or kept from before), with language 1's replaced by
     /// the default and language 2's left out when it can't be loaded or is among `unfetched`.
-    private func load(_ workspace: Workspace, unfetched: [String: any Error], themeFile: String) async -> Result<Loaded, Stopped> {
+    private func load(_ workspace: Workspace, unfetched: [String: any Error], themeFile: String) async -> Loading {
         // The IDs planned, beside their sources: language 1's may be the default instead.
         var ids: [String] = []
         var sources: [any VerseSource] = []
@@ -140,12 +149,12 @@ final class Planner: @unchecked Sendable {
                 } catch {
                     let sentence = Explanation.sentence(of: error, themeFile: themeFile).capitalizedSentence
                     if id == chosen { failedLoads.append(FailedLoad(id: id, sentence: sentence)) }
-                    if index == 0 && id == candidates.last { return .failure(Stopped(plan: Plan(problem: sentence, failedLoads: failedLoads))) }
+                    if index == 0 && id == candidates.last { return .stopped(Plan(problem: sentence, failedLoads: failedLoads)) }
                 }
             }
         }
         let typedIn = workspace.typedInID.flatMap { ids.firstIndex(of: $0) }.map { sources[$0] }
-        return .success(Loaded(sources: sources, typedIn: typedIn, failedLoads: failedLoads))
+        return .loaded(Loaded(ids: ids, sources: sources, typedIn: typedIn, failedLoads: failedLoads))
     }
 
     /// Builds the job over the fetched sources and the theme into `plan`: its output, or the
@@ -178,9 +187,19 @@ final class Planner: @unchecked Sendable {
         }
     }
 
+    /// Drops every load whose ID `isDropped` picks, failed, running or done, so the next plan
+    /// that needs one loads it again: for the online ones once their key changed (a load still
+    /// running asked under the old key). A plan awaiting a dropped load still gets its answer.
+    func forgetLoads(where isDropped: (String) -> Bool) {
+        lock.withLock {
+            for id in loads.keys where isDropped(id) { loads[id] = nil }
+            failed = failed.filter { !isDropped($0) }
+        }
+    }
+
     /// Drops the failed loads whose ID `isDropped` picks and returns their IDs, so the next plan
     /// that needs one loads it again: for sources a listing shows as available again (an installed
-    /// Bible whose file changed since it failed), and for the online ones once their key changed.
+    /// Bible whose file changed since it failed).
     func forgetFailures(where isDropped: (String) -> Bool) -> Set<String> {
         lock.withLock {
             let dropped = failed.filter(isDropped)

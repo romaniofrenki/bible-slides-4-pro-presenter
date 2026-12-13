@@ -101,6 +101,8 @@ private final class Loader: @unchecked Sendable {
         case "eng-online": return Fetching(whole: madeUp(id, scheme: "eng", tag: "E"), control: control)
         case "rsc-online": return Fetching(whole: madeUp(id, scheme: "rsc", tag: "R"), control: control)
         case "local": return madeUp(id, scheme: "rsc", tag: "L")
+        // Loaded under one ID, but names itself by another.
+        case "alias-online": return Fetching(whole: madeUp("renamed-online", scheme: "rsc", tag: "A"), control: control)
         default: throw TranslationCatalogError.unknownID(id)
         }
     }
@@ -198,6 +200,17 @@ struct PlannerOnlineTests {
         #expect(second.failedLoads.isEmpty)
         #expect(second.translations.map(\.id) == ["local", "rsc-online"])
         #expect(loader.count(of: "rsc-online") == 1)
+    }
+
+    /// A fetch error naming an ID the planner didn't load (a source that names itself otherwise)
+    /// can't be dropped, so the plan ends with the fetch's sentence instead of fetching forever.
+    @Test(.timeLimit(.minutes(1))) func aFetchErrorNamingNoLoadedTranslationEndsThePlan() async {
+        let loader = Loader()
+        loader.control.fail("renamed-online", with: Refused())
+        let plan = await plan(loader.planner(), workspace("Ин 3:16", ["alias-online"]))
+        #expect(plan.problem == "The made-up service refuses this translation")
+        #expect(plan.output == nil)
+        #expect(loader.control.fetches(of: "renamed-online").count == 1)
     }
 
     /// While the theme is read nothing is built, so nothing is fetched.

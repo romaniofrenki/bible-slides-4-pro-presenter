@@ -141,13 +141,14 @@ extension AppModel {
         }
     }
 
-    /// The planner tries the online translations again: it forgets their failed loads, the
-    /// online group is listed again, and the list is planned again when it uses one. For when a
-    /// service's key was saved or removed: a failure that may pass isn't remembered anyway, but a
-    /// lasting one (`notAvailable` to the old key) may change with the key.
+    /// The planner tries the online translations again: it forgets their loads, failed or still
+    /// running (asked under the old key), the online group is listed again, and the list is
+    /// planned again when it uses one. For when a service's key was saved or removed: a failure
+    /// that may pass isn't remembered anyway, but a lasting one (`notAvailable` to the old key)
+    /// may change with the key.
     func retryOnline() {
         let catalog = catalog
-        _ = planner.forgetFailures(where: catalog.isOnline)
+        planner.forgetLoads(where: catalog.isOnline)
         listOnlineTranslations()
         if workspace.translationIDs.contains(where: catalog.isOnline) { replan() }
     }

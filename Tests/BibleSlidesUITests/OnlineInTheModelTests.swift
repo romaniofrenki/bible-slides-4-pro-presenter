@@ -151,6 +151,24 @@ struct OnlineInTheModelTests {
         #expect(model.translations.map(\.id) == [madeUpID])
     }
 
+    /// A load still in flight when the key is saved is dropped too, not only a failed one: the
+    /// replan asks again under the new key instead of waiting for the old answer.
+    @Test func retryingAsksAgainForALoadInFlight() async throws {
+        let place = try OnlinePlace(key: "old-key")
+        let model = await place.model()
+        place.transport.hold(PlainJSONFixture.indexPath)
+        model.change { $0.translationIDs = [madeUpID] }
+        await place.transport.untilOpen(1)
+        place.keys.setKey("new-key", for: place.provider.service)
+        model.retryOnline()
+        place.transport.release(PlainJSONFixture.indexPath)
+        await model.settled()
+        let asked = place.transport.requests.filter { $0.url?.path == PlainJSONFixture.indexPath }
+        #expect(asked.last?.value(forHTTPHeaderField: "Authorization") == "Bearer new-key")
+        #expect(model.failedLoads.isEmpty)
+        #expect(model.translations.map(\.id) == [madeUpID])
+    }
+
     // MARK: - The reference builder
 
     /// The builder lists an online translation's verses from its index, before any is fetched.
