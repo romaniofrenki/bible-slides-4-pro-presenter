@@ -69,3 +69,7 @@ Listed for `en` and `ru` with this key: 20 English and 5 Russian Bibles. The thr
 - A Psalm's title: NIV prints it before verse 1 (`<div class="d">`, as the `eng` scheme's verse 0); НРП numbers it as verse 1, as the Synodal does.
 - A whole chapter, `JHN.3`, answers with every verse's marker; a range (`PSA.3.1-2`) leaves out the title before verse 1.
 - An unlicensed Bible (`/bibles/1/passages/JHN.3.16`) answers 403; a verse past the chapter's end (`JHN.3.99`) answers 404.
+
+## Correction (2026-12-13)
+
+**The listing has no copyright notice (confirmed, 2026-12-10, in E10-T04).** `GET /bibles` answers `copyright` and `promotional_content` as null for the key's Bibles, even when asked for them by `fields[]`. Only `GET /bibles/{id}` has them, so the notice is read from there ([system](../system/online-sources.md#youversion-providersyouversionswift)). For NIV and НРП it is plain text.
