@@ -753,3 +753,66 @@ final class Recorder<Value: Sendable>: @unchecked Sendable {
         lock.withLock { recorded.append(value) }
     }
 }
+
+// MARK: - The copyright slide (E11-T03)
+
+extension ExportSheetTests {
+    /// Made-up imported translations, `noted` and `alsonoted` with a notice and `one` without one
+    /// (the harness's), chosen as the languages in this order.
+    func modelWithNotices(_ list: String, chosen: [String] = ["noted"]) async throws -> AppModel {
+        for (id, notice) in [("noted", "Made-up notice\nof the first"), ("alsonoted", "Another made-up notice")] {
+            var translation = madeUpTranslation(id, john: "Иоанна", proverbs: "Притчи", tag: "И")
+            translation.info.attribution = notice
+            translation.info.shortName = id.uppercased()
+            try harness.importTranslation(translation)
+        }
+        harness.preferences.set(chosen, forKey: "translationIDs")
+        return await model(list)
+    }
+
+    @Test func theFileEndsWithTheNoticeGroupAndTheSheetSaysSo() async throws {
+        let model = try await modelWithNotices("Ин 3:16-18\nПритчи 9:1")
+        let sheet = try openSheet(model)
+        #expect(sheet.copyrightLine == "The presentation ends with the copyright notice for NOTED")
+        // What it counts is the entries'; the notice is the line under it.
+        #expect(sheet.summary == "2 groups, 3 slides")
+        sheet.save()
+
+        let data = try Data(contentsOf: try #require(sheet.saved))
+        let presentation = try RVData_Presentation(serializedBytes: data)
+        #expect(presentation.cueGroups.map(\.group.name) == model.groups.map(\.name) + ["© NOTED"])
+        #expect(presentation.cueGroups.last?.cueIdentifiers.count == model.copyright?.slides.count)
+        #expect(ProPresentationFile.issues(in: data, themeFile: try #require(model.theme)).isEmpty)
+        // The review and the preview don't hold it.
+        #expect(model.groups.count == 2)
+        #expect(model.reviewRows.count == 2)
+    }
+
+    @Test func theSentenceNamesEachTranslationWithANoticeInLanguageOrder() async throws {
+        let model = try await modelWithNotices("Ин 3:16", chosen: ["noted", "alsonoted"])
+        #expect(try openSheet(model).copyrightLine == "The presentation ends with the copyright notice for NOTED, ALSONOTED")
+    }
+
+    @Test func withoutANoticeThereIsNoSentenceAndNoGroup() async throws {
+        let sheet = try openSheet(await model("Ин 3:16"))
+        #expect(sheet.copyrightLine == nil)
+        sheet.save()
+        let data = try Data(contentsOf: try #require(sheet.saved))
+        #expect(try RVData_Presentation(serializedBytes: data).cueGroups.count == 1)
+    }
+
+    @Test func withNothingToExportThereIsNoSentence() async throws {
+        let model = try await modelWithNotices("Нечто 1:1")
+        #expect(try openSheet(model).copyrightLine == nil)
+    }
+
+    @Test(.enabled(if: Protoc.url != nil, "protoc is not installed (E02-T02)"))
+    func protocDecodesTheWrittenFileWithTheNoticeWithoutUnknownFields() async throws {
+        let sheet = try openSheet(try await modelWithNotices("Ин 3:16"))
+        sheet.save()
+        let text = try Protoc.decodePresentation(Data(contentsOf: try #require(sheet.saved)))
+        #expect(text.contains("cue_groups {"))
+        let unknown = Protoc.unknownFieldLines(in: text)
+        #expect(unknown.isEmpty, "\(unknown.count) fields protoc doesn't know")
+    }
+}

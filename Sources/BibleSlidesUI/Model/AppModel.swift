@@ -131,6 +131,9 @@ public final class AppModel {
     public private(set) var workspace: Workspace
     /// The newest plan's output; nil before the first and while nothing can be planned.
     public private(set) var output: Job.Output?
+    /// The copyright notices' group of the newest plan's translations (`Job.Resources.attributionGroup`);
+    /// nil when none has a notice. Not in `output`, the review or the preview: the export appends it.
+    public private(set) var copyright: DeckGroup?
     /// A plan of the newest change is still running.
     public private(set) var isPlanning = false
     /// Why nothing can be planned, in one sentence; nil when the newest plan worked.
@@ -569,6 +572,7 @@ public final class AppModel {
         themeRead = nil
         // What was planned over the theme in use goes with it.
         output = nil
+        copyright = nil
         problem = nil
         preview.show(nil)
         themeReads[number] = Task {
@@ -627,6 +631,7 @@ public final class AppModel {
             plans[number] = nil
             guard number == generation else { return }
             output = plan.output
+            copyright = plan.copyright
             problem = plan.problem
             problemIsTheMapping = plan.failedOnMapping
             translations = plan.translations
