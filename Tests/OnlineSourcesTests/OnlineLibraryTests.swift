@@ -130,6 +130,62 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
             == .notAvailable(service: service, translation: "99"))
     }
 
+    // MARK: - A translation's details
+
+    @Test func withDetailsLoadReadsTheDetailsAndTheIndexNotTheListing() async throws {
+        let rig = Rig(Detailed())
+        Detailed.serve(rig.transport)
+        let translation = try await rig.library.load(OnlineFixtureBible.id, numbering: nil)
+        let info = translation.translation
+        #expect(info.id == "plain:7")
+        #expect(info.name == "Made-up Version")
+        #expect(info.shortName == "MUV")
+        #expect(info.language == "en")
+        #expect(info.attribution == "© Made-up Society. Invented words only.")
+        #expect(info.numbering == .guessed(language: "en"))
+        #expect(translation.bookName(Book(code: "PSA")!) == "Tehvel")
+        #expect(rig.sent(Detailed.detailsPath("7")) == 1)
+        #expect(rig.sent(PlainJSONFixture.indexPath) == 1)
+        #expect(rig.sent(PlainJSONFixture.listingPath) == 0)
+        #expect(rig.transport.requests.count == 2)
+    }
+
+    @Test func theDetailsLanguageIsNormalizedAsTheListingsIs() async throws {
+        let rig = Rig(Detailed())
+        Detailed.serve(rig.transport, language: "en-US")
+        let info = try await rig.library.load("7", numbering: nil).translation
+        #expect(info.language == "en")
+        #expect(info.numbering == .guessed(language: "en"))
+    }
+
+    @Test(arguments: [403, 404])
+    func detailsRefusedOrNotThereAreNotAvailable(status: Int) async {
+        let rig = Rig(Detailed())
+        Detailed.serve(rig.transport)
+        rig.transport.answer(Detailed.detailsPath("7"), status: status)
+        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+            == .notAvailable(service: service, translation: "7"))
+    }
+
+    @Test func theDetailsAreKeptInTheCacheAsEveryAnswerIs() async throws {
+        let rig = Rig(Detailed())
+        Detailed.serve(rig.transport, headers: ["Cache-Control": "max-age=60"])
+        _ = try await rig.library.load("7", numbering: nil)
+        _ = try await rig.library.load("7", numbering: nil)
+        #expect(rig.sent(Detailed.detailsPath("7")) == 1)
+    }
+
+    @Test func detailsThatFailStartTheCoolDownAsEveryRequestDoes() async {
+        let rig = Rig(Detailed())
+        Detailed.serve(rig.transport)
+        rig.transport.answer(Detailed.detailsPath("7"), status: 429)
+        #expect(await error { _ = try await rig.library.load("7", numbering: nil) } == .rateLimited(service: service))
+        let sent = rig.transport.requests.count
+        #expect(await error { _ = try await rig.library.load("7", numbering: nil) } == .rateLimited(service: service))
+        #expect(await error { _ = try await rig.chapter(1) } == .rateLimited(service: service))
+        #expect(rig.transport.requests.count == sent)
+    }
+
     // MARK: - Requests that differ by more than the URL
 
     /// The plain provider whose chapters are all POSTs to one URL, told apart by their body.

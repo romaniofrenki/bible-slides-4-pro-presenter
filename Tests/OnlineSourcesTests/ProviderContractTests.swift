@@ -4,14 +4,6 @@ import SlidesCore
 import Testing
 import TestSupport
 
-/// `call` with its value changed by `transform`.
-private func mapped<A, B>(_ call: OnlineCall<A>, _ transform: @escaping @Sendable (A) -> B) -> OnlineCall<B> {
-    switch call.form {
-    case let .request(request, decode): .request(request) { try transform(decode($0)) }
-    case let .answer(value): .answer(transform(value))
-    }
-}
-
 /// The plain provider with one slip, to show the contract catches it.
 struct Slipping: OnlineProvider {
     enum Slip: Sendable { case keyInTheRequest, keyInAHeader, keyInABody, firstPageOnly, noTitles, wrongHost, noVerseCounts }
