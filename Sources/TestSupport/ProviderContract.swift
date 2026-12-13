@@ -80,7 +80,8 @@ private final class Check {
             }
             let expected = OnlineFixtureBible.pages.flatMap { $0 }
             if listed != expected { fail("the listing gave \(listed.map(\.id)), not \(expected.map(\.id)) (or their details differ)") }
-            if transport.requests.count < 2 { fail("the listing wasn't read over its two pages") }
+            // A listing given as an answer sends no request; one sent as requests must read both pages.
+            if transport.requests.count == 1 { fail("the listing wasn't read over its two pages") }
         } catch {
             fail("the listing failed: \(said(error, transport))")
         }
