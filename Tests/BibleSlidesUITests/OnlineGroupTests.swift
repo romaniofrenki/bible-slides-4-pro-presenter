@@ -14,7 +14,9 @@ import TestSupport
 struct OnlineGroupTests {
     let harness: Harness
     let transport = FakeTransport()
-    let provider = PlainJSONProvider()
+    /// A service that lists three languages, as a real one lists the ones it has: the library keeps
+    /// only a listing in one of the service's `languages`.
+    let provider = PlainJSONProvider(languages: ["en", "ru", "de"])
     /// The models of the open sheets, kept for the test's length: a sheet holds its model weakly.
     let models = Recorder<AppModel>()
 
@@ -24,6 +26,9 @@ struct OnlineGroupTests {
     init() throws {
         harness = try Harness()
         PlainJSONFixture.serve(transport, verseCounts: true)
+        for language in ["ru", "de"] {
+            transport.answer("/api/v2/translations?language=\(language)", body: PlainJSONFixture.page([], cursor: nil))
+        }
         newLibrary()
     }
 
@@ -59,9 +64,13 @@ struct OnlineGroupTests {
         try group(sheet).languages.flatMap(\.rows)
     }
 
-    /// The listing's one page holds `listings` (the made-up Bible's ID serves its index).
+    /// The listing's one page holds `listings` (the made-up Bible's ID serves its index): each
+    /// language's request gets the listings of that language.
     func list(_ listings: [OnlineListing]) {
-        transport.answer(PlainJSONFixture.listingPath, body: PlainJSONFixture.page(listings, cursor: nil))
+        for language in provider.service.languages {
+            transport.answer("/api/v2/translations?language=\(language)",
+                             body: PlainJSONFixture.page(listings.filter { $0.language == language }, cursor: nil))
+        }
     }
 
     func requests(to path: String) -> Int {
@@ -184,6 +193,49 @@ struct OnlineGroupTests {
             #expect(try group(sheet).canCheckAgain)
             model.closeTranslationsSheet()
         }
+    }
+
+    /// Only a failure `OnlineError.isTransient` calls so offers it: an unexpected status can't pass
+    /// by itself, and a refused key is for the key field.
+    @Test func anUnexpectedStatusOffersNoCheckAgain() async throws {
+        transport.answer(PlainJSONFixture.listingPath, status: 418)
+        let group = try group(try await opened(await model()))
+        #expect(group.state == .failed)
+        #expect(group.stateLine == "Plain couldn't answer (error 418)")
+        #expect(!group.canCheckAgain)
+    }
+
+    /// `Check Again` inside the service's cool-down gets the same failure back at once: the line
+    /// says it is still the same, so the press doesn't look dead. A different failure is its own
+    /// sentence, and so is a key saved or removed since.
+    @Test func checkAgainInsideTheCoolDownSaysTheFailureIsStillThere() async throws {
+        transport.fail(PlainJSONFixture.listingPath, with: URLError(.notConnectedToInternet))
+        let model = await model()
+        let sheet = try await opened(model)
+        let plain = "Can't reach Plain: check the internet connection"
+        #expect(try group(sheet).stateLine == plain)
+
+        sheet.checkAgain()
+        await model.settled()
+        var group = try self.group(sheet)
+        #expect(group.state == .failed)
+        #expect(group.stateLine == plain + " (still the same: wait a minute, then check again)")
+        #expect(group.canCheckAgain)
+
+        // A different failure is not "still the same".
+        clock.now += 31
+        transport.answer(PlainJSONFixture.listingPath, status: 503)
+        sheet.checkAgain()
+        await model.settled()
+        group = try self.group(sheet)
+        #expect(group.stateLine == "Plain couldn't answer (error 503)")
+
+        // The service is back.
+        clock.now += 31
+        PlainJSONFixture.serve(transport, verseCounts: true)
+        sheet.checkAgain()
+        await model.settled()
+        #expect(try self.group(sheet).state == .ready(count: 3))
     }
 
     // MARK: - The key

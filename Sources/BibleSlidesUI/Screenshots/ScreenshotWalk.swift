@@ -710,6 +710,7 @@ public final class ScreenshotWalk {
         sheet.saveKey()
         guard sheet.keySaved else { throw Failure(description: "the made-up key wasn't saved") }
         for _ in 0..<Self.settleTries where online.held == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        guard online.held > 0 else { throw Failure(description: "the made-up listing request wasn't held") }
         try await shootLightAndDark("72-translations-online-checking", window, settling: false)
         online.release()
         model.closeTranslationsSheet()

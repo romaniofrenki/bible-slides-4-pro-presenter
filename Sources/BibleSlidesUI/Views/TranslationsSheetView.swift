@@ -84,10 +84,12 @@ struct TranslationsSheetView: View {
                 .frame(height: 440)
                 .border(.separator)
                 .screenRegion("translations.list")
-                // Again when the key's translations arrive: scrolled before, the list ended at the
-                // state line, and the rows would come in below the fold.
-                .task(id: [sheet.opensAtOnline ? 1 : 0, sheet.online?.lines.count ?? 0]) {
-                    if sheet.opensAtOnline { scroller.scrollTo(Self.onlineID, anchor: .top) }
+                // Once, when the sheet opens: what changes in the list later never moves it. After a
+                // beat, when the list has laid its rows out: scrolled sooner, it ends at an estimate.
+                .task {
+                    guard sheet.opensAtOnline else { return }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    scroller.scrollTo(Self.onlineID, anchor: .top)
                 }
             }
             // Under the list, so a refusal is in view however far the list is scrolled.

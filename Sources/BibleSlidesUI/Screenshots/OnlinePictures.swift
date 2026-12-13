@@ -69,12 +69,15 @@ final class OnlinePictures: Transport, @unchecked Sendable {
     }
 }
 
-/// The walk's made-up service: its listing is one request (the body isn't read: the 25 translations are
-/// here), its index and chapters are answered without one: John and the Psalms, every verse a
+/// The walk's made-up service: its listing is one request for each language (the body isn't read: the 25
+/// translations are here, each asked for by its language), its index and chapters are answered without one: John and the Psalms, every verse a
 /// made-up line.
 struct MadeUpProvider: OnlineProvider {
     let service = OnlineService(id: "madeup", name: "Made-up Bibles", host: "api.madeup.invalid", needsKey: true,
-                                languages: ["en"], numberings: [:])
+                                languages: Self.languages, numberings: [:])
+
+    /// The languages its listings use; like a real service's, a listing asks for one at a time.
+    static let languages = ["en", "ru", "de", "es", "uk"]
 
     func authorize(_ request: URLRequest, key: String) -> URLRequest {
         var request = request
@@ -84,7 +87,7 @@ struct MadeUpProvider: OnlineProvider {
 
     func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
         .request(URLRequest(url: URL(string: "https://api.madeup.invalid/bibles?language=\(language)")!)) { _ in
-            OnlinePage(translations: Self.listings, nextPage: nil)
+            OnlinePage(translations: Self.listings.filter { $0.language == language }, nextPage: nil)
         }
     }
 

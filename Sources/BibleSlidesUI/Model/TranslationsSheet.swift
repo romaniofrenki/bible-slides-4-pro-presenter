@@ -172,6 +172,8 @@ public final class TranslationsSheet {
     /// translation, so the failed-load notice sent the operator here. The screenshot walk sets it
     /// to show the group.
     public internal(set) var opensAtOnline: Bool
+    /// The failure shown when `Check Again` was last pressed: the same one coming back says so.
+    private var failureAtCheckAgain: OnlineError?
     @ObservationIgnored private weak var model: AppModel?
     /// The online service whose key the group holds: the catalog's first; nil with none.
     @ObservationIgnored private let service: OnlineService?
@@ -261,7 +263,7 @@ public final class TranslationsSheet {
     public var online: OnlineGroup? {
         guard let model, let service else { return nil }
         let state: OnlineGroup.State
-        let line: String
+        var line: String
         var canCheckAgain = false
         var rows: [Row] = []
         if !keySaved {
@@ -275,6 +277,9 @@ public final class TranslationsSheet {
             state = .failed
             line = error.sentence(themeFile: "").capitalizedSentence
             canCheckAgain = Self.passesWithTime(error)
+            // The same failure back after `Check Again` (inside the service's cool-down it comes
+            // at once): said, so the press doesn't look dead.
+            if error == failureAtCheckAgain { line += " (still the same: wait a minute, then check again)" }
         } else {
             let entries = (model.onlineListing?.entries ?? []).filter { service.translation(in: $0.id) != nil }
             rows = entries.map { onlineRow(for: $0, in: model) }
@@ -310,6 +315,7 @@ public final class TranslationsSheet {
         }
         keyDraft = ""
         keySaved = true
+        failureAtCheckAgain = nil
         model.retryOnline()
     }
 
@@ -323,13 +329,15 @@ public final class TranslationsSheet {
             return
         }
         keySaved = false
+        failureAtCheckAgain = nil
         model.retryOnline()
     }
 
     /// `Check Again`, beside a failure that may pass with time: lists the group again, and the
     /// planner tries the online translations again.
     public func checkAgain() {
-        guard let model, !isClosed, online?.canCheckAgain == true else { return }
+        guard let model, !isClosed, let service, online?.canCheckAgain == true else { return }
+        failureAtCheckAgain = model.onlineListing?.problems[service.id]
         model.retryOnline()
     }
 
@@ -353,11 +361,12 @@ public final class TranslationsSheet {
         }
     }
 
-    /// The failures that may pass with time alone, so checking again with the same key may work.
+    /// The failures that may pass with time alone, so checking again with the same key may work:
+    /// the transient ones, less a missing or refused key, which only a new key changes.
     private static func passesWithTime(_ error: OnlineError) -> Bool {
         switch error {
-        case .offline, .connectionFailed, .rateLimited, .serviceFailed: true
-        default: false
+        case .noKey, .badKey: false
+        default: error.isTransient
         }
     }
 
