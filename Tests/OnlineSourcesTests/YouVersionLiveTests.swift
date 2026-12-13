@@ -23,8 +23,8 @@ private let liveKeys: EnvironmentKeyStore? = {
     return keys.key(for: YouVersion().service) == nil ? nil : keys
 }()
 
-/// One library for every live test, so its cache spares the service: two listing requests, two
-/// indexes and six chapters in all.
+/// One library for every live test, so its cache spares the service: two Bibles' details (`load`
+/// reads no listing), two indexes and six chapters in all.
 private let liveLibrary = liveKeys.map {
     OnlineLibrary(provider: YouVersion(), keys: $0, transport: URLSessionTransport())
 }
@@ -93,17 +93,17 @@ struct YouVersionLiveTests {
         #expect(nrp.numbering == Numbering(scheme: "rsc", corrections: [.init(from: "ROM 16:25-27", to: "ROM 14:24-26")]))
     }
 
-    /// The design reads the notice from the listing, but the live listing answers `copyright` and
-    /// `promotional_content` as null; only `GET /v1/bibles/{id}` has them. Kept as a known issue
-    /// until the design gives the provider a call for them, so the fix shows here as a known issue
-    /// no longer recorded.
-    @Test func eachBibleHasItsCopyrightNotice() async throws {
-        let niv = try await load("111").translation
-        let nrp = try await load("143").translation
-        withKnownIssue("E10-T04 open point: YouVersion's listing has no copyright notice") {
-            #expect(niv.attribution.map { !$0.isEmpty } == true, "111 has no copyright notice")
-            #expect(nrp.attribution.map { !$0.isEmpty } == true, "143 has no copyright notice")
+    /// The notice comes from the Bible's details (the listing sends none), as plain text. Checked
+    /// with Booleans only: a notice is never printed or compared with a copy.
+    @Test(arguments: ["111", "143"])
+    func eachBibleHasItsCopyrightNotice(translation: String) async throws {
+        let notice = try await load(translation).translation.attribution
+        #expect(notice.map { !$0.isEmpty } == true, "\(translation) has no copyright notice")
+        let markup = "<[a-zA-Z/]|&[a-zA-Z0-9#]+;"
+        let plain = notice.map {
+            $0.range(of: markup, options: .regularExpression) == nil && $0 == $0.trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        #expect(plain != false, "\(translation)'s notice isn't plain text")
     }
 
     @Test(arguments: ["111", "143"])

@@ -2,7 +2,8 @@ import Foundation
 import SlidesCore
 
 /// The YouVersion Platform API's adapter and its configuration: the key in `X-YVP-App-Key`, the
-/// Bibles listed per language, a Bible's index with every verse, and a chapter as passage HTML.
+/// Bibles listed per language, a Bible's details (the only answer with its copyright notice), its
+/// index with every verse, and a chapter as passage HTML.
 /// Its shapes: `docs/research/2026-12-10-youversion-api.md`.
 public struct YouVersion: OnlineProvider {
     public let service = OnlineService(
@@ -34,6 +35,13 @@ public struct YouVersion: OnlineProvider {
         return .request(request("/v1/bibles", query)) { data in
             let list = try Self.decoder.decode(Listing.self, from: data)
             return OnlinePage(translations: list.data.map(\.listing), nextPage: list.nextPageToken)
+        }
+    }
+
+    /// `GET /v1/bibles/{id}`: the listing sends `copyright` and `promotional_content` as null.
+    public func translation(_ id: String) -> OnlineCall<OnlineListing>? {
+        .request(request("/v1/bibles/\(id)")) { data in
+            try Self.decoder.decode(Listing.Bible.self, from: data).listing
         }
     }
 
@@ -89,7 +97,14 @@ private struct Listing: Decodable {
 
         var listing: OnlineListing {
             OnlineListing(id: String(id), name: localizedTitle ?? title, abbreviation: localizedAbbreviation ?? abbreviation,
-                          language: languageTag, attribution: copyright ?? promotionalContent)
+                          language: languageTag, attribution: notice)
+        }
+
+        /// `copyright`, else `promotional_content`, without whitespace at its ends; a blank one is none.
+        private var notice: String? {
+            [copyright, promotionalContent].lazy
+                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .first { !$0.isEmpty }
         }
     }
 
