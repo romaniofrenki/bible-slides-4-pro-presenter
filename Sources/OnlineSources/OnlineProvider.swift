@@ -74,9 +74,13 @@ public struct OnlineService: Hashable, Sendable {
         return String(appID.dropFirst(prefix.count))
     }
 
-    /// A listed translation's numbering when none was chosen: the service's, else the language's guess.
-    public func numbering(for listing: OnlineListing) -> Numbering {
-        numberings[listing.id] ?? .guessed(language: listing.language)
+    /// A listed translation's numbering. With no `scheme` chosen: the service's, else the
+    /// language's guess. With one: the service's when it is of that scheme (its corrections kept),
+    /// else the scheme's without corrections.
+    public func numbering(for listing: OnlineListing, scheme: String? = nil) -> Numbering {
+        let own = numberings[listing.id] ?? .guessed(language: listing.language)
+        guard let scheme, scheme != own.scheme else { return own }
+        return Numbering(scheme: scheme, corrections: [])
     }
 }
 

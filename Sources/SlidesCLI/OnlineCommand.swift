@@ -8,29 +8,25 @@ import SlidesCore
 /// the arguments of one run share a library's cache. A missing key is said the command line's way:
 /// which variable to set.
 struct OnlineServices {
-    private let libraries: [OnlineLibrary]
+    private let libraries: OnlineLibraries
 
     init(_ environment: CommandEnvironment) {
-        let keys = EnvironmentKeyStore(environment: environment.variables)
-        libraries = environment.providers.map { OnlineLibrary(provider: $0, keys: keys, transport: environment.transport) }
+        libraries = OnlineLibraries(providers: environment.providers, keys: EnvironmentKeyStore(environment: environment.variables),
+                                    transport: environment.transport)
     }
 
     /// The online translation an argument names, `<service>:<id>` with a known service, loaded
     /// with its service's numbering (the index, no text yet); nil for any other argument.
     func translation(_ argument: String) async throws -> OnlineTranslation? {
-        for library in libraries {
-            guard let id = library.service.translation(in: argument) else { continue }
-            return try await Self.explained(library.service) { try await library.load(id, numbering: nil) }
-        }
-        return nil
+        guard let service = libraries.service(of: argument) else { return nil }
+        return try await Self.explained(service) { try await libraries.load(argument, scheme: nil) }
     }
 
     /// Every translation each service's key may use, service by service, by the app's ID.
     func listings() async throws -> [(id: String, listing: OnlineListing)] {
         var all: [(id: String, listing: OnlineListing)] = []
-        for library in libraries {
-            let service = library.service
-            all += try await Self.explained(service) { try await library.translations() }.map { (service.translationID($0.id), $0) }
+        for (service, listings) in await libraries.listings() {
+            all += try await Self.explained(service) { try listings.get() }
         }
         return all
     }

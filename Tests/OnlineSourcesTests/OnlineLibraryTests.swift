@@ -86,7 +86,7 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         rig.transport.answer("/api/v2/translations?language=en", body: everything)
         rig.transport.answer("/api/v2/translations?language=rus", body: everything)
         #expect(try await rig.library.translations().map(\.id) == ["5", "7", "8"])
-        #expect(await error { _ = try await rig.library.load("6", numbering: nil) }
+        #expect(await error { _ = try await rig.library.load("6", scheme: nil) }
             == .notAvailable(service: service, translation: "6"))
     }
 
@@ -100,7 +100,7 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
     }
 
     @Test func loadGivesTheListingsInfoAndTheIndexsBooks() async throws {
-        let translation = try await Rig().library.load(OnlineFixtureBible.id, numbering: nil)
+        let translation = try await Rig().library.load(OnlineFixtureBible.id, scheme: nil)
         let info = translation.translation
         #expect(info.id == "plain:7")
         #expect(info.name == "Made-up Version")
@@ -111,19 +111,19 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         #expect(translation.bookName(Book(code: "1SA")!) == "Primo Saluvan")
     }
 
-    @Test func theNumberingGivenComesFirstThenTheServicesThenTheLanguagesGuess() async throws {
-        let given = Numbering(scheme: "rsc", corrections: [.init(from: "GEN 1:1", to: "GEN 1:2")])
+    @Test func theSchemeChosenComesFirstThenTheServicesThenTheLanguagesGuess() async throws {
         let configured = Numbering(scheme: "rsc", corrections: [.init(from: "PSA 2:1", to: nil)])
         let rig = Rig(PlainJSONProvider(numberings: ["7": configured]))
-        #expect(try await rig.library.load("7", numbering: given).translation.numbering == given)
-        #expect(try await rig.library.load("7", numbering: nil).translation.numbering == configured)
-        #expect(try await Rig().library.load("7", numbering: nil).translation.numbering == .guessed(language: "en"))
+        #expect(try await rig.library.load("7", scheme: "eng").translation.numbering == Numbering(scheme: "eng", corrections: []))
+        #expect(try await rig.library.load("7", scheme: "rsc").translation.numbering == configured)
+        #expect(try await rig.library.load("7", scheme: nil).translation.numbering == configured)
+        #expect(try await Rig().library.load("7", scheme: nil).translation.numbering == .guessed(language: "en"))
 
         let russian = Rig(PlainJSONProvider(languages: ["ru"]))
         var listing = OnlineFixtureBible.listing
         listing.language = "ru"
         russian.transport.answer("/api/v2/translations?language=ru", body: PlainJSONFixture.page([listing], cursor: nil))
-        #expect(try await russian.library.load("7", numbering: nil).translation.numbering.scheme == "rsc")
+        #expect(try await russian.library.load("7", scheme: nil).translation.numbering.scheme == "rsc")
     }
 
     @Test(arguments: [
@@ -137,14 +137,14 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         listing.language = tag
         rig.transport.answer("/api/v2/translations?language=\(code)", body: PlainJSONFixture.page([listing], cursor: nil))
         #expect(try await rig.library.translations().map(\.language) == [code])
-        let info = try await rig.library.load("7", numbering: nil).translation
+        let info = try await rig.library.load("7", scheme: nil).translation
         #expect(info.language == code)
         #expect(info.numbering == .guessed(language: code))
     }
 
     @Test func aTranslationTheListingLacksIsNotAvailable() async {
         let rig = Rig()
-        #expect(await error { _ = try await rig.library.load("99", numbering: nil) }
+        #expect(await error { _ = try await rig.library.load("99", scheme: nil) }
             == .notAvailable(service: service, translation: "99"))
     }
 
@@ -153,7 +153,7 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
     @Test func withDetailsLoadReadsTheDetailsAndTheIndexNotTheListing() async throws {
         let rig = Rig(Detailed())
         Detailed.serve(rig.transport)
-        let translation = try await rig.library.load(OnlineFixtureBible.id, numbering: nil)
+        let translation = try await rig.library.load(OnlineFixtureBible.id, scheme: nil)
         let info = translation.translation
         #expect(info.id == "plain:7")
         #expect(info.name == "Made-up Version")
@@ -171,7 +171,7 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
     @Test func theDetailsLanguageIsNormalizedAsTheListingsIs() async throws {
         let rig = Rig(Detailed())
         Detailed.serve(rig.transport, language: "en-US")
-        let info = try await rig.library.load("7", numbering: nil).translation
+        let info = try await rig.library.load("7", scheme: nil).translation
         #expect(info.language == "en")
         #expect(info.numbering == .guessed(language: "en"))
     }
@@ -184,7 +184,7 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         rig.transport.answer(Detailed.detailsPath("7"), body: """
             {"id": "seven", "name": "\(listing.name)", "abbreviation": "\(listing.abbreviation)", "language": "en"}
             """)
-        #expect(try await rig.library.load("7", numbering: nil).translation.id == "plain:7")
+        #expect(try await rig.library.load("7", scheme: nil).translation.id == "plain:7")
     }
 
     @Test(arguments: [403, 404])
@@ -192,15 +192,15 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         let rig = Rig(Detailed())
         Detailed.serve(rig.transport)
         rig.transport.answer(Detailed.detailsPath("7"), status: status)
-        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+        #expect(await error { _ = try await rig.library.load("7", scheme: nil) }
             == .notAvailable(service: service, translation: "7"))
     }
 
     @Test func theDetailsAreKeptInTheCacheAsEveryAnswerIs() async throws {
         let rig = Rig(Detailed())
         Detailed.serve(rig.transport, headers: ["Cache-Control": "max-age=60"])
-        _ = try await rig.library.load("7", numbering: nil)
-        _ = try await rig.library.load("7", numbering: nil)
+        _ = try await rig.library.load("7", scheme: nil)
+        _ = try await rig.library.load("7", scheme: nil)
         #expect(rig.sent(Detailed.detailsPath("7")) == 1)
     }
 
@@ -208,9 +208,9 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         let rig = Rig(Detailed())
         Detailed.serve(rig.transport)
         rig.transport.answer(Detailed.detailsPath("7"), status: 429)
-        #expect(await error { _ = try await rig.library.load("7", numbering: nil) } == .rateLimited(service: service))
+        #expect(await error { _ = try await rig.library.load("7", scheme: nil) } == .rateLimited(service: service))
         let sent = rig.transport.requests.count
-        #expect(await error { _ = try await rig.library.load("7", numbering: nil) } == .rateLimited(service: service))
+        #expect(await error { _ = try await rig.library.load("7", scheme: nil) } == .rateLimited(service: service))
         #expect(await error { _ = try await rig.chapter(1) } == .rateLimited(service: service))
         #expect(rig.transport.requests.count == sent)
     }
@@ -333,7 +333,7 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
             }
         }
         let rig = Rig(Negative(entry: entry))
-        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+        #expect(await error { _ = try await rig.library.load("7", scheme: nil) }
             == .unreadable(service: service, reason: "a negative chapter or verse count"))
     }
 
@@ -354,7 +354,7 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
             }
         }
         let rig = Rig(Answering())
-        let translation = try await rig.library.load("7", numbering: nil)
+        let translation = try await rig.library.load("7", scheme: nil)
         #expect(translation.bookName(gen) == "Answered")
         #expect(rig.sent(PlainJSONFixture.indexPath) == 0)
     }
@@ -572,14 +572,14 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
     @Test func a404IndexIsNotFound() async {
         let rig = Rig()
         rig.transport.answer(PlainJSONFixture.indexPath, status: 404)
-        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+        #expect(await error { _ = try await rig.library.load("7", scheme: nil) }
             == .notFound(service: service, what: "translation 7"))
     }
 
     @Test func a403IndexIsNotAvailableByName() async {
         let rig = Rig()
         rig.transport.answer(PlainJSONFixture.indexPath, status: 403)
-        #expect(await error { _ = try await rig.library.load("7", numbering: nil) }
+        #expect(await error { _ = try await rig.library.load("7", scheme: nil) }
             == .notAvailable(service: service, translation: "Made-up Version"))
     }
 

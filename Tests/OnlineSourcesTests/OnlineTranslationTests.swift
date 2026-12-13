@@ -19,7 +19,7 @@ private func loaded(verseCounts: Bool) async throws -> (OnlineTranslation, FakeT
     PlainJSONFixture.serve(transport, verseCounts: verseCounts)
     let library = OnlineLibrary(provider: PlainJSONProvider(), keys: MemoryKeyStore(["plain": "k"]),
                                 transport: transport, sleep: { _ in })
-    return (try await library.load(OnlineFixtureBible.id, numbering: nil), transport)
+    return (try await library.load(OnlineFixtureBible.id, scheme: nil), transport)
 }
 
 /// The chapter paths sent, in order.

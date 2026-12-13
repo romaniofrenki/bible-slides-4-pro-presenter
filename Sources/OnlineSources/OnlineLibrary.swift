@@ -72,11 +72,11 @@ public actor OnlineLibrary {
     }
 
     /// The translation with its details (the provider's details call when it gives one, else its
-    /// listing), its index and its numbering: the one given (the catalog's stored choice), else the
-    /// service's, else the language's guess. Not listed, or details refused or not found, is
+    /// listing), its index and its numbering by the `scheme` chosen (the catalog's stored choice),
+    /// if any (`OnlineService.numbering(for:scheme:)`). Not listed, or details refused or not found, is
     /// `notAvailable`; a negative chapter or verse count in the index is `unreadable`. The app's ID
     /// is built from `translation`, whatever form the details give theirs in.
-    public func load(_ translation: String, numbering: Numbering?) async throws -> OnlineTranslation {
+    public func load(_ translation: String, scheme: String?) async throws -> OnlineTranslation {
         let listing = try await details(of: translation)
         let index = try await value(
             of: provider.index(of: translation),
@@ -90,7 +90,7 @@ public actor OnlineLibrary {
         let info = TranslationInfo(
             id: service.translationID(translation), name: listing.name, shortName: listing.abbreviation,
             language: listing.language,
-            numbering: numbering ?? service.numbering(for: listing),
+            numbering: service.numbering(for: listing, scheme: scheme),
             attribution: listing.attribution
         )
         return OnlineTranslation(info: info, serviceID: translation, index: index, library: self)

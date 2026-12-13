@@ -44,7 +44,7 @@ private func hasWords(_ source: any VerseSource, _ book: Book, _ chapter: Int, _
                              "E10-T04: live YouVersion tests run only with YOUVERSION_LIVE=1 and a key in YOUVERSION_ENV_FILE"))
 struct YouVersionLiveTests {
     private func load(_ translation: String) async throws -> OnlineTranslation {
-        try await liveLibrary!.load(translation, numbering: nil)
+        try await liveLibrary!.load(translation, scheme: nil)
     }
 
     /// The catalog lists from this, and `load` doesn't read it, so only this test covers the listing's
