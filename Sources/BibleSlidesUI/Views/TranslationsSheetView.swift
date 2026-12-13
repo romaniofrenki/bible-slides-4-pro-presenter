@@ -73,9 +73,7 @@ struct TranslationsSheetView: View {
                             extras(of: section)
                         }
                     }
-                    ForEach(sheet.onlineGroups) { online in
-                        onlineSection(online)
-                    }
+                    OnlineSections(groups: sheet.onlineGroups[...]) { onlineSection($0) }
                 }
                 .listStyle(.inset)
                 // Fixed: with a `minHeight`, the sheet opens at it (220, as `56` showed), not at the ideal.
@@ -341,6 +339,21 @@ private struct TranslationRowView: View {
             .fixedSize()
             .disabled(!isOn)
             .help(help)
+    }
+}
+
+/// The `Online` groups one after the other, each its own section. Not a `ForEach`: inside one, the
+/// list found a title's `id` only late, and the sheet didn't open scrolled to it (pictures `70` to
+/// `73`); written out like this, each section is as if written in the list by hand.
+private struct OnlineSections<Section: View>: View {
+    let groups: ArraySlice<TranslationsSheet.OnlineGroup>
+    @ViewBuilder let section: (TranslationsSheet.OnlineGroup) -> Section
+
+    var body: some View {
+        if let first = groups.first {
+            section(first)
+            OnlineSections(groups: groups.dropFirst(), section: section)
+        }
     }
 }
 
