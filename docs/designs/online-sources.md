@@ -217,10 +217,10 @@ From the configuration or the guess ([above](#the-library-onlinelibrary)), chang
 
 ### Attribution
 
-`TranslationInfo` gets `attribution: String?`: the copyright notice its licence asks to be shown with its text. Nil for the bundled, installed and imported translations (the bundled files' bytes don't change: an optional nil isn't written); for an online translation, its notice when it was loaded (from its details when the provider gives them, else its listing).
+`TranslationInfo` gets `attribution: String?`: the copyright notice its licence asks to be shown with its text. Nil for the bundled, installed and imported translations (the bundled files' bytes don't change: an optional nil isn't written); for an online translation, its notice when it was loaded (from its details when the provider gives them, else its listing). A listing may leave it out (YouVersion's does), so `onlineEntries()` stays listing-only, with no request per translation, and its entries' `attribution` may be nil.
 
 - **In the exported presentation:** one more slide at the end, made at export and not in the plan, so the review, the preview's entries and the idle decisions don't change. `Job.Resources.attributionGroup() throws -> DeckGroup?` (SlidesCore) gives it when any source has an attribution: the group `©` and the translations' short names (`© NIV, НРП`), no entry, the colour `#808080`, in the list's layout. Its slides are planned by `SlidePlanner` from one unit whose text in each language is that translation's notice, its line breaks as spaces (empty for one without), with no verse number and no reference, in the mode `As Many as Fit`: a notice longer than its box runs on over more slides as a long verse does (SPL-5), so it never overflows but for a word too wide, which is marked as on any slide. It can throw only what the plan's build would have thrown first. The app's export and `slides-cli make` append it to the deck they write, the one line each adds. The export sheet says the presentation ends with the notice; the CLI's report lists the group like any other.
-- **In the app:** the Translations sheet shows each online translation's notice under it.
+- **In the app:** the Translations sheet shows a chosen online translation's notice under it, read from the loaded translation (`TranslationCatalog.load` → `info.attribution`, so the details call for a provider that has one), not from the listing's entry; a row not yet loaded shows none.
 
 It is covered by SRC-11's wording (the notice goes with the text) and built because the service's guides ask for it; a line on every slide is proposed, not built ([open questions](#open-questions)).
 
@@ -240,7 +240,7 @@ A new group, `Online`, under the imported ones ([app](../system/app.md#the-trans
 
 - **The key:** `YouVersion API key`, a secure field with `Save`; once saved, the field shows `Saved` with `Remove`, never the key. Saving or removing makes the planner try the online translations again.
 - **Its state, one line:** no key; checking; `25 translations available to this key`; or the failure's sentence.
-- **The translations:** each row as an installed Bible's (name, abbreviation, language, the numbering picker), with its notice under it in the secondary text style.
+- **The translations:** each row as an installed Bible's (name, abbreviation, language, the numbering picker), with its notice under it in the secondary text style, once the translation is loaded (the listing may have none; see [Attribution](#attribution)).
 - **The pickers** list the online translations after the others. Choosing one that then fails shows the existing failed-load notice and falls back.
 - **Relisting:** an online entry never makes the sheet's listing stale (`listingIsStale` asks it of installed Bibles, whose files change); the online group is listed when the sheet opens and after the key changes.
 

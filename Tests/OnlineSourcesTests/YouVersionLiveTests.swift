@@ -23,8 +23,8 @@ private let liveKeys: EnvironmentKeyStore? = {
     return keys.key(for: YouVersion().service) == nil ? nil : keys
 }()
 
-/// One library for every live test, so its cache spares the service: two Bibles' details (`load`
-/// reads no listing), two indexes and six chapters in all.
+/// One library for every live test, so its cache spares the service: the listing (a page or two),
+/// two Bibles' details (`load` reads no listing), two indexes and six chapters in all.
 private let liveLibrary = liveKeys.map {
     OnlineLibrary(provider: YouVersion(), keys: $0, transport: URLSessionTransport())
 }
@@ -45,6 +45,14 @@ private func hasWords(_ source: any VerseSource, _ book: Book, _ chapter: Int, _
 struct YouVersionLiveTests {
     private func load(_ translation: String) async throws -> OnlineTranslation {
         try await liveLibrary!.load(translation, numbering: nil)
+    }
+
+    /// The catalog lists from this, and `load` doesn't read it, so only this test covers the listing's
+    /// paging and decoding. IDs only: nothing listed is printed.
+    @Test func theListingHasTheNIVAndTheNRP() async throws {
+        let ids = try await liveLibrary!.translations().map(\.id)
+        #expect(ids.contains("111"), "the key's listing has no 111")
+        #expect(ids.contains("143"), "the key's listing has no 143")
     }
 
     @Test(arguments: ["111", "143"])
@@ -86,7 +94,7 @@ struct YouVersionLiveTests {
     @Test func theLanguagesAndNumberingsAreTheExpectedOnes() async throws {
         let niv = try await load("111").translation
         let nrp = try await load("143").translation
-        // The listing's `language_tag` as it comes: the library, not the adapter, would normalize it.
+        // The details' `language_tag` as it comes: the library, not the adapter, would normalize it.
         #expect(niv.language == "en")
         #expect(nrp.language == "ru")
         #expect(niv.numbering == Numbering(scheme: "eng", corrections: []))

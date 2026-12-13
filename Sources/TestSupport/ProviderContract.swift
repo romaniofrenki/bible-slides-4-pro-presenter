@@ -140,8 +140,9 @@ private final class Check {
         }
     }
 
-    /// The details' request, the index's and the first chapter's, as the provider makes them; nil
-    /// for one the provider doesn't give or answers itself (no request, so no status to check).
+    /// The details' request, the index's and the first chapter's, as the provider makes them, each told
+    /// apart by its own failure; nil for one the provider doesn't give or answers itself (no request,
+    /// so no status to check).
     private func paths() async -> (details: String?, index: String?, chapter: String?) {
         let (library, transport) = rig()
         let sent = { transport.requests.map(FakeTransport.pathAndQuery(of:)) }
@@ -150,10 +151,12 @@ private final class Check {
             let listed = Set(sent())
             let before = sent().count
             let translation = try await library.load(id, numbering: nil)
-            // The details come first, then the index.
             let loading = sent().dropFirst(before).filter { !listed.contains($0) }
-            let index = loading.last
-            let details = hasDetails(id) && loading.count > 1 ? loading.first : nil
+            var details: String?
+            var index: String?
+            for path in loading {
+                if hasDetails(id) { await kind(of: path, details: &details, index: &index) } else { index = path }
+            }
             let fetching = sent().count
             _ = try await translation.withText(of: [firstVerse])
             return (details, index, sent().count > fetching ? sent().last : nil)
@@ -161,6 +164,21 @@ private final class Check {
             fail("finding the details', the index's and a chapter's requests failed: \(said(error, transport))")
             return (nil, nil, nil)
         }
+    }
+
+    /// Which of `load`'s requests `path` is, by what a 404 on it gives: the details' `notAvailable`,
+    /// the index's `notFound`; not by the order they came in.
+    private func kind(of path: String, details: inout String?, index: inout String?) async {
+        let (library, _) = rig { $0.answer(path, status: 404) }
+        do {
+            _ = try await library.load(id, numbering: nil)
+        } catch let error as OnlineError {
+            switch error {
+            case .notAvailable: details = path
+            case .notFound: index = path
+            default: break
+            }
+        } catch {}
     }
 
     private func failuresOfChapters(at path: String) async {

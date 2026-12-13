@@ -88,7 +88,31 @@ private struct OwnIndex: OnlineProvider {
     }
 }
 
+/// A provider with details, whose index is its own data: of its three loading calls, only the
+/// details are a request before the chapters.
+private struct DetailedOwnIndex: OnlineProvider {
+    var detailed = Detailed()
+    var service: OnlineService { detailed.service }
+    func authorize(_ request: URLRequest, key: String) -> URLRequest { detailed.authorize(request, key: key) }
+    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+        detailed.translations(language: language, page: page)
+    }
+    func translation(_ id: String) -> OnlineCall<OnlineListing>? { detailed.translation(id) }
+    func index(of translation: String) -> OnlineCall<OnlineIndex> {
+        .answer(OnlineIndex(books: Dictionary(uniqueKeysWithValues: OnlineFixtureBible.books.map {
+            ($0.book, OnlineIndex.BookEntry(name: $0.name, chapters: $0.chapters.count, verseCounts: $0.verseCounts))
+        })))
+    }
+    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+        detailed.chapter(chapter, of: book, in: translation)
+    }
+}
+
 @Suite struct ProviderContractTests {
+    @Test func aProviderWithDetailsAndItsOwnIndexKeepsTheContract() async {
+        #expect(await ProviderContract.failures(of: DetailedOwnIndex(), serving: { Detailed.serve($0) }, withVerseCounts: true) == [])
+    }
+
     @Test func aProviderThatAnswersItsIndexItselfKeepsTheContract() async {
         #expect(await ProviderContract.failures(of: OwnIndex(), serving: PlainJSONFixture.serve, withVerseCounts: true) == [])
     }
