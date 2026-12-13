@@ -169,9 +169,14 @@ public final class TranslationsSheet {
     /// the sheet's own `Save` and `Remove` changed it since.
     public private(set) var keySaved: Bool
     /// The sheet opens scrolled to the `Online` group: no key is saved and the list uses an online
-    /// translation, so the failed-load notice sent the operator here. The screenshot walk sets it
-    /// to show the group.
+    /// translation, so the failed-load notice sent the operator here. The view scrolls once and
+    /// says so (`scrolledToOnline()`), so a rebuilt list never scrolls again. The screenshot walk
+    /// sets it to show the group after a key was saved.
     public internal(set) var opensAtOnline: Bool
+    /// What VoiceOver says next: a refusal, a failure, or the end of the key's check.
+    /// `announcementCount` grows with each, so the same sentence is said again too.
+    public private(set) var announcement: String?
+    public private(set) var announcementCount = 0
     /// The failure shown when `Check Again` was last pressed: the same one coming back says so.
     private var failureAtCheckAgain: OnlineError?
     @ObservationIgnored private weak var model: AppModel?
@@ -310,7 +315,7 @@ public final class TranslationsSheet {
         guard let model, let service, canSaveKey else { return }
         failure = nil
         guard model.keys.setKey(Self.trimmed(keyDraft), for: service) else {
-            failure = "Can't save the key: the Keychain refused it"
+            fail("Can't save the key: the Keychain refused it")
             return
         }
         keyDraft = ""
@@ -325,12 +330,38 @@ public final class TranslationsSheet {
         guard let model, let service, canRemoveKey else { return }
         failure = nil
         guard model.keys.setKey(nil, for: service) else {
-            failure = "Can't remove the key: the Keychain refused it"
+            fail("Can't remove the key: the Keychain refused it")
             return
         }
         keySaved = false
         failureAtCheckAgain = nil
         model.retryOnline()
+    }
+
+    /// The view scrolled to the `Online` group: it does so once, so it doesn't again.
+    func scrolledToOnline() {
+        opensAtOnline = false
+    }
+
+    /// The online listing ended while the sheet was open: its count or its failure is said
+    /// (the same failure again too, as after `Check Again` inside the cool-down).
+    func onlineListingEnded() {
+        guard let online, !isClosed else { return }
+        switch online.state {
+        case .ready, .failed: announce(online.stateLine)
+        case .noKey, .checking: break
+        }
+    }
+
+    private func fail(_ sentence: String) {
+        failure = sentence
+        announce(sentence)
+    }
+
+    private func announce(_ sentence: String?) {
+        guard let sentence else { return }
+        announcement = sentence
+        announcementCount += 1
     }
 
     /// `Check Again`, beside a failure that may pass with time: lists the group again, and the
@@ -398,6 +429,7 @@ public final class TranslationsSheet {
             } catch {
                 guard let self, !self.isClosed else { return }
                 self.importRefusal = Explanation.sentence(of: error, themeFile: "").capitalizedSentence
+                self.announce(self.importRefusal)
             }
         }
     }
@@ -456,7 +488,7 @@ public final class TranslationsSheet {
                 try await catalog.remove(pending.id)
                 model?.forgetTranslation(pending.id)
             } catch {
-                self?.failure = Explanation.sentence(of: error, themeFile: "").capitalizedSentence
+                self?.fail(Explanation.sentence(of: error, themeFile: "").capitalizedSentence)
             }
             await model?.listTranslations().value
             if self?.selectedID == pending.id { self?.selectedID = nil }
@@ -479,7 +511,7 @@ public final class TranslationsSheet {
                 model.forgetTranslation(id)
                 if model.listUses(id) { model.replan() }
             } catch {
-                self?.failure = Explanation.sentence(of: error, themeFile: "").capitalizedSentence
+                self?.fail(Explanation.sentence(of: error, themeFile: "").capitalizedSentence)
             }
             await model?.listTranslations().value
         }

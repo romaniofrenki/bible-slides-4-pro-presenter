@@ -314,6 +314,61 @@ struct OnlineGroupTests {
         #expect(harness.keys.key(for: service) == "made-up-key")
     }
 
+    // MARK: - What VoiceOver says
+
+    /// Each end of the key's check is announced, and so is a failure that comes back unchanged
+    /// (`Check Again` inside the cool-down): the counter grows, so the same words are said again.
+    @Test func eachCheckAgainIsAnnouncedAlsoWhenTheFailureIsTheSame() async throws {
+        transport.fail(PlainJSONFixture.listingPath, with: URLError(.notConnectedToInternet))
+        let model = await model()
+        let sheet = try await opened(model)
+        let plain = "Can't reach Plain: check the internet connection"
+        #expect(sheet.announcement == plain)
+        var count = sheet.announcementCount
+
+        sheet.checkAgain()
+        await model.settled()
+        let again = plain + " (still the same: wait a minute, then check again)"
+        #expect(sheet.announcement == again)
+        #expect(sheet.announcementCount == count + 1)
+        count = sheet.announcementCount
+
+        // The same line a second time: it is said again.
+        sheet.checkAgain()
+        await model.settled()
+        #expect(sheet.announcement == again)
+        #expect(sheet.announcementCount == count + 1)
+    }
+
+    /// The count is announced when the check ends; `Checking the key…` and the ask for a key aren't.
+    @Test func theCountIsAnnouncedOnceWhenTheCheckEnds() async throws {
+        let model = await model(key: nil)
+        let sheet = try await opened(model)
+        let before = sheet.announcementCount
+        sheet.keyDraft = "made-up-key"
+        sheet.saveKey()
+        #expect(sheet.announcementCount == before, "nothing is said while it checks")
+        await model.settled()
+        #expect(sheet.announcement == "3 translations available to this key")
+        #expect(sheet.announcementCount == before + 1)
+    }
+
+    /// A second refused `Save` says its sentence again, though `failure` is the same as before.
+    @Test func aSecondRefusedSaveIsAnnouncedToo() async throws {
+        let sheet = try await opened(await model(key: nil))
+        harness.keys.refusesChanges = true
+        sheet.keyDraft = "made-up-key"
+        sheet.saveKey()
+        let sentence = "Can't save the key: the Keychain refused it"
+        #expect(sheet.announcement == sentence)
+        let count = sheet.announcementCount
+
+        sheet.saveKey()
+        #expect(sheet.failure == sentence)
+        #expect(sheet.announcement == sentence)
+        #expect(sheet.announcementCount == count + 1)
+    }
+
     // MARK: - The notice
 
     /// A chosen online translation's row has its notice, read from the loaded translation, as one
@@ -356,6 +411,16 @@ struct OnlineGroupTests {
 
         model = await self.model(chosen: [id])
         #expect(try await opened(model).opensAtOnline == false)
+    }
+
+    /// The view scrolls to the group once; a rebuilt list (the import step, then `Cancel`) never
+    /// scrolls it again.
+    @Test func theScrollToTheGroupIsDoneOnce() async throws {
+        let id = "plain:\(OnlineFixtureBible.id)"
+        let sheet = try await opened(await model(key: nil, chosen: [id]))
+        #expect(sheet.opensAtOnline)
+        sheet.scrolledToOnline()
+        #expect(!sheet.opensAtOnline)
     }
 
     // MARK: - The pickers

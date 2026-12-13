@@ -699,9 +699,17 @@ public final class ScreenshotWalk {
     /// The Translations sheet's `Online` group (E11-T04) over the made-up service, scrolled to it:
     /// no key, a key typed (dots only), the key being checked, its 25 made-up translations with a
     /// chosen one's notice (at the smallest window too), a key refused, and no network with
-    /// `Check Again`. The key is a made-up one and is removed at the end.
+    /// `Check Again`, then, at the smallest window, two notices under the list. The key is a
+    /// made-up one and is removed at the end. The first picture is the model's own doing: the list
+    /// uses an online translation and has no key, so the sheet opens at the group by itself.
     private func shootOnlineGroup(_ window: NSWindow) async throws {
-        let sheet = try openAtOnline()
+        // Chosen for language 2: loaded for its notice, and the reason the sheet opens at `Online`.
+        model.language2ID = "madeup:1"
+        await model.settled()
+        model.openTranslationsSheet()
+        guard let sheet = model.translationsSheet, sheet.opensAtOnline else {
+            throw Failure(description: "the Translations sheet didn't open at the Online group by itself")
+        }
         try await shootLightAndDark("70-translations-online-no-key", window)
         sheet.keyDraft = "made-up-key-for-pictures"
         try await shootLightAndDark("71-translations-online-typing", window)
@@ -715,8 +723,7 @@ public final class ScreenshotWalk {
         online.release()
         model.closeTranslationsSheet()
 
-        // Chosen for language 2, so it is loaded and its notice is shown.
-        model.language2ID = "madeup:1"
+        // The key is saved: the list loads the chosen translation and shows its notice.
         await model.settled()
         _ = try openAtOnline()
         try await shootLightAndDark("73-translations-online", window)
@@ -741,8 +748,17 @@ public final class ScreenshotWalk {
         // Another key: the refused one's cool-down ends with it.
         model.keys.setKey("another-made-up-key", for: OnlinePictures.service)
         online.reply = .offline
-        _ = try openAtOnline()
+        let offline = try openAtOnline()
         try await shootLightAndDark("75-translations-online-offline", window)
+        // Two notices under the list at the smallest window: the buttons stay in view.
+        let notes = cacheFolder.appendingPathComponent("Notes.txt")
+        try Data("not a translation".utf8).write(to: notes)
+        online.keys.refusesChanges = true
+        offline.removeKey()
+        online.keys.refusesChanges = false
+        offline.importFile(notes)
+        await model.settled()
+        try await shoot("76-translations-online-notices-smallest", window, size: Self.smallestWindowSize)
         model.closeTranslationsSheet()
 
         model.keys.setKey(nil, for: OnlinePictures.service)

@@ -97,6 +97,8 @@ struct ScreenshotTests {
         all["12f-export-copyright"] = clean + ["export.copyright"]
         for (name, regions) in all { all[name + "-dark"] = regions }
         all["73-translations-online-smallest"] = ready
+        // Two notices under the list at the smallest window: the failure of `Remove` and the file refused.
+        all["76-translations-online-notices-smallest"] = online + ["translations.refusal", "translations.failure"]
         let translationsSheet = all
         return translationsSheet.merging([
             "01-paste-empty": paste,
