@@ -162,6 +162,12 @@ public actor TranslationCatalog {
         return listed
     }
 
+    /// Whether `id` names an online translation of a service the catalog has a library for, by its
+    /// form (`youversion:111`): known at once, without a listing or the network.
+    public nonisolated func isOnline(_ id: String) -> Bool {
+        online.contains { $0.service.translation(in: id) != nil }
+    }
+
     /// The source, numbered by the scheme in use: the whole translation, or, for an online one,
     /// its `OnlineTranslation` (the index now, the text per job). An installed Bible's load that
     /// fails marks the entry unavailable with the error's sentence; an online one's doesn't, as

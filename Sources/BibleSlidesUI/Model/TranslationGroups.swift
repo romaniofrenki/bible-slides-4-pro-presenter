@@ -13,8 +13,8 @@ public struct TranslationChoice: Identifiable, Equatable, Sendable {
     }
 }
 
-/// One section of the language pickers: `Bundled`, `ProPresenter` or `Imported`, with its choices
-/// by name.
+/// One section of the language pickers: `Bundled`, `ProPresenter`, `Imported` or `Online`, with
+/// its choices by name.
 public struct TranslationGroup: Identifiable, Equatable, Sendable {
     public let title: String
     public let choices: [TranslationChoice]
@@ -55,12 +55,13 @@ extension AppModel {
 
     /// The pickers' sections, in order, each by name; a section with no choice is left out.
     /// Until the first listing ends only the bundled translations are offered; then every
-    /// available source of the catalog. A chosen translation is always offered, in its group:
-    /// by its ID until the listing names it (`propresenter:rst-ru`), and by its name when it is
-    /// listed but can't be used (`problem` says why).
+    /// available source of the catalog, the online group last once its listing ends. A chosen
+    /// translation is always offered, in its group: by its ID until the listing names it
+    /// (`propresenter:rst-ru`, `youversion:111`), and by its name when it is listed but can't be
+    /// used (`problem` says why).
     public var translationGroups: [TranslationGroup] {
         typealias Group = TranslationCatalog.Entry.Group
-        let order: [Group] = [.bundled, .proPresenter, .imported]
+        let order: [Group] = [.bundled, .proPresenter, .imported, .online]
         var choices: [Group: [TranslationChoice]] = [:]
         if let listed = listedTranslations {
             for entry in listed where entry.state == .available {
@@ -72,7 +73,7 @@ extension AppModel {
         let offered = Set(choices.values.joined().map(\.id))
         for id in workspace.translationIDs where !offered.contains(id) {
             let entry = listedTranslations?.first { $0.id == id }
-            choices[entry?.group ?? Self.group(ofUnlisted: id), default: []].append(TranslationChoice(id: id, name: entry?.name ?? id))
+            choices[entry?.group ?? group(ofUnlisted: id), default: []].append(TranslationChoice(id: id, name: entry?.name ?? id))
         }
         return order.compactMap { group in
             guard let found = choices[group], !found.isEmpty else { return nil }
@@ -82,14 +83,17 @@ extension AppModel {
         }
     }
 
-    /// The group of an ID no listing has named yet, by its form: ProPresenter's are `propresenter:…`.
-    private static func group(ofUnlisted id: String) -> TranslationCatalog.Entry.Group {
+    /// The group of an ID no listing has named yet, by its form: ProPresenter's are `propresenter:…`,
+    /// an online service's `<service>:…` (`TranslationCatalog.isOnline`).
+    private func group(ofUnlisted id: String) -> TranslationCatalog.Entry.Group {
         if BundledTranslations.ids.contains(id) { return .bundled }
+        if catalog.isOnline(id) { return .online }
         return id.hasPrefix("propresenter:") ? .proPresenter : .imported
     }
 
-    /// Lists the catalog's sources off the main actor. When the listing ends the pickers offer
-    /// them. When it is the first, a chosen translation it doesn't find falls back, with the
+    /// Lists the catalog's sources off the main actor, the online group apart
+    /// (`listOnlineTranslations()`), so the sources on the Mac never wait on the network. When the
+    /// listing ends the pickers offer them. When it is the first, a chosen translation it doesn't find falls back, with the
     /// others chosen, to the default, as a correction (no undo step) that `fallbackNotice` names;
     /// one it finds changes nothing, so nothing is planned again. A source the planner keeps as
     /// failed that the listing shows available again (its file changed since) is forgotten, and
@@ -99,6 +103,7 @@ extension AppModel {
     /// applied or dropped.
     @discardableResult
     func listTranslations() -> Task<Void, Never> {
+        listOnlineTranslations()
         listingGeneration += 1
         let number = listingGeneration
         let catalog = catalog
@@ -107,11 +112,11 @@ extension AppModel {
             let entries = await catalog.entries()
             listings[number] = nil
             guard number == listingGeneration else { return }
-            let isFirstListing = listedTranslations == nil
-            listedTranslations = entries
+            let isFirstListing = localListing == nil
+            localListing = entries
             isListingTranslations = false
             let available = Set(entries.filter { $0.state == .available }.map(\.id))
-            let retried = planner.forgetFailures(among: available).contains { listUses($0) }
+            let retried = planner.forgetFailures(where: available.contains).contains { listUses($0) }
             // Only the first listing corrects the remembered choices: a later one (after an
             // import, or a failed load) never takes a chosen translation away.
             let next = isFirstListing ? fallingBack(workspace) : workspace
@@ -119,6 +124,33 @@ extension AppModel {
         }
         listings[number] = listing
         return listing
+    }
+
+    /// Lists the online group off the main actor (`onlineListing`): each library's translations,
+    /// or its sentence. Online listings may overlap; only the newest is kept. Nothing else follows
+    /// from it: an online translation isn't available or missing by the listing (its load says).
+    func listOnlineTranslations() {
+        onlineListingGeneration += 1
+        let number = onlineListingGeneration
+        let catalog = catalog
+        onlineListings[number] = Task {
+            let listed = await catalog.onlineEntries()
+            onlineListings[number] = nil
+            guard number == onlineListingGeneration else { return }
+            onlineListing = listed
+        }
+    }
+
+    /// The planner tries the online translations again: it forgets their loads, failed or still
+    /// running (asked under the old key), the online group is listed again, and the list is
+    /// planned again when it uses one. For when a service's key was saved or removed: a failure
+    /// that may pass isn't remembered anyway, but a lasting one (`notAvailable` to the old key)
+    /// may change with the key.
+    func retryOnline() {
+        let catalog = catalog
+        planner.forgetLoads(where: catalog.isOnline)
+        listOnlineTranslations()
+        if workspace.translationIDs.contains(where: catalog.isOnline) { replan() }
     }
 
     /// `next`, or, when it chooses a translation the newest listing doesn't name, the default
@@ -129,7 +161,9 @@ extension AppModel {
         fallbackNotice = nil
         guard let listed = listedTranslations else { return next }
         let found = Set(listed.map(\.id))
-        let missing = next.translationIDs.filter { !found.contains($0) }
+        // An online translation is never missing: offline, or with no key, its group lists none,
+        // and a plan falls back from it as from one that can't be loaded.
+        let missing = next.translationIDs.filter { !found.contains($0) && !catalog.isOnline($0) }
         guard !missing.isEmpty else { return next }
         var corrected = next
         corrected.translationIDs = [Self.defaultTranslationID]
@@ -147,7 +181,9 @@ extension AppModel {
     /// A load of `id` failed and the newest listing may not show it as unavailable yet: it lists
     /// it as available, or the first listing hasn't ended. A source listed unavailable, or not
     /// listed at all, is shown as it will stay, so a list that keeps using it lists nothing again.
+    /// Never for an online translation: its failed load or fetch doesn't make it unavailable.
     func listingIsStale(about id: String) -> Bool {
+        guard !catalog.isOnline(id) else { return false }
         guard let listed = listedTranslations else { return true }
         return listed.first { $0.id == id }?.state == .available
     }

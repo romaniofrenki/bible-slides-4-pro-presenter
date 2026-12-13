@@ -536,11 +536,12 @@ public struct Builder {
         source.verseCounts(in: book).enumerated().compactMap { $0.element > 0 ? $0.offset + 1 : nil }
     }
 
-    /// The verses the chapter has, from 1: a Psalm's title, verse 0, is no number to choose.
+    /// The verses the chapter has, from 1: a Psalm's title, verse 0, is no number to choose. Asked
+    /// with `hasVerse`, so an online translation offers its verses before any is fetched.
     private static func verses(of book: Book, _ chapter: Int, in source: any VerseSource) -> [Int] {
         let counts = source.verseCounts(in: book)
         guard (1...counts.count).contains(chapter), counts[chapter - 1] > 0 else { return [] }
-        return (1...counts[chapter - 1]).filter { source.text(at: VerseLocation(book: book, chapter: chapter, verse: $0)) != nil }
+        return (1...counts[chapter - 1]).filter { source.hasVerse(at: VerseLocation(book: book, chapter: chapter, verse: $0)) }
     }
 }
 

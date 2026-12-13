@@ -9,7 +9,7 @@ The online translations where the user works: `slides-cli make` and `online`, th
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
 | [E11-T01](T01-command-line.md) | Online IDs in `slides-cli make`, the copyright slide, and `slides-cli online` | SRC-11 | done |
-| [E11-T02](T02-app-planning.md) | The app's plans fetch the text, fall back on failure and retry transient failures; the reference builder reads an online typed-in translation | — | todo |
+| [E11-T02](T02-app-planning.md) | The app's plans fetch the text, fall back on failure and retry transient failures; the reference builder reads an online typed-in translation | — | done |
 | [E11-T03](T03-export-copyright.md) | The copyright slide in the app's export, and the Export sheet's sentence | — | todo |
 | [E11-T04](T04-translations-sheet.md) | The Translations sheet's online group: the key, the state, the translations and their notices | — | todo |
 | [E11-T05](T05-user-checks.md) | Your checks: importing the `.pro` files, and the licences | — | needs-user |

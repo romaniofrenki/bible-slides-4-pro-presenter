@@ -141,6 +141,18 @@ struct TranslationCatalogOnlineTests {
         #expect(listed.problems.isEmpty)
     }
 
+    /// An ID is online by its form, for a service the catalog has a library for: no listing asked.
+    @Test func anIDIsOnlineByItsFormForAServiceWithALibrary() {
+        let place = OnlinePlace()
+        let catalog = place.catalog()
+        #expect(catalog.isOnline("plain:7"))
+        #expect(catalog.isOnline("plain:unlisted"))
+        #expect(!catalog.isOnline("other:7"), "no library for that service")
+        #expect(!catalog.isOnline(BundledTranslations.ids[0]))
+        #expect(!catalog.isOnline("propresenter:KJV"))
+        #expect(place.transport.requests.isEmpty)
+    }
+
     // MARK: - Loading
 
     @Test func anOnlineTranslationLoadsThroughItsLibrary() async throws {
