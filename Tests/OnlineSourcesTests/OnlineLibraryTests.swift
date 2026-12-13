@@ -516,6 +516,23 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         #expect(rig.transport.requests.isEmpty)
     }
 
+    /// A request without a URL is refused as one for another host, before it leaves.
+    @Test func aRequestWithoutAURLIsRefusedBeforeItLeaves() async {
+        let rig = Rig(NoURLIndex())
+        #expect(await error { _ = try await rig.library.load("7", scheme: nil) }
+            == .notAllowedHost(service: service, host: "://", allowed: "api.plain.example"))
+        #expect(rig.sent(PlainJSONFixture.indexPath) == 0)
+    }
+
+    /// A transport's `CancellationError` comes back as it is: not a failed connection, no cool-down.
+    @Test func aCancelledSendIsNeitherAFailureOfTheServiceNorACoolDown() async throws {
+        let rig = Rig()
+        rig.transport.fail(PlainJSONFixture.indexPath, with: CancellationError())
+        await #expect(throws: CancellationError.self) { _ = try await rig.library.load("7", scheme: nil) }
+        PlainJSONFixture.serve(rig.transport)
+        #expect(try await rig.library.load("7", scheme: nil).translation.id == "plain:7")
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func atMostFourRequestsAreOpenAtOnce() async throws {
         let rig = Rig(serve: false)
@@ -678,5 +695,27 @@ private let genesis2 = PlainJSONFixture.chapterPath("GEN", 2)
         let rig = Rig()
         rig.transport.answer(genesis1, body: PlainJSONFixture.chapter([0: "  Tehvel\n ana ", 1: "kelo\t\tvesh", 2: " \n "]))
         #expect(try await rig.chapter(1) == [0: "Tehvel ana", 1: "kelo vesh"])
+    }
+}
+
+/// The plain provider, but its index request has no URL.
+private struct NoURLIndex: OnlineProvider {
+    let plain = PlainJSONProvider()
+    var service: OnlineService { plain.service }
+
+    func authorize(_ request: URLRequest, key: String) -> URLRequest { plain.authorize(request, key: key) }
+
+    func translations(language: String, page: String?) -> OnlineCall<OnlinePage> {
+        plain.translations(language: language, page: page)
+    }
+
+    func index(of translation: String) -> OnlineCall<OnlineIndex> {
+        var request = URLRequest(url: URL(string: "https://api.plain.example/")!)
+        request.url = nil
+        return .request(request) { _ in OnlineIndex(books: [:]) }
+    }
+
+    func chapter(_ chapter: Int, of book: Book, in translation: String) -> OnlineCall<[Int: String]> {
+        plain.chapter(chapter, of: book, in: translation)
     }
 }

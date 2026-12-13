@@ -55,6 +55,14 @@ struct OnlineLibrariesTests {
         #expect((try? listed[0].listings.get())?.first?.listing.id == "7")
         #expect(throws: OnlineError.noKey(service: "Other")) { try listed[1].listings.get() }
     }
+
+    /// A listing cancelled under it is a failed connection of its service; the others list as ever.
+    @Test func aCancelledListingIsAFailedConnection() async {
+        plainTransport.fail(PlainJSONFixture.listingPath, with: CancellationError())
+        let listed = await libraries.listings()
+        #expect(throws: OnlineError.connectionFailed(service: "Plain")) { try listed[0].listings.get() }
+        #expect(listed.map(\.service.id) == ["plain", "other"])
+    }
 }
 
 /// The numbering of a listed translation, derived in one place for the catalog's choice and the

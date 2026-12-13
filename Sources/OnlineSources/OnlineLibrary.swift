@@ -162,7 +162,6 @@ public actor OnlineLibrary {
         case let .answer(value): return value
         case let .request(unauthorized, decoder): (request, decode) = (unauthorized, decoder)
         }
-        guard request.url != nil else { throw OnlineError.unreadable(service: service.name, reason: "no URL") }
         let id = RequestID(request)
         let outcome: Outcome
         if let kept = cache.answer(for: id) {
@@ -209,6 +208,8 @@ public actor OnlineLibrary {
     private func shared(_ request: URLRequest, id: RequestID, key: String?) async throws -> Outcome {
         let asked = Asked(request: id, key: key)
         if let open = inFlight[asked] { return try await open.value }
+        // Unstructured on purpose: the request is everyone's who asks for it, so one caller's
+        // cancellation doesn't end it for the others. So nothing cancels a send but its transport.
         let task = Task { try await self.sent(request, id: id, key: key) }
         inFlight[asked] = task
         defer { inFlight[asked] = nil }
