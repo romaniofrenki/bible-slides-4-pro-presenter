@@ -1,4 +1,5 @@
 import Foundation
+import OnlineSources
 import ProPresenterFixtures
 import ProPresenterFormat
 @testable import SlidesCLI
@@ -16,6 +17,8 @@ final class Sandbox {
     let transport = FakeTransport()
     /// The command's environment variables: none unless a test sets them (an online key).
     var variables: [String: String] = [:]
+    /// The command's online services: the test-only `PlainJSONProvider`, never YouVersion's.
+    var providers: [any OnlineProvider] = [PlainJSONProvider()]
 
     var home: URL { root.appendingPathComponent("home") }
     var proPresenterFolder: URL { home.appendingPathComponent("Documents/ProPresenter") }
@@ -55,7 +58,8 @@ final class Sandbox {
             installedVersion: { installed },
             measurer: measurer,
             variables: variables,
-            transport: transport
+            transport: transport,
+            providers: providers
         )
     }
 
