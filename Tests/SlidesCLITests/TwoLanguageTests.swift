@@ -21,11 +21,11 @@ struct TwoLanguageTests {
     /// starts a slide of its own.
     private let measurer = FakeMeasurer(charactersPerLine: 100, linesPerBox: 2)
 
-    @Test func reportMarksNumberingAndTheVerseWithoutACounterpart() throws {
+    @Test func reportMarksNumberingAndTheVerseWithoutACounterpart() async throws {
         let sandbox = try Sandbox(list: "Пс 22:1-6; Пс 50:1-3\nИн 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro"] + twoLanguages, measurer: measurer)
+        let result = await sandbox.make(["-o", "Sunday.pro"] + twoLanguages, measurer: measurer)
 
         #expect(result == CommandResult(exitCode: 0, stdout: """
             writes for ProPresenter \(target); installed: the same
@@ -39,21 +39,21 @@ struct TwoLanguageTests {
     }
 
     /// Typed in the KJV's numbering and shown in the Synodal alone, the entry's numbers differ too.
-    @Test func reportMarksNumberingOfATranslationNotShown() throws {
+    @Test func reportMarksNumberingOfATranslationNotShown() async throws {
         let sandbox = try Sandbox(list: "Ps 23:1-6")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--typed-in", "kjv"], measurer: measurer)
+        let result = await sandbox.make(["-o", "Sunday.pro", "--typed-in", "kjv"], measurer: measurer)
 
         #expect(result.stdout.contains("\n1. Ps 23:1-6 → Псалом 22:1-6, 4 slides; numbering differs: Псалом 22:1-6\n"))
     }
 
     /// One verse per slide: Synodal 50:2 has no KJV verse, so its language-2 boxes are empty lines.
-    @Test func printedDeckShowsBothLanguagesBoxByBox() throws {
+    @Test func printedDeckShowsBothLanguagesBoxByBox() async throws {
         let sandbox = try Sandbox(list: "Пс 50:1-3")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--mode", "verse"] + twoLanguages, measurer: measurer)
+        let result = await sandbox.make(["--print-deck", "--mode", "verse"] + twoLanguages, measurer: measurer)
 
         #expect(result.exitCode == 0)
         // The fake's 1-pt lines lift each reference box to its verse box's top (OUT-18), except
@@ -82,25 +82,25 @@ struct TwoLanguageTests {
 
     /// `--translation-name` (OUT-13): each language's reference ends with its translation's short
     /// name, in the printed deck and in the written file; the slide's label stays.
-    @Test func translationNameEndsEachLanguagesReference() throws {
+    @Test func translationNameEndsEachLanguagesReference() async throws {
         let sandbox = try Sandbox(list: "Пс 22:1")
         defer { sandbox.remove() }
 
-        let printed = sandbox.make(["--print-deck", "--translation-name"] + twoLanguages, measurer: measurer)
+        let printed = await sandbox.make(["--print-deck", "--translation-name"] + twoLanguages, measurer: measurer)
         #expect(printed.exitCode == 0)
         #expect(printed.stdout.contains("reference_main (language 1): Псалом 22:1 (Синод.) (1 line)"))
         #expect(printed.stdout.contains("reference_de (language 2): Psalm 23:1 (KJV) (1 line)"))
         #expect(printed.stdout.contains("\n- Псалом 22:1\n"))
 
-        let without = sandbox.make(["--print-deck"] + twoLanguages, measurer: measurer)
+        let without = await sandbox.make(["--print-deck"] + twoLanguages, measurer: measurer)
         #expect(!without.stdout.contains("(KJV)") && !without.stdout.contains("(Синод.)"))
     }
 
     // MARK: - End to end: the written file
 
     /// Synodal Psalm 22 over KJV Psalm 23, each box with its own book name and numbers.
-    @Test func writesSynodalOverKJVWithEachLanguagesReferences() throws {
-        let presentation = try RVData_Presentation(serializedBytes: written("Пс 22:1-6"))
+    @Test func writesSynodalOverKJVWithEachLanguagesReferences() async throws {
+        let presentation = try RVData_Presentation(serializedBytes: await written("Пс 22:1-6"))
 
         #expect(presentation.cueGroups.map(\.group.name) == ["Псалом 22:1-6"])
         let slides = try presentation.cues.map(Self.boxes)
@@ -117,8 +117,8 @@ struct TwoLanguageTests {
 
     /// The format gate's first two checks: the validator finds nothing, and every slide is a copy
     /// of the theme's `BibleVerses Double Lang` layout with fresh UUIDs.
-    @Test func writtenFilePassesTheValidatorAndCopiesTheDoubleLayout() throws {
-        let data = try written("Пс 22:1-6; Пс 50:1-3")
+    @Test func writtenFilePassesTheValidatorAndCopiesTheDoubleLayout() async throws {
+        let data = try await written("Пс 22:1-6; Пс 50:1-3")
 
         #expect(ProPresentationFile.issues(in: data, themeFile: try ProThemeFile(data: BasicThemeFixture.data())).isEmpty)
         let layout = try #require(BasicThemeFixture.document().slides.first { $0.baseSlide.uuid.string == BasicThemeFixture.doubleLayoutID })
@@ -136,8 +136,8 @@ struct TwoLanguageTests {
 
     /// The format gate's third check, where protoc is installed: 0 fields it doesn't know.
     @Test(.enabled(if: Protoc.url != nil, "protoc is not installed (E02-T02)"))
-    func protocDecodesTheTwoLanguageFileWithoutUnknownFields() throws {
-        let text = try Protoc.decodePresentation(written("Пс 22:1-6; Пс 50:1-3"))
+    func protocDecodesTheTwoLanguageFileWithoutUnknownFields() async throws {
+        let text = try Protoc.decodePresentation(await written("Пс 22:1-6; Пс 50:1-3"))
 
         #expect(text.contains("cue_groups {"))
         let unknown = Protoc.unknownFieldLines(in: text)
@@ -146,11 +146,11 @@ struct TwoLanguageTests {
 
     /// The KJV's title of Psalm 51 holds Synodal 50:1 and 50:2 and stands with the first: 50:2's
     /// slide is flagged, its language-2 boxes are empty, and the file is still valid.
-    @Test func aSlideWithoutACounterpartHasEmptyLanguageTwoBoxes() throws {
+    @Test func aSlideWithoutACounterpartHasEmptyLanguageTwoBoxes() async throws {
         let sandbox = try Sandbox(list: "Пс 50:1-2")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--mode", "verse"] + twoLanguages, measurer: measurer)
+        let result = await sandbox.make(["-o", "Sunday.pro", "--mode", "verse"] + twoLanguages, measurer: measurer)
 
         #expect(result.stdout.contains("\n   slide 2 \"Псалом 50:2\": bibleVerse_de (language 2) no counterpart\n"))
         let data = try Data(contentsOf: sandbox.outFile)
@@ -163,12 +163,12 @@ struct TwoLanguageTests {
 
     /// Join if it fits, across both boxes, on the bundled data: alone, the Synodal joins Psalm
     /// 22:1-3; under it the KJV's 23:1-3 doesn't fit, so verse 3 starts a slide.
-    @Test func aVerseJoinsOnlyWhileBothLanguagesFit() throws {
+    @Test func aVerseJoinsOnlyWhileBothLanguagesFit() async throws {
         let sandbox = try Sandbox(list: "Пс 22:1-6")
         defer { sandbox.remove() }
 
-        let one = sandbox.make(["-o", "one.pro"], measurer: measurer)
-        let two = sandbox.make(["-o", "two.pro"] + twoLanguages, measurer: measurer)
+        let one = await sandbox.make(["-o", "one.pro"], measurer: measurer)
+        let two = await sandbox.make(["-o", "two.pro"] + twoLanguages, measurer: measurer)
 
         #expect(one.stdout.contains("\n1. Пс 22:1-6 → Псалом 22:1-6, 4 slides\n"))
         #expect(two.stdout.contains("\n1. Пс 22:1-6 → Псалом 22:1-6, 5 slides;"))
@@ -183,10 +183,10 @@ struct TwoLanguageTests {
     // MARK: - Helpers
 
     /// The file `make` writes for this list with the Synodal over the KJV.
-    private func written(_ list: String) throws -> Data {
+    private func written(_ list: String) async throws -> Data {
         let sandbox = try Sandbox(list: list)
         defer { sandbox.remove() }
-        let result = sandbox.make(["-o", "Sunday.pro"] + twoLanguages, measurer: measurer)
+        let result = await sandbox.make(["-o", "Sunday.pro"] + twoLanguages, measurer: measurer)
         try #require(result.exitCode == 0, "\(result.stderr)")
         return try Data(contentsOf: sandbox.outFile)
     }

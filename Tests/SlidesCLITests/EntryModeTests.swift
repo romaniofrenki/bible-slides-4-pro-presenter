@@ -12,7 +12,7 @@ import TestSupport
 struct EntryModeTests {
     // MARK: - Reading
 
-    @Test func readsTheListsModeAndEntryModes() throws {
+    @Test func readsTheListsModeAndEntryModes() async throws {
         let arguments = try MakeArguments(["list.txt", "--print-deck", "--mode", "verse", "--mode", "2=join",
                                            "--mode", "3=fill"])
         #expect(arguments.mode == .onePerVerse)
@@ -23,7 +23,7 @@ struct EntryModeTests {
         #expect(try MakeArguments(["list.txt", "--print-deck"]).entryModes.isEmpty)
     }
 
-    @Test func readsFillInBothForms() throws {
+    @Test func readsFillInBothForms() async throws {
         let arguments = try MakeArguments(["list.txt", "--print-deck", "--mode", "fill", "--mode", "2=fill"])
         #expect(arguments.mode == .fillSlides)
         #expect(arguments.entryModes == [MakeArguments.EntryMode(entry: 2, mode: .fillSlides)])
@@ -48,20 +48,20 @@ struct EntryModeTests {
     /// `verse` gives each its own.
     private let fiveLines = FakeMeasurer(charactersPerLine: 20, linesPerBox: 5)
 
-    @Test func theRemovedLinesModeIsRefusedNamingTheThreeLeft() throws {
+    @Test func theRemovedLinesModeIsRefusedNamingTheThreeLeft() async throws {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--mode", "lines"], measurer: fiveLines)
+        let result = await sandbox.make(["--print-deck", "--mode", "lines"], measurer: fiveLines)
         #expect(result.exitCode == 2 && result.stdout.isEmpty)
         #expect(result.stderr.hasPrefix("error: --mode is join, verse or fill, not lines\nusage:"))
     }
 
-    @Test func anEntrysModeChangesOnlyThatEntryAndTheReportNamesIt() throws {
+    @Test func anEntrysModeChangesOnlyThatEntryAndTheReportNamesIt() async throws {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17\n1 Фес 5:16-17\n1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--mode", "2=verse"], measurer: fiveLines)
+        let result = await sandbox.make(["-o", "Sunday.pro", "--mode", "2=verse"], measurer: fiveLines)
 
         #expect(result.exitCode == 0)
         #expect(result.stdout == """
@@ -74,11 +74,11 @@ struct EntryModeTests {
             """)
     }
 
-    @Test func bothFormsTogether() throws {
+    @Test func bothFormsTogether() async throws {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17\n1 Фес 5:16-17\n1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--mode", "verse", "--mode", "1=join", "--mode", "3=fill"],
+        let result = await sandbox.make(["--print-deck", "--mode", "verse", "--mode", "1=join", "--mode", "3=fill"],
                                   measurer: fiveLines)
 
         #expect(result.exitCode == 0)
@@ -90,12 +90,12 @@ struct EntryModeTests {
             """))
     }
 
-    @Test func anEntryInFillModeFillsItsSlidesAndTheReportNamesIt() throws {
+    @Test func anEntryInFillModeFillsItsSlidesAndTheReportNamesIt() async throws {
         // The same passage twice: the second entry, filled, needs fewer slides.
         let sandbox = try Sandbox(list: "Ин 1:1-5\nИн 1:1-5")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--mode", "2=fill"])
+        let result = await sandbox.make(["--print-deck", "--mode", "2=fill"])
         #expect(result.exitCode == 0)
         let counts = result.stderr.split(separator: "\n").filter { $0.contains("Ин 1:1-5 →") }.map { line in
             Int(line.split(separator: ", ")[1].split(separator: " ")[0]) ?? 0
@@ -107,39 +107,39 @@ struct EntryModeTests {
         #expect(result.stdout.contains("split"))
     }
 
-    @Test func anEntrysOwnModeIsNamedEvenWhenItIsTheLists() throws {
+    @Test func anEntrysOwnModeIsNamedEvenWhenItIsTheLists() async throws {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--mode", "1=join"], measurer: fiveLines)
+        let result = await sandbox.make(["--print-deck", "--mode", "1=join"], measurer: fiveLines)
         #expect(result.stderr.contains("1. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 1 slide; mode: as many verses as fit\n"))
     }
 
-    @Test func aRepeatedEntryModeTakesTheLast() throws {
+    @Test func aRepeatedEntryModeTakesTheLast() async throws {
         let sandbox = try Sandbox(list: "1 Фес 5:16-17")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["--print-deck", "--mode", "1=verse", "--mode", "1=join"], measurer: fiveLines)
+        let result = await sandbox.make(["--print-deck", "--mode", "1=verse", "--mode", "1=join"], measurer: fiveLines)
         #expect(result.exitCode == 0)
         #expect(result.stderr.contains("1. 1 Фес 5:16-17 → 1 Фессалоникийцам 5:16-17, 1 slide; mode: as many verses as fit\n"))
     }
 
-    @Test func anEntryTheListLacksIsAnError() throws {
+    @Test func anEntryTheListLacksIsAnError() async throws {
         let sandbox = try Sandbox(list: "Нечто 1:1\nИн 11:35")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro", "--mode", "3=fill"])
+        let result = await sandbox.make(["-o", "Sunday.pro", "--mode", "3=fill"])
 
         #expect(result == CommandResult(exitCode: 2, stdout: "",
                                         stderr: "error: --mode 3=fill: there is no entry 3; the list has 2 entries\n"))
         #expect(!FileManager.default.fileExists(atPath: sandbox.outFile.path))
     }
 
-    @Test func withoutTheOptionsNoLineNamesAMode() throws {
+    @Test func withoutTheOptionsNoLineNamesAMode() async throws {
         let sandbox = try Sandbox(list: "Ин 11:35\nНечто 1:1")
         defer { sandbox.remove() }
 
-        let result = sandbox.make(["-o", "Sunday.pro"])
+        let result = await sandbox.make(["-o", "Sunday.pro"])
         #expect(result.exitCode == 1)
         #expect(!result.stdout.contains("mode:"))
     }

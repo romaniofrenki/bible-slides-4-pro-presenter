@@ -11,13 +11,21 @@ enum DeckPrinter {
     /// One line per entry, in list order and numbered from 1 as `--break` and `--color` count
     /// them, under one line about the ProPresenter version. A planned entry whose translations
     /// number its verses differently says so on its line, and so does an entry with a mode of
-    /// its own; its slides with issues follow it, one line each.
+    /// its own; its slides with issues follow it, one line each. The copyright group, when the
+    /// deck ends with one, has the last line, `copyright → © NIV, 1 slide`, and its flagged slides.
     /// `languages`: each box's language when the deck has two; empty for one. `names`: the table
     /// the list was read with, which suggests a book for a name it doesn't know.
-    static func report(job: Job, output: Job.Output, theme: Theme, languages: [Box.ID: Slot.Language] = [:],
-                       source: any VerseSource, names: BookNames = .standard,
+    static func report(job: Job, output: Job.Output, copyright: DeckGroup? = nil, theme: Theme,
+                       languages: [Box.ID: Slot.Language] = [:], source: any VerseSource, names: BookNames = .standard,
                        installed: ProPresenterVersion.Check) -> String {
         var lines = [installed.sentence]
+        func flagged(_ group: DeckGroup) {
+            let layout = theme.layout(id: group.layoutID)
+            for (number, slide) in zip(1..., group.slides) where !slide.issues.isEmpty {
+                let issues = slide.issues.map { $0.sentence(in: layout, languages: languages) }
+                lines.append("   slide \(number) \"\(slide.label)\": \(issues.joined(separator: ", "))")
+            }
+        }
         for (index, entry) in job.entries.enumerated() {
             let head = "\(index + 1). \(entry.text) → "
             guard let group = output.deck.groups.first(where: { $0.entryID == entry.id }) else {
@@ -32,11 +40,11 @@ enum DeckPrinter {
             }
             if let mode = entry.mode { line += "; mode: " + mode.sentence }
             lines.append(line)
-            let layout = theme.layout(id: group.layoutID)
-            for (number, slide) in zip(1..., group.slides) where !slide.issues.isEmpty {
-                let issues = slide.issues.map { $0.sentence(in: layout, languages: languages) }
-                lines.append("   slide \(number) \"\(slide.label)\": \(issues.joined(separator: ", "))")
-            }
+            flagged(group)
+        }
+        if let copyright {
+            lines.append("copyright → \(copyright.name), \(counted(copyright.slides.count, "slide"))")
+            flagged(copyright)
         }
         return lines.joined(separator: "\n") + "\n"
     }
