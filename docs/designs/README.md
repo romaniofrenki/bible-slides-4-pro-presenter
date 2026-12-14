@@ -10,6 +10,7 @@ Parts of the app that are not built yet, and the roadmap for building them. Once
 | [presentation-output.md](presentation-output.md) | Writing the `.pro` file: theme layouts, groups, colors, labels, references |
 | [online-sources.md](online-sources.md) | Verse text from an online Bible service (YouVersion first) behind a swappable provider adapter |
 | [hand-test-notes.md](hand-test-notes.md) | The user's hand-test notes: the `Add` button, editing and deleting entries, what an issue is, the typed-in picker, the fill mode |
+| [new-look.md](new-look.md) | The new look, mockup 11b: a dark ProPresenter companion with rounded controls and ProPresenter-like group colors |
 
 ## Roadmap
 
@@ -77,6 +78,10 @@ Modern translations under copyright from an online Bible service ([design](onlin
 
 - **The seam and YouVersion:** SRC-11 (the online source, YouVersion first: NIV and НРП; NLT isn't on the service), SRC-12 (another service by its adapter alone, proved by a test-only second provider).
 - **The app and the tool:** the online group and the key on the Translations sheet, online IDs in `slides-cli make`, the copyright slide at export.
+
+### After the first version: the new look
+
+The look you chose, mockup 11b ([design](new-look.md)): dark always, a library column, a grid with ProPresenter's label bars and group headers, the selected slide large over the Inspector, a status bar, and ProPresenter-like group colors in the app and the file. Built as [epic E13](../tickets/E13-new-look/README.md).
 
 ## Building it in one run
 
