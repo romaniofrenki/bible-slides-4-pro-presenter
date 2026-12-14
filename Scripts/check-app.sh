@@ -12,7 +12,8 @@
 # package writes them into a temporary folder (never ProPresenter's), and pictures 50 to 52 must
 # name each one's row in their region file, so an empty ProPresenter section fails the run; 59
 # and 59b (a chosen Bible that can't be loaded) must name the problem bar and the Export sheet's
-# first item; 12f (the copyright sentence) must name `export.copyright`; 16b and 17 must name the Add button. The
+# first item; 12f (the copyright sentence) must name `export.copyright`; 16b and 17 must name the Add button;
+# 15-review-states-smallest must name `toolbar.issues` (the count still fits in the toolbar). The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -84,7 +85,8 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           11-preview-large-dark
           12-export 12-export-dark 13-export-refused 13-export-refused-smallest 14-export-saved
           12f-export-copyright 12f-export-copyright-dark 12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest 14-export-saved-dark
-          15-review-states 15-review-states-dark 15-review-states-inspector-smallest
+          15-review-states 15-review-states-dark 15-review-states-smallest 15-review-states-dark-smallest
+          15-review-states-inspector-smallest
           16-review-editing 16-review-editing-dark 17-review-empty 17-review-empty-dark
           15b-review-dense 16b-review-adding 16c-review-adding-smallest
           30-theme-built-in 30-theme-built-in-dark 31-theme-guessed 32-theme-slot-missing 32-theme-slot-missing-smallest
@@ -113,6 +115,8 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "52-translations-notes-dark translations.row.propresenter:notes"
          "59-translation-cant-load problem"
          "59-translation-cant-load-dark problem"
+         "15-review-states-smallest toolbar.issues"
+         "15-review-states-dark-smallest toolbar.issues"
          "16b-review-adding review.add.button"
          "16b-review-adding review.add.typedIn"
          "16c-review-adding-smallest review.add.button"

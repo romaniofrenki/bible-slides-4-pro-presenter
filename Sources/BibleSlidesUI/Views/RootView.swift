@@ -48,9 +48,10 @@ struct RootView: View {
     }
 }
 
-/// `New List`, `Add` at the leading edge; the issue count and `Next Issue` in the middle while
-/// there is an issue; `Inspector` and `Export…` at the trailing edge. The menus hold the
-/// same actions with their shortcuts. Every button shows its name, not only an icon.
+/// `New List`, `Add Reference`, `Undo`, `Redo` at the leading edge; the issue count and
+/// `Next Issue` in the middle while there is an issue; `Inspector` and `Export…` at the trailing
+/// edge. The menus hold the same actions with their shortcuts. Every button shows its name, not
+/// only an icon.
 private struct WindowToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
 
@@ -64,6 +65,15 @@ private struct WindowToolbar: ToolbarContent {
                 .labelStyle(.titleAndIcon)
                 .help("Add a reference (⌘L)")
                 .disabled(!model.canAddReference)
+            // The step Edit ▸ Undo and Redo take, through the window's undo manager.
+            Button("Undo", systemImage: "arrow.uturn.backward") { model.undoFromToolbar() }
+                .labelStyle(.titleAndIcon)
+                .help("Undo the last change (⌘Z)")
+                .disabled(!model.canUndoFromToolbar)
+            Button("Redo", systemImage: "arrow.uturn.forward") { model.redoFromToolbar() }
+                .labelStyle(.titleAndIcon)
+                .help("Redo the change (⇧⌘Z)")
+                .disabled(!model.canRedoFromToolbar)
         }
         ToolbarItem(placement: .principal) {
             // The warning mark, the count and `Next Issue` together, while there is an issue.
@@ -80,6 +90,7 @@ private struct WindowToolbar: ToolbarContent {
                         .padding(.leading, 4)
                 }
                 .fixedSize()
+                .screenRegion("toolbar.issues")
             }
         }
         // A flexible space: the toolbar gets none of its own, and the trailing items would follow

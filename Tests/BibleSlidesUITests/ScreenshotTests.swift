@@ -151,6 +151,10 @@ struct ScreenshotTests {
             // past its chapter's end, and a row with a slide that overflows.
             "15-review-states": review,
             "15-review-states-dark": review,
+            // E12-T01: the toolbar at the smallest window, `Undo` and `Redo` in it: the count and
+            // `Next Issue` still fit.
+            "15-review-states-smallest": review + ["toolbar.issues"],
+            "15-review-states-dark-smallest": review + ["toolbar.issues"],
             // The densest state beside the inspector at the smallest window.
             "15-review-states-inspector-smallest": review + ["inspector"],
             // The third row edited in place.
