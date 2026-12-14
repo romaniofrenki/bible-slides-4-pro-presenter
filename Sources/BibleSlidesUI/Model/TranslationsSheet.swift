@@ -76,7 +76,7 @@ public final class TranslationsSheet {
     /// key is checked, its translations by language.
     public struct OnlineGroup: Identifiable, Equatable, Sendable {
         public enum State: Equatable, Sendable {
-            /// No key is saved.
+            /// No key: none saved, none built in.
             case noKey
             /// The key's translations are being listed.
             case checking
@@ -95,17 +95,36 @@ public final class TranslationsSheet {
             public let rows: [Row]
         }
 
+        /// Whose key the group uses (SRC-13).
+        public enum Key: Equatable, Sendable {
+            /// The one the user saved: the row shows `Saved` and `Remove`.
+            case typed
+            /// The one the app was built with, as none is saved: the field takes the user's own.
+            case builtIn
+            /// None: the field asks for one.
+            case none
+        }
+
         /// The service's ID: what the key's actions take.
         public let id: String
         /// `Online`; `Online · YouVersion` when there are several services.
         public let title: String
         /// `YouVersion API key`: the key field's label.
         public let keyLabel: String
-        /// A key is saved: the row shows `Saved` and `Remove`, never the key.
-        public let keySaved: Bool
-        /// `Save` is on: a key is typed (spaces and line breaks aside) and none is saved or checked.
+        /// Whose key is used: the row shows `Saved` and `Remove` for a typed key (never the key),
+        /// else the field.
+        public let key: Key
+        /// The field's prompt: `Paste the key`, or `Paste your own key` over the built-in one.
+        public let keyPrompt: String
+        /// `Using the built-in key` while it is the one used; nil otherwise.
+        public let keyNote: String?
+        /// What `Remove` does, as its help: the built-in key is used again when there is one.
+        public let removeHelp: String
+        /// `Save` is on: a key is typed (spaces and line breaks aside) and none is saved or checked;
+        /// over the built-in key too.
         public let canSaveKey: Bool
         /// `Remove` is on: a key is saved and isn't being checked (a removal would race the check).
+        /// Never for the built-in key, which can't be removed.
         public let canRemoveKey: Bool
         public let state: State
         /// The state in words: the ask for a key, `Checking the key…`, the count, or the failure.
@@ -174,6 +193,8 @@ public final class TranslationsSheet {
     /// The services with a key saved, as the store said when the sheet opened, and as the sheet's
     /// own `Save` and `Remove` changed it since.
     private var savedKeys: Set<String>
+    /// The services the app was built with a key for (SRC-13); they never change.
+    private let builtInKeys: Set<String>
     /// The service whose `Online` group the sheet opens scrolled to: the first whose key isn't
     /// saved while the list uses one of its translations, so the failed-load notice sent the
     /// operator here; nil to open at the top. The view scrolls once and says so
@@ -196,10 +217,13 @@ public final class TranslationsSheet {
     init(model: AppModel) {
         self.model = model
         services = model.catalog.onlineServices
-        let savedKeys = Set(services.filter { model.keys.key(for: $0) != nil }.map(\.id))
+        let savedKeys = Set(services.filter { model.keys.origin(for: $0) == .typed }.map(\.id))
+        let builtInKeys = Set(services.filter { model.keys.hasBuiltInKey(for: $0) }.map(\.id))
         self.savedKeys = savedKeys
+        self.builtInKeys = builtInKeys
         opensAtOnline = services.first { service in
-            !savedKeys.contains(service.id) && model.workspace.translationIDs.contains { service.translation(in: $0) != nil }
+            !savedKeys.contains(service.id) && !builtInKeys.contains(service.id)
+                && model.workspace.translationIDs.contains { service.translation(in: $0) != nil }
         }?.id
     }
 
@@ -281,12 +305,13 @@ public final class TranslationsSheet {
     }
 
     private func group(for service: OnlineService, in model: AppModel) -> OnlineGroup {
-        let keySaved = savedKeys.contains(service.id)
+        let hasBuiltInKey = builtInKeys.contains(service.id)
+        let key: OnlineGroup.Key = savedKeys.contains(service.id) ? .typed : hasBuiltInKey ? .builtIn : .none
         let state: OnlineGroup.State
         var line: String
         var canCheckAgain = false
         var rows: [Row] = []
-        if !keySaved {
+        if key == .none {
             state = .noKey
             line = "Add a \(service.name) API key to use its translations."
         } else if model.isListingOnline || model.onlineListing == nil {
@@ -309,9 +334,12 @@ public final class TranslationsSheet {
         let isOn = !isClosed && !model.isListingOnline
         let online = TranslationCatalog.Entry.Group.online.title
         return OnlineGroup(id: service.id, title: services.count > 1 ? "\(online) · \(service.name)" : online,
-                           keyLabel: "\(service.name) API key", keySaved: keySaved,
-                           canSaveKey: isOn && !keySaved && !Self.trimmed(keyDrafts[service.id] ?? "").isEmpty,
-                           canRemoveKey: isOn && keySaved,
+                           keyLabel: "\(service.name) API key", key: key,
+                           keyPrompt: key == .builtIn ? "Paste your own key" : "Paste the key",
+                           keyNote: key == .builtIn ? "Using the built-in key" : nil,
+                           removeHelp: "Delete the key from this Mac's Keychain" + (hasBuiltInKey ? " and use the built-in key again" : ""),
+                           canSaveKey: isOn && key != .typed && !Self.trimmed(keyDrafts[service.id] ?? "").isEmpty,
+                           canRemoveKey: isOn && key == .typed,
                            state: state, stateLine: line, canCheckAgain: canCheckAgain, languages: Self.byLanguage(rows))
     }
 

@@ -56,8 +56,9 @@ public final class AppModel {
         /// installed-version check, the writer and Finder.
         public var exporting = ExportSheet.Dependencies()
         /// Where the Translations sheet saves and removes an online service's key: the same store
-        /// the online libraries read. In memory by default; only `live()` gives the Keychain.
-        public var keys: any WritableKeyStore = MemoryKeyStore()
+        /// the online libraries read, the typed key over the built-in one (SRC-13). Both in memory
+        /// by default; only `live()` gives the Keychain and the app's built-in keys.
+        public var keys = LayeredKeyStore(typed: MemoryKeyStore(), builtIn: MemoryKeyStore())
 
         init(makeCatalog: @escaping @Sendable () -> TranslationCatalog, measurer: any Measurer, renderer: SlideRenderer,
              themeFile: URL, cacheFolder: URL, preferences: any SettingsStore, exportFolder: URL) {
@@ -77,17 +78,19 @@ public final class AppModel {
         public static func live() -> Dependencies {
             let files = FileManager.default
             let home = files.homeDirectoryForCurrentUser
+            let keys = LayeredKeyStore(typed: KeychainKeyStore(), builtIn: BuiltInKeyStore(bundle: .main))
             var dependencies = live(home: home, caches: files.urls(for: .cachesDirectory, in: .userDomainMask).first
-                ?? home.appendingPathComponent("Library/Caches", isDirectory: true), online: onlineLibraries)
-            dependencies.keys = KeychainKeyStore()
+                ?? home.appendingPathComponent("Library/Caches", isDirectory: true), online: { onlineLibraries(keys: keys) })
+            dependencies.keys = keys
             return dependencies
         }
 
         /// The app's online libraries: one per provider of `OnlineProviders.all`, reading the key
-        /// from the Keychain and sending through `URLSessionTransport`. Only `live()` gives them to
-        /// the catalog; tests give libraries over a `MemoryKeyStore` and a `FakeTransport`, or none.
-        static func onlineLibraries() -> [OnlineLibrary] {
-            OnlineLibraries(providers: OnlineProviders.all, keys: KeychainKeyStore(), transport: URLSessionTransport()).all
+        /// from `keys` (the Keychain's over the built-in one) and sending through
+        /// `URLSessionTransport`. Only `live()` gives them to the catalog; tests give libraries
+        /// over a `MemoryKeyStore` and a `FakeTransport`, or none.
+        static func onlineLibraries(keys: LayeredKeyStore) -> [OnlineLibrary] {
+            OnlineLibraries(providers: OnlineProviders.all, keys: keys, transport: URLSessionTransport()).all
         }
 
         /// `live()` over the given home and caches folders (tests give temporary ones), with the
@@ -264,7 +267,7 @@ public final class AppModel {
     public let presetsProblem: String?
     @ObservationIgnored let exporting: ExportSheet.Dependencies
     /// Where an online service's key is saved and removed (the Translations sheet).
-    @ObservationIgnored let keys: any WritableKeyStore
+    @ObservationIgnored let keys: LayeredKeyStore
     /// The newest change's number; a plan of an older one is dropped when it ends.
     @ObservationIgnored private var generation = 0
     /// How many plans were started: for tests.

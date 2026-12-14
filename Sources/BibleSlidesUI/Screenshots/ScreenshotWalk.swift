@@ -72,7 +72,7 @@ public final class ScreenshotWalk {
         let folder = dependencies.cacheFolder
         let library = online.library
         dependencies.makeCatalog = { AppModel.Dependencies.temporaryCatalog(in: folder, online: [library]) }
-        dependencies.keys = online.keys
+        dependencies.keys = online.appKeys
         (dependencies.bibleFolders, dependencies.home) = (AppModel.Dependencies.temporaryBibleFolders(in: folder), folder)
         dependencies.translationsProblem = nil
         dependencies.preferences = MemorySettings()
@@ -708,8 +708,8 @@ public final class ScreenshotWalk {
     /// The Translations sheet's `Online` group (E11-T04) over the made-up service, scrolled to it:
     /// no key, a key typed (dots only), the key being checked, its 25 made-up translations with a
     /// chosen one's notice (at the smallest window too), a key refused, and no network with
-    /// `Check Again`, then, at the smallest window, two notices under the list. The key is a
-    /// made-up one and is removed at the end. The first picture is the model's own doing: the list
+    /// `Check Again`, then, at the smallest window, two notices under the list, and last the
+    /// built-in key alone. The keys are made-up ones and are removed at the end. The first picture is the model's own doing: the list
     /// uses an online translation and has no key, so the sheet opens at the group by itself.
     private func shootOnlineGroup(_ window: NSWindow) async throws {
         // Chosen for language 2: loaded for its notice, and the reason the sheet opens at `Online`.
@@ -772,6 +772,20 @@ public final class ScreenshotWalk {
 
         model.keys.setKey(nil, for: OnlinePictures.service)
         online.reply = .listing
+        model.retryOnline()
+        await model.settled()
+
+        // The built-in key alone (SRC-13): the group says so, lists its translations, and the
+        // field takes the user's own key. Removed again at the end.
+        online.builtInKeys.setKey("built-in-made-up-key", for: OnlinePictures.service)
+        model.retryOnline()
+        await model.settled()
+        let builtIn = try openAtOnline()
+        await model.settled()
+        guard builtIn.onlineGroups.first?.key == .builtIn else { throw Failure(description: "the built-in key isn't the one used") }
+        try await shootLightAndDark("77-translations-online-built-in-key", window)
+        model.closeTranslationsSheet()
+        online.builtInKeys.setKey(nil, for: OnlinePictures.service)
         model.retryOnline()
         await model.settled()
     }

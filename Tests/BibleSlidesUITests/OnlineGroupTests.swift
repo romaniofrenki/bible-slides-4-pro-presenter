@@ -35,7 +35,7 @@ struct OnlineGroupTests {
     /// A library of its own for the next model: no cache, no cool-down. A 5xx is tried again at once.
     func newLibrary() {
         let clock = clock
-        harness.online = [OnlineLibrary(provider: provider, keys: harness.keys, transport: transport,
+        harness.online = [OnlineLibrary(provider: provider, keys: harness.appKeys, transport: transport,
                                         now: { clock.now }, sleep: { _ in })]
     }
 
@@ -94,7 +94,7 @@ struct OnlineGroupTests {
         #expect(group.id == "plain")
         #expect(group.title == "Online", "one service: the group's title names none")
         #expect(group.keyLabel == "Plain API key")
-        #expect(!group.keySaved)
+        #expect(group.key == .none)
         #expect(group.state == .noKey)
         #expect(group.stateLine == "Add a Plain API key to use its translations.")
         #expect(!group.canCheckAgain)
@@ -104,7 +104,7 @@ struct OnlineGroupTests {
     @Test func withAKeyTheGroupCountsAndListsTheKeysTranslations() async throws {
         let sheet = try await opened(await model())
         let group = try group(sheet)
-        #expect(group.keySaved)
+        #expect(group.key == .typed)
         #expect(group.state == .ready(count: 3))
         #expect(group.stateLine == "3 translations available to this key")
         // One language: no heading.
@@ -265,7 +265,7 @@ struct OnlineGroupTests {
         sheet.saveKey(for: service.id)
         #expect(harness.keys.key(for: service) == "made-up-key")
         #expect(sheet.keyDrafts[service.id, default: ""].isEmpty, "the key leaves the field once kept")
-        #expect(try group(sheet).keySaved)
+        #expect(try group(sheet).key == .typed)
         #expect(try !group(sheet).canSaveKey)
         await model.settled()
 
@@ -282,7 +282,7 @@ struct OnlineGroupTests {
         sheet.saveKey(for: service.id)
         #expect(sheet.failure == "Can't save the key: the Keychain refused it")
         #expect(sheet.keyDrafts[service.id] == "made-up-key")
-        #expect(try !group(sheet).keySaved)
+        #expect(try group(sheet).key == .none)
         #expect(try group(sheet).canSaveKey, "Save is on again")
         #expect(harness.keys.key(for: service) == nil)
     }
@@ -301,7 +301,7 @@ struct OnlineGroupTests {
         #expect(harness.keys.key(for: service) == nil)
         await model.settled()
         let group = try group(sheet)
-        #expect(!group.keySaved)
+        #expect(group.key == .none)
         #expect(group.state == .noKey)
         #expect(group.languages.isEmpty)
         #expect(model.failedLoads.map(\.id) == [id])
@@ -313,8 +313,75 @@ struct OnlineGroupTests {
         harness.keys.refusesChanges = true
         sheet.removeKey(for: service.id)
         #expect(sheet.failure == "Can't remove the key: the Keychain refused it")
-        #expect(try group(sheet).keySaved)
+        #expect(try group(sheet).key == .typed)
         #expect(harness.keys.key(for: service) == "made-up-key")
+    }
+
+    // MARK: - The built-in key (SRC-13)
+
+    /// No key typed, no built-in key: the field asks for the key, and `Remove` would only delete it.
+    @Test func withNoKeyAtAllTheFieldAsksForTheKey() async throws {
+        let group = try group(try await opened(await model(key: nil)))
+        #expect(group.key == .none)
+        #expect(group.keyPrompt == "Paste the key")
+        #expect(group.keyNote == nil)
+        #expect(group.removeHelp == "Delete the key from this Mac's Keychain")
+    }
+
+    /// Only the built-in key: the group says so and is used as with a key; the field asks for the
+    /// user's own key, and there is nothing to remove.
+    @Test func withTheBuiltInKeyOnlyTheGroupSaysSoAndIsUsable() async throws {
+        harness.builtInKeys.setKey("built-in-made-up-key", for: service)
+        let sheet = try await opened(await model(key: nil))
+        let group = try group(sheet)
+        #expect(group.key == .builtIn)
+        #expect(group.keyNote == "Using the built-in key")
+        #expect(group.keyPrompt == "Paste your own key")
+        #expect(group.state == .ready(count: 3))
+        #expect(group.stateLine == "3 translations available to this key")
+        #expect(try rows(sheet).map(\.name) == ["Made-up Version", "Second Made-up", "Third Made-up"])
+        #expect(!group.canRemoveKey)
+        #expect(!group.canSaveKey, "nothing typed yet")
+        sheet.keyDrafts[service.id] = "own-made-up-key"
+        #expect(try self.group(sheet).canSaveKey)
+    }
+
+    /// A list in an online translation with the built-in key opens at the top, not at the group:
+    /// nothing there needs doing.
+    @Test func theBuiltInKeyDoesNotOpenTheSheetAtTheGroup() async throws {
+        harness.builtInKeys.setKey("built-in-made-up-key", for: service)
+        let sheet = try await opened(await model(key: nil, chosen: ["plain:\(OnlineFixtureBible.id)"]))
+        #expect(sheet.opensAtOnline == nil)
+    }
+
+    /// The user's own key saved over the built-in one: it is the one used and the one `Remove`
+    /// deletes, after which the built-in key is used again.
+    @Test func theTypedKeyReplacesTheBuiltInOneAndRemovingItGoesBack() async throws {
+        harness.builtInKeys.setKey("built-in-made-up-key", for: service)
+        let model = await model(key: nil)
+        let sheet = try await opened(model)
+
+        sheet.keyDrafts[service.id] = "made-up-key"
+        sheet.saveKey(for: service.id)
+        #expect(harness.keys.key(for: service) == "made-up-key")
+        await model.settled()
+        var group = try group(sheet)
+        #expect(group.key == .typed)
+        #expect(group.keyNote == nil)
+        #expect(group.canRemoveKey)
+        #expect(group.removeHelp == "Delete the key from this Mac's Keychain and use the built-in key again")
+        let authorized = transport.requests.last?.value(forHTTPHeaderField: "Authorization")
+        #expect(authorized == "Bearer made-up-key", "the typed key is the one sent")
+
+        sheet.removeKey(for: service.id)
+        #expect(harness.keys.key(for: service) == nil)
+        #expect(harness.builtInKeys.key(for: service) == "built-in-made-up-key", "the built-in key is never removed")
+        await model.settled()
+        group = try self.group(sheet)
+        #expect(group.key == .builtIn)
+        #expect(group.keyNote == "Using the built-in key")
+        #expect(group.state == .ready(count: 3))
+        #expect(!group.canRemoveKey)
     }
 
     // MARK: - What VoiceOver says
@@ -434,7 +501,7 @@ struct OnlineGroupTests {
         let other = PlainJSONProvider(id: "other", name: "Other")
         let otherTransport = FakeTransport()
         PlainJSONFixture.serve(otherTransport, verseCounts: true)
-        harness.online.append(OnlineLibrary(provider: other, keys: harness.keys, transport: otherTransport,
+        harness.online.append(OnlineLibrary(provider: other, keys: harness.appKeys, transport: otherTransport,
                                             now: { [clock] in clock.now }, sleep: { _ in }))
         return (other.service, otherTransport)
     }
@@ -448,7 +515,7 @@ struct OnlineGroupTests {
         #expect(groups.map(\.id) == ["plain", "other"])
         #expect(groups.map(\.title) == ["Online · Plain", "Online · Other"])
         #expect(groups.map(\.keyLabel) == ["Plain API key", "Other API key"])
-        #expect(groups.map(\.keySaved) == [true, false])
+        #expect(groups.map(\.key) == [.typed, .none])
         #expect(groups.map(\.state) == [.ready(count: 3), .noKey])
         #expect(groups[1].stateLine == "Add a Other API key to use its translations.")
         #expect(groups[0].languages.flatMap(\.rows).allSatisfy { $0.id.hasPrefix("plain:") })
@@ -534,13 +601,16 @@ struct OnlineGroupTests {
     /// it); the testable live dependencies and the screenshot walk keep it in memory, and the
     /// walk's catalog lists its made-up service only.
     @Test func onlyTheAppKeepsTheKeyInTheKeychain() throws {
-        #expect(AppModel.Dependencies.live().keys is KeychainKeyStore)
-        #expect(AppModel.Dependencies.live(home: harness.home, caches: harness.cacheFolder).keys is MemoryKeyStore)
+        let live = AppModel.Dependencies.live().keys
+        #expect(live.typed is KeychainKeyStore)
+        #expect(live.builtIn is BuiltInKeyStore)
+        #expect(AppModel.Dependencies.live(home: harness.home, caches: harness.cacheFolder).keys.typed is MemoryKeyStore)
         let online = OnlinePictures()
         let walk = ScreenshotWalk.dependencies(theme: nil, online: online)
         // The walk's catalog is built in a temporary cache folder, made when asked for: removed again.
         defer { try? FileManager.default.removeItem(at: walk.cacheFolder) }
-        #expect(walk.keys as? MemoryKeyStore === online.keys)
+        #expect(walk.keys.typed as? MemoryKeyStore === online.keys)
+        #expect(walk.keys.builtIn as? MemoryKeyStore === online.builtInKeys)
         #expect(walk.makeCatalog().onlineServices == [OnlinePictures.service])
     }
 }

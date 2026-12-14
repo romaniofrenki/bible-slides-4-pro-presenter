@@ -186,7 +186,7 @@ struct OnlineInTheModelTests {
 
     /// The app gives the catalog one library per provider; the testable live dependencies none.
     @Test func theAppHasOneLibraryPerProvider() throws {
-        #expect(AppModel.Dependencies.onlineLibraries().map(\.service.id) == OnlineProviders.all.map(\.service.id))
+        #expect(AppModel.Dependencies.onlineLibraries(keys: AppModel.Dependencies.live().keys).map(\.service.id) == OnlineProviders.all.map(\.service.id))
         let harness = try Harness()
         let dependencies = AppModel.Dependencies.live(home: harness.home, caches: harness.cacheFolder)
         let id = OnlineProviders.all[0].service.translationID("1")

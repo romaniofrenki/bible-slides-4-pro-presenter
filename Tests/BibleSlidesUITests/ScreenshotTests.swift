@@ -89,6 +89,8 @@ struct ScreenshotTests {
         all["73-translations-online"] = ready
         all["74-translations-online-bad-key"] = online
         all["75-translations-online-offline"] = online
+        // E12-T02: the built-in key alone: its note under the key row.
+        all["77-translations-online-built-in-key"] = online + ["translations.online.madeup.note"]
         // E08 gate: a chosen Bible that can't be loaded: the problem bar over the one-language
         // preview; and the Export sheet with its first item saying the file holds language 1 only.
         all["59-translation-cant-load"] = workspace + ["problem"]
