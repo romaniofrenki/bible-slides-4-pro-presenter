@@ -2,8 +2,8 @@ import Foundation
 import OnlineSources
 import SlidesCore
 
-/// The screenshot walk's online service: a made-up provider over a transport in memory, its key in
-/// a `MemoryKeyStore`. Nothing leaves the process and the Keychain is never read: the pictures of
+/// The screenshot walk's online service: a made-up provider over a transport in memory, its typed
+/// and built-in keys in `MemoryKeyStore`s. Nothing leaves the process and the Keychain is never read: the pictures of
 /// the Translations sheet's `Online` group show made-up Bibles, and a made-up key only as dots.
 /// The walk says what the next listing answers (`reply`), or holds it to show the check.
 final class OnlinePictures: Transport, @unchecked Sendable {
@@ -22,14 +22,19 @@ final class OnlinePictures: Transport, @unchecked Sendable {
     /// The made-up service, whose key the walk sets and removes.
     static let service = MadeUpProvider().service
 
+    /// The typed key, which the walk saves and removes through the sheet.
     let keys = MemoryKeyStore()
+    /// The built-in key: none until the walk gives one.
+    let builtInKeys = MemoryKeyStore()
+    /// The model's store and the library's: the typed key over the built-in one.
+    var appKeys: LayeredKeyStore { LayeredKeyStore(typed: keys, builtIn: builtInKeys) }
     private let lock = NSLock()
     private var nextReply = Reply.listing
     private var waiting: [CheckedContinuation<Void, Never>] = []
     private var heldCount = 0
 
     /// The one library over this service, for the walk's catalog.
-    private(set) lazy var library = OnlineLibrary(provider: MadeUpProvider(), keys: keys, transport: self, sleep: { _ in })
+    private(set) lazy var library = OnlineLibrary(provider: MadeUpProvider(), keys: appKeys, transport: self, sleep: { _ in })
 
     var reply: Reply {
         get { lock.withLock { nextReply } }

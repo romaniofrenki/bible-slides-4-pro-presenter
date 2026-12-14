@@ -2,8 +2,13 @@
 # Builds the app from the checkout this script is in and wraps it into `Bible Slides.app`
 # (docs/system/app.md): the BibleSlides binary, an Info.plist, every resource bundle the build
 # made (the bundled translations and the book names are in SlidesCore's) and the app icon
-# (Scripts/icon/AppIcon.icns, from Scripts/make-icon.sh) in Contents/Resources, and an ad hoc
-# signature that `codesign --verify --deep --strict` accepts.
+# (Scripts/icon/AppIcon.icns, from Scripts/make-icon.sh) in Contents/Resources, the built-in
+# YouVersion key scrambled into Contents/Resources/online-keys.bin when there is one (SRC-13), and
+# an ad hoc signature that `codesign --verify --deep --strict` accepts.
+#
+# The built-in key comes from YOUVERSION_API_KEY, else from the main checkout's gitignored
+# local/youversion.key (its first line); with neither, no key file is written. It goes to
+# scramble-keys on a pipe, never as an argument, and is never printed (docs/system/online-sources.md).
 #
 # Writes only `<OUT>/Bible Slides.app`, replacing an older one. OUT defaults to the main
 # checkout's gitignored local/out/app/; a folder inside ProPresenter's folders is refused (PL-2).
@@ -21,15 +26,18 @@ CHECKOUT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=lib/propresenter-folders.sh
 source "$CHECKOUT/Scripts/lib/propresenter-folders.sh"
 
+# The main checkout: the folder of the repository's shared .git, also from a worktree.
+MAIN=""
+if COMMON="$(git -C "$CHECKOUT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+    && [ "$(basename "$COMMON")" = ".git" ]; then
+  MAIN="$(dirname "$COMMON")"
+fi
 if [ -z "${OUT:-}" ]; then
-  # The main checkout: the folder of the repository's shared .git, also from a worktree.
-  if COMMON="$(git -C "$CHECKOUT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
-      && [ "$(basename "$COMMON")" = ".git" ]; then
-    OUT="$(dirname "$COMMON")/local/out/app"
-  else
+  if [ -z "$MAIN" ]; then
     echo "error: not in a git checkout of this repo; give OUT=<dir>" >&2
     exit 2
   fi
+  OUT="$MAIN/local/out/app"
 fi
 refuse_protected "$OUT"
 mkdir -p "$OUT"
@@ -64,6 +72,22 @@ if [ ! -s "$CHECKOUT/Scripts/icon/AppIcon.icns" ]; then
   exit 1
 fi
 cp "$CHECKOUT/Scripts/icon/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+
+# The built-in key (SRC-13), scrambled by scramble-keys; printf is the shell's own, so the key is
+# in no process's arguments. Spaces and line breaks around it are dropped.
+KEY="${YOUVERSION_API_KEY:-}"
+if [ -z "$KEY" ] && [ -n "$MAIN" ] && [ -s "$MAIN/local/youversion.key" ]; then
+  IFS= read -r KEY < "$MAIN/local/youversion.key" || true
+fi
+KEY="${KEY//[[:space:]]/}"
+if [ -n "$KEY" ]; then
+  (cd "$CHECKOUT" && swift build -c "$CONFIG" --product scramble-keys >/dev/null)
+  printf 'youversion=%s\n' "$KEY" | "$BIN/scramble-keys" "$APP/Contents/Resources/online-keys.bin"
+  keys="a built-in key"
+else
+  keys="no built-in key"
+fi
+unset KEY
 
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -112,4 +136,4 @@ done
 codesign --force --sign - "$APP" 2>/dev/null
 codesign --verify --deep --strict "$APP"
 
-echo "wrote $APP ($CONFIG, $bundles resource bundle(s), signed ad hoc)"
+echo "wrote $APP ($CONFIG, $bundles resource bundle(s), $keys, signed ad hoc)"

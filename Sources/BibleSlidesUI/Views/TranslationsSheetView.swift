@@ -153,6 +153,7 @@ struct TranslationsSheetView: View {
             VStack(alignment: .leading, spacing: 4) {
                 OnlineKeyRow(sheet: sheet, group: online, focus: $focus, focusRemoveWhenOn: $focusRemoveWhenOn)
                     .screenRegion("translations.online.\(online.id).key")
+                OnlineKeyNote(group: online)
                 OnlineStateLine(sheet: sheet, group: online)
                     .screenRegion("translations.online.\(online.id).state")
             }
@@ -366,8 +367,8 @@ private enum KeyRowFocus: Hashable {
     }
 }
 
-/// The `Online` group's key: its label, then a secure field with `Save`, or, once a key is saved,
-/// `Saved` with `Remove`; the same places in every state, so nothing moves. The key is never
+/// The `Online` group's key: its label, then a secure field with `Save` (asking for the user's own
+/// key over the built-in one), or, once a key is saved, `Saved` with `Remove`; the same places in every state, so nothing moves. The key is never
 /// shown, nor its length or any part of it.
 private struct OnlineKeyRow: View {
     let sheet: TranslationsSheet
@@ -381,7 +382,7 @@ private struct OnlineKeyRow: View {
             Text(group.keyLabel)
                 .fixedSize()
                 .accessibilityHidden(true)
-            if group.keySaved {
+            if group.key == .typed {
                 Text("Saved")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel(group.keyLabel + ", saved")
@@ -389,10 +390,10 @@ private struct OnlineKeyRow: View {
                     .fixedSize()
                     .focused(focus, equals: .remove(group.id))
                     .disabled(!group.canRemoveKey)
-                    .help("Delete the key from this Mac's Keychain")
+                    .help(group.removeHelp)
                     .accessibilityLabel("Remove " + group.keyLabel)
             } else {
-                SecureField(group.keyLabel, text: draft, prompt: Text("Paste the key"))
+                SecureField(group.keyLabel, text: draft, prompt: Text(group.keyPrompt))
                     .labelsHidden()
                     .textContentType(nil)
                     .textFieldStyle(.roundedBorder)
@@ -433,6 +434,23 @@ private struct OnlineKeyRow: View {
         if sheet.keySaved(for: group.id) {
             focus.wrappedValue = nil
             focusRemoveWhenOn = group.id
+        }
+    }
+}
+
+/// `Using the built-in key` under the key row while it is the one used (SRC-13); nothing
+/// otherwise. A view of its own: a condition written in the group's stack kept the list from
+/// drawing the rows that arrived later.
+private struct OnlineKeyNote: View {
+    let group: TranslationsSheet.OnlineGroup
+
+    var body: some View {
+        if let note = group.keyNote {
+            // Information, as the count is: secondary.
+            Text(note)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .screenRegion("translations.online.\(group.id).note")
         }
     }
 }
