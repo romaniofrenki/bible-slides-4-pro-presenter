@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+pr: 85
 ---
 
 # E12-T01: Undo and Redo buttons in the toolbar
