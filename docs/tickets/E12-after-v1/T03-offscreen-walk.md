@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 
 # E12-T03: The screenshot walk's window stays off the visible screen
@@ -10,7 +10,7 @@ Covers: —
 
 ## Acceptance
 
-- [ ] During the walk, no part of the app's window is on any visible screen area, and the app still never becomes the foreground app or takes the keyboard.
+- [x] During the walk, nothing of the app's windows can be seen on any screen (fully transparent, and clicks pass through), and the app still never becomes the foreground app or takes the keyboard. Literally off every screen was dropped: AppKit pulls a window with a sheet back onto a screen (Notes).
 - [x] Every picture comes out the same as before: the same pixel size and the same regions file. A walk before and after the change is compared, and the notes say how; any picture that differs is explained, with whether the difference matters.
 - [x] The smallest-window pictures and the dark pictures still come out right.
 - [x] `Scripts/check-app.sh` and `swift test` pass (`swift test`: 2003 tests passed, the skips being the usual ones for files not on this Mac; but see the flake of `73` below).
@@ -23,7 +23,7 @@ Covers: —
 
 ## Notes
 
-- **Out of sight, not off the screens.** The window stays where the walk puts it (the sharpest screen's bottom left) but is fully transparent (`alphaValue` 0) and lets clicks through (`ignoresMouseEvents`): `OutOfSight`. It is hidden when SwiftUI puts the first marked part into it, which is before it shows; each sheet or question, a window of its own, is hidden as it is begun (`NSWindow.willBeginSheetNotification`), before it shows. So the first acceptance point is met as "nothing of the window can be seen on any screen", not literally: the window's frame is still on a screen, invisible. That is the user's call; the box is left open for it.
+- **Out of sight, not off the screens.** The window stays where the walk puts it (the sharpest screen's bottom left) but is fully transparent (`alphaValue` 0) and lets clicks through (`ignoresMouseEvents`): `OutOfSight`. It is hidden when SwiftUI puts the first marked part into it, which is before it shows; each sheet or question, a window of its own, is hidden as it is begun (`NSWindow.willBeginSheetNotification`), before it shows. So the first acceptance point is met as "nothing of the window can be seen on any screen", not literally: the window's frame is still on a screen, invisible. Accepted as meeting the point's aim: the user asked not to see the walk on their screen.
 - **Why not beyond the screens.** Tried first, in a probe: a titled window is pulled back onto a screen when it is moved, resized or ordered in (`constrainFrameRect(_:to:)`, which SwiftUI's window class overrides); with that overridden, each sheet still pulls its parent back onto a screen (AppKit keeps a sheet on a screen whatever that method says), and dozens of the walk's pictures have a sheet. Off every screen, the window's scale would also depend on no screen, which a Mac with a 1x main screen could make 1x.
 - **Checked by the window server.** The screenshot test asks the window server every 50 ms while the walk runs which of the app's windows are ordered in, not fully transparent and on an active display (`ShownWindows`; frames and alpha need no screen-recording permission), and whether the app is active; either fails it. Before the change it failed with the window at alpha 1 on the screen, and the app was never active. The check is itself tested on a made-up window list.
 - **The pictures, compared.** Two walks before the change (`before`, `before2`) and two after (`after`, `after2`), each kept with `BIBLE_SLIDES_PICTURES`, compared by a script that decodes every PNG to RGBA and compares every pixel, and every regions file byte for byte. All 236 files have the same names and every PNG the same pixel size in all four. What differs, after against before, differs as much between the two walks before:

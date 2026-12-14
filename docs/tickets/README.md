@@ -15,6 +15,6 @@ The board: epics in build order, with the status of each. The rules for epics an
 | [E09: Hand-test notes](E09-hand-test-notes/README.md) | 5 | done | 5 / 5 |
 | [E10: Online sources: the seam and YouVersion](E10-online-seam/README.md) | 6 | done | 11 / 11 |
 | [E11: Online sources in the tool and the app](E11-online-app/README.md) | 6 | needs-user | 6 / 7 |
-| [E12: After the first version](E12-after-v1/README.md) | — | in-progress | 1 / 2 |
+| [E12: After the first version](E12-after-v1/README.md) | — | in-progress | 2 / 2 |
 
 E02 and E03 don't depend on each other and may run side by side. A ticket's file is written when its epic is reached; until then the epic's table holds its goal and the scope IDs it covers. Every `now` row of the [scope](../product/scope.md) is covered by exactly one ticket. A scope row that is built in steps (for example SPL-2, first for one language, then for two) is covered by the ticket that builds its first complete version; later tickets that extend it say so in their goal.
