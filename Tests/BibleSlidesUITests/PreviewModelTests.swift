@@ -103,7 +103,7 @@ struct PreviewModelTests {
     }
 
     @Test func theColorChoicesAreThePalettesEightByName() {
-        #expect(PreviewModel.colorChoices.map(\.name) == ["Blue", "Orange", "Green", "Purple", "Red", "Teal", "Yellow", "Pink"])
+        #expect(PreviewModel.colorChoices.map(\.name) == ["Red", "Blue", "Green", "Purple", "Orange", "Teal", "Magenta", "Olive"])
         #expect(PreviewModel.colorChoices.map(\.color) == Palette.standard.colors)
     }
 

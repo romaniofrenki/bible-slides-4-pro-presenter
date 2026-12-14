@@ -51,6 +51,12 @@ struct ListToFileTests {
         #expect(presentation.cueGroups.map(\.cueIdentifiers.count) == deck.groups.map(\.slides.count))
         #expect(presentation.cues.map { $0.actions.first?.label.text ?? "" } == deck.groups.flatMap { $0.slides.map(\.label) })
         #expect(presentation.cueGroups[0].group.color != presentation.cueGroups[3].group.color)
+        // The file carries the standard palette's first four colors, in the groups' order.
+        func bytes(_ red: Double, _ green: Double, _ blue: Double) -> [Int] {
+            [red, green, blue].map { Int(($0 * 255).rounded()) }
+        }
+        #expect(presentation.cueGroups.map { bytes(Double($0.group.color.red), Double($0.group.color.green), Double($0.group.color.blue)) }
+                == Palette.standard.colors.prefix(4).map { bytes($0.red, $0.green, $0.blue) })
     }
 
     /// Two made-up translations (same numbering) in the two-language layout, through the job

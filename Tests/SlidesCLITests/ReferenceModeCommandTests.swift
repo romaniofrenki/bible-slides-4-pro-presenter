@@ -57,7 +57,7 @@ struct ReferenceModeCommandTests {
 
         #expect(await sandbox.make(["--print-deck", "--reference", "last"]).stdout == """
             # list
-            ## 1 Фессалоникийцам 5:16-17  #1E88E5
+            ## 1 Фессалоникийцам 5:16-17  #C62839
             - 1 Фессалоникийцам 5:16
                 Reference:  (0 lines)
                 bibleVerse: ⁽¹⁶⁾Всегда радуйтесь. (1 line)
@@ -68,7 +68,7 @@ struct ReferenceModeCommandTests {
             """)
         #expect(await sandbox.make(["--print-deck", "--reference", "none"]).stdout == """
             # list
-            ## 1 Фессалоникийцам 5:16-17  #1E88E5
+            ## 1 Фессалоникийцам 5:16-17  #C62839
             - 1 Фессалоникийцам 5:16
                 Reference:  (0 lines)
                 bibleVerse: ⁽¹⁶⁾Всегда радуйтесь. (1 line)

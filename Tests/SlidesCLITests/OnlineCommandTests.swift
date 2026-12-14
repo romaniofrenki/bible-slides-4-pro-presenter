@@ -44,7 +44,7 @@ struct OnlineCommandTests {
         let result = await sandbox.make(["--print-deck", "--translation", "plain:7"])
 
         #expect(result.exitCode == 0, "\(result.stderr)")
-        #expect(result.stdout.contains("## Orvane 1:1  #1E88E5\n- Orvane 1:1\n"), "\(result.stdout)")
+        #expect(result.stdout.contains("## Orvane 1:1  #C62839\n- Orvane 1:1\n"), "\(result.stdout)")
         #expect(result.stdout.contains("    bibleVerse: ⁽¹⁾\(orvane(1)) (1 line)\n"), "\(result.stdout)")
         #expect(result.stdout.hasSuffix("""
             ## © MUV  #808080

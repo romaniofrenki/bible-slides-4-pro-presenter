@@ -57,7 +57,7 @@ struct MakeCommandTests {
         #expect(result.exitCode == 0)
         #expect(result.stdout == """
             # list
-            ## Иоанна 11:35  #1E88E5
+            ## Иоанна 11:35  #C62839
             - Иоанна 11:35
                 Reference: Иоанна 11:35 (1 line) (moved up 641 pt)
                 bibleVerse: ⁽³⁵⁾Иисус прослезился. (1 line)
@@ -87,7 +87,7 @@ struct MakeCommandTests {
 
         #expect(result.stdout == """
             # list
-            ## Иоанна 11:35  #1E88E5
+            ## Иоанна 11:35  #C62839
             - Иоанна 11:35
                 Reference: Иоанна 11:35 (2 lines) (moved up 641 pt) ! overflow
                 bibleVerse: Иисус (1 line) ! split
@@ -111,7 +111,7 @@ struct MakeCommandTests {
 
         #expect(result.stdout == """
             # list
-            ## Иоанна 11:35  #1E88E5
+            ## Иоанна 11:35  #C62839
             - Иоанна 11:35
                 Reference: Иоанна 11:35 (1 line) (moved up 641 pt)
                 bibleVerse: ⁽³⁵⁾Иисус прослезился. (1 line)
@@ -137,7 +137,7 @@ struct MakeCommandTests {
         let printed = await sandbox.make(["--print-deck", "--fixed-reference"])
         #expect(printed.stdout == """
             # list
-            ## Иоанна 11:35  #1E88E5
+            ## Иоанна 11:35  #C62839
             - Иоанна 11:35
                 Reference: Иоанна 11:35 (1 line)
                 bibleVerse: ⁽³⁵⁾Иисус прослезился. (1 line)
@@ -393,7 +393,7 @@ struct MakeCommandTests {
             [group.group.color.red, group.group.color.green, group.group.color.blue].map { Int(($0 * 255).rounded()) }
         }
         // The palette's first two colors go to the entries without one.
-        #expect(colors == [[0x1E, 0x88, 0xE5], [0x3A, 0x7B, 0xD5], [0xFB, 0x8C, 0x00]])
+        #expect(colors == [[0xC6, 0x28, 0x39], [0x3A, 0x7B, 0xD5], [0x25, 0x63, 0xD9]])
 
         let outOfRange = await sandbox.make(["-o", "Sunday.pro", "--force", "--color", "4=#3A7BD5"])
         #expect(outOfRange == CommandResult(exitCode: 2, stdout: "",
@@ -488,7 +488,7 @@ struct MakeCommandTests {
         #expect(result.exitCode == 0)
         #expect(result.stdout == """
             # list
-            ## Иоанна 11:35  #1E88E5
+            ## Иоанна 11:35  #C62839
             - Иоанна 11:35
                 bibleVerse_main (language 1): ⁽³⁵⁾Иисус прослезился. (1 line)
                 reference_main (language 1): Иоанна 11:35 (1 line) (moved up 437 pt)
@@ -526,7 +526,7 @@ struct MakeCommandTests {
         #expect(result.exitCode == 0)
         let lines = result.stdout.split(separator: "\n").map(String.init)
         #expect(lines.filter { $0.hasPrefix("#") || $0.hasPrefix("-") }
-                == ["# list", "## Псалом 22:1-6  #1E88E5", "- Псалом 22:1-2", "- Псалом 22:3-6"])
+                == ["# list", "## Псалом 22:1-6  #C62839", "- Псалом 22:1-2", "- Псалом 22:3-6"])
         #expect(lines.contains { $0.hasPrefix("    bibleVerse: ⁽¹⁾Господь — Пастырь мой;") })
         #expect(!lines.contains { $0.contains("bibleVerse_de") })
     }

@@ -404,11 +404,11 @@ public final class ScreenshotWalk {
         try await shoot("39-review-suggestions", window)
 
         // E07-T03: the first entry moved down two places (⌥⌘↓ twice), still selected; the psalm
-        // keeps its own red, and the palette's colors follow the groups' new places.
+        // keeps its own purple, and the palette's colors (red, blue, green) follow the groups' new places.
         model.newList()
         try await read(Self.movingList)
         let moving = model.workspace.job.entries
-        model.setColor(PreviewModel.colorChoices.first { $0.name == "Red" }?.color, for: moving[1].id)
+        model.setColor(PreviewModel.colorChoices.first { $0.name == "Purple" }?.color, for: moving[1].id)
         model.selection = moving[0].id
         model.moveSelection(by: 1)
         model.moveSelection(by: 1)
