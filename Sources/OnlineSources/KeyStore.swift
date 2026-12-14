@@ -117,3 +117,47 @@ public final class MemoryKeyStore: WritableKeyStore, @unchecked Sendable {
         }
     }
 }
+
+/// Whose key a `LayeredKeyStore` gives.
+public enum KeyOrigin: Equatable, Sendable {
+    /// The one the user typed.
+    case typed
+    /// The one the app was built with.
+    case builtIn
+}
+
+/// The app's store (SRC-13): the key the user typed (the Keychain's), else the one the app was
+/// built with. Saving and removing change the typed key only, so removing it brings the built-in
+/// one back.
+public struct LayeredKeyStore: WritableKeyStore {
+    /// Where the typed key is saved and removed.
+    public let typed: any WritableKeyStore
+    /// The key used while none is typed.
+    public let builtIn: any KeyStore
+
+    public init(typed: any WritableKeyStore, builtIn: any KeyStore) {
+        self.typed = typed
+        self.builtIn = builtIn
+    }
+
+    public func key(for service: OnlineService) -> String? {
+        typed.key(for: service) ?? builtIn.key(for: service)
+    }
+
+    /// Whose key `key(for:)` gives; nil when there's none.
+    public func origin(for service: OnlineService) -> KeyOrigin? {
+        if typed.key(for: service) != nil { return .typed }
+        return hasBuiltInKey(for: service) ? .builtIn : nil
+    }
+
+    /// The app was built with a key for the service, whether or not one is typed.
+    public func hasBuiltInKey(for service: OnlineService) -> Bool {
+        builtIn.key(for: service) != nil
+    }
+
+    /// Saves or (nil or empty) removes the typed key; the built-in one is never changed.
+    @discardableResult
+    public func setKey(_ key: String?, for service: OnlineService) -> Bool {
+        typed.setKey(key, for: service)
+    }
+}

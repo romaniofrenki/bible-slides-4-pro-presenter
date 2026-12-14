@@ -40,9 +40,12 @@ let package = Package(
         // translations too, through OnlineSources' libraries.
         .target(name: "BibleSources", dependencies: ["SlidesCore", "OnlineSources"]),
         // Verse text from an online Bible service: the adapter interface, the transport and its
-        // no-network guard in tests, the key stores (the Keychain, the environment), the memory
+        // no-network guard in tests, the key stores (the Keychain, the environment, the built-in keys), the memory
         // cache. The system's Foundation, Security and MachO only; no third-party code, no service's SDK.
         .target(name: "OnlineSources", dependencies: ["SlidesCore"]),
+        // `scramble-keys <file>`: the built-in keys on its standard input (`<service ID>=<key>` a
+        // line), scrambled into the file the app reads. Run by Scripts/make-app.sh; not part of the app.
+        .executableTarget(name: "scramble-keys", dependencies: ["OnlineSources"]),
         // Test data built in code (a look-alike of the church theme); used by tests only.
         .target(
             name: "ProPresenterFixtures",
@@ -75,7 +78,11 @@ let package = Package(
             ]
         ),
         .testTarget(name: "SlidesCoreTests", dependencies: ["SlidesCore", "TestSupport"]),
-        .testTarget(name: "OnlineSourcesTests", dependencies: ["OnlineSources", "SlidesCore", "TestSupport"]),
+        .testTarget(
+            name: "OnlineSourcesTests",
+            // `scramble-keys` is built before the tests, so one test can run it as make-app.sh does.
+            dependencies: ["OnlineSources", "scramble-keys", "SlidesCore", "TestSupport"]
+        ),
         .testTarget(name: "BibleSourcesTests", dependencies: ["BibleSources", "OnlineSources", "SlidesCore", "TestSupport"]),
         .testTarget(
             name: "ProPresenterFormatTests",
