@@ -369,6 +369,12 @@ public final class ScreenshotWalk {
         model.selection = model.workspace.job.entries[3].id
         model.reviewFocus = .list
         try await shootLightAndDark("15-review-states", window)
+        // The toolbar at the smallest window with the count showing, `Undo` on and `Redo` off:
+        // the leading group must leave the count and `Next Issue` room.
+        try await shoot("15-review-states-smallest", window, size: Self.smallestWindowSize)
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        try await shoot("15-review-states-dark-smallest", window, size: Self.smallestWindowSize)
+        NSApp.appearance = NSAppearance(named: .aqua)
         model.inspectorIsOpen = true
         try await shoot("15-review-states-inspector-smallest", window, size: Self.smallestWindowSize)
         model.inspectorIsOpen = false

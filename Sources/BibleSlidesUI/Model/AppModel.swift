@@ -325,6 +325,9 @@ public final class AppModel {
 
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
+    /// The toolbar's `Undo` and `Redo`: on while there is a step and no sheet is open.
+    public var canUndoFromToolbar: Bool { canUndo && !isShowingSheet }
+    public var canRedoFromToolbar: Bool { canRedo && !isShowingSheet }
 
     /// The two chosen translations number verses differently, so which one the list is typed in
     /// matters (IN-9): only then do the screens offer the choice.
@@ -508,6 +511,20 @@ public final class AppModel {
         show(fallingBack(next))
         reselect(leaving: left)
         register { $0.undo() }
+    }
+
+    /// The toolbar's `Undo`: the step Edit ▸ Undo takes, through the window's undo manager, so
+    /// its stack and the model's stay in step (a focused field's typing goes first, as with ⌘Z).
+    /// Without a window, the model's own `undo()`. Nothing while `canUndoFromToolbar` is false.
+    public func undoFromToolbar() {
+        guard canUndoFromToolbar else { return }
+        if let undoManager { undoManager.undo() } else { undo() }
+    }
+
+    /// The toolbar's `Redo`, as `undoFromToolbar()` is its `Undo`.
+    public func redoFromToolbar() {
+        guard canRedoFromToolbar else { return }
+        if let undoManager { undoManager.redo() } else { redo() }
     }
 
     /// Returns once no listing, no theme read, no work of the Translations sheet and no plan is
