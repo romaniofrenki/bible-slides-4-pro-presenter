@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>ProPresenter Companion, rounded</title>
+<style>
+/* 4px grid: spaces 4 8 12 16 24. Type scale: 11 / 12 / 13 / 15, line-heights 16 / 16 / 20 / 20. */
+:root{color-scheme:dark;--bg:#121214;--pane:#1a1a1d;--raised:#232327;--ctl:#34343a;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+--t1:#f2f2f4;--t2:#a8a8b0;--t3:#8e8e96;--accent:#2f74e8;--sel:#24426f;--warn:#ffc04d;--warnbg:rgba(255,192,77,.10);
+--g1:#c62839;--g2:#2563d9;--g3:#2e7d32;--g4:#7b3fc4}
+*{box-sizing:border-box;margin:0;padding:0}
+::selection{background:rgba(47,116,232,.45)}
+body{width:1440px;height:900px;overflow:hidden;display:grid;place-items:center;background:#0a0a0b;color:var(--t1);
+font:13px/20px -apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.win{width:1400px;height:860px;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);
+box-shadow:0 0 0 .5px #000,inset 0 0 0 .5px rgba(255,255,255,.12),0 24px 64px rgba(0,0,0,.6),0 4px 16px rgba(0,0,0,.4)}
+/* toolbar */
+.tb{height:52px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;background:#202024;border-bottom:1px solid #000}
+.lights{display:flex;gap:8px;margin-right:16px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}
+.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.name{font-size:13px;font-weight:600;margin-right:16px}
+.b{height:28px;display:flex;align-items:center;gap:4px;padding:0 8px;border-radius:6px;color:#e4e4e8;font-size:12px;font-weight:500}
+.b.box{background:var(--ctl);box-shadow:inset 0 .5px 0 rgba(255,255,255,.12),0 1px 1px rgba(0,0,0,.4)}
+.b.off{color:#6a6a70}.b.icon{width:28px;padding:0;justify-content:center}
+.div{width:1px;height:20px;background:var(--line2);margin:0 4px}
+.sp{flex:1}
+.iss{display:flex;align-items:center;gap:8px;height:28px;padding:0 4px 0 8px;border-radius:6px;background:var(--warnbg);border:1px solid rgba(255,192,77,.4);color:var(--warn);font-size:12px;font-weight:600}
+.iss .b{height:20px;background:rgba(255,192,77,.16);color:#ffd88a;padding:0 8px}
+.b.on{background:#3d3d44;color:#fff}
+.pill{display:flex;align-items:center;height:30px;border-radius:15px;background:#2c2c31;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 1px 3px rgba(0,0,0,.5)}
+.pill>span{display:flex;align-items:center;gap:6px;height:100%;padding:0 12px;font-size:12px;font-weight:500;color:#e8e8ec}
+.pill>span+span{border-left:.5px solid rgba(255,255,255,.14)}
+.pill .off{color:#6a6a70}
+.pill.iss{background:#3a2f17;box-shadow:0 0 0 .5px rgba(255,192,77,.45),0 1px 3px rgba(0,0,0,.5)}
+.pill.iss>span{color:#ffd88a}.pill.iss>span:first-child{color:var(--warn);font-weight:600}
+.pill.iss>span+span{border-left-color:rgba(255,192,77,.3)}
+.pill.on{background:#3d3d44}
+.pill.export{background:var(--accent)}.pill.export>span{color:#fff;font-weight:600;padding:0 14px}
+.b.pri{background:var(--accent);color:#fff;padding:0 12px;font-weight:600;box-shadow:inset 0 .5px 0 rgba(255,255,255,.25),0 1px 2px rgba(0,0,0,.5)}
+.body{flex:1;display:flex;min-height:0}
+/* library */
+.lib{width:256px;flex:none;background:var(--pane);border-right:1px solid #000;display:flex;flex-direction:column}
+.ph{height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line)}
+.ph b{font-size:13px;font-weight:600}.ph span{font-size:11px;line-height:16px;color:var(--t3)}
+.list{padding:8px;display:flex;flex-direction:column;gap:2px}
+.r{display:grid;grid-template-columns:12px 1fr auto;column-gap:8px;align-items:center;padding:8px 10px;border-radius:8px;border:1px solid transparent}
+.r .sw{width:12px;height:12px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.r b{font-weight:600}.r em{font-style:normal;font-size:11px;line-height:16px;color:var(--t3);font-variant-numeric:tabular-nums}
+.r small{grid-column:2/4;font-size:12px;line-height:16px;color:var(--t2)}
+.r.sel{background:var(--sel)}.r.sel em,.r.sel small{color:#c9d6ec}
+.r.bad{background:var(--warnbg);border-color:rgba(255,192,77,.35)}.r.bad small{color:#ffd88a}.r.bad em{color:var(--warn);font-weight:600}
+.warn{width:14px;height:14px;color:var(--warn)}
+.add{margin:8px 8px 0;height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:15px;background:#0f0f11;border:1px solid var(--line2);color:var(--t3);font-size:12px}
+.add svg{width:14px;height:14px}
+/* slides */
+.mid{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+.grid{flex:1;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:16px}
+.gh{height:28px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:14px;margin-bottom:8px;
+background:color-mix(in srgb,var(--c) 30%,#121214);border:1px solid color-mix(in srgb,var(--c) 70%,transparent)}
+.gh b{color:#fff;font-weight:600}.gh span{font-size:12px;color:#d6d6dc}.gh .sw{width:10px;height:10px;border-radius:2px;background:var(--c)}
+.grid>*{flex:none}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.t{border-radius:4px;overflow:hidden;background:#000;box-shadow:0 0 0 1px #2c2c31}
+.t.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
+.s{aspect-ratio:16/9;position:relative;display:grid;place-items:center;padding:12px 16px;background:#000;color:#fff;text-align:center;
+font:500 9.5px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.s i{position:absolute;right:8px;bottom:4px;font-style:normal;font-size:7px;opacity:.8}
+.lb{height:20px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:var(--c);color:#fff;font-size:11px;line-height:16px;font-weight:600}
+.lb span{font-weight:500;opacity:.8;font-variant-numeric:tabular-nums}
+.gap-iss{height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:6px;border:1px dashed rgba(255,192,77,.45);color:#ffd88a;font-size:12px}
+.gap-iss b{color:var(--warn)}.gap-iss span{color:var(--t2);margin-left:auto}
+.status{height:32px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-top:1px solid #000;background:var(--pane);font-size:11px;line-height:16px;color:var(--t2)}
+.status .dot{width:3px;height:3px;border-radius:50%;background:var(--t3)}
+.sl{display:flex;align-items:center;gap:8px;color:var(--t3)}.sl svg{width:12px;height:12px}.sl .big{width:16px;height:16px}
+.track{width:120px;height:4px;border-radius:2px;background:#3a3a40;position:relative}.track::before{content:"";position:absolute;left:0;top:0;bottom:0;width:58%;border-radius:2px;background:var(--accent)}
+.track::after{content:"";position:absolute;left:58%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#e8e8ec;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+/* right: output + inspector */
+.out{width:376px;flex:none;background:var(--pane);border-left:1px solid #000;display:flex;flex-direction:column}
+.pv{padding:16px;border-bottom:1px solid var(--line)}
+.pv .s{font-size:14px;line-height:1.3;padding:16px 24px;border-radius:4px 4px 0 0;box-shadow:0 0 0 1px #2c2c31}
+.pv .s i{font-size:9px;right:12px;bottom:8px}
+.pv .lb{border-radius:0 0 4px 4px;height:24px}
+.meta{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;line-height:16px;color:var(--t2)}
+.ins{padding:16px;display:flex;flex-direction:column;gap:12px}
+.ins h3{font-size:13px;font-weight:600;line-height:20px}
+.f{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.pop{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 10px;border-radius:7px;background:var(--ctl);color:var(--t1);
+box-shadow:inset 0 .5px 0 rgba(255,255,255,.12),0 1px 1px rgba(0,0,0,.4)}
+.pop svg{width:16px;height:16px;padding:3px;border-radius:4px;background:var(--accent);color:#fff;stroke-width:2}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="new" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3M8 8v4M6 10h4"/></symbol>
+<symbol id="plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+<symbol id="undo" viewBox="0 0 16 16"><path d="M6 4L3 7l3 3"/><path d="M3 7h6.5a3.5 3.5 0 010 7H7"/></symbol>
+<symbol id="redo" viewBox="0 0 16 16"><path d="M10 4l3 3-3 3"/><path d="M13 7H6.5a3.5 3.5 0 000 7H9"/></symbol>
+<symbol id="warn" viewBox="0 0 16 16"><path d="M8 2.2L14.6 13.5H1.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/><path d="M8 6.5v3.2M8 11.6v.1" stroke="#1a1a1d" stroke-width="1.6"/></symbol>
+<symbol id="next" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></symbol>
+<symbol id="insp" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></symbol>
+<symbol id="exp" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3"/><path d="M4 8H3v6h10V8h-1"/></symbol>
+<symbol id="ud" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3"/></symbol>
+<symbol id="rect" viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="8" rx="1.5"/></symbol>
+</defs></svg>
+<div class="win">
+<div class="tb">
+ <div class="lights"><i></i><i></i><i></i></div>
+ <div class="name">Bible Slides</div>
+ <div class="pill"><span><svg><use href="#new"/></svg>New List</span><span><svg><use href="#plus"/></svg>Add Reference</span></div>
+ <div class="pill"><span><svg><use href="#undo"/></svg>Undo</span><span class="off"><svg><use href="#redo"/></svg>Redo</span></div>
+ <div class="sp"></div>
+ <div class="pill iss"><span><svg class="warn"><use href="#warn"/></svg>1 issue</span><span><svg><use href="#next"/></svg>Next Issue</span></div>
+ <div class="sp"></div>
+ <div class="pill on"><span><svg><use href="#insp"/></svg>Inspector</span></div>
+ <div class="pill export"><span><svg><use href="#exp"/></svg>Export…</span></div>
+</div>
+<div class="body">
+<aside class="lib">
+ <div class="ph"><b>Review</b><span>5 references</span></div>
+ <div class="list">
+  <div class="r sel" style="--c:var(--g1)"><i class="sw"></i><b>Ин 3:16–17</b><em>2 slides</em><small>От Иоанна 3:16–17</small></div>
+  <div class="r" style="--c:var(--g2)"><i class="sw"></i><b>Пс 22:1–6</b><em>3 slides</em><small>Псалтирь 22:1–6</small></div>
+  <div class="r bad"><svg class="warn"><use href="#warn"/></svg><b>Нечто 1:1</b><em>Issue</em><small>No book named “Нечто”</small></div>
+  <div class="r" style="--c:var(--g3)"><i class="sw"></i><b>Рим 8:28</b><em>1 slide</em><small>К Римлянам 8:28</small></div>
+  <div class="r" style="--c:var(--g4)"><i class="sw"></i><b>Мф 5:3–10</b><em>3 slides</em><small>От Матфея 5:3–10</small></div>
+ </div>
+ <div class="add"><svg><use href="#plus"/></svg>Add a reference</div>
+</aside>
+<main class="mid">
+ <div class="grid">
+  <section style="--c:var(--g1)">
+   <div class="gh"><i class="sw"></i><b>Ин 3:16–17</b><span>От Иоанна 3:16–17 · 2 slides</span></div>
+   <div class="row">
+    <div class="t sel"><div class="s">16 Ибо так возлюбил Бог мир, что отдал Сына Своего Единородного, дабы всякий верующий в Него, не погиб, но имел жизнь вечную.<i>Ин 3:16</i></div><div class="lb">Ин 3:16<span>1</span></div></div>
+    <div class="t"><div class="s">17 Ибо не послал Бог Сына Своего в мир, чтобы судить мир, но чтобы мир спасен был чрез Него.<i>Ин 3:17</i></div><div class="lb">Ин 3:17<span>2</span></div></div>
+   </div>
+  </section>
+  <section style="--c:var(--g2)">
+   <div class="gh"><i class="sw"></i><b>Пс 22:1–6</b><span>Псалтирь 22:1–6 · 3 slides</span></div>
+   <div class="row">
+    <div class="t"><div class="s">1 Господь — Пастырь мой; я ни в чем не буду нуждаться: 2 Он покоит меня на злачных пажитях и водит меня к водам тихим,<i>Пс 22:1–2</i></div><div class="lb">Пс 22:1–2<span>3</span></div></div>
+    <div class="t"><div class="s">3 подкрепляет душу мою, направляет меня на стези правды ради имени Своего. 4 Если я пойду и долиною смертной тени, не убоюсь зла,<i>Пс 22:3–4</i></div><div class="lb">Пс 22:3–4<span>4</span></div></div>
+    <div class="t"><div class="s">5 Ты приготовил предо мною трапезу в виду врагов моих; умастил елеем голову мою; чаша моя преисполнена. 6 …<i>Пс 22:5–6</i></div><div class="lb">Пс 22:5–6<span>5</span></div></div>
+   </div>
+  </section>
+  <div class="gap-iss"><svg class="warn"><use href="#warn"/></svg><b>Нечто 1:1</b>No book named “Нечто”. Fix the reference to make its slides.<span>No slides</span></div>
+  <section style="--c:var(--g3)">
+   <div class="gh"><i class="sw"></i><b>Рим 8:28</b><span>К Римлянам 8:28 · 1 slide</span></div>
+   <div class="row">
+    <div class="t"><div class="s">28 Притом знаем, что любящим Бога, призванным по Его изволению, все содействует ко благу.<i>Рим 8:28</i></div><div class="lb">Рим 8:28<span>6</span></div></div>
+   </div>
+  </section>
+  <section style="--c:var(--g4)">
+   <div class="gh"><i class="sw"></i><b>Мф 5:3–10</b><span>От Матфея 5:3–10 · 3 slides</span></div>
+   <div class="row">
+    <div class="t"><div class="s">3 Блаженны нищие духом, ибо их есть Царство Небесное. 4 Блаженны плачущие, ибо они утешатся.<i>Мф 5:3–4</i></div><div class="lb">Мф 5:3–4<span>7</span></div></div>
+    <div class="t"><div class="s">5 Блаженны кроткие, ибо они наследуют землю. 6 Блаженны алчущие и жаждущие правды, ибо они насытятся.<i>Мф 5:5–6</i></div><div class="lb">Мф 5:5–6<span>8</span></div></div>
+    <div class="t"><div class="s">7 Блаженны милостивые, ибо они помилованы будут. 8 Блаженны чистые сердцем, ибо они Бога узрят.<i>Мф 5:7–10</i></div><div class="lb">Мф 5:7–10<span>9</span></div></div>
+   </div>
+  </section>
+ </div>
+ <div class="status">Basic theme<i class="dot"></i>BibleVerses Regular<i class="dot"></i>4 groups, 9 slides<div class="sp"></div>
+  <div class="sl"><svg><use href="#rect"/></svg><div class="track"></div><svg class="big"><use href="#rect"/></svg></div></div>
+</main>
+<aside class="out">
+ <div class="ph"><b>Preview</b><span>1920 × 1080</span></div>
+ <div class="pv" style="--c:var(--g1)">
+  <div class="s">16 Ибо так возлюбил Бог мир, что отдал Сына Своего Единородного, дабы всякий верующий в Него, не погиб, но имел жизнь вечную.<i>Ин 3:16</i></div>
+  <div class="lb">Ин 3:16<span>Slide 1 of 2</span></div>
+  <div class="meta"><span>От Иоанна 3:16</span><span>Fits on the slide</span></div>
+ </div>
+ <div class="ins">
+  <h3>Inspector</h3>
+  <div class="f">Language 1<div class="pop">Russian Synodal<svg><use href="#ud"/></svg></div></div>
+  <div class="f">Language 2<div class="pop">None<svg><use href="#ud"/></svg></div></div>
+  <div class="f">Verses per slide<div class="pop">As Many as Fit<svg><use href="#ud"/></svg></div></div>
+  <div class="f">Reference<div class="pop">This Slide’s Verses<svg><use href="#ud"/></svg></div></div>
+  <div class="f">Theme<div class="pop">Basic theme<svg><use href="#ud"/></svg></div></div>
+ </div>
+</aside>
+</div>
+</div>
+</body></html>
