@@ -9,6 +9,7 @@ The fixes and reworks the user asked for once the first version was in use.
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
 | [E12-T01](T01-undo-redo-buttons.md) | `Undo` and `Redo` buttons in the toolbar | — | done |
+| [E12-T03](T03-offscreen-walk.md) | The screenshot walk's window stays off the visible screen | — | done |
 
 ## Exit gate
 
