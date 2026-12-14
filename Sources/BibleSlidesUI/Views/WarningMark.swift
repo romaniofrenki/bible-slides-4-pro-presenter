@@ -1,16 +1,15 @@
 import SwiftUI
 
-/// The window's one warning mark: the system's triangle filled with the system orange, its `!` in
-/// white, which reads in light and dark mode alike (the multicolor yellow nearly vanished on a
-/// light background, and a hierarchical orange's pale fill too); always 18 pt wide, so the text
-/// after it lines up with the text after the other marks.
+/// The window's one warning mark: the system's triangle filled with the new look's amber, its `!`
+/// in the dark ground (the window is dark always); always 18 pt wide, so the text after it lines
+/// up with the text after the other marks.
 struct WarningMark: View {
     var label = "Needs attention"
 
     var body: some View {
         Image(systemName: "exclamationmark.triangle.fill")
             .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, .orange)
+            .foregroundStyle(Look.ground, Look.amber)
             .frame(width: WarningMark.width)
             .accessibilityLabel(label)
     }

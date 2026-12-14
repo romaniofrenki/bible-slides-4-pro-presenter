@@ -57,6 +57,18 @@ struct Picture {
         Array(pixels[(y * width + x) * 4 ..< (y * width + x) * 4 + 4])
     }
 
+    /// Whether the picture is drawn in the dark appearance: its average brightness (the mean of
+    /// red, green and blue over every pixel) is under 100 of 255. A light window's grounds are
+    /// near white, so it is far above; a dark one's light text and colored slides stay far below.
+    var isDark: Bool {
+        guard width > 0, height > 0 else { return false }
+        var total = 0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            total += Int(pixels[index]) + Int(pixels[index + 1]) + Int(pixels[index + 2])
+        }
+        return Double(total) / Double(width * height * 3) < 100
+    }
+
     /// Whether every pixel of `rect` (in pixels, top left origin; clipped to the picture) is
     /// within `tolerance` of the first one in each channel: one flat color, allowing for
     /// anti-aliasing and dithering. Every pixel is looked at, so a thin line of text counts.

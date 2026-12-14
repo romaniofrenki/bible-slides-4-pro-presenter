@@ -81,7 +81,7 @@ struct PreviewPane: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Look.ground)
         // ⌘= as well as the menu's ⌘+ (which needs Shift on most keyboards): a menu item holds one
         // shortcut, so the second sits on an invisible button.
         .background {

@@ -40,7 +40,7 @@ struct GroupHeader: View {
         .padding(.top, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         // Opaque: the slides scroll under the pinned header.
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Look.ground)
     }
 }
 

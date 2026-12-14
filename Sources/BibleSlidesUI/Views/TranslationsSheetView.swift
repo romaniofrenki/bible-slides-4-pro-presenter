@@ -81,8 +81,11 @@ struct TranslationsSheetView: View {
                 .border(.separator)
                 .screenRegion("translations.list")
                 // Once, when the sheet opens: what changes in the list later never moves it. Scrolled at
-                // once, and again after the list's first layout (scrolled before it, the list ends at
-                // an estimate): the scroll is the same twice, and the model forgets it after the second.
+                // once, again after the list's first layout (scrolled before it, the list ends at an
+                // estimate), and a last time once the sheet has settled: in the dark appearance the rows
+                // under a long notice were still estimated after the first layout, and the list stopped
+                // short of `Online` in every walk. The scroll is the same each time, and the model
+                // forgets it after the last.
                 .onAppear {
                     if let service = sheet.opensAtOnline { scroller.scrollTo(Self.onlineID(service), anchor: .top) }
                 }
@@ -91,6 +94,8 @@ struct TranslationsSheetView: View {
                     // Two turns of the run loop: the layout pass of the list is one of them.
                     await nextRunLoopTurn()
                     await nextRunLoopTurn()
+                    scroller.scrollTo(Self.onlineID(service), anchor: .top)
+                    try? await Task.sleep(for: .milliseconds(250))
                     scroller.scrollTo(Self.onlineID(service), anchor: .top)
                     sheet.scrolledToOnline()
                 }

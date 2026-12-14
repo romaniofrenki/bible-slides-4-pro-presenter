@@ -19,14 +19,14 @@ struct ProblemBar: View {
                 content
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
-                    .background(Color.yellow.opacity(0.14))
+                    .background(Look.amberFill)
                 Divider()
             }
         } else {
             content
                 .padding(12)
-                .background(Color.yellow.opacity(0.14), in: .rect(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.yellow.opacity(0.55)))
+                .background(Look.amberFill, in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Look.amberEdge))
         }
     }
 
@@ -36,7 +36,7 @@ struct ProblemBar: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(notice.sentence)
                 if let detail = notice.detail {
-                    // In the primary color: the secondary one is too faint on the yellow tint.
+                    // In the primary color: the secondary one is too faint on the amber tint.
                     Text(detail)
                         .font(.callout)
                         .lineLimit(1)

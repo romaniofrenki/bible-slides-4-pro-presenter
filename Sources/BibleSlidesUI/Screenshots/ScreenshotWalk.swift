@@ -33,10 +33,15 @@ public final class ScreenshotWalk {
     /// The list of the fill-slides pictures (SPL-8): a chapter's first verses, long enough that the
     /// slides are filled and a verse runs on from one slide to the next, in both languages.
     static let fillList = "Ин 1:1-14"
-    /// The window's size in every picture but one: the default one.
+    /// The list of the new look's mockup (E13), to compare `80-new-look` with it: a passage, a
+    /// psalm, a book that doesn't exist, a single verse and a longer passage.
+    static let newLookList = "Ин 3:16-17\nПс 22:1-6\nНечто 1:1\nРим 8:28\nМф 5:3-10"
+    /// The window's size in most pictures: the default one.
     static let windowSize = CGSize(width: 1280, height: 800)
-    /// The window's smallest size, for the picture of Paste beside the inspector at it.
+    /// The window's smallest size, for the pictures at it.
     static let smallestWindowSize = CGSize(width: 1000, height: 700)
+    /// The window of the new look's mockup (drawn at 1440 × 900), for `80-new-look`.
+    static let newLookWindowSize = CGSize(width: 1400, height: 860)
     /// How many times the walk lays the window out and draws it, at most, before a picture: it
     /// takes the picture once the last `stableDrawings` are the same, with the parts' frames.
     static let settleTries = 30
@@ -102,6 +107,7 @@ public final class ScreenshotWalk {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let window = try await mainWindow()
             prepare(window)
+            let listMode = model.workspace.job.mode
             try await shoot("01-paste-empty", window)
             model.pasteText = Self.sampleList
             try await shoot("02-paste-text", window)
@@ -121,10 +127,10 @@ public final class ScreenshotWalk {
             try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
             try Data("{\\rtf1\\ansi notes}".utf8).write(to: document)
             model.dropFile(document)
-            try await shootLightAndDark("07-paste-file-refused", window)
+            try await shoot("07-paste-file-refused", window)
             model.readList()
             model.selection = model.workspace.job.entries.first?.id
-            try await shootLightAndDark("03-workspace", window)
+            try await shoot("03-workspace", window)
             model.inspectorIsOpen = true
             try await shoot("04-workspace-inspector", window)
             model.inspectorIsOpen = false
@@ -135,14 +141,15 @@ public final class ScreenshotWalk {
             try await shootTranslationThatCantLoad(window)
             let theme = model.themeFile
             model.chooseThemeFile(cacheFolder.appendingPathComponent("Missing theme/Theme"))
-            try await shootLightAndDark("05-nothing-planned", window)
+            try await shoot("05-nothing-planned", window)
             model.newList()
-            try await shootLightAndDark("06-paste-no-theme", window)
+            try await shoot("06-paste-no-theme", window)
             try await walkThePreview(window, theme: theme)
             try await walkTheBreaks(window)
             try await walkTheFill(window)
             try await walkTheReview(window)
             try await walkTheBuilder(window)
+            try await shootTheNewLook(window, mode: listMode)
             finish(status: 0)
         } catch {
             FileHandle.standardError.write(Data("error: the screenshots stopped: \(error)\n".utf8))
@@ -161,7 +168,7 @@ public final class ScreenshotWalk {
             throw Failure(description: "the sample list gave \(groups.count) groups")
         }
         model.preview.select(second.id)
-        try await shootLightAndDark("08-preview-one-language", window)
+        try await shoot("08-preview-one-language", window)
 
         // The sample's own words never fit "only just" (4 pt of a 1826 pt line), so the picture
         // is drawn over a made-up translation holding such a verse beside the same overflow: the
@@ -174,7 +181,7 @@ public final class ScreenshotWalk {
         // A part of the cut verse, beside the psalm's slide without a counterpart.
         let cut = model.preview.groups.last?.slides.dropFirst().first
         if let cut { model.preview.select(cut.id) }
-        try await shootLightAndDark("09-preview-two-languages", window)
+        try await shoot("09-preview-two-languages", window)
         // The translation's name after each reference, in both languages; undone again, so the
         // pictures that follow show the list as before and no stray undo step is left.
         model.setShowTranslationName(true)
@@ -188,7 +195,7 @@ public final class ScreenshotWalk {
         try await shoot("09-preview-two-languages-inspector-smallest", window, size: Self.smallestWindowSize)
         model.inspectorIsOpen = false
         model.preview.toggleLargeSlide()
-        try await shootLightAndDark("11-preview-large", window)
+        try await shoot("11-preview-large", window)
         // The part shown large says why it has no marks between its parts (PRV-3).
         try await shoot("35-breaks-cut-verse", window)
     }
@@ -256,7 +263,7 @@ public final class ScreenshotWalk {
         let psalm = model.output?.deck.groups[1].slides.flatMap(\.unitIDs) ?? []
         model.setOverrides(Dictionary(psalm.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
                            for: model.preview.groups[1].id)
-        try await shootLightAndDark("10-preview-marks", window)
+        try await shoot("10-preview-marks", window)
         model.newList()
         model.language1ID = language1
     }
@@ -286,12 +293,12 @@ public final class ScreenshotWalk {
             await model.settled()
             model.preview.setVerseCursor(cursor)
         }
-        try await shootLightAndDark("33-breaks-large", window)
+        try await shoot("33-breaks-large", window)
         try await shoot("33-breaks-large-smallest", window, size: Self.smallestWindowSize)
         model.preview.closeLargeSlide()
         model.preview.focusChanged(false)
         model.selection = model.workspace.job.entries.first?.id
-        try await shootLightAndDark("34-breaks-grid", window)
+        try await shoot("34-breaks-grid", window)
         // E07-T02: the first entry (a pin set by hand on it) given a mode of its own, with the
         // inspector's section for it, and the row saying so.
         if let entry = model.selection { model.setMode(.fillSlides, for: entry) }
@@ -318,7 +325,7 @@ public final class ScreenshotWalk {
         try await read(Self.fillList)
         let slide = try filledSlide()
         model.preview.select(slide.id)
-        try await shootLightAndDark("60-preview-fill", window)
+        try await shoot("60-preview-fill", window)
         model.preview.focusChanged(true)
         model.preview.showLarge(slide.id)
         try await shoot("61-breaks-fill-large", window)
@@ -329,7 +336,7 @@ public final class ScreenshotWalk {
         model.language2ID = "kjv"
         try await read(Self.fillList)
         model.preview.select(try filledSlide().id)
-        try await shootLightAndDark("60b-preview-fill-two-languages", window)
+        try await shoot("60b-preview-fill-two-languages", window)
         model.language2ID = nil
         model.setMode(listMode)
         await model.settled()
@@ -353,6 +360,23 @@ public final class ScreenshotWalk {
         throw Failure(description: "the fill list \(Self.fillList) gave no slide that begins with a rest")
     }
 
+    /// E13-T01: the mockup's list at the mockup's window, one language (the Synodal), the list's
+    /// mode as at launch, the first slide selected and the inspector open beside it: the picture to
+    /// compare with the mockup side by side.
+    private func shootTheNewLook(_ window: NSWindow, mode: SplitMode) async throws {
+        model.newList()
+        model.language2ID = nil
+        model.setMode(mode)
+        try await read(Self.newLookList)
+        guard let first = model.preview.groups.first?.slides.first else {
+            throw Failure(description: "80-new-look: the mockup's list gave no slides")
+        }
+        model.preview.select(first.id)
+        model.inspectorIsOpen = true
+        try await shoot("80-new-look", window, size: Self.newLookWindowSize)
+        model.inspectorIsOpen = false
+    }
+
     /// The Review list: each kind of row (read, not found, an ambiguous book with its candidates,
     /// a verse past its chapter's end, one with a slide that overflows), a row edited in place,
     /// and the list emptied.
@@ -371,19 +395,16 @@ public final class ScreenshotWalk {
         // The ambiguous book's row selected: its digits choose.
         model.selection = model.workspace.job.entries[3].id
         model.reviewFocus = .list
-        try await shootLightAndDark("15-review-states", window)
+        try await shoot("15-review-states", window)
         // The toolbar at the smallest window with the count showing, `Undo` on and `Redo` off:
         // the leading group must leave the count and `Next Issue` room.
         try await shoot("15-review-states-smallest", window, size: Self.smallestWindowSize)
-        NSApp.appearance = NSAppearance(named: .darkAqua)
-        try await shoot("15-review-states-dark-smallest", window, size: Self.smallestWindowSize)
-        NSApp.appearance = NSAppearance(named: .aqua)
         model.inspectorIsOpen = true
         try await shoot("15-review-states-inspector-smallest", window, size: Self.smallestWindowSize)
         model.inspectorIsOpen = false
 
         model.beginEditing(model.workspace.job.entries[2].id)
-        try await shootLightAndDark("16-review-editing", window)
+        try await shoot("16-review-editing", window)
         model.cancelEditing()
 
         while !model.workspace.job.entries.isEmpty {
@@ -394,7 +415,7 @@ public final class ScreenshotWalk {
         guard !model.canCommitAdd else { throw Failure(description: "17-review-empty: Add is on with a blank field") }
         // One language: the bar has no `Typed in` line.
         guard !model.translationsNumberDifferently else { throw Failure(description: "17-review-empty: Typed in shows with one language") }
-        try await shootLightAndDark("17-review-empty", window)
+        try await shoot("17-review-empty", window)
 
         // A misspelled book offers its suggestions as candidates; its row selected: its digits choose.
         model.newList()
@@ -454,7 +475,7 @@ public final class ScreenshotWalk {
         model.builderChoose(.verse(16))
         model.builderChoose(.verse(18))
         guard model.addText == "Иоанна 3:16-18" else { throw Failure(description: "the builder wrote \"\(model.addText)\"") }
-        try await shootLightAndDark("20-builder-range", window)
+        try await shoot("20-builder-range", window)
         // As the operator gets there: Esc empties the field, Esc again gives the list the keys,
         // ↩ on the selected entry edits it. The list takes the keys a turn later.
         model.cancelAdd()
@@ -524,7 +545,7 @@ public final class ScreenshotWalk {
         let attention = model.reviewRows.filter(\.needsAttention).map(\.id)
         for entry in attention { model.remove(entry) }
         var sheet = try openExport(in: exports)
-        try await shootLightAndDark("12-export", window)
+        try await shoot("12-export", window)
         model.closeExport()
         for _ in attention { model.undo() }
         await model.settled()
@@ -559,7 +580,7 @@ public final class ScreenshotWalk {
         sheet.chooseFolder(exports)
         sheet.save()
         sheet.confirmReplace()
-        try await shootLightAndDark("14-export-saved", window)
+        try await shoot("14-export-saved", window)
         model.closeExport()
 
         model.add((1...16).map { "Нечто \($0):1" }.joined(separator: "\n"), after: nil)
@@ -582,11 +603,11 @@ public final class ScreenshotWalk {
         var sheet = try openThemeSheet()
         sheet.setLanguages(1)
         await sheet.settled()
-        try await shootLightAndDark("30-theme-built-in", window)
+        try await shoot("30-theme-built-in", window)
         sheet.setLanguages(2)
         sheet.newPreset()
         await sheet.settled()
-        try await shootLightAndDark("31-theme-guessed", window)
+        try await shoot("31-theme-guessed", window)
         if let reference = sheet.slotRows.last?.slot { sheet.setBox(nil, for: reference) }
         await sheet.settled()
         try await shoot("32-theme-slot-missing", window)
@@ -602,9 +623,6 @@ public final class ScreenshotWalk {
         if let other = sheet.layouts.first(where: { $0.id != sheet.layoutID }) { sheet.setLayout(other.id) }
         await sheet.settled()
         try await shoot("32c-theme-dense-smallest", window, size: Self.smallestWindowSize)
-        NSApp.appearance = NSAppearance(named: .darkAqua)
-        try await shoot("32c-theme-dense-dark-smallest", window, size: Self.smallestWindowSize)
-        NSApp.appearance = NSAppearance(named: .aqua)
 
         sheet.setLanguages(1)
         sheet.requestSaveAs()
@@ -676,9 +694,9 @@ public final class ScreenshotWalk {
         sheet.importFile(file)
         await model.settled()
         guard let step = sheet.importStep else { throw Failure(description: "the import step didn't open") }
-        try await shootLightAndDark("54-translations-import-step", window)
+        try await shoot("54-translations-import-step", window)
         step.id = "kjv"
-        try await shootLightAndDark("55-translations-import-id-used", window)
+        try await shoot("55-translations-import-id-used", window)
         step.id = "made-up-import"
         sheet.cancelImport()
 
@@ -686,7 +704,7 @@ public final class ScreenshotWalk {
         try Data("not a translation".utf8).write(to: notes)
         sheet.importFile(notes)
         await model.settled()
-        try await shootLightAndDark("56-translations-import-refused", window)
+        try await shoot("56-translations-import-refused", window)
 
         sheet.importFile(file)
         await model.settled()
@@ -698,7 +716,7 @@ public final class ScreenshotWalk {
         // The list uses it for language 2: the pickers beside the sheet, and `Remove…` off.
         model.language2ID = "made-up-import"
         model.inspectorIsOpen = true
-        try await shootLightAndDark("57-translations-imported", window)
+        try await shoot("57-translations-imported", window)
         model.closeTranslationsSheet()
         model.inspectorIsOpen = false
         model.language2ID = nil
@@ -719,23 +737,23 @@ public final class ScreenshotWalk {
         guard let sheet = model.translationsSheet, sheet.opensAtOnline == OnlinePictures.service.id else {
             throw Failure(description: "the Translations sheet didn't open at the Online group by itself")
         }
-        try await shootLightAndDark("70-translations-online-no-key", window)
+        try await shoot("70-translations-online-no-key", window)
         sheet.keyDrafts[OnlinePictures.service.id] = "made-up-key-for-pictures"
-        try await shootLightAndDark("71-translations-online-typing", window)
+        try await shoot("71-translations-online-typing", window)
 
         online.reply = .held
         sheet.saveKey(for: OnlinePictures.service.id)
         guard sheet.keySaved(for: OnlinePictures.service.id) else { throw Failure(description: "the made-up key wasn't saved") }
         for _ in 0..<Self.settleTries where online.held == 0 { try await Task.sleep(for: .milliseconds(50)) }
         guard online.held > 0 else { throw Failure(description: "the made-up listing request wasn't held") }
-        try await shootLightAndDark("72-translations-online-checking", window, settling: false)
+        try await shoot("72-translations-online-checking", window, settling: false)
         online.release()
         model.closeTranslationsSheet()
 
         // The key is saved: the list loads the chosen translation and shows its notice.
         await model.settled()
         _ = try openAtOnline()
-        try await shootLightAndDark("73-translations-online", window)
+        try await shoot("73-translations-online", window)
         try await shoot("73-translations-online-smallest", window, size: Self.smallestWindowSize)
         model.closeTranslationsSheet()
 
@@ -744,7 +762,7 @@ public final class ScreenshotWalk {
         let attention = model.reviewRows.filter(\.needsAttention).map(\.id)
         for entry in attention { model.remove(entry) }
         _ = try openExport(in: cacheFolder.appendingPathComponent("Exports", isDirectory: true))
-        try await shootLightAndDark("12f-export-copyright", window)
+        try await shoot("12f-export-copyright", window)
         model.closeExport()
         for _ in attention { model.undo() }
         model.language2ID = nil
@@ -752,13 +770,13 @@ public final class ScreenshotWalk {
 
         online.reply = .status(401)
         _ = try openAtOnline()
-        try await shootLightAndDark("74-translations-online-bad-key", window)
+        try await shoot("74-translations-online-bad-key", window)
         model.closeTranslationsSheet()
         // Another key: the refused one's cool-down ends with it.
         model.keys.setKey("another-made-up-key", for: OnlinePictures.service)
         online.reply = .offline
         let offline = try openAtOnline()
-        try await shootLightAndDark("75-translations-online-offline", window)
+        try await shoot("75-translations-online-offline", window)
         // Two notices under the list at the smallest window: the buttons stay in view.
         let notes = cacheFolder.appendingPathComponent("Notes.txt")
         try Data("not a translation".utf8).write(to: notes)
@@ -783,7 +801,7 @@ public final class ScreenshotWalk {
         let builtIn = try openAtOnline()
         await model.settled()
         guard builtIn.onlineGroups.first?.key == .builtIn else { throw Failure(description: "the built-in key isn't the one used") }
-        try await shootLightAndDark("77-translations-online-built-in-key", window)
+        try await shoot("77-translations-online-built-in-key", window)
         model.closeTranslationsSheet()
         online.builtInKeys.setKey(nil, for: OnlinePictures.service)
         model.retryOnline()
@@ -810,12 +828,12 @@ public final class ScreenshotWalk {
         model.closeTranslationsSheet()
         model.language2ID = "propresenter:empty"
         await model.settled()
-        try await shootLightAndDark("59-translation-cant-load", window)
+        try await shoot("59-translation-cant-load", window)
 
         let attention = model.reviewRows.filter(\.needsAttention).map(\.id)
         for entry in attention { model.remove(entry) }
         _ = try openExport(in: cacheFolder.appendingPathComponent("Exports", isDirectory: true))
-        try await shootLightAndDark("59b-export-one-language", window)
+        try await shoot("59b-export-one-language", window)
         model.closeExport()
         for _ in attention { model.undo() }
         model.language2ID = nil
@@ -826,7 +844,7 @@ public final class ScreenshotWalk {
     private func openAndShoot(_ name: String, _ window: NSWindow) async throws {
         model.openTranslationsSheet()
         guard model.translationsSheet != nil else { throw Failure(description: "the Translations sheet didn't open") }
-        try await shootLightAndDark(name, window)
+        try await shoot(name, window)
         model.closeTranslationsSheet()
     }
 
@@ -908,24 +926,15 @@ public final class ScreenshotWalk {
         throw Failure(description: "no window appeared")
     }
 
-    /// The default size, light, on the sharpest screen (the window would otherwise land on any:
-    /// a 1x screen draws its controls soft, even at `scale`), and nothing of it saved: no frame,
-    /// no restorable state.
+    /// The default size on the sharpest screen (the window would otherwise land on any: a 1x
+    /// screen draws its controls soft, even at `scale`), and nothing of it saved: no frame, no
+    /// restorable state. The appearance is the app's own, dark always (`BibleSlidesApp`).
     private func prepare(_ window: NSWindow) {
         window.isRestorable = false
         window.setFrameAutosaveName("")
-        NSApp.appearance = NSAppearance(named: .aqua)
         let screen = NSScreen.screens.max { $0.backingScaleFactor < $1.backingScaleFactor }
         let origin = screen.map { CGPoint(x: $0.visibleFrame.minX, y: $0.visibleFrame.minY) } ?? window.frame.origin
         window.setFrame(CGRect(origin: origin, size: Self.windowSize), display: true)
-    }
-
-    /// `<name>` in light mode, then `<name>-dark`.
-    private func shootLightAndDark(_ name: String, _ window: NSWindow, settling: Bool = true) async throws {
-        try await shoot(name, window, settling: settling)
-        NSApp.appearance = NSAppearance(named: .darkAqua)
-        try await shoot(name + "-dark", window, settling: settling)
-        NSApp.appearance = NSAppearance(named: .aqua)
     }
 
     /// Waits for the newest plan (unless not `settling`: a request held on purpose would never
