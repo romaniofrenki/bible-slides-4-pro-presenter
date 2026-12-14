@@ -1,5 +1,6 @@
 ---
 status: done
+pr: 86
 ---
 
 # E12-T03: The screenshot walk's window stays off the visible screen
