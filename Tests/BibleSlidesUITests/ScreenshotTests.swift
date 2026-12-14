@@ -1,3 +1,4 @@
+import AppKit
 import BibleSlidesUI
 import Foundation
 import ProPresenterFixtures
@@ -305,9 +306,18 @@ struct ScreenshotTests {
         let bibles = folder.appendingPathComponent("bibles", isDirectory: true)
         try Self.writeMadeUpBibles(to: bibles)
 
+        // E12-T03: the walk runs on a Mac in use, so nothing of it may show or take the keyboard:
+        // the window server is asked every 50 ms what of the app's windows a person could see.
+        var sightings: [ShownWindows.Sighting] = []
+        var wasActive = false
         let status = try Self.run(["--screenshots", shots.path, "--theme", theme.path, "--bibles", bibles.path],
-                                  log: folder.appendingPathComponent("log.txt"), timeout: 240)
+                                  log: folder.appendingPathComponent("log.txt"), timeout: 240) { pid in
+            if sightings.count < 5 { sightings += ShownWindows.sightings(of: pid) }
+            wasActive = wasActive || NSRunningApplication(processIdentifier: pid)?.isActive == true
+        }
         #expect(status == 0)
+        #expect(sightings.isEmpty, "the walk's windows showed: \(sightings.prefix(5))")
+        #expect(!wasActive, "the walk became the foreground app")
 
         let written = Set(try FileManager.default.contentsOfDirectory(atPath: shots.path))
         let expected = Set(Self.pictures.keys.flatMap { ["\($0).png", "\($0).regions.json"] })
@@ -387,6 +397,27 @@ struct ScreenshotTests {
         #expect(flat[3], "outside the picture")
     }
 
+    @Test func onlyTheAppsWindowsThatShowOnAScreenAreSightings() {
+        let pid: pid_t = 4242
+        func window(_ number: Int, pid: pid_t = 4242, x: Double, alpha: Double = 1, onscreen: Bool = true) -> [String: Any] {
+            [kCGWindowNumber as String: number, kCGWindowOwnerPID as String: pid, kCGWindowAlpha as String: alpha,
+             kCGWindowIsOnscreen as String: onscreen,
+             kCGWindowBounds as String: CGRect(x: x, y: 100, width: 1280, height: 800).dictionaryRepresentation]
+        }
+        let screens = [CGRect(x: 0, y: 0, width: 1800, height: 1169), CGRect(x: -1920, y: -200, width: 1920, height: 1080)]
+        let list = [
+            window(1, x: 200),                     // on the first screen
+            window(2, x: -1000),                   // across both
+            window(3, x: 200, alpha: 0),           // fully transparent
+            window(4, x: 200, onscreen: false),    // ordered out
+            window(5, x: 1900),                    // beyond every screen
+            window(6, pid: 7, x: 200),             // another app's
+        ]
+        let sightings = ShownWindows.sightings(in: list, of: pid, screens: screens)
+        #expect(sightings.map(\.window) == [1, 2])
+        #expect(sightings.first?.frame == CGRect(x: 200, y: 100, width: 1280, height: 800))
+    }
+
     @Test func aRegionFileGivesItsRegionsInPixels() throws {
         let json = #"{"size": [1280, 800], "scale": 2, "regions": {"review": [0, 52, 360, 748]}}"#
         let file = try JSONDecoder().decode(RegionFile.self, from: Data(json.utf8))
@@ -399,9 +430,10 @@ struct ScreenshotTests {
     // MARK: - Running the app
 
     /// Runs the built app with `arguments`, its output going to `log` (a file: the system's own
-    /// messages can be more than a pipe holds), and returns its exit status; fails after
-    /// `timeout` seconds.
-    private static func run(_ arguments: [String], log: URL, timeout: TimeInterval) throws -> Int32 {
+    /// messages can be more than a pipe holds), calling `watch` with its process every 50 ms while
+    /// it runs, and returns its exit status; fails after `timeout` seconds.
+    private static func run(_ arguments: [String], log: URL, timeout: TimeInterval,
+                            watch: (pid_t) -> Void) throws -> Int32 {
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let output = try FileHandle(forWritingTo: log)
         defer { try? output.close() }
@@ -413,10 +445,14 @@ struct ScreenshotTests {
         let ended = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in ended.signal() }
         try process.run()
-        if ended.wait(timeout: .now() + timeout) == .timedOut {
-            process.terminate()
-            Issue.record("the app didn't quit within \(Int(timeout)) s")
-            return -1
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while ended.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
+            guard Date() < deadline else {
+                process.terminate()
+                Issue.record("the app didn't quit within \(Int(timeout)) s")
+                return -1
+            }
+            watch(process.processIdentifier)
         }
         if process.terminationStatus != 0 {
             Issue.record("the app said: \((try? String(contentsOf: log, encoding: .utf8)) ?? "")")

@@ -5,7 +5,7 @@ import SlidesCore
 
 /// `--screenshots <folder>`: walks the app through the states it has and writes a picture of the
 /// window in each, drawn by the window itself with its toolbar (no screen recording), with the
-/// frames of its named parts next to it; then quits.
+/// frames of its named parts next to it; then quits. Its windows are kept out of sight (`OutOfSight`).
 ///
 /// It writes into the folder and into a temporary cache folder (removed at the end), and nowhere
 /// else: the settings are remembered in memory only, and the window's frame and state aren't saved.
@@ -55,6 +55,8 @@ public final class ScreenshotWalk {
     /// The made-up online service the model's catalog lists.
     private let online: OnlinePictures
     let regions = ScreenRegions()
+    /// Keeps each sheet the walk opens out of sight, as the window is (`OutOfSight`), while it runs.
+    private var sheetsOutOfSight: NSObjectProtocol?
 
     /// The app's own dependencies, but the settings in memory, the cache, the presets and the
     /// translations' catalog in temporary folders (no installed Bible is read), the online group
@@ -95,6 +97,7 @@ public final class ScreenshotWalk {
 
     /// Walks the states, writes the pictures, and quits: 0 when every picture was written.
     func run() async {
+        sheetsOutOfSight = OutOfSight.hideEverySheet()
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let window = try await mainWindow()

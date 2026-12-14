@@ -64,13 +64,19 @@ private struct ScreenRegionMarker: ViewModifier {
     }
 }
 
-/// An empty AppKit view of the part's size, which never takes a click.
+/// An empty AppKit view of the part's size, which never takes a click. The window it goes into is
+/// kept out of sight (`OutOfSight`) before it shows: SwiftUI puts the parts in first.
 private struct MarkerView: NSViewRepresentable {
     let name: String
     let regions: ScreenRegions
 
     final class Marker: NSView {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewWillMove(toWindow window: NSWindow?) {
+            super.viewWillMove(toWindow: window)
+            if let window { OutOfSight.hide(window) }
+        }
     }
 
     func makeNSView(context: Context) -> NSView {
