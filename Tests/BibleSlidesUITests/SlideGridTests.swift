@@ -82,4 +82,19 @@ struct SlideGridTests {
         let model = await harness.model(themeFile: harness.folder.appendingPathComponent("missing/Theme"))
         #expect(model.statusParts == ["missing", "BibleVerses Regular"])
     }
+
+    /// Where the bar is too narrow for all its parts, the lines to try, widest first: the preset
+    /// goes first, then the theme; the counts stay.
+    @Test func theStatusBarsShorterLinesLeaveOutThePresetThenTheTheme() async {
+        let model = await model("Ин 3:16")
+        #expect(model.statusLines == [["Basic theme", "BibleVerses Regular", "1 group, 1 slide"],
+                                      ["Basic theme", "1 group, 1 slide"],
+                                      ["1 group, 1 slide"]])
+    }
+
+    /// Without counts the theme stays to the last.
+    @Test func withoutCountsTheStatusBarsShorterLineKeepsTheTheme() async {
+        let model = await harness.model(themeFile: harness.folder.appendingPathComponent("missing/Theme"))
+        #expect(model.statusLines == [["missing", "BibleVerses Regular"], ["missing"]])
+    }
 }

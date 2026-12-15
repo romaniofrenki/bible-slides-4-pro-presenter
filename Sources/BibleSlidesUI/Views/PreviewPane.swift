@@ -131,7 +131,7 @@ private struct SlideGrid: View {
                                     slides(of: group, width: width)
                                         .screenRegion("preview.group.\(place)")
                                 } header: {
-                                    GroupHeader(item: item, group: group)
+                                    GroupHeader(item: item)
                                         .id(PreviewModel.ScrollTarget.group(group.id))
                                         .screenRegion("preview.header.\(place)")
                                 }

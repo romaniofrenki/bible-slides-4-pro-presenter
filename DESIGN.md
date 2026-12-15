@@ -29,11 +29,14 @@ components:
   warning-mark:
     width: "18px"
   group-header:
-    padding: "12px 20px 0px 20px"
+    padding: "8px 20px 0px 20px"
+    height: "28px at least"
+    to-slides: "8px"
   slide-grid:
     padding: "0px 20px"
     column-gap: "20px"
-    row-gap: "20px"
+    row-gap: "12px"
+    item-gap: "16px"
   slide-thumbnail:
     width: "120px to 480px, 200px at first"
     label-bar: "20px"
@@ -43,7 +46,7 @@ components:
     gap: "2px"
   status-bar:
     height: "32px"
-    padding: "0 16px"
+    padding: "0 20px"
     slider-width: "120px"
   sheet:
     width: "560px"
@@ -339,7 +342,7 @@ The reference builder along the window's bottom while an entry is fixed or added
 
 ### Status bar (Preview)
 
-- Under the grid, after a `Divider()`, always: 32 high on `pane`, 16 at the sides, `.subheadline` `.secondary`. Leading: the theme, the preset in use and the counts, a 3 pt `.tertiary` dot between them, never cut: where they don't fit, the preset goes, then the theme. Trailing, while there are slides: a small 120 pt `Slider` named `Slide size` between a small and a large `rectangle` icon (`.tertiary`, hidden from VoiceOver); while a slide is shown large, a small `Show All Slides` instead.
+- Under the grid, after a `Divider()`, always: 32 high on `pane`, 20 at the sides (in line with the grid), `.subheadline` `.secondary`. Leading: the theme, the preset in use and the counts, a 3 pt `.tertiary` dot between them, never cut: where they don't fit, the preset goes, then the theme. Trailing, while there are slides: a small 120 pt `Slider` named `Slide size` between a small and a large `rectangle` icon (`.tertiary`, hidden from VoiceOver); while a slide is shown large, a small `Show All Slides` instead.
 
 ### Empty text
 

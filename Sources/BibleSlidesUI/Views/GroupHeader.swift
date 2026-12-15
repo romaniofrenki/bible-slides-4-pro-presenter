@@ -6,13 +6,19 @@ import SwiftUI
 /// color (`Look.groupFill`, edged with `Look.groupEdge`) holding the color well as a 10 pt square,
 /// the reference as typed in white semibold, then the reading and the slide count (`detail`);
 /// when its slides have marks, a line under the capsule says each kind in words, with its icon.
+/// Nothing for an item without slides (that is a strip).
 struct GroupHeader: View {
     let item: SlideGridItem
-    let group: PreviewGroup
 
     var body: some View {
+        if let group = item.group {
+            header(group)
+        }
+    }
+
+    private func header(_ group: PreviewGroup) -> some View {
         let color = group.color.map(Color.init(rgba:)) ?? Look.control
-        VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 ColorWell(group: group, inHeader: true)
                 Text(item.text)

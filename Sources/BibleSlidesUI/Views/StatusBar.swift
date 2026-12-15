@@ -13,16 +13,15 @@ struct StatusBar: View {
     var body: some View {
         let preview = model.preview
         HStack(spacing: 8) {
-            // Whole words or none: where all the parts don't fit (beside the inspector at the
-            // smallest window) the preset goes first, then the theme; the counts stay.
-            let parts = model.statusParts
+            // Whole words or none: the first of the model's lines that fits (beside the inspector
+            // at the smallest window, a shorter one).
             ViewThatFits(in: .horizontal) {
-                line(parts)
-                line(parts.count > 2 ? [parts[0], parts[parts.count - 1]] : parts)
-                line(Array(parts.suffix(1)))
+                ForEach(Array(model.statusLines.enumerated()), id: \.offset) { _, parts in
+                    line(parts)
+                }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(parts.joined(separator: ", "))
+            .accessibilityLabel(model.statusParts.joined(separator: ", "))
             Spacer(minLength: 8)
             if model.previewEmptyText == nil {
                 if preview.largeSlide != nil {
@@ -54,7 +53,8 @@ struct StatusBar: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 16)
+        // 20 in, in line with the grid and the problem bar.
+        .padding(.horizontal, 20)
         .frame(height: 32)
         .background(Look.pane)
         .screenRegion("preview.status")
