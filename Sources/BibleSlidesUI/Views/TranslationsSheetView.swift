@@ -17,6 +17,10 @@ struct TranslationsSheetView: View {
     /// The service whose key was just saved: the focus goes to its `Remove` once it is on (it is
     /// off while the key is checked).
     @State private var focusRemoveWhenOn: String?
+    /// While the sheet opens at an `Online` group: the tops of the list and of the group's title
+    /// in the window, so the scroll knows when the title sits at the list's top.
+    @State private var listTop: Double?
+    @State private var onlineTitleTop: Double?
 
     /// A service's `Online` title's row, which the list scrolls to.
     private static func onlineID(_ serviceID: String) -> String {
@@ -80,23 +84,31 @@ struct TranslationsSheetView: View {
                 .frame(height: 440)
                 .border(.separator)
                 .screenRegion("translations.list")
+                .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { listTop = $0 }
                 // Once, when the sheet opens: what changes in the list later never moves it. Scrolled at
-                // once, again after the list's first layout (scrolled before it, the list ends at an
-                // estimate), and a last time once the sheet has settled: in the dark appearance the rows
-                // under a long notice were still estimated after the first layout, and the list stopped
-                // short of `Online` in every walk. The scroll is the same each time, and the model
-                // forgets it after the last.
+                // once, and again each time a layout pass moves the `Online` title (rows above it are
+                // measured late, a long notice among them, and a scroll made while the sheet comes in
+                // can be lost), until the title sits at the list's top and a pass goes by without
+                // moving it. A group too near the end to reach the top stops after `scrollTime`. Then
+                // the model forgets the scroll.
                 .onAppear {
+                    if let service = sheet.opensAtOnline { scroller.scrollTo(Self.onlineID(service), anchor: .top) }
+                }
+                .onChange(of: onlineTitleTop) {
                     if let service = sheet.opensAtOnline { scroller.scrollTo(Self.onlineID(service), anchor: .top) }
                 }
                 .task {
                     guard let service = sheet.opensAtOnline else { return }
-                    // Two turns of the run loop: the layout pass of the list is one of them.
-                    await nextRunLoopTurn()
-                    await nextRunLoopTurn()
-                    scroller.scrollTo(Self.onlineID(service), anchor: .top)
-                    try? await Task.sleep(for: .milliseconds(250))
-                    scroller.scrollTo(Self.onlineID(service), anchor: .top)
+                    let end = ContinuousClock.now + Self.scrollTime
+                    while ContinuousClock.now < end {
+                        scroller.scrollTo(Self.onlineID(service), anchor: .top)
+                        let top = onlineTitleTop
+                        // Two turns of the run loop: the layout pass of the list is one of them.
+                        await nextRunLoopTurn()
+                        await nextRunLoopTurn()
+                        if onlineTitleTop == top, onlineTitleIsAtTop { break }
+                        try? await Task.sleep(for: .milliseconds(20))
+                    }
                     sheet.scrolledToOnline()
                 }
             }
@@ -131,6 +143,18 @@ struct TranslationsSheetView: View {
         }
     }
 
+    /// The longest the opening scroll goes on for a group that never reaches the list's top.
+    private static let scrollTime = Duration.seconds(1)
+
+    /// The `Online` title the sheet opens at sits at the list's top (under its top inset).
+    private var onlineTitleIsAtTop: Bool {
+        guard let listTop, let onlineTitleTop else { return false }
+        return abs(onlineTitleTop - listTop) <= Self.topInset
+    }
+
+    /// The list's inset above its first row, and some slack.
+    private static let topInset = 12.0
+
     /// Returns after the main run loop has gone round once: what the views asked to lay out is laid out.
     private func nextRunLoopTurn() async {
         await withCheckedContinuation { continuation in
@@ -154,6 +178,11 @@ struct TranslationsSheetView: View {
     private func onlineSection(_ online: TranslationsSheet.OnlineGroup) -> some View {
         Section {
             title(online.title)
+                // Only while the sheet opens at this group: the scroll waits on these moves.
+                .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { minY in
+                    if sheet.opensAtOnline == online.id { onlineTitleTop = minY }
+                }
+                // Last, so the list's row carries the ID that `scrollTo` looks for.
                 .id(Self.onlineID(online.id))
             VStack(alignment: .leading, spacing: 4) {
                 OnlineKeyRow(sheet: sheet, group: online, focus: $focus, focusRemoveWhenOn: $focusRemoveWhenOn)

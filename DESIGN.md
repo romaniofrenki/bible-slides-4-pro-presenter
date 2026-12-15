@@ -83,6 +83,9 @@ components:
 
 # Design System: Bible Slides
 
+> [!NOTE]
+> The new look ([E13](docs/tickets/E13-new-look/README.md), [design](docs/designs/new-look.md)) replaces this file's colour and appearance rules: the app is dark always, its surfaces come from the tokens in `Views/Look.swift`, and warnings are amber. Where this file says light and dark from the system, no hex in UI code, orange or yellow warnings, or a picture per state in light and dark, the new look wins. E13-T07 rewrites this file from the built app.
+
 This file records the design system as built in `Sources/BibleSlidesUI/`. The app is SwiftUI with AppKit where SwiftUI falls short. There is no CSS: tokens are the SwiftUI and AppKit names the code uses. What each screen does is in [docs/system/app.md](docs/system/app.md); the screens still to build are in [docs/designs/app.md](docs/designs/app.md#screens).
 
 Each new screen adds its components here, in the same change as its code.
