@@ -13,7 +13,7 @@ The app takes the look the user chose, mockup 11b: a dark ProPresenter companion
 | [E13-T03](T03-review-column.md) | The Review list as a library column | IN-6 | done |
 | [E13-T04](T04-grid-status-bar.md) | The grid's label bars, group headers and no-slides strip; the status bar | PRV-1, PRV-2 | done |
 | [E13-T05](T05-preview-inspector-column.md) | The right column: the selected slide large over the Inspector | PRV-1 | todo |
-| [E13-T06](T06-sheets-paste.md) | Paste, the builder and the sheets in the new look | — | in-review |
+| [E13-T06](T06-sheets-paste.md) | Paste, the builder and the sheets in the new look | — | done |
 | [E13-T07](T07-design-md-final-look.md) | `DESIGN.md` from the built app, and the last look against the mockup | — | todo |
 
 ## Exit gate
