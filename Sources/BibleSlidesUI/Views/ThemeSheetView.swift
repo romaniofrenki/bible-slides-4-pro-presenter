@@ -34,6 +34,7 @@ struct ThemeSheetView: View {
         }
         .padding(20)
         .frame(width: 860)
+        .lookSheet()
         .screenRegion("theme")
         // A problem, a save and a new guess (the same one again too) are said.
         .onChange(of: sheet.announcementCount) {
@@ -388,6 +389,7 @@ private struct PresetNameSheet: View {
         }
         .padding(20)
         .frame(width: 400)
+        .lookSheet()
         .screenRegion("theme.name")
         .onAppear { name = sheet.pendingName ?? "" }
     }

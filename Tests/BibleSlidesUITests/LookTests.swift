@@ -29,4 +29,24 @@ struct LookTests {
         #expect(bytes(Look.amberFill) == [0xFF, 0xC0, 0x4D, Int((0.10 * 255).rounded())])
         #expect(bytes(Look.amberEdge) == [0xFF, 0xC0, 0x4D, Int((0.40 * 255).rounded())])
     }
+
+    /// Each channel of `pixel` within 3 of `color`'s sRGB bytes, opaque.
+    private func isColor(_ pixel: [UInt8], _ color: Color) -> Bool {
+        let expected = bytes(color)
+        return pixel.count == 4 && pixel[3] == 255
+            && zip(pixel.prefix(3), expected.prefix(3)).allSatisfy { abs(Int($0) - $1) <= 3 }
+    }
+
+    @Test func aGroupIsRaisedWithEightCorners() throws {
+        let renderer = ImageRenderer(content: Color.clear.frame(width: 40, height: 40).lookGroup())
+        renderer.scale = 1
+        let picture = try Picture(image: try #require(renderer.cgImage))
+        // Inside, and at its edge beside the content: the group's inset is raised too.
+        #expect(picture.width > 40)
+        #expect(isColor(picture.pixel(picture.width / 2, picture.height / 2), Look.raised))
+        #expect(isColor(picture.pixel(0, picture.height / 2), Look.raised))
+        // The corner is cut by a radius of 8: a radius of 4 or less would fill this pixel.
+        #expect(picture.pixel(1, 1)[3] == 0)
+        #expect(isColor(picture.pixel(8, 8), Look.raised))
+    }
 }

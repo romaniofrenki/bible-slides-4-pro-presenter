@@ -19,6 +19,7 @@ struct ExportSheetView: View {
         }
         .padding(20)
         .frame(width: 560)
+        .lookSheet()
         .screenRegion("export")
         // A refusal, a failure (the same one again too) and the saved file are said: each appears
         // away from the button that caused it.
@@ -94,13 +95,14 @@ struct ExportSheetView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if sheet.versionWarning { WarningMark(label: "Warning") }
                         Text(sheet.versionLine)
-                            .foregroundStyle(sheet.versionWarning ? .primary : .secondary)
+                            .foregroundStyle(sheet.versionWarning ? AnyShapeStyle(Look.amber) : AnyShapeStyle(.secondary))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .screenRegion("export.version")
             }
             .formStyle(.columns)
+            .lookGroup()
             if let failure = sheet.failure {
                 NoticeLine(sentence: failure, label: "Not saved")
                     .textSelection(.enabled)
@@ -118,6 +120,7 @@ struct ExportSheetView: View {
                 Button("Cancel") { model.closeExport() }
                     .keyboardShortcut(.cancelAction)
                 Button("Save") { sheet.save() }
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!sheet.canSave)
                     .help(sheet.saveHelp)
@@ -157,8 +160,8 @@ struct ExportSheetView: View {
     }
 }
 
-/// One sentence with the warning mark: why something wasn't done, where it happened. Both
-/// sheets use it.
+/// One sentence with the warning mark, in amber: why something wasn't done, where it happened.
+/// The sheets and Paste use it.
 struct NoticeLine: View {
     let sentence: String
     let label: String
@@ -167,6 +170,7 @@ struct NoticeLine: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             WarningMark(label: label)
             Text(sentence)
+                .foregroundStyle(Look.amber)
                 .fixedSize(horizontal: false, vertical: true)
         }
         // One stop for VoiceOver: the mark's label, then the sentence.
@@ -200,7 +204,7 @@ private struct LookList: View {
 }
 
 /// A "Before you save" item: the mark, the entry's text or the slide's label as a link to its
-/// place, and why it needs a look under it.
+/// place, and why it needs a look under it, in amber.
 private struct LookItemRow: View {
     let item: ExportSheet.Item
     let goTo: () -> Void
@@ -214,7 +218,7 @@ private struct LookItemRow: View {
                     .help(item.help)
                 Text(item.sentence)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

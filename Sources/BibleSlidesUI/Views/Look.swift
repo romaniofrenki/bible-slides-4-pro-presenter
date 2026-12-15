@@ -30,6 +30,22 @@ enum Look {
     static func groupFill(_ color: Color) -> Color { color.opacity(0.30) }
     /// A group header's edge: the group's color at 70 %.
     static func groupEdge(_ color: Color) -> Color { color.opacity(0.70) }
+
+    /// The corners of a row, a group, a bar and the paste area.
+    static let corner: CGFloat = 8
+}
+
+extension View {
+    /// A sheet's ground: `Look.pane`, the dark world's, under its groups. Every sheet takes it.
+    func lookSheet() -> some View {
+        presentationBackground(Look.pane)
+    }
+
+    /// A sheet's group: the content 12 in, on `Look.raised` with `Look.corner` corners.
+    func lookGroup() -> some View {
+        padding(12)
+            .background(Look.raised, in: .rect(cornerRadius: Look.corner))
+    }
 }
 
 private extension Color {

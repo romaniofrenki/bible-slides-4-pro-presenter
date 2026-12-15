@@ -18,20 +18,22 @@ struct BuilderPanel: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .screenRegion("builder.line")
-            Divider()
+            Look.rule.frame(height: 1)
             HStack(spacing: 0) {
                 BooksColumn(rows: builder.books) { model.builderChoose(.book($0)) }
                     .frame(width: Self.booksWidth)
                     .screenRegion("builder.books")
-                Divider()
+                Look.rule.frame(width: 1)
                 NumberGrid(title: "Chapters", cells: builder.chapters) { model.builderChoose(.chapter($0)) }
                     .screenRegion("builder.chapters")
-                Divider()
+                Look.rule.frame(width: 1)
                 NumberGrid(title: "Verses", cells: builder.verses, choose: { model.builderChoose(.verse($0)) },
                            drag: { model.builderDragVerses(from: $0, to: $1) })
                     .screenRegion("builder.verses")
             }
         }
+        // A pane of the window, as the Review column: its lines are the pane's own rules.
+        .background(Look.pane)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Reference builder")
         .screenRegion("builder")
