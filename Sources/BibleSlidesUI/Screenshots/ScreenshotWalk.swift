@@ -437,7 +437,7 @@ public final class ScreenshotWalk {
         model.reviewFocus = .list
         try await shoot("40-review-moved", window)
 
-        // The densest rows at the pane's 300 pt: two languages, one verse a slide.
+        // The densest rows at the column's 256 pt: two languages, one verse a slide.
         model.newList()
         model.language2ID = "kjv"
         model.setMode(.onePerVerse)

@@ -17,6 +17,9 @@ struct EntryTextField: NSViewRepresentable {
     /// VoiceOver's name for it.
     let label: String
     let isFocused: Bool
+    /// The system's rounded bezel and focus ring; without them (the add field's capsule draws
+    /// both) the bare text on a clear ground.
+    var isBordered = true
     /// It took the caret.
     var onFocus: () -> Void = {}
     /// ↑ ↓ Tab ↩ Esc, while it has the caret: returns whether the key was taken. A key not taken
@@ -33,7 +36,14 @@ struct EntryTextField: NSViewRepresentable {
         let field = ReferenceField(string: text)
         field.placeholderString = placeholder
         field.font = NSFont.preferredFont(forTextStyle: .body)
-        field.bezelStyle = .roundedBezel
+        if isBordered {
+            field.bezelStyle = .roundedBezel
+        } else {
+            field.isBezeled = false
+            field.isBordered = false
+            field.drawsBackground = false
+            field.focusRingType = .none
+        }
         field.lineBreakMode = .byTruncatingTail
         field.cell?.wraps = false
         field.cell?.isScrollable = true

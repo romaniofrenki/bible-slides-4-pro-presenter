@@ -16,6 +16,7 @@ struct ReviewPane: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
+            ReviewHeading()
             if let empty = model.reviewEmptyText {
                 Text(empty)
                     .foregroundStyle(.secondary)
@@ -28,6 +29,10 @@ struct ReviewPane: View {
                         ForEach(Array(model.reviewRows.enumerated()), id: \.element.id) { index, row in
                             ReviewRowView(row: row, marks: model.preview.markCounts(for: row.id))
                                 .screenRegion("review.row.\(index + 1)")
+                                // An issue row is tinted amber; the selection stays the system's.
+                                .listRowBackground(row.needsAttention ? IssueRowBackground() : nil)
+                                // A library column: the rows stand apart by their space alone.
+                                .listRowSeparator(.hidden)
                         }
                         // The system's drag to reorder, and VoiceOver's reorder actions (IN-8).
                         .onMove { model.move(entries: $0, to: $1) }
@@ -58,19 +63,14 @@ struct ReviewPane: View {
                     .accessibilityLabel("List of references")
                 }
             }
-            Divider()
-            // The field and its `Add` button: a click is ↩ in the field (`addFromField`). Under
-            // them, while the translations number verses differently, `Typed in`: it decides what
-            // is typed in the field, on a line of its own because the list's 300 pt have no room
-            // for it beside the field and `Add`.
-            VStack(alignment: .leading, spacing: 6) {
+            PaneRule()
+            // The capsule field and its `Add` button: a click is ↩ in the field (`addFromField`).
+            // Under them, while the translations number verses differently, `Typed in`: it decides
+            // what is typed in the field, on a line of its own because the column has no room for
+            // it beside the field and `Add`.
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    EntryTextField(text: $model.addText, placeholder: "Add a reference…", label: "Add a reference",
-                                   isFocused: model.reviewFocus == .addField,
-                                   onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
-                                   onKey: { model.handleEntryKey($0) },
-                                   onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
-                        .help("Add references after the selected entry (⌘L)")
+                    AddField()
                     AddButton()
                 }
                 if model.translationsNumberDifferently {
@@ -79,7 +79,7 @@ struct ReviewPane: View {
                         .screenRegion("review.add.typedIn")
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .screenRegion("review.add")
         }
@@ -99,6 +99,69 @@ struct ReviewPane: View {
     }
 }
 
+/// The column's heading: `Review` and, at its trailing edge, the count (`5 references`), over a
+/// rule.
+private struct ReviewHeading: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Review")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if let count = model.reviewCountText {
+                    Text(count)
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                        .monospacedDigit()
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 36)
+            PaneRule()
+        }
+    }
+}
+
+/// A line between parts of the pane.
+private struct PaneRule: View {
+    var body: some View {
+        Look.rule.frame(height: 1)
+    }
+}
+
+/// The add field as a capsule: a `+`, then the system's field without its own bezel, prompt
+/// `Add a reference`. Its edge takes the accent color while it has the caret, as a focus ring.
+private struct AddField: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        let focused = model.reviewFocus == .addField
+        HStack(spacing: 6) {
+            Image(systemName: "plus")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            EntryTextField(text: $model.addText, placeholder: "Add a reference", label: "Add a reference",
+                           isFocused: focused, isBordered: false,
+                           onFocus: { model.reviewFocusChanged(.addField, isFocused: true) },
+                           onKey: { model.handleEntryKey($0) },
+                           onBlur: { model.reviewFocusChanged(.addField, isFocused: false) })
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .frame(height: 30)
+        .background(
+            Capsule()
+                .fill(Look.ground)
+                .strokeBorder(focused ? AnyShapeStyle(.tint) : AnyShapeStyle(Look.rule), lineWidth: focused ? 2 : 1)
+        )
+        .help("Add references after the selected entry (⌘L)")
+    }
+}
+
 /// `Add`, at the trailing end of the add field: the default button while the field has text, off
 /// and plain while it is blank or a sheet is open. It does what ↩ in the field does.
 private struct AddButton: View {
@@ -107,6 +170,9 @@ private struct AddButton: View {
     var body: some View {
         Button("Add") { model.addFromField() }
             .buttonStyle(.bordered)
+            // Rounded as the field beside it, and as tall.
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .disabled(!model.canCommitAdd)
             .help("Add the references after the selected entry (↩)")

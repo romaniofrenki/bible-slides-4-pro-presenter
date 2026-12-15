@@ -159,7 +159,7 @@ struct ScreenshotTests {
             // their new colors (the psalm's own purple moved with it).
             "40-review-moved": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
                                 "review.row.3", "review.row.4"],
-            // The densest rows at the pane's 300 pt, two languages: typed text under a read row,
+            // The densest rows at the column's 256 pt, two languages: the reading under a row,
             // 12 slides with marks, a cut verse, five candidates, a forced overflow.
             // E09-T05: two languages numbered differently, so the `Typed in` line is under the field.
             "15b-review-dense": review + ["review.add.typedIn"],

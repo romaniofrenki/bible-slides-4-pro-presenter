@@ -1,12 +1,13 @@
 import SlidesCore
 import SwiftUI
 
-/// One row of the Review list: the status mark, the reference as read and its slides' marks, the
-/// slide count and the group's color at the trailing edge; under them the typed text when it
-/// wasn't read as typed, why the entry needs attention, and an ambiguous book's candidates as
-/// numbered buttons. While the entry is edited its title is a field. The list gives it its
-/// double-click and its context menu (`ReviewPane`): the row adds no gesture, so a click stays the
-/// list's.
+/// One row of the Review list, as a library column's: the group's color square (the warning mark
+/// for an entry that needs attention, nothing while nothing is planned), the reference as typed in
+/// semibold with its slides' marks, and at the trailing edge the slide count or `Issue`; under
+/// them how it was read when that isn't the typed text, why the entry needs attention (in amber),
+/// its own mode, and an ambiguous book's candidates as numbered buttons. While the entry is
+/// edited its typed text is a field. The list gives it its double-click and its context menu
+/// (`ReviewPane`): the row adds no gesture, so a click stays the list's.
 struct ReviewRowView: View {
     let row: ReviewRow
     /// The marks on the entry's slides, counted as in its group's header.
@@ -14,10 +15,11 @@ struct ReviewRowView: View {
     @Environment(AppModel.self) private var model
 
     private var title: some View {
-        Text(row.title)
+        Text(row.text)
+            .fontWeight(.semibold)
             .lineLimit(1)
             .truncationMode(.middle)
-            .help(row.title)
+            .help(row.text)
     }
 
     /// The entry's slide marks and its breaks by hand.
@@ -28,14 +30,17 @@ struct ReviewRowView: View {
         }
     }
 
-    /// Under the title: the typed text when it wasn't read as typed, the entry's own mode, and,
-    /// with `marksBelow`, the marks, after the mode or alone.
+    /// Under the typed text: how it was read, the entry's own mode, and, with `marksBelow`, the
+    /// marks, after the mode or alone.
     @ViewBuilder
     private func details(marksBelow: Bool) -> some View {
-        if let typed = row.typedText {
-            Text(typed)
+        if let reading = row.reading {
+            Text(reading)
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(reading)
         }
         if marksBelow && (!marks.shown.isEmpty || model.decisionCount(for: row.id) > 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -56,7 +61,7 @@ struct ReviewRowView: View {
     var body: some View {
         @Bindable var model = model
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            StatusMark(status: row.status)
+            StatusMark(status: row.status, color: row.color)
             VStack(alignment: .leading, spacing: 2) {
                 if row.isEditing {
                     EntryTextField(text: $model.editText, placeholder: row.text, label: "Reference",
@@ -64,14 +69,14 @@ struct ReviewRowView: View {
                                    onFocus: { model.reviewFocusChanged(.editing, isFocused: true) },
                                    onKey: { model.handleEntryKey($0) },
                                    onBlur: { model.reviewFocusChanged(.editing, isFocused: false) })
-                        // In the title's place, its text where the title's was: the bezel's
-                        // insets don't move the row.
+                        // In the typed text's place, its text where it was: the bezel's insets
+                        // don't move the row.
                         .padding(.vertical, -3)
                         .padding(.leading, -4)
                     details(marksBelow: false)
                 } else {
-                    // The title whole and its marks beside it when they fit on a line; else the
-                    // marks go under it, next to the mode line or alone. Only when the title
+                    // The typed text whole and its marks beside it when they fit on a line; else
+                    // the marks go under it, next to the mode line or alone. Only when the text
                     // alone is wider than the column is its middle cut.
                     ViewThatFits(in: .horizontal) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -87,10 +92,11 @@ struct ReviewRowView: View {
                         }
                     }
                 }
-                // What to act on: primary.
+                // What to act on: in the issue color.
                 if let message = row.message {
                     Text(message)
                         .font(.callout)
+                        .foregroundStyle(Look.amber)
                 }
                 if !row.candidates.isEmpty {
                     FlowLayout(spacing: 6, rowSpacing: 6) {
@@ -102,26 +108,34 @@ struct ReviewRowView: View {
                 }
             }
             Spacer(minLength: 8)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let count = row.slideCount {
-                    Text(count)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .fixedSize()
-                }
-                if let color = row.color {
-                    // The group's color, as its thumbnails' bar shows it; the preview's well names it.
-                    Circle()
-                        .fill(Color(rgba: color))
-                        .overlay(Circle().strokeBorder(.separator))
-                        .frame(width: 10, height: 10)
-                        .accessibilityHidden(true)
-                }
+            if let trailing = row.trailingText {
+                Text(trailing)
+                    .font(.subheadline)
+                    .fontWeight(row.needsAttention ? .semibold : .regular)
+                    .foregroundStyle(row.needsAttention ? AnyShapeStyle(Look.amber) : AnyShapeStyle(.tertiary))
+                    .monospacedDigit()
+                    .fixedSize()
+                    // The mark says it already.
+                    .accessibilityHidden(row.needsAttention)
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 2)
         // One element to read; a row with buttons or a field keeps them reachable.
         .accessibilityElement(children: row.candidates.isEmpty && !row.isEditing ? .combine : .contain)
+    }
+}
+
+/// An issue row's ground: `amberFill` with an amber edge and 8 corners, inside the list's row
+/// insets as the system's selection is.
+struct IssueRowBackground: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(Look.amberFill)
+            .strokeBorder(Look.amberEdge)
+            .padding(.horizontal, 8)
+            // Two issue rows in a row stand apart.
+            .padding(.vertical, 2)
     }
 }
 
@@ -148,17 +162,24 @@ private struct CandidateButton: View {
     }
 }
 
-/// The row's mark: a check when it was read as meant, a warning when it needs attention, a
-/// blank of the same width while nothing is planned, so the texts stay aligned.
+/// The row's mark, in an 18 pt column so the texts stay aligned: the group's color as a 12 pt
+/// rounded square when it was read (VoiceOver: `Was read`), the warning mark when it needs
+/// attention, a blank while nothing is planned.
 private struct StatusMark: View {
     let status: ReviewRow.Status
+    let color: RGBAColor?
 
     var body: some View {
         switch status {
         case .read:
-            Image(systemName: "checkmark.circle")
-                .foregroundStyle(.secondary)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(color.map { Color(rgba: $0) } ?? .clear)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.separator))
+                .frame(width: 12, height: 12)
+                // Centred on the first line's capitals: its baseline 1 pt above its foot.
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 .frame(width: WarningMark.width)
+                .accessibilityElement()
                 .accessibilityLabel(status.spokenLabel ?? "")
         case .needsAttention:
             WarningMark()
