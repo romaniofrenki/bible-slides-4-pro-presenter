@@ -73,6 +73,55 @@ struct ColumnPreviewTests {
         #expect(!preview.fitWarns)
     }
 
+    /// A slide that overflows and lacks a counterpart: the overflow is said, and it warns.
+    @Test func anOverflowWinsOverAMissingCounterpart() async throws {
+        try harness.importTranslation(Self.translation("full", verses: ["aaaaaa", "bbbbbb", "cccccc", "dddddd"]))
+        try harness.importTranslation(Self.translation("gap", verses: ["aaaaaa", "bbbbbb", "cccccc", nil]))
+        let model = await harness.model()
+        model.setTranslations(["full", "gap"], typedIn: nil)
+        await model.read("Ин 1:2-4")
+        let units = model.groups[0].slides.flatMap(\.unitIDs)
+        model.setOverrides(Dictionary(uniqueKeysWithValues: units[1...2].map { ($0, .joinPrevious) }),
+                           for: model.entries[0].id)
+        await model.settled()
+        let slide = try #require(model.preview.groups[0].slides.first { $0.marks.kinds.contains(.noCounterpart) })
+        #expect(slide.marks.kinds.isSuperset(of: [.overflow, .noCounterpart]))
+        model.preview.select(slide.id)
+        let preview = try #require(model.columnPreview)
+        #expect(preview.fitText.contains("overflow"))
+        #expect(!preview.fitText.contains("no counterpart"))
+        #expect(preview.fitWarns)
+    }
+
+    /// A part of a verse cut by the box fits: the column says so, without a warning.
+    @Test func aCutVersesPartFitsOnTheSlide() async throws {
+        try harness.importTranslation(Self.translation("long", verses: ["aaa bbb ccc ddd eee fff ggg hhh", "short"]))
+        let model = await harness.model()
+        model.setTranslations(["long"], typedIn: nil)
+        await model.read("Ин 1:1-2")
+        let slide = try #require(model.preview.groups[0].slides.first { $0.marks.kinds == [.split] })
+        model.preview.select(slide.id)
+        let preview = try #require(model.columnPreview)
+        #expect(preview.fitText == "Fits on the slide")
+        #expect(!preview.fitWarns)
+    }
+
+    /// What VoiceOver says after the slide's label: its place, its group and its fit.
+    @Test func theSpokenValueIsThePlaceTheGroupAndTheFit() async throws {
+        let model = await model()
+        model.preview.select(model.preview.groups[0].slides[1].id)
+        let preview = try #require(model.columnPreview)
+        #expect(preview.spokenValue == "Slide 2 of 2, Иоанна 3:16-18, Fits on the slide")
+    }
+
+    /// John 1 of the given verses (`nil`: the verse is missing), Synodal numbering.
+    private static func translation(_ id: String, verses: [String?]) -> TranslationData {
+        TranslationData(
+            info: TranslationInfo(id: id, name: id, shortName: id, language: "ru",
+                                  numbering: Numbering(scheme: "rsc", corrections: [])),
+            books: [.init(code: "JHN", name: "Иоанна", chapters: [[nil] + verses])])
+    }
+
     // MARK: - No slide
 
     /// With slides but none selected, the column says so.

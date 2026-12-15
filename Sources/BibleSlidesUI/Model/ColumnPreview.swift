@@ -19,6 +19,10 @@ public struct ColumnPreview: Equatable, Sendable {
     public var fitText: String
     /// The fit is an issue (an overflow, a verse without a counterpart): said in amber.
     public var fitWarns: Bool
+
+    /// What VoiceOver says after the slide's spoken label: `Slide 1 of 2, Иоанна 3:16-18, Fits on
+    /// the slide`.
+    public var spokenValue: String { [position, groupName, fitText].joined(separator: ", ") }
 }
 
 extension AppModel {

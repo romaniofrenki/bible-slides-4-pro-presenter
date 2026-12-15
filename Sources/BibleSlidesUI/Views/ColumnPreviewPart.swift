@@ -73,6 +73,6 @@ private struct SelectedSlide: View {
         // One VoiceOver stop: the slide, its place, its group and its fit.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(slide.spokenLabel)
-        .accessibilityValue([preview.position, preview.groupName, preview.fitText].joined(separator: ", "))
+        .accessibilityValue(preview.spokenValue)
     }
 }
