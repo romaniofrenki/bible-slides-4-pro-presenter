@@ -8,7 +8,7 @@ The app takes the look the user chose, mockup 11b: a dark ProPresenter companion
 
 | Ticket | Goal | Covers | Status |
 |---|---|---|---|
-| [E13-T01](T01-dark-palette-tokens.md) | Dark always, the shared tokens and the ProPresenter-like palette; the walk's pairs collapse | OUT-6 | in-review |
+| [E13-T01](T01-dark-palette-tokens.md) | Dark always, the shared tokens and the ProPresenter-like palette; the walk's pairs collapse | OUT-6 | done |
 | [E13-T02](T02-toolbar.md) | The toolbar's capsule groups | — | todo |
 | [E13-T03](T03-review-column.md) | The Review list as a library column | IN-6 | todo |
 | [E13-T04](T04-grid-status-bar.md) | The grid's label bars, group headers and no-slides strip; the status bar | PRV-1, PRV-2 | todo |
