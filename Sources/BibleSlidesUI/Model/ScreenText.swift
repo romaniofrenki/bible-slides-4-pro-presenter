@@ -132,6 +132,16 @@ extension AppModel {
             : "None of the entries gives slides. Fix or remove the marked ones."
     }
 
+    /// The status bar's parts, in order: the theme's name, the preset in use for the list's number
+    /// of languages, and the counts (`4 groups, 9 slides`), left out while there are no slides.
+    public var statusParts: [String] {
+        let preset = workspace.translationIDs.count > 1 ? presetsInUse.two : presetsInUse.one
+        let groups = preview.groups
+        let counts = groups.isEmpty ? nil
+            : Self.counted(groups.count, "group") + ", " + Self.counted(groups.reduce(0) { $0 + $1.slides.count }, "slide")
+        return [themeName, preset.preset.name] + (counts.map { [$0] } ?? [])
+    }
+
     // MARK: - Words
 
     /// `1 slide`, `2 slides`. English plurals only: a language with other plural forms needs
