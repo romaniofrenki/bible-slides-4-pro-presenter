@@ -38,14 +38,11 @@ struct WindowToolbar: ToolbarContent {
             }
         }
         .withoutSharedBackground()
-        // A flexible space: without it the trailing items would follow the others instead of
-        // sitting at the trailing edge.
-        ToolbarItem(placement: .automatic) {
-            Spacer()
-        }
+        flexibleSpace
         ToolbarItem(placement: .automatic) {
             // A toggle, so the toolbar shows it on while the column is open.
-            Toggle(isOn: Binding(get: { model.inspectorIsOpen }, set: { model.inspectorIsOpen = $0 })) {
+            @Bindable var model = model
+            Toggle(isOn: $model.inspectorIsOpen) {
                 Label("Inspector", systemImage: "sidebar.trailing")
             }
             .toggleStyle(.button)
@@ -60,6 +57,20 @@ struct WindowToolbar: ToolbarContent {
                 .buttonStyle(.borderedProminent)
                 .help("Export the presentation (⌘E)")
                 .disabled(!model.canOpenExport)
+        }
+    }
+
+    /// The flexible space before the trailing items: without it they would follow the others
+    /// instead of sitting at the trailing edge. The system's flexible spacer from macOS 26, where
+    /// an item of our own (a `Spacer`) would get a capsule of its own; the `Spacer` item before.
+    @ToolbarContentBuilder
+    private var flexibleSpace: some ToolbarContent {
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.flexible)
+        } else {
+            ToolbarItem(placement: .automatic) {
+                Spacer()
+            }
         }
     }
 
