@@ -31,7 +31,7 @@ typography:
   headline:
     fontFamily: "SF Pro (the system font, .headline)"
     fontSize: "13px"
-    fontWeight: 600
+    fontWeight: 700
   body:
     fontFamily: "SF Pro (the system font, .body)"
     fontSize: "13px"
@@ -199,7 +199,7 @@ Near-black, stepped surfaces with saturated group colors on them, and one warm s
 - **Amber edge** (`amberEdge`): the 1 pt edge around the amber fill, the rule inside the issue capsule, the line under the problem bar over the grid, the no-slides strip's dashed edge.
 - **The accent** is the system's (the user's choice; its default blue is the mockup's): the prominent buttons (`Export…`, `Read the List`, `Save`, `Done`), the system selection, the add field's 2 pt edge while it has the caret, the cursor on the large slide while the preview has the focus, a pin that counts, a mapped box in the layout picture, the builder's selected number cells.
 - **System red** (`.red`): the overflow's icon off a group color (on a row, in a header's marks line).
-- **System gray** (`NSColor.systemGray`): on the large slide, the marks between verses, the cursor while the preview hasn't the focus and a pin that changes nothing; the join handle's circle.
+- **System gray** (`NSColor.systemGray`): on the large slide, the marks between verses, the cursor while the preview hasn't the focus and a pin that changes nothing; the join handle's circle, its glyph in `textBackgroundColor`.
 - **Keyboard focus color** (`keyboardFocusIndicatorColor`): the paste area's 3 pt edge while a file is dragged over the screen, and the 2 pt ring of the builder's highlighted number cell.
 
 ### Text
@@ -227,7 +227,7 @@ The system's label colors, which the dark appearance makes light: `.primary` for
 
 ### Hierarchy
 
-- **Headline** (`.headline`, 13 pt semibold): a column's heading (`Review`, `Preview`, `Inspector`), a screen's or a sheet's title, the builder's reference.
+- **Headline** (`.headline`, 13 pt bold): a column's heading (`Review`, `Preview`, `Inspector`), a screen's or a sheet's title, the builder's reference.
 - **Body** (`.body`, 13 pt): all other text, the pasted list, labels, sentences. The reference as typed on a Review row and in a header is body **semibold**.
 - **Callout** (`.callout`, 12 pt): a second line under a body line (a row's reading and sentence, the problem bar's detail), the label bar's words, a header's reading and marks line, the no-slides strip, the Inspector's row labels and the entry's title (semibold), the right column's group name and fit, the large slide's marks in words.
 - **Subheadline** (`.subheadline`, 11 pt): counts and quiet bars: a heading's count, a row's `2 slides` or `Issue`, the status bar, the Translations list's titles (semibold).
