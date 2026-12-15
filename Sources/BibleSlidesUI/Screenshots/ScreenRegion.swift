@@ -29,13 +29,23 @@ final class ScreenRegions {
         let bounds = CGRect(origin: .zero, size: window.frame.size)
         var frames: [String: CGRect] = [:]
         for marker in markers {
-            guard let view = marker.view.view, view.window === window, !view.isHiddenOrHasHiddenAncestor else { continue }
-            let frame = view.convert(view.bounds, to: nil)
-            let flipped = CGRect(x: frame.minX, y: bounds.height - frame.maxY, width: frame.width, height: frame.height)
-                .intersection(bounds)
+            guard let whole = Self.wholeFrame(of: marker.view.view, in: window) else { continue }
+            let flipped = whole.intersection(bounds)
             if !flipped.isEmpty { frames[marker.name] = flipped }
         }
         return frames
+    }
+
+    /// The named part's whole frame in `window`, as `frames(in:)` gives it but not clipped to the
+    /// window (a part sliding in reaches past its edge); nil while it isn't shown there.
+    func wholeFrame(of name: String, in window: NSWindow) -> CGRect? {
+        markers.lazy.compactMap { $0.name == name ? Self.wholeFrame(of: $0.view.view, in: window) : nil }.first
+    }
+
+    private static func wholeFrame(of view: NSView?, in window: NSWindow) -> CGRect? {
+        guard let view, view.window === window, !view.isHiddenOrHasHiddenAncestor else { return nil }
+        let frame = view.convert(view.bounds, to: nil)
+        return CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
     }
 }
 

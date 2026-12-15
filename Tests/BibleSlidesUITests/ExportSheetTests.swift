@@ -338,6 +338,8 @@ struct ExportSheetTests {
     @Test func goingToItOpensTheInspectorAndClosesTheSheet() async throws {
         try installEmptyBible()
         let model = try await modelWithEmptyLanguage2("Ин 3:16")
+        // Open at launch (E13): closed first, to see it open.
+        model.inspectorIsOpen = false
         let sheet = try openSheet(model)
         #expect(!model.inspectorIsOpen)
         model.goTo(try #require(sheet.needsALook.first))

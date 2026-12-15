@@ -208,12 +208,3 @@ struct PreviewInTheModelTests {
         }
     }
 }
-
-/// The fake measurer, with every box that fits only just fitting.
-private struct TightMeasurer: Measurer {
-    func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
-        var fit = try fakeMeasurer.measure(text, in: box)
-        fit.tight = fit.fits
-        return fit
-    }
-}

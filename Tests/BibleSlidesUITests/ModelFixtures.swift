@@ -84,6 +84,15 @@ final class GateMeasurer: Measurer, @unchecked Sendable {
     }
 }
 
+/// The fake measurer, with every box that fits only just fitting.
+struct TightMeasurer: Measurer {
+    func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
+        var fit = try fakeMeasurer.measure(text, in: box)
+        fit.tight = fit.fits
+        return fit
+    }
+}
+
 /// Reads a theme as the app does, but blocks on a file whose path contains `marker` until
 /// `open()`: as when macOS's prompt for the Documents folder waits for an answer.
 final class GateThemeReader: @unchecked Sendable {

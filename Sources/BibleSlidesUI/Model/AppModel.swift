@@ -209,8 +209,9 @@ public final class AppModel {
     /// Притчи 9:1`); `reviewAnnouncementCount` grows each time, so the same words are said again.
     public internal(set) var reviewAnnouncement: String?
     public internal(set) var reviewAnnouncementCount = 0
+    /// The right column (the selected slide over the Inspector) is open: at launch it is (E13).
     /// Not undone.
-    public var inspectorIsOpen = false
+    public var inspectorIsOpen = true
     /// `New List` was asked for while the workspace has entries: the window asks before it
     /// clears them (`confirmNewList`, `cancelNewList`).
     public private(set) var pendingNewList = false

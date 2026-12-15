@@ -15,8 +15,9 @@
 # first item; 12f (the copyright sentence) must name `export.copyright`; 16b and 17 must name the Add button;
 # 15-review-states-smallest must name `toolbar.issues` (the count still fits in the toolbar);
 # 80-new-look (the mockup's list at the mockup's window) its fifth row, the inspector and the issue
-# capsule (`toolbar.issues`); 01 and 02 a settings row (`paste.settings`) at least 600 pt wide, its
-# pop-ups not cut to a letter (E13-T06: the bundle's walk opens at the window frame macOS saved). The
+# capsule (`toolbar.issues`) and the right column's slide; 10b the right column's fit in words;
+# 01 and 02 a settings row (`paste.settings`) at least 600 pt wide, its pop-ups not cut to a
+# letter (E13-T06: the bundle's walk opens at the window frame macOS saved). The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -84,6 +85,7 @@ PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspect
           02c-paste-inspector-smallest 07-paste-file-refused 03-workspace 04-workspace-inspector
           05-nothing-planned 06-paste-no-theme 08-preview-one-language 09-preview-two-languages
           58-preview-translation-name 09-preview-two-languages-inspector-smallest 10-preview-marks
+          10b-preview-marks-inspector
           11-preview-large 12-export 13-export-refused 13-export-refused-smallest 14-export-saved
           12f-export-copyright 12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest
           15-review-states 15-review-states-smallest 15-review-states-inspector-smallest 16-review-editing
@@ -117,11 +119,13 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "80-new-look review.row.5"
          "80-new-look preview.strip.1"
          "80-new-look inspector"
-         "80-new-look toolbar.issues")
+         "80-new-look toolbar.issues"
+         "80-new-look inspector.preview.slide"
+         "10b-preview-marks-inspector inspector.preview.fit")
 # Regions that must be at least so wide, in points: Paste's settings row at its first showing.
 WIDTHS=("01-paste-empty paste.settings 600"
         "02-paste-text paste.settings 600")
-LIMIT=180   # seconds a run may take (the walk writes 81 pictures, about 1.5 s each)
+LIMIT=180   # seconds a run may take (the walk writes 82 pictures, about 1.5 s each)
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"
 THEME_ARGS=()

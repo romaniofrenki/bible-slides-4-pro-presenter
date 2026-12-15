@@ -45,6 +45,8 @@ public final class ScreenshotWalk {
     /// How many times the walk lays the window out and draws it, at most, before a picture: it
     /// takes the picture once the last `stableDrawings` are the same, with the parts' frames.
     static let settleTries = 30
+    /// How many times the walk looks, 50 ms apart, for the right column to come to rest.
+    static let columnTries = 100
     /// The drawings before any counts: an animation may hold still for a moment first.
     static let minimumDrawings = 6
     /// How many drawings in a row must be the same.
@@ -107,6 +109,9 @@ public final class ScreenshotWalk {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let window = try await mainWindow()
             prepare(window)
+            // The right column is open at launch (E13); the pictures show it where they are about
+            // it (`-inspector`, `38`, `57`, `80`) and the rest their state at full width.
+            model.inspectorIsOpen = false
             let listMode = model.workspace.job.mode
             try await shoot("01-paste-empty", window)
             model.pasteText = Self.sampleList
@@ -264,6 +269,13 @@ public final class ScreenshotWalk {
         model.setOverrides(Dictionary(psalm.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
                            for: model.preview.groups[1].id)
         try await shoot("10-preview-marks", window)
+        // E13-T05: the psalm's overflowing slide in the right column, its fit in amber words.
+        if let overflowing = model.preview.groups[1].slides.first {
+            model.preview.select(overflowing.id)
+            model.inspectorIsOpen = true
+            try await shoot("10b-preview-marks-inspector", window)
+            model.inspectorIsOpen = false
+        }
         model.newList()
         model.language1ID = language1
     }
@@ -955,6 +967,7 @@ public final class ScreenshotWalk {
             window.contentView?.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(50))
         }
+        try await waitForTheColumn(name, window)
         // Every 100 ms the window is laid out and, from the fourth time on, drawn with the parts'
         // frames at that moment; the picture is taken once the last `stableDrawings` are the
         // same, and never before the `minimumDrawings`th time: an animation (the inspector
@@ -980,7 +993,7 @@ public final class ScreenshotWalk {
             last = (drawn, pixels, frames)
             if attempt >= Self.minimumDrawings, same >= Self.stableDrawings - 1 { break }
             if attempt == Self.settleTries {
-                FileHandle.standardError.write(Data("\(name): the window still changed after \(attempt) drawings; the last one is kept\n".utf8))
+                throw Failure(description: "\(name): the window still changed after \(attempt) drawings")
             }
         }
         guard let png = last?.picture.representation(using: .png, properties: [:]) else {
@@ -996,6 +1009,29 @@ public final class ScreenshotWalk {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try png.write(to: folder.appendingPathComponent("\(name).png"))
         try encoder.encode(file).write(to: folder.appendingPathComponent("\(name).regions.json"))
+    }
+
+    /// The right column slides in and out on its own clock, and on a busy Mac it can hold still
+    /// mid-way long enough to pass for settled: waits until it is where the model says, open with
+    /// its whole frame ending at the window's trailing edge, or closed and out of the window.
+    /// Fails after `columnTries` looks 50 ms apart.
+    private func waitForTheColumn(_ name: String, _ window: NSWindow) async throws {
+        let open = model.inspectorIsOpen
+        for _ in 0..<Self.columnTries {
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            let inPlace = if open {
+                // Within a point: at rest it can end half a point past the edge.
+                regions.wholeFrame(of: "inspector", in: window).map { abs($0.maxX - window.frame.width) <= 1 } == true
+            } else {
+                regions.frames(in: window)["inspector"] == nil
+            }
+            if inPlace { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let frame = regions.wholeFrame(of: "inspector", in: window).map { "\($0)" } ?? "none"
+        throw Failure(description: "\(name): the right column didn't come to rest \(open ? "open" : "closed"): "
+                      + "its frame \(frame) in a window \(window.frame.width) wide")
     }
 
     /// The window's frame view drawn by itself (`cacheDisplay`, which needs no screen recording)
