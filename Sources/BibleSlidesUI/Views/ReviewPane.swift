@@ -16,7 +16,8 @@ struct ReviewPane: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            ReviewHeading()
+            // `Review` and the count (`5 references`).
+            PaneHeading(title: "Review", trailing: model.reviewCountText)
             if let empty = model.reviewEmptyText {
                 Text(empty)
                     .foregroundStyle(.secondary)
@@ -96,39 +97,6 @@ struct ReviewPane: View {
         }
         .background(Look.pane)
         .screenRegion("review")
-    }
-}
-
-/// The column's heading: `Review` and, at its trailing edge, the count (`5 references`), over a
-/// rule.
-private struct ReviewHeading: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Review")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                if let count = model.reviewCountText {
-                    Text(count)
-                        .font(.subheadline)
-                        .foregroundStyle(.tertiary)
-                        .monospacedDigit()
-                }
-            }
-            .padding(.horizontal, 16)
-            .frame(height: 36)
-            PaneRule()
-        }
-    }
-}
-
-/// A line between parts of the pane.
-private struct PaneRule: View {
-    var body: some View {
-        Look.rule.frame(height: 1)
     }
 }
 

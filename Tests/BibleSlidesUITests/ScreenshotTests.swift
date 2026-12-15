@@ -19,6 +19,8 @@ struct ScreenshotTests {
         let rows = (1...4).map { "review.row.\($0)" }
         let groups = (1...2).flatMap { ["preview.group.\($0)", "preview.header.\($0)", "preview.slide.\($0)"] }
         let preview = ["preview.grid", "preview.status"] + groups
+        // E13-T05: the right column's selected slide, over the Inspector.
+        let column = ["inspector", "inspector.preview", "inspector.preview.slide", "inspector.preview.fit"]
         let workspace = ["toolbar", "review", "preview"] + rows + preview
         // The psalm and the cut verse: two groups, the cut verse's slides 2 to 4.
         let twoLanguages = ["toolbar", "review", "preview", "review.row.1", "review.row.2"] + preview
@@ -112,7 +114,7 @@ struct ScreenshotTests {
             "02c-paste-inspector-smallest": paste + ["inspector"],
             "07-paste-file-refused": paste + ["paste.notice"],
             "03-workspace": workspace,
-            "04-workspace-inspector": workspace + ["inspector"],
+            "04-workspace-inspector": workspace + column,
             "05-nothing-planned": nothingPlanned,
             "06-paste-no-theme": paste + ["problem"],
             // The sample list again, the psalm's second slide selected.
@@ -121,12 +123,14 @@ struct ScreenshotTests {
             // E08-T04: the same list with the translation's name after each reference, both languages.
             "58-preview-translation-name": twoLanguages,
             // At 1000 × 700 beside the inspector: one thumbnail a row, the first group in view.
-            "09-preview-two-languages-inspector-smallest": ["toolbar", "review", "preview", "inspector", "review.row.1",
+            "09-preview-two-languages-inspector-smallest": column + ["toolbar", "review", "preview", "review.row.1",
                                                             "review.row.2", "preview.grid", "preview.status",
                                                             "preview.header.1", "preview.group.1", "preview.slide.1"],
             // The psalm's verses joined: one slide that overflows.
             // The third group is the made-up verse that fits only just.
             "10-preview-marks": workspace + ["preview.group.3"],
+            // E13-T05: the psalm's slide that overflows, selected, in the right column.
+            "10b-preview-marks-inspector": workspace + ["preview.group.3"] + column,
             "11-preview-large": large,
             // E06-T06: the Export sheet over the workspace, drawn from its own window.
             "12-export": clean,
@@ -146,7 +150,7 @@ struct ScreenshotTests {
             // `Next Issue` still fit.
             "15-review-states-smallest": review + ["toolbar.issues"],
             // The densest state beside the inspector at the smallest window.
-            "15-review-states-inspector-smallest": review + ["inspector"],
+            "15-review-states-inspector-smallest": review + ["inspector", "inspector.preview", "inspector.preview.empty"],
             // The third row edited in place.
             "16-review-editing": review,
             // Every entry removed: the list's empty text, the add field.
@@ -196,7 +200,7 @@ struct ScreenshotTests {
             "37-builder-across-chapters": builder + ["review.add"],
             // E07-T02: an entry selected with a mode of its own: its section of the inspector (the
             // mode, the color, `Clear Breaks`), and its row, which says so.
-            "38-inspector-entry": breaksRows + ["inspector", "inspector.entry", "inspector.entry.color",
+            "38-inspector-entry": breaksRows + column + ["inspector.entry", "inspector.entry.color",
                                                 "inspector.entry.breaks", "preview.grid", "preview.status"],
             // The list's own `Splitting` set to the longest choice, in the inspector.
             "38b-inspector-list-mode": breaksRows + ["inspector", "inspector.entry", "preview.grid", "preview.status"],
@@ -208,7 +212,7 @@ struct ScreenshotTests {
             // five rows, `Нечто 1:1` giving no slides, the first two groups and their first slides,
             // and the inspector beside them. E13-T02: the amber issue capsule in the toolbar's middle;
             // E13-T04: `Нечто 1:1`'s no-slides strip in the grid.
-            "80-new-look": ["toolbar", "toolbar.issues", "review", "preview", "inspector", "preview.strip.1"]
+            "80-new-look": ["toolbar", "toolbar.issues", "review", "preview", "preview.strip.1"] + column
                 + (1...5).map { "review.row.\($0)" } + preview,
             "61-breaks-fill-large": ["toolbar", "review", "preview", "review.row.1", "preview.large", "preview.status",
                                      "preview.large.note", "preview.large.cursor", "preview.large.keys"],

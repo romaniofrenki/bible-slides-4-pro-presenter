@@ -107,6 +107,9 @@ public final class ScreenshotWalk {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let window = try await mainWindow()
             prepare(window)
+            // The right column is open at launch (E13); the pictures show it where they are about
+            // it (`-inspector`, `38`, `57`, `80`) and the rest their state at full width.
+            model.inspectorIsOpen = false
             let listMode = model.workspace.job.mode
             try await shoot("01-paste-empty", window)
             model.pasteText = Self.sampleList
@@ -264,6 +267,13 @@ public final class ScreenshotWalk {
         model.setOverrides(Dictionary(psalm.dropFirst().map { ($0, .joinPrevious) }, uniquingKeysWith: { first, _ in first }),
                            for: model.preview.groups[1].id)
         try await shoot("10-preview-marks", window)
+        // E13-T05: the psalm's overflowing slide in the right column, its fit in amber words.
+        if let overflowing = model.preview.groups[1].slides.first {
+            model.preview.select(overflowing.id)
+            model.inspectorIsOpen = true
+            try await shoot("10b-preview-marks-inspector", window)
+            model.inspectorIsOpen = false
+        }
         model.newList()
         model.language1ID = language1
     }
