@@ -44,15 +44,6 @@ struct IssuesTests {
         return model
     }
 
-    /// Every box that fits only just fitting.
-    private struct TightMeasurer: Measurer {
-        func measure(_ text: BoxText, in box: Box) throws(StylerError) -> Fit {
-            var fit = try fakeMeasurer.measure(text, in: box)
-            fit.tight = fit.fits
-            return fit
-        }
-    }
-
     private func join(_ model: AppModel, entry: Int, units: ClosedRange<Int>) async {
         let ids = model.groups[entry].slides.flatMap(\.unitIDs)
         model.setOverrides(Dictionary(uniqueKeysWithValues: ids[units].map { ($0, BreakDecision.joinPrevious) }),

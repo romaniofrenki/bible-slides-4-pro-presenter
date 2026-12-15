@@ -228,7 +228,7 @@ A value that is missing, of the wrong type or unknown (an older or broken store)
 
 ### What the views read
 
-Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `themeProblem`, `selection` and `inspectorIsOpen`, each with a test:
+Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `themeProblem`, `selection` and `inspectorIsOpen` (true at launch: the right column is open), each with a test:
 
 | Property | What it gives |
 |---|---|
@@ -240,6 +240,7 @@ Besides `screen`, `pasteText`, `workspace`, `output`, `isPlanning`, `problem`, `
 | `preview` | the Preview pane's state, a `PreviewModel` ([below](#the-preview)) |
 | `gridItems` | the slide grid's items, one per entry in list order (`SlideGridItem`): `text`, the reference as typed (the row's), and `detail`, for an entry with slides its reading and slide count (`Иоанна 3:16-17 · 2 slides`, the reading left out when it is the typed text) with its `group`, for one that gives none why (the row's sentence) and `trailingText` `No slides`; none while nothing is planned. View-free tests: `SlideGridTests` |
 | `statusParts` | the status bar's parts: `themeName`, the name of the preset in use for the list's number of languages, and the counts (`4 groups, 9 slides`, left out while there are no slides); `statusLines`, the lines to try in a bar too narrow for them, widest first: all the parts, then without the preset, then without the theme (the counts, or with no counts the theme, stay to the last) |
+| `columnPreview`, `columnPreviewEmptyText` | the right column's preview of the selected slide (`ColumnPreview`): the slide and its group's `color` (for its label bar), `sizeText` (the layout's size, `1920 × 1080`), `position` (`Slide 1 of 2`), `groupName` (`Иоанна 3:16-18`), `fitText` (`Fits on the slide`; else the slide's first issue, an overflow before no counterpart, as the large slide words it, `Verse box: overflow, 2 lines hidden`; else its tight fit, `Verse box: tight fit`; a part of a cut verse fits and isn't said) and `fitWarns` (the fit is an issue: said in amber); nil without a selected slide, when `columnPreviewEmptyText` says why: `previewEmptyText` while there are no slides, `Нечто 1:1 gives no slides.` for a selected entry that gives none, else `No slide is selected.`. View-free tests: `ColumnPreviewTests` |
 | `previewEmptyText` | `themeReadingText` while the theme is read; `No slides until the theme file can be read.` with a theme problem; `No slides until the problem above is solved.` with another problem; `Nothing planned yet.`, `No slides yet: the list is empty.` or `None of the entries gives slides. Fix or remove the marked ones.`; nil when there are slides |
 | `problemNotice` | the bar for `problem`: its sentence, `Looked for <file>` and whether `Choose Theme File…` is offered (both only when the theme file is the problem), and `offersMapping` ([above](#the-presets-in-use-th-4)); without a problem, the translations the plan went ahead without (their reasons as the second line), else `fallbackNotice`; nil when there is none |
 | `presetsOffered(languages:)`, `presetInUse(languages:)`, `presetsProblem` | the presets for the theme file in use, the one the list uses with whether it fell back, and why the store isn't the app's own ([above](#the-presets-in-use-th-4)) |

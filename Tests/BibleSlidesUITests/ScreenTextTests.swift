@@ -55,6 +55,8 @@ struct ScreenTextTests {
 
     @Test func theInspectorsMenuItemSaysWhatItWillDo() async {
         let model = await harness.model()
+        // Open at launch (E13): hidden first, to see both titles.
+        model.inspectorIsOpen = false
         #expect(model.inspectorMenuTitle == "Show Inspector")
         model.inspectorIsOpen = true
         #expect(model.inspectorMenuTitle == "Hide Inspector")
