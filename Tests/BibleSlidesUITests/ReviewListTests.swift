@@ -22,34 +22,53 @@ struct ReviewListTests {
 
     // MARK: - Rows
 
-    @Test func aReadRowShowsTheReferenceAsReadItsSlidesAndItsColor() async {
+    /// A row's first line is the reference as typed, its second how it was read (E13: the
+    /// operator scans for what they typed; the reading is the check), the slide count at its end.
+    @Test func aReadRowShowsTheReferenceAsTypedHowItWasReadItsSlidesAndItsColor() async {
         let model = await model("Ин 3:16-18\nНечто 1:1")
         let rows = model.reviewRows
-        #expect(rows[0].title == "Иоанна 3:16-18")
-        #expect(rows[0].slideCount == "2 slides")
+        #expect(rows[0].text == "Ин 3:16-18")
+        #expect(rows[0].reading == "Иоанна 3:16-18")
+        #expect(rows[0].trailingText == "2 slides")
         #expect(rows[0].message == nil)
         #expect(rows[0].color == model.groups[0].color)
         #expect(rows[0].color != nil)
-        // `Ин` is how `Иоанна` was typed: the same reference, so the typed text isn't repeated.
-        #expect(rows[0].typedText == nil)
         #expect(rows[0].candidates.isEmpty)
     }
 
-    @Test func aRowThatNeedsAttentionShowsTheTypedTextAndWhy() async {
+    /// An entry that needs attention: its typed text, why under it and `Issue` at its end; no
+    /// reading and no color.
+    @Test func aRowThatNeedsAttentionShowsTheTypedTextWhyAndIssue() async {
         let model = await model("Нечто 1:1")
         let row = model.reviewRows[0]
-        #expect(row.title == "Нечто 1:1")
-        #expect(row.typedText == nil)
+        #expect(row.text == "Нечто 1:1")
+        #expect(row.reading == nil)
         #expect(row.message == "No book called \"Нечто\"")
-        #expect(row.slideCount == nil)
+        #expect(row.trailingText == "Issue")
         #expect(row.color == nil)
     }
 
-    /// The typed text is shown under the title when its numbers aren't the title's.
-    @Test func theTypedTextShowsWhenItWasntReadAsTyped() async {
-        let model = await model("Ин 3:16-16")
-        #expect(model.reviewRows[0].title == "Иоанна 3:16")
-        #expect(model.reviewRows[0].typedText == "Ин 3:16-16")
+    /// The reading shows whenever it isn't the typed text: other numbers or only the book's
+    /// name written out.
+    @Test func theReadingShowsWhenItIsNotTheTypedText() async {
+        let model = await model("Ин 3:16-16\nИн 3:17")
+        #expect(model.reviewRows.map(\.text) == ["Ин 3:16-16", "Ин 3:17"])
+        #expect(model.reviewRows.map(\.reading) == ["Иоанна 3:16", "Иоанна 3:17"])
+    }
+
+    /// Typed as it is read: the second line is left out.
+    @Test func theReadingIsLeftOutWhenItIsTheTypedText() async {
+        let model = await model("Иоанна 3:16")
+        #expect(model.reviewRows[0].reading == nil)
+        #expect(model.reviewRows[0].trailingText == "1 slide")
+    }
+
+    /// While nothing is planned a row has no reading and nothing at its end.
+    @Test func aRowNotPlannedHasNoReadingAndNothingAtItsEnd() async {
+        let model = await harness.model(themeFile: harness.folder.appendingPathComponent("missing/Theme"))
+        await model.read("Ин 3:16")
+        #expect(model.reviewRows[0].reading == nil)
+        #expect(model.reviewRows[0].trailingText == nil)
     }
 
     @Test func aVersePastTheChaptersEndNamesTheChaptersLastVerse() async {
@@ -207,7 +226,7 @@ struct ReviewListTests {
         #expect(model.reviewFocus == .list)
         #expect(model.entries.map(\.id)[1] == entry)
         #expect(model.entries[1].text == "Притчи 9:1")
-        #expect(model.reviewRows[1].title == "Притчи 9:1")
+        #expect(model.reviewRows[1].text == "Притчи 9:1")
 
         model.undo()
         #expect(model.entries[1].text == "Нечто 1:1")
@@ -300,7 +319,7 @@ struct ReviewListTests {
         #expect(model.selection == model.entries[1].id)
         #expect(model.addText.isEmpty)
         #expect(model.reviewFocus == .addField)
-        #expect(model.reviewRows[1].title == "Притчи 9:1")
+        #expect(model.reviewRows[1].text == "Притчи 9:1")
     }
 
     @Test func severalPastedLinesAreAddedInOrderAsOneStep() async {

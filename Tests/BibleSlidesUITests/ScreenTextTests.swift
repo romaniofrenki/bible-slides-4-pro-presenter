@@ -93,6 +93,16 @@ struct ScreenTextTests {
         #expect(model.reviewRows.map(\.status) == [.notPlanned])
     }
 
+    /// The Review heading's count, at its trailing edge; none for an empty list.
+    @Test func theReviewHeadingCountsTheReferences() async {
+        let model = await harness.model()
+        #expect(model.reviewCountText == nil)
+        await model.read("Ин 3:16")
+        #expect(model.reviewCountText == "1 reference")
+        await model.read("Ин 3:16\nНечто 1:1\nИн 4:1\nИн 4:2\nИн 4:3")
+        #expect(model.reviewCountText == "5 references")
+    }
+
     @Test func theEmptyListSaysSo() async {
         let model = await harness.model()
         await model.read("Ин 3:16")

@@ -4,15 +4,11 @@ import SlidesCore
 /// One row of the Review pane: an entry of the list and what became of it, in words.
 public struct ReviewRow: Identifiable, Equatable, Sendable {
     public let id: ListEntry.ID
-    /// The entry as typed.
+    /// The entry as typed: the row's first line (`Ин 3:16-17`).
     public var text: String
-    /// The reference as read, in language 1's book name (`Иоанна 3:16-17`); the typed text while
-    /// it gives no slides.
-    public var title: String
-    /// The typed text, under the title, when its numbers aren't the title's (`Ин 3:16-16` read as
-    /// `Иоанна 3:16`, or a list typed in language 2's numbering); nil when it was read as typed.
-    /// A shortened book name is the same reference, so `Ин` under `Иоанна` isn't shown.
-    public var typedText: String?
+    /// The row's second line: the reference as read, in language 1's book name (`Иоанна 3:16-17`);
+    /// nil when it is the typed text, or while it gives no slides.
+    public var reading: String?
     /// `2 slides`, or why it gives none; nil while nothing is planned.
     public var result: String?
     public var status: Status
@@ -69,9 +65,16 @@ public struct ReviewRow: Identifiable, Equatable, Sendable {
     }
 
     public var needsAttention: Bool { status == .needsAttention }
-    /// `2 slides`, at the trailing edge; nil unless it was read.
-    public var slideCount: String? { status == .read ? result : nil }
-    /// Why it needs attention, in one sentence under the title; nil unless it does.
+    /// At the trailing edge: `2 slides` when it was read, `Issue` when it needs attention; nil
+    /// while nothing is planned.
+    public var trailingText: String? {
+        switch status {
+        case .notPlanned: nil
+        case .read: result
+        case .needsAttention: "Issue"
+        }
+    }
+    /// Why it needs attention, in one sentence under the typed text; nil unless it does.
     public var message: String? { status == .needsAttention ? result : nil }
 }
 
@@ -158,7 +161,6 @@ extension AppModel {
                 color = entry.color ?? Palette.standard.color(at: paletteIndex)
                 if entry.color == nil { paletteIndex += 1 }
             }
-            let title = group?.name ?? entry.text
             let candidates: [ReviewRow.Candidate] = typedIn.map { typedIn in
                 books.books.enumerated().map { index, book in
                     let bookName = typedIn.bookName(book) ?? book.code
@@ -166,18 +168,12 @@ extension AppModel {
                                                text: Self.text(entry.text, withBook: books.name, as: bookName))
                 }
             } ?? []
-            return ReviewRow(id: entry.id, text: entry.text, title: title,
-                             typedText: group != nil && Self.numbers(of: entry.text) != Self.numbers(of: title) ? entry.text : nil,
+            return ReviewRow(id: entry.id, text: entry.text,
+                             reading: group.map(\.name).flatMap { $0 == entry.text ? nil : $0 },
                              result: words, status: status, color: color, candidates: candidates,
                              modeText: entry.mode.flatMap { $0 == workspace.job.mode ? nil : $0.sentence },
                              isEditing: editingEntry == entry.id)
         }
-    }
-
-    /// The runs of digits in `text`, in order: what a reference's numbers are, whatever its book
-    /// name and separators.
-    private static func numbers(of text: String) -> [Substring] {
-        text.split { !($0.isASCII && $0.isWholeNumber) }
     }
 
     /// `text` with the book name as typed (`name`, at its start) replaced by `book`.

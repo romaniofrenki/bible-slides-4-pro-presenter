@@ -109,6 +109,13 @@ extension AppModel {
         inspectorIsOpen ? "Hide Inspector" : "Show Inspector"
     }
 
+    /// The Review heading's count at its trailing edge (`5 references`, `1 reference`); nil for an
+    /// empty list.
+    public var reviewCountText: String? {
+        let count = workspace.job.entries.count
+        return count == 0 ? nil : Self.counted(count, "reference")
+    }
+
     /// The Review pane's one sentence when the list has no entries.
     public var reviewEmptyText: String? {
         workspace.job.entries.isEmpty ? "The list is empty. Add a reference below." : nil
