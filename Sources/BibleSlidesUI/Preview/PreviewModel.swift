@@ -141,7 +141,7 @@ public final class PreviewModel {
     public static let thumbnailGap: Double = 20
     /// The color well's colors: the palette's, by name.
     public static let colorChoices: [ColorChoice] = zip(
-        ["Blue", "Orange", "Green", "Purple", "Red", "Teal", "Yellow", "Pink"], Palette.standard.colors
+        ["Red", "Blue", "Green", "Purple", "Orange", "Teal", "Magenta", "Olive"], Palette.standard.colors
     ).map { ColorChoice(name: $0, color: $1) }
 
     /// Where the pane should scroll: an entry's group (its entry was selected) or a slide (the

@@ -98,7 +98,6 @@ struct ScreenshotTests {
         // E11-T06: the Export sheet over a made-up online translation with a made-up notice: the
         // sentence that the file ends with the copyright notice.
         all["12f-export-copyright"] = clean + ["export.copyright"]
-        for (name, regions) in all { all[name + "-dark"] = regions }
         all["73-translations-online-smallest"] = ready
         // Two notices under the list at the smallest window: the failure of `Remove` and the file refused.
         all["76-translations-online-notices-smallest"] = online + ["translations.refusal", "translations.failure"]
@@ -112,19 +111,13 @@ struct ScreenshotTests {
             // The smallest window: the guard against the settings row's layout loop.
             "02c-paste-inspector-smallest": paste + ["inspector"],
             "07-paste-file-refused": paste + ["paste.notice"],
-            "07-paste-file-refused-dark": paste + ["paste.notice"],
             "03-workspace": workspace,
-            "03-workspace-dark": workspace,
             "04-workspace-inspector": workspace + ["inspector"],
             "05-nothing-planned": nothingPlanned,
-            "05-nothing-planned-dark": nothingPlanned,
             "06-paste-no-theme": paste + ["problem"],
-            "06-paste-no-theme-dark": paste + ["problem"],
             // The sample list again, the psalm's second slide selected.
             "08-preview-one-language": workspace,
-            "08-preview-one-language-dark": workspace,
             "09-preview-two-languages": twoLanguages,
-            "09-preview-two-languages-dark": twoLanguages,
             // E08-T04: the same list with the translation's name after each reference, both languages.
             "58-preview-translation-name": twoLanguages,
             // At 1000 × 700 beside the inspector: one thumbnail a row, the first group in view.
@@ -134,12 +127,9 @@ struct ScreenshotTests {
             // The psalm's verses joined: one slide that overflows.
             // The third group is the made-up verse that fits only just.
             "10-preview-marks": workspace + ["preview.group.3"],
-            "10-preview-marks-dark": workspace + ["preview.group.3"],
             "11-preview-large": large,
-            "11-preview-large-dark": large,
             // E06-T06: the Export sheet over the workspace, drawn from its own window.
             "12-export": clean,
-            "12-export-dark": clean,
             // The two entries left out and the psalm's overflowing slide.
             "12b-export-items": workspace + export + ["export.item.3"],
             "12c-export-failure": workspace + export + ["export.failure"],
@@ -149,29 +139,24 @@ struct ScreenshotTests {
             "13-export-refused": workspace + export + ["export.refusal", "export.hold"],
             "13-export-refused-smallest": workspace + export + ["export.refusal", "export.hold"],
             "14-export-saved": workspace + ["export", "export.file", "export.buttons"],
-            "14-export-saved-dark": workspace + ["export", "export.file", "export.buttons"],
             // A read row, one not found, an ambiguous book with its candidates (selected), a verse
             // past its chapter's end, and a row with a slide that overflows.
             "15-review-states": review,
-            "15-review-states-dark": review,
             // E12-T01: the toolbar at the smallest window, `Undo` and `Redo` in it: the count and
             // `Next Issue` still fit.
             "15-review-states-smallest": review + ["toolbar.issues"],
-            "15-review-states-dark-smallest": review + ["toolbar.issues"],
             // The densest state beside the inspector at the smallest window.
             "15-review-states-inspector-smallest": review + ["inspector"],
             // The third row edited in place.
             "16-review-editing": review,
-            "16-review-editing-dark": review,
             // Every entry removed: the list's empty text, the add field.
             "17-review-empty": ["toolbar", "review", "preview", "review.add", "review.add.button"],
-            "17-review-empty-dark": ["toolbar", "review", "preview", "review.add", "review.add.button"],
             // A misspelled book (IN-5): its suggestions as numbered candidates (row 2 selected), and
             // a row with none.
             "39-review-suggestions": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
                                       "review.row.3"],
             // E07-T03: the first entry moved down two places and still selected; the rows' dots in
-            // their new colors (the psalm's own red moved with it).
+            // their new colors (the psalm's own purple moved with it).
             "40-review-moved": ["toolbar", "review", "preview", "review.add", "review.row.1", "review.row.2",
                                 "review.row.3", "review.row.4"],
             // The densest rows at the pane's 300 pt, two languages: typed text under a read row,
@@ -183,14 +168,11 @@ struct ScreenshotTests {
             "16c-review-adding-smallest": review + ["review.add.typedIn"],
             // E07-T08: the built-in preset, a guess for two languages, and a slot missing.
             "30-theme-built-in": theme,
-            "30-theme-built-in-dark": theme,
             "31-theme-guessed": twoLanguageTheme,
-            "31-theme-guessed-dark": twoLanguageTheme,
             "32-theme-slot-missing": twoLanguageTheme + ["theme.hold"],
             "32-theme-slot-missing-smallest": twoLanguageTheme + ["theme.hold"],
             "32b-theme-not-a-theme": twoLanguageTheme + ["theme.problem"],
             "32c-theme-dense-smallest": twoLanguageTheme + ["theme.hold", "theme.notes"],
-            "32c-theme-dense-dark-smallest": twoLanguageTheme + ["theme.hold", "theme.notes"],
             "32d-theme-name": ["theme", "theme.name", "theme.name.problem"],
             "32e-theme-delete": ["theme", "theme.buttons"],
             "32f-theme-file-gone": ["theme", "theme.file", "theme.buttons"],
@@ -201,15 +183,12 @@ struct ScreenshotTests {
             "19-builder-chapter": builder + ["review.add"],
             // A range picked by two clicks, lit in the verse grid.
             "20-builder-range": builder + ["review.add"],
-            "20-builder-range-dark": builder + ["review.add"],
             // An entry being fixed with the builder open, at the smallest window too.
             "21-builder-fixing": builder,
             "21-builder-fixing-smallest": builder,
             "33-breaks-large": breaksLarge,
-            "33-breaks-large-dark": breaksLarge,
             "33-breaks-large-smallest": breaksLarge,
             "34-breaks-grid": breaksGrid,
-            "34-breaks-grid-dark": breaksGrid,
             // The cut verse's part shown large: the note says the box cut it.
             "35-breaks-cut-verse": large + ["preview.large.note", "preview.large.keys"],
             // E07-T04: a whole chapter typed, the grid lit; a range clicked into the next chapter.
@@ -224,17 +203,21 @@ struct ScreenshotTests {
             // E09-T04: fill slides (SPL-8). One language: a slide that begins with a rest, selected; the
             // same slide large, with the note that a verse is cut to fill the slides; two languages.
             "60-preview-fill": fill,
-            "60-preview-fill-dark": fill,
             "60b-preview-fill-two-languages": fill,
-            "60b-preview-fill-two-languages-dark": fill,
+            // E13-T01: the mockup's list at the mockup's window, 1400 × 860, to compare side by side:
+            // five rows, `Нечто 1:1` giving no slides, the first two groups and their first slides,
+            // and the inspector beside them.
+            "80-new-look": ["toolbar", "review", "preview", "inspector"] + (1...5).map { "review.row.\($0)" } + preview,
             "61-breaks-fill-large": ["toolbar", "review", "preview", "review.row.1", "preview.large", "preview.footer",
                                      "preview.large.note", "preview.large.cursor", "preview.large.keys"],
         ]) { first, _ in first }
     }()
 
-    /// The window's size in points: the default, but the smallest for the one picture at it.
+    /// The window's size in points: the default, the smallest for the pictures at it, and the
+    /// mockup's for `80-new-look`.
     static func size(of picture: String) -> [Double] {
-        picture.hasSuffix("-smallest") ? [1000, 700] : [1280, 800]
+        if picture == "80-new-look" { return [1400, 860] }
+        return picture.hasSuffix("-smallest") ? [1000, 700] : [1280, 800]
     }
 
     struct KeptFolderError: Error, CustomStringConvertible {
@@ -337,6 +320,9 @@ struct ScreenshotTests {
             let (width, height) = (picture.width, picture.height)
             #expect(width == Int(regions.size[0] * regions.scale), "\(name)")
             #expect(height == Int(regions.size[1] * regions.scale), "\(name)")
+            // E13-T01: dark always, whatever the system's appearance.
+            let dark = picture.isDark
+            #expect(dark, "\(name): not drawn in the dark appearance")
             for region in regionNames {
                 // At least 10 points each way, which one line of text is; whether it holds drawn
                 // content is looked at pixel by pixel.
@@ -397,6 +383,16 @@ struct ScreenshotTests {
         #expect(flat[1] == false, "a one-pixel line counts")
         #expect(flat[2], "a slight shade doesn't")
         #expect(flat[3], "outside the picture")
+    }
+
+    @Test func aLightPictureIsNotDarkAndANearBlackOneWithLightTextIs() {
+        // E13-T01: the window is dark whatever the system's appearance.
+        let light = Picture(width: 100, height: 60, color: [236, 236, 236, 255],
+                            marks: [(CGRect(x: 0, y: 0, width: 30, height: 60), [18, 18, 20, 255])])
+        let dark = Picture(width: 100, height: 60, color: [18, 18, 20, 255],
+                           marks: [(CGRect(x: 10, y: 10, width: 30, height: 20), [242, 242, 244, 255])])
+        #expect(light.isDark == false)
+        #expect(dark.isDark)
     }
 
     @Test func onlyTheAppsWindowsThatShowOnAScreenAreSightings() {

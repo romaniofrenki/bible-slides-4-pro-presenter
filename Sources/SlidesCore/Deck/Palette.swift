@@ -13,10 +13,12 @@ public struct Palette: Equatable, Sendable {
         return colors[((index % colors.count) + colors.count) % colors.count]
     }
 
-    /// The app's own eight colors, clearly distinct so that neighbouring groups are told apart
-    /// at a glance: blue, orange, green, purple, red, teal, yellow, pink.
+    /// Eight saturated colors in the register ProPresenter draws its group label bars in
+    /// (approximations, not ProPresenter's own values), the same in the app and the file:
+    /// red, blue, green, purple, orange, teal, magenta, olive. Each takes white text at 4.5:1
+    /// or better.
     public static let standard = Palette(colors: [
-        0x1E88E5, 0xFB8C00, 0x43A047, 0x8E24AA, 0xE53935, 0x00ACC1, 0xFDD835, 0xD81B60,
+        0xC62839, 0x2563D9, 0x2E7D32, 0x7B3FC4, 0xB85000, 0x00796B, 0xB0287A, 0x7D6F00,
     ].map(rgb))
 
     /// An opaque color from its hex value, `0xRRGGBB`.

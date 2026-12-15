@@ -60,7 +60,7 @@ struct TwoLanguageTests {
         // on the slide where language 2 has no verse: an empty verse box moves nothing.
         #expect(result.stdout == """
             # list
-            ## Псалом 50:1-3  #1E88E5
+            ## Псалом 50:1-3  #C62839
             - Псалом 50:1
                 bibleVerse_main (language 1): ⁽¹⁾Начальнику хора. Псалом Давида, (1 line)
                 reference_main (language 1): Псалом 50:1 (1 line) (moved up 437 pt)

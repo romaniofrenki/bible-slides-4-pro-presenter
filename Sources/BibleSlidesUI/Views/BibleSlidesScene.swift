@@ -16,6 +16,9 @@ public struct BibleSlidesApp: App {
             FileHandle.standardError.write(Data((error.message + "\n").utf8))
             exit(2)
         }
+        // Dark always, like ProPresenter and the dim booth, whatever the system's setting: the
+        // window, its sheets, its questions and the walk's pictures (E13).
+        NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
         switch options {
         case .window:
             NSApplication.shared.setActivationPolicy(.regular)

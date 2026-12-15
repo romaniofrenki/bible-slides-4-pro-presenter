@@ -13,7 +13,8 @@
 # name each one's row in their region file, so an empty ProPresenter section fails the run; 59
 # and 59b (a chosen Bible that can't be loaded) must name the problem bar and the Export sheet's
 # first item; 12f (the copyright sentence) must name `export.copyright`; 16b and 17 must name the Add button;
-# 15-review-states-smallest must name `toolbar.issues` (the count still fits in the toolbar). The
+# 15-review-states-smallest must name `toolbar.issues` (the count still fits in the toolbar);
+# 80-new-look (the mockup's list at the mockup's window) its fifth row and the inspector. The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -77,61 +78,43 @@ for name in readable newer notes empty; do
     exit 1
   fi
 done
-PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspector 02c-paste-inspector-smallest
-          07-paste-file-refused 07-paste-file-refused-dark 03-workspace 03-workspace-dark 04-workspace-inspector
-          05-nothing-planned 05-nothing-planned-dark 06-paste-no-theme 06-paste-no-theme-dark
-          08-preview-one-language 08-preview-one-language-dark 09-preview-two-languages
-          09-preview-two-languages-dark 58-preview-translation-name 09-preview-two-languages-inspector-smallest 10-preview-marks 10-preview-marks-dark 11-preview-large
-          11-preview-large-dark
-          12-export 12-export-dark 13-export-refused 13-export-refused-smallest 14-export-saved
-          12f-export-copyright 12f-export-copyright-dark 12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest 14-export-saved-dark
-          15-review-states 15-review-states-dark 15-review-states-smallest 15-review-states-dark-smallest
-          15-review-states-inspector-smallest
-          16-review-editing 16-review-editing-dark 17-review-empty 17-review-empty-dark
-          15b-review-dense 16b-review-adding 16c-review-adding-smallest
-          30-theme-built-in 30-theme-built-in-dark 31-theme-guessed 32-theme-slot-missing 32-theme-slot-missing-smallest
-          31-theme-guessed-dark 32b-theme-not-a-theme 32c-theme-dense-smallest 32c-theme-dense-dark-smallest
-          32d-theme-name 32e-theme-delete 32f-theme-file-gone 32g-theme-long-names
-          18-builder-filter 19-builder-chapter 20-builder-range 20-builder-range-dark 21-builder-fixing
-          21-builder-fixing-smallest
-          33-breaks-large 33-breaks-large-dark 33-breaks-large-smallest 34-breaks-grid 34-breaks-grid-dark
-          35-breaks-cut-verse 36-builder-whole-chapter 37-builder-across-chapters
-          38-inspector-entry 38b-inspector-list-mode 39-review-suggestions 40-review-moved
-          60-preview-fill 60-preview-fill-dark 60b-preview-fill-two-languages 60b-preview-fill-two-languages-dark
-          61-breaks-fill-large
+PICTURES=(01-paste-empty 02-paste-text 02b-paste-two-languages 02c-paste-inspector
+          02c-paste-inspector-smallest 07-paste-file-refused 03-workspace 04-workspace-inspector
+          05-nothing-planned 06-paste-no-theme 08-preview-one-language 09-preview-two-languages
+          58-preview-translation-name 09-preview-two-languages-inspector-smallest 10-preview-marks
+          11-preview-large 12-export 13-export-refused 13-export-refused-smallest 14-export-saved
+          12f-export-copyright 12b-export-items 12c-export-failure 12d-export-replace 12e-export-many-smallest
+          15-review-states 15-review-states-smallest 15-review-states-inspector-smallest 16-review-editing
+          17-review-empty 15b-review-dense 16b-review-adding 16c-review-adding-smallest 30-theme-built-in
+          31-theme-guessed 32-theme-slot-missing 32-theme-slot-missing-smallest 32b-theme-not-a-theme
+          32c-theme-dense-smallest 32d-theme-name 32e-theme-delete 32f-theme-file-gone 32g-theme-long-names
+          18-builder-filter 19-builder-chapter 20-builder-range 21-builder-fixing 21-builder-fixing-smallest
+          33-breaks-large 33-breaks-large-smallest 34-breaks-grid 35-breaks-cut-verse 36-builder-whole-chapter
+          37-builder-across-chapters 38-inspector-entry 38b-inspector-list-mode 39-review-suggestions
+          40-review-moved 60-preview-fill 60b-preview-fill-two-languages 61-breaks-fill-large 80-new-look
           50-translations-readable 51-translations-newer-format 52-translations-notes 53-translations-empty
           54-translations-import-step 55-translations-import-id-used 56-translations-import-refused
-          57-translations-imported 59-translation-cant-load 59b-export-one-language
-          50-translations-readable-dark 51-translations-newer-format-dark 52-translations-notes-dark
-          53-translations-empty-dark 54-translations-import-step-dark 55-translations-import-id-used-dark
-          56-translations-import-refused-dark 57-translations-imported-dark
-          59-translation-cant-load-dark 59b-export-one-language-dark)
+          57-translations-imported 59-translation-cant-load 59b-export-one-language)
 # Pictures whose region file must name a region: the state they show is the one asked for.
 REGIONS=("50-translations-readable translations.row.propresenter:readable"
-         "50-translations-readable-dark translations.row.propresenter:readable"
          "51-translations-newer-format translations.row.propresenter:newer"
-         "51-translations-newer-format-dark translations.row.propresenter:newer"
          "52-translations-notes translations.row.propresenter:notes"
-         "52-translations-notes-dark translations.row.propresenter:notes"
          "59-translation-cant-load problem"
-         "59-translation-cant-load-dark problem"
          "15-review-states-smallest toolbar.issues"
-         "15-review-states-dark-smallest toolbar.issues"
          "16b-review-adding review.add.button"
          "16b-review-adding review.add.typedIn"
          "16c-review-adding-smallest review.add.button"
          "16c-review-adding-smallest review.add.typedIn"
          "15b-review-dense review.add.typedIn"
          "17-review-empty review.add.button"
-         "17-review-empty-dark review.add.button"
          "59b-export-one-language export.item.1"
-         "59b-export-one-language-dark export.item.1"
          "12f-export-copyright export.copyright"
-         "12f-export-copyright-dark export.copyright"
          "61-breaks-fill-large preview.large.note"
          "60-preview-fill preview.slide.2"
-         "60b-preview-fill-two-languages preview.slide.2")
-LIMIT=180   # seconds a run may take (the walk writes about 113 pictures, about 1 s each)
+         "60b-preview-fill-two-languages preview.slide.2"
+         "80-new-look review.row.5"
+         "80-new-look inspector")
+LIMIT=180   # seconds a run may take (the walk writes 81 pictures, about 1.5 s each)
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"
 THEME_ARGS=()

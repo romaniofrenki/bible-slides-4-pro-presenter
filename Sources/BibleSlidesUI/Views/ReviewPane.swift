@@ -32,6 +32,8 @@ struct ReviewPane: View {
                         // The system's drag to reorder, and VoiceOver's reorder actions (IN-8).
                         .onMove { model.move(entries: $0, to: $1) }
                     }
+                    // The pane's own surface shows through the list.
+                    .scrollContentBackground(.hidden)
                     .focused($listHasFocus)
                     // The list's own double-click and context menu: the rows add no gesture, so a
                     // click selects and gives the list the keys, a double-click anywhere on a row
@@ -92,6 +94,7 @@ struct ReviewPane: View {
         .onChange(of: model.reviewFocus, initial: true) {
             if model.reviewFocus == .list { listHasFocus = true }
         }
+        .background(Look.pane)
         .screenRegion("review")
     }
 }

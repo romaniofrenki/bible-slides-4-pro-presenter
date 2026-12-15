@@ -46,6 +46,9 @@ struct InspectorView: View {
             }
         }
         .formStyle(.grouped)
+        // The pane's own surface shows through the form.
+        .scrollContentBackground(.hidden)
+        .background(Look.pane)
         .screenRegion("inspector")
     }
 }
