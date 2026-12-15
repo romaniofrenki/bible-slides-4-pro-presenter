@@ -195,7 +195,7 @@ private struct NumberCellView: View {
             .frame(width: NumberGrid.cell.width, height: NumberGrid.cell.height)
             .background {
                 RoundedRectangle(cornerRadius: 5)
-                    .fill(isLit ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary))
+                    .fill(isLit ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Look.control))
             }
             .overlay {
                 // Just outside the cell, in the gap, so it shows on a lit cell too.
@@ -223,7 +223,7 @@ private struct ColumnTitle: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
-            Divider()
+            Look.rule.frame(height: 1)
         }
         .accessibilityHidden(true)
     }

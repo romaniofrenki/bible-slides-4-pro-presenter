@@ -3,9 +3,9 @@ import UniformTypeIdentifiers
 
 /// Why nothing can be planned (`AppModel.problemNotice`): the sentence, the file it looked for,
 /// and `Choose Theme File…` when another theme file would help. Not a dialog: the rest of the
-/// window stays usable. Inset with rounded corners on Paste; edge to edge across the top of the
-/// preview, with a divider under it. It is announced to VoiceOver when it appears and when its
-/// sentence changes.
+/// window stays usable. In `Look.amberFill` with the amber mark: inset with rounded corners and an
+/// `amberEdge` edge on Paste; edge to edge across the top of the preview, with that edge under it.
+/// It is announced to VoiceOver when it appears and when its sentence changes.
 struct ProblemBar: View {
     let notice: ProblemNotice
     var edgeToEdge = false
@@ -20,13 +20,14 @@ struct ProblemBar: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                     .background(Look.amberFill)
-                Divider()
+                // The tint's edge, as the inset bar's, where the grid begins.
+                Look.amberEdge.frame(height: 1)
             }
         } else {
             content
                 .padding(12)
-                .background(Look.amberFill, in: .rect(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Look.amberEdge))
+                .background(Look.amberFill, in: .rect(cornerRadius: Look.corner))
+                .overlay(RoundedRectangle(cornerRadius: Look.corner).strokeBorder(Look.amberEdge))
         }
     }
 

@@ -23,7 +23,10 @@ struct SavedFileView: View {
                     Text("Drag the file into ProPresenter's library or a playlist.")
                         .font(.callout)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // The sheet's one group, as the form's before saving.
+            .lookGroup()
             // The file itself, as Finder drags it: a file URL with the file's contents; nothing
             // once the file is gone.
             .onDrag { NSItemProvider(contentsOf: file) ?? NSItemProvider() }
@@ -34,6 +37,7 @@ struct SavedFileView: View {
                 Button("Show in Finder", action: showInFinder)
                 Spacer()
                 Button("Done", action: done)
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
             .background {

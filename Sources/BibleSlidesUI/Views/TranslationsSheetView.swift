@@ -38,6 +38,7 @@ struct TranslationsSheetView: View {
         }
         .padding(20)
         .frame(width: 640)
+        .lookSheet()
         .screenRegion("translations")
         // A refusal, a failure (the same one again too) and the end of the key's check appear away
         // from the button that caused them.
@@ -80,9 +81,12 @@ struct TranslationsSheetView: View {
                     OnlineSections(groups: sheet.onlineGroups[...]) { onlineSection($0) }
                 }
                 .listStyle(.inset)
+                // The sheet's one group: the list on `raised`, its own ground hidden.
+                .scrollContentBackground(.hidden)
+                .background(Look.raised)
+                .clipShape(.rect(cornerRadius: Look.corner))
                 // Fixed: with a `minHeight`, the sheet opens at it (220, as `56` showed), not at the ideal.
                 .frame(height: 440)
-                .border(.separator)
                 .screenRegion("translations.list")
                 .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { listTop = $0 }
                 // Once, when the sheet opens: what changes in the list later never moves it. Scrolled at
@@ -126,6 +130,7 @@ struct TranslationsSheetView: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Done") { model.closeTranslationsSheet() }
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(focus?.isKeyField == true ? nil : .defaultAction)
                     .disabled(!sheet.canClose)
                     .help("Close (↩)")
@@ -555,6 +560,7 @@ private struct ImportStepView: View {
                 .fixedSize()
             }
             .formStyle(.columns)
+            .lookGroup()
             .disabled(step.isAdding)
             .screenRegion("translations.step.form")
             if let refusal = step.refusal {
@@ -575,6 +581,7 @@ private struct ImportStepView: View {
                     .keyboardShortcut(.cancelAction)
                     .disabled(!sheet.canClose)
                 Button("Add") { sheet.addImport() }
+                    .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!step.canAdd)
                     .help(step.problem ?? "Keep this translation in the app's folder")

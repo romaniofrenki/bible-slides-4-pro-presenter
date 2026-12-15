@@ -14,7 +14,8 @@ enum Look {
     static let control = Color(hex: 0x34343A)
     /// A line between parts of a pane; between panes the system's divider.
     static let rule = Color.white.opacity(0.08)
-    /// The issue color: the warning mark, the issue capsule, an issue row's words.
+    /// The issue color: the warning mark, the issue capsule, an issue row's words, a notice
+    /// line's sentence, the Export sheet's items and its version warning.
     static let amber = Color(hex: 0xFFC04D)
     /// An issue row's and the issue capsule's tint.
     static let amberFill = amber.opacity(0.10)
@@ -30,6 +31,22 @@ enum Look {
     static func groupFill(_ color: Color) -> Color { color.opacity(0.30) }
     /// A group header's edge: the group's color at 70 %.
     static func groupEdge(_ color: Color) -> Color { color.opacity(0.70) }
+
+    /// The corners of a row, a group, a bar and the paste area.
+    static let corner: CGFloat = 8
+}
+
+extension View {
+    /// A sheet's ground: `Look.pane`, the dark world's, under its groups. Every sheet takes it.
+    func lookSheet() -> some View {
+        presentationBackground(Look.pane)
+    }
+
+    /// A sheet's group: the content 12 in, on `Look.raised` with `Look.corner` corners.
+    func lookGroup() -> some View {
+        padding(12)
+            .background(Look.raised, in: .rect(cornerRadius: Look.corner))
+    }
 }
 
 private extension Color {

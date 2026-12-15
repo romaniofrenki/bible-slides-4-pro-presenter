@@ -32,9 +32,9 @@ struct NoSlidesStrip: View {
             .foregroundStyle(Look.amber)
             .padding(.horizontal, 12)
             .frame(height: 36)
-            .background(isSelected ? Look.amberFill : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Look.amberEdge, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .background(isSelected ? Look.amberFill : Color.clear, in: RoundedRectangle(cornerRadius: Look.corner))
+            .overlay(RoundedRectangle(cornerRadius: Look.corner).strokeBorder(Look.amberEdge, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .contentShape(RoundedRectangle(cornerRadius: Look.corner))
         }
         .buttonStyle(.plain)
         .help("Select the entry in the list")

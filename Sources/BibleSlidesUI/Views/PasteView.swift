@@ -8,6 +8,10 @@ struct PasteView: View {
     /// A file is over the text area, or over the rest of the screen.
     @State private var fileOverText = false
     @State private var fileOverScreen = false
+    /// The settings row is built again once the screen has appeared. Built with a window that
+    /// opens at the frame macOS saved (every launch after the first), its pop-ups took a narrow
+    /// size, their choice cut to a letter, and kept it until their choice changed (E13-T06).
+    @State private var appeared = false
 
     var body: some View {
         @Bindable var model = model
@@ -31,30 +35,30 @@ struct PasteView: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6))
-                .clipShape(.rect(cornerRadius: 6))
+                // On the darkest surface, as the slide grid: the list is what the screen is for.
+                .background(Look.ground, in: .rect(cornerRadius: Look.corner))
+                .clipShape(.rect(cornerRadius: Look.corner))
                 .overlay {
                     // The drop highlight: the system's focus ring color around the area.
                     if fileOverText || fileOverScreen {
-                        RoundedRectangle(cornerRadius: 6)
+                        RoundedRectangle(cornerRadius: Look.corner)
                             .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
                     } else {
-                        RoundedRectangle(cornerRadius: 6).strokeBorder(.separator)
+                        RoundedRectangle(cornerRadius: Look.corner).strokeBorder(Look.rule)
                     }
                 }
                 .screenRegion("paste.text")
             if let notice = model.pasteNotice {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    WarningMark(label: "File not taken")
-                    Text(notice)
-                }
-                .screenRegion("paste.notice")
+                NoticeLine(sentence: notice, label: "File not taken")
+                    .screenRegion("paste.notice")
             }
             // One row when it fits; in a narrow window, or beside the inspector, the settings wrap.
             HStack(alignment: .lastTextBaseline, spacing: 20) {
                 FlowLayout {
                     ListSettingsControls(rows: [.translations, .typedIn, .mode])
                 }
+                .id(appeared)
+                .onAppear { appeared = true }
                 .screenRegion("paste.settings")
                 Spacer(minLength: 0)
                 // macOS may be asking whether the app may read the Documents folder meanwhile.
@@ -83,6 +87,7 @@ struct PasteView: View {
             }
         }
         .padding(20)
+        .background(Look.pane)
         // VoiceOver says why a dropped file wasn't taken, each time, the same sentence again
         // included: the sentence appears away from the drop.
         .onChange(of: model.refusalCount) {
