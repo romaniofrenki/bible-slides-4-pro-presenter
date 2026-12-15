@@ -355,7 +355,7 @@ So the builder writes no chapter or verse the translation lacks, and what it wri
 
 ## The window
 
-The look and the words of every screen follow [DESIGN.md](../../DESIGN.md): its tokens, components and rules, and its checklist for adding a screen. The new look (E13) is replacing it, starting with the world below.
+The look and the words of every screen follow [DESIGN.md](../../DESIGN.md), written from the built new look (E13, mockup 11b): its tokens, components and rules, and its checklist for adding a screen.
 
 **Dark always.** `BibleSlidesApp` sets `NSApp.appearance` to `darkAqua` at launch, in both modes: the window, its sheets, its questions and the walk's pictures are dark whatever the system's setting, like ProPresenter in the dim booth. Text keeps the system's label colors, which the dark appearance makes light; the accent is the system's.
 
