@@ -18,12 +18,12 @@ struct ScreenshotTests {
     static let pictures: [String: [String]] = {
         let rows = (1...4).map { "review.row.\($0)" }
         let groups = (1...2).flatMap { ["preview.group.\($0)", "preview.header.\($0)", "preview.slide.\($0)"] }
-        let preview = ["preview.grid", "preview.footer"] + groups
+        let preview = ["preview.grid", "preview.status"] + groups
         let workspace = ["toolbar", "review", "preview"] + rows + preview
         // The psalm and the cut verse: two groups, the cut verse's slides 2 to 4.
         let twoLanguages = ["toolbar", "review", "preview", "review.row.1", "review.row.2"] + preview
             + (3...4).map { "preview.slide.\($0)" }
-        let large = ["toolbar", "review", "preview", "review.row.1", "review.row.2", "preview.large", "preview.footer"]
+        let large = ["toolbar", "review", "preview", "review.row.1", "review.row.2", "preview.large", "preview.status"]
         let nothingPlanned = ["toolbar", "review", "preview", "problem"] + rows
         let paste = ["toolbar", "paste", "paste.text", "paste.settings", "paste.read"]
         // The sheet's parts, and the sample list's two entries left out as its items.
@@ -47,9 +47,9 @@ struct ScreenshotTests {
         // E07-T01: the slide shown large with a mark, the cursor, a pin set by hand and one that
         // changes nothing, and the keys' line; the grid with the join handle before slide 2.
         let breaksRows = ["toolbar", "review", "preview", "review.row.1", "review.row.2"]
-        let breaksLarge = breaksRows + ["preview.large", "preview.footer", "preview.large.mark.1", "preview.large.cursor",
+        let breaksLarge = breaksRows + ["preview.large", "preview.status", "preview.large.mark.1", "preview.large.cursor",
                                         "preview.large.pin.1", "preview.large.pin.2", "preview.large.keys"]
-        let breaksGrid = breaksRows + ["preview.grid", "preview.footer", "preview.header.1", "preview.group.1",
+        let breaksGrid = breaksRows + ["preview.grid", "preview.status", "preview.header.1", "preview.group.1",
                                        "preview.slide.1", "preview.slide.2", "preview.join.2"]
         // E08-T03: the Translations sheet over the workspace. The list, its sections and buttons.
         let translations = ["review", "preview", "translations", "translations.list", "translations.buttons",
@@ -57,7 +57,7 @@ struct ScreenshotTests {
         let step = ["review", "preview", "translations", "translations.step", "translations.step.summary",
                     "translations.step.id", "translations.step.form", "translations.step.buttons"]
         // E09-T04: the list's group (one entry) with its first slides.
-        let fill = ["toolbar", "review", "preview", "review.row.1", "preview.grid", "preview.footer", "preview.group.1",
+        let fill = ["toolbar", "review", "preview", "review.row.1", "preview.grid", "preview.status", "preview.group.1",
                     "preview.header.1", "preview.slide.1", "preview.slide.2"]
         var all: [String: [String]] = [
             // No Bible in ProPresenter's folder: the folder and its empty text; nothing imported.
@@ -122,7 +122,7 @@ struct ScreenshotTests {
             "58-preview-translation-name": twoLanguages,
             // At 1000 × 700 beside the inspector: one thumbnail a row, the first group in view.
             "09-preview-two-languages-inspector-smallest": ["toolbar", "review", "preview", "inspector", "review.row.1",
-                                                            "review.row.2", "preview.grid", "preview.footer",
+                                                            "review.row.2", "preview.grid", "preview.status",
                                                             "preview.header.1", "preview.group.1", "preview.slide.1"],
             // The psalm's verses joined: one slide that overflows.
             // The third group is the made-up verse that fits only just.
@@ -197,19 +197,20 @@ struct ScreenshotTests {
             // E07-T02: an entry selected with a mode of its own: its section of the inspector (the
             // mode, the color, `Clear Breaks`), and its row, which says so.
             "38-inspector-entry": breaksRows + ["inspector", "inspector.entry", "inspector.entry.color",
-                                                "inspector.entry.breaks", "preview.grid", "preview.footer"],
+                                                "inspector.entry.breaks", "preview.grid", "preview.status"],
             // The list's own `Splitting` set to the longest choice, in the inspector.
-            "38b-inspector-list-mode": breaksRows + ["inspector", "inspector.entry", "preview.grid", "preview.footer"],
+            "38b-inspector-list-mode": breaksRows + ["inspector", "inspector.entry", "preview.grid", "preview.status"],
             // E09-T04: fill slides (SPL-8). One language: a slide that begins with a rest, selected; the
             // same slide large, with the note that a verse is cut to fill the slides; two languages.
             "60-preview-fill": fill,
             "60b-preview-fill-two-languages": fill,
             // E13-T01: the mockup's list at the mockup's window, 1400 × 860, to compare side by side:
             // five rows, `Нечто 1:1` giving no slides, the first two groups and their first slides,
-            // and the inspector beside them. E13-T02: the amber issue capsule in the toolbar's middle.
-            "80-new-look": ["toolbar", "toolbar.issues", "review", "preview", "inspector"]
+            // and the inspector beside them. E13-T02: the amber issue capsule in the toolbar's middle;
+            // E13-T04: `Нечто 1:1`'s no-slides strip in the grid.
+            "80-new-look": ["toolbar", "toolbar.issues", "review", "preview", "inspector", "preview.strip.1"]
                 + (1...5).map { "review.row.\($0)" } + preview,
-            "61-breaks-fill-large": ["toolbar", "review", "preview", "review.row.1", "preview.large", "preview.footer",
+            "61-breaks-fill-large": ["toolbar", "review", "preview", "review.row.1", "preview.large", "preview.status",
                                      "preview.large.note", "preview.large.cursor", "preview.large.keys"],
         ]) { first, _ in first }
     }()

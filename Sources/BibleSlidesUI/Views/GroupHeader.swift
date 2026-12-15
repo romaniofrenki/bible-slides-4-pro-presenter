@@ -2,26 +2,37 @@ import AppKit
 import SlidesCore
 import SwiftUI
 
-/// A group's header, a bar across the pane pinned while its slides scroll under it: the color
-/// well, the name (truncated in the middle) and the slide count; when its slides have marks, a
-/// second line says each kind in words, with its icon.
+/// A group's header, pinned while its slides scroll under it: a capsule tinted in the group's
+/// color (`Look.groupFill`, edged with `Look.groupEdge`) holding the color well as a 10 pt square,
+/// the reference as typed in white semibold, then the reading and the slide count (`detail`);
+/// when its slides have marks, a line under the capsule says each kind in words, with its icon.
 struct GroupHeader: View {
+    let item: SlideGridItem
     let group: PreviewGroup
 
     var body: some View {
+        let color = group.color.map(Color.init(rgba:)) ?? Look.control
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                ColorWell(group: group)
-                Text(group.name)
-                    .font(.headline)
+                ColorWell(group: group, inHeader: true)
+                Text(item.text)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Look.onColor)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityAddTraits(.isHeader)
+                Text(item.detail)
+                    .font(.callout)
+                    .foregroundStyle(Look.onColorSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .accessibilityAddTraits(.isHeader)
-                Text(group.slideCount)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
                 Spacer(minLength: 0)
             }
+            .padding(.leading, 6)
+            .padding(.trailing, 12)
+            .frame(minHeight: 28)
+            .background(Capsule().fill(Look.groupFill(color)))
+            .overlay(Capsule().strokeBorder(Look.groupEdge(color), lineWidth: 1))
             if !group.markCounts.shown.isEmpty {
                 FlowLayout(spacing: 20, rowSpacing: 4) {
                     ForEach(group.markCounts.shown, id: \.kind) { item in
@@ -33,11 +44,13 @@ struct GroupHeader: View {
                     }
                 }
                 .font(.callout)
+                .padding(.horizontal, 12)
             }
         }
-        // 12 above, under the toolbar or the group before; the stack's 12 below, to its slides.
+        // 8 above, under the toolbar or the item before (with the stack's 8: 16 between groups);
+        // the stack's 8 below, to its slides.
         .padding(.horizontal, 20)
-        .padding(.top, 12)
+        .padding(.top, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         // Opaque: the slides scroll under the pinned header.
         .background(Look.ground)
@@ -45,12 +58,33 @@ struct GroupHeader: View {
 }
 
 /// The group's color as a menu: the palette's eight, `Automatic` (the palette's color for the
-/// group's place), and `Other…` (the system's color panel). Each choice is an undo step.
+/// group's place), and `Other…` (the system's color panel). Each choice is an undo step. In a
+/// group's header (`inHeader`) its button is the color as a 10 pt square with 2 pt corners and no
+/// bezel; in the inspector, the system's pop-up button with a round swatch.
 struct ColorWell: View {
     let group: PreviewGroup
+    var inHeader = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        if inHeader {
+            menu {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(group.color.map(Color.init(rgba:)) ?? Look.control)
+                    .frame(width: 10, height: 10)
+                    // A larger target than the square.
+                    .padding(6)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+        } else {
+            menu { Image(nsImage: Self.swatch(group.color)) }
+        }
+    }
+
+    private func menu(@ViewBuilder label: () -> some View) -> some View {
         Menu {
             ForEach(PreviewModel.colorChoices, id: \.name) { choice in
                 // A toggle, for the check mark on the group's own choice.
@@ -67,7 +101,7 @@ struct ColorWell: View {
                 ColorPanel.shared.open(with: group.color) { model.setColor($0, for: entry) }
             }
         } label: {
-            Image(nsImage: Self.swatch(group.color))
+            label()
         }
         .fixedSize()
         .accessibilityLabel("Group color")

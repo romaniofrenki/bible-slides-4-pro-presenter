@@ -1,12 +1,11 @@
 import SlidesCore
 import SwiftUI
 
-/// One slide in the grid: its picture at the slide's proportions; under it the label (leading,
-/// truncated in the middle) and the slide's marks (trailing, each kind once); under those a thin
-/// bar of the group's color. The selected slide has a ring in the accent color (gray while the
-/// preview hasn't the focus). A click selects it and its entry; a double click shows it large.
-/// A slide that can join back has the join handle in the gap before it (PRV-3), and the count of
-/// its verses with a decision by hand follows its marks.
+/// One slide in the grid, as ProPresenter shows it: its picture at the slide's proportions over
+/// its label bar (`LabelBar`: the label; the marks' icons, the pins and the running number), with
+/// 4 pt corners. The selected slide has a white ring 2 pt out (gray while the preview hasn't the
+/// focus). A click selects it and its entry; a double click shows it large. A slide that can join
+/// back has the join handle in the gap before it (PRV-3).
 struct SlideThumbnail: View {
     let slide: PreviewSlide
     let width: Double
@@ -19,32 +18,22 @@ struct SlideThumbnail: View {
     let showLarge: () -> Void
 
     var body: some View {
-        // The label line clears the selection ring.
-        VStack(spacing: SlidePaint.selectionRingGap + SlidePaint.selectionRingWidth + 2) {
+        VStack(spacing: 0) {
             SlidePicture(slide: slide, size: CGSize(width: width, height: width / slide.aspectRatio),
                          region: "preview.slide.\(slide.number)")
-                .overlay {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 4)
-                            .strokeBorder(previewHasFocus ? Color.accentColor : Color.secondary,
-                                          lineWidth: SlidePaint.selectionRingWidth)
-                            .padding(-SlidePaint.selectionRingGap - SlidePaint.selectionRingWidth)
-                    }
-                }
-            VStack(spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(slide.label)
-                        .font(.callout)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 0)
-                    SlideMarkLine(marks: slide.marks.line)
-                        .fixedSize()
-                    PinCount(count: pinCount)
-                }
-                Rectangle()
-                    .fill(color.map(Color.init(rgba:)) ?? Color.clear)
-                    .frame(height: 3)
+            LabelBar(label: slide.label, trailing: String(slide.number), color: color,
+                     marks: slide.marks.line, pinCount: pinCount)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: SlidePaint.thumbnailCorner))
+        // A 1 pt edge, so an empty slide shows on the dark ground.
+        .background(RoundedRectangle(cornerRadius: SlidePaint.thumbnailCorner + 1)
+            .fill(Color(nsColor: .separatorColor))
+            .padding(-1))
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: SlidePaint.thumbnailCorner + Self.ringOffset)
+                    .strokeBorder(previewHasFocus ? Look.onColor : Color.secondary, lineWidth: SlidePaint.selectionRingWidth)
+                    .padding(-Self.ringOffset)
             }
         }
         .frame(width: width)
@@ -65,6 +54,9 @@ struct SlideThumbnail: View {
             }
         }
     }
+
+    /// How far the ring's outer edge is from the thumbnail's.
+    private static let ringOffset = SlidePaint.selectionRingGap + SlidePaint.selectionRingWidth
 }
 
 /// The small button in the grid's gap before a slide that can join back: a click pulls its first
@@ -94,22 +86,23 @@ private struct JoinHandle: View {
     }
 }
 
-/// A slide's or an entry's verses with a decision by hand: the pin, and the count above 1.
+/// A slide's or an entry's verses with a decision by hand: the pin, and the count above 1;
+/// secondary, or on a group's color (`onColor`, a label bar) in the color around it.
 struct PinCount: View {
     let count: Int
+    var onColor = false
 
     var body: some View {
         if count > 0 {
             HStack(spacing: 2) {
                 Image(systemName: "pin.fill")
                     .imageScale(.small)
-                    .foregroundStyle(.secondary)
                 if count > 1 {
                     Text(String(count))
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
                 }
             }
+            .foregroundStyle(onColor ? AnyShapeStyle(.foreground) : AnyShapeStyle(.secondary))
             .fixedSize()
             .help(AppModel.breaksText(count) ?? "")
             .accessibilityElement(children: .ignore)
@@ -159,21 +152,23 @@ struct SlidePicture: View {
     }
 }
 
-/// A slide's marks in a line: each kind's icon once, a part with its place (`2/3`). Hidden from
-/// VoiceOver: the slide's own value says every mark in words.
+/// A slide's marks in a line: each kind's icon once, a part with its place (`2/3`); on a group's
+/// color (`onColor`, a label bar) all in the color around it. Hidden from VoiceOver: the slide's
+/// own value says every mark in words.
 struct SlideMarkLine: View {
     let marks: [SlideMarks.LineMark]
+    var onColor = false
 
     var body: some View {
         HStack(spacing: 6) {
             ForEach(marks, id: \.kind) { mark in
                 HStack(spacing: 2) {
-                    MarkIcon(kind: mark.kind)
+                    MarkIcon(kind: mark.kind, onColor: onColor)
                     if let badge = mark.badge {
                         Text(badge)
                             .font(.callout)
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(onColor ? AnyShapeStyle(.foreground) : AnyShapeStyle(.secondary))
                     }
                 }
             }
@@ -182,17 +177,24 @@ struct SlideMarkLine: View {
     }
 }
 
-/// A kind of mark as an icon, the same under a slide, in the group's header and on the entry's row.
+/// A kind of mark as an icon, the same in a slide's label bar, in the group's header and on the
+/// entry's row. On a group's color (`onColor`) each takes the color around it (white): red or
+/// amber would fight the group's color.
 struct MarkIcon: View {
     let kind: SlideIssue.Kind
+    var onColor = false
 
     var body: some View {
         switch kind {
         case .overflow:
             Image(systemName: "rectangle.badge.xmark")
-                .foregroundStyle(.red)
+                .foregroundStyle(onColor ? AnyShapeStyle(.foreground) : AnyShapeStyle(.red))
         case .tight:
-            WarningMark(label: "Tight fit")
+            if onColor {
+                Image(systemName: "exclamationmark.triangle.fill")
+            } else {
+                WarningMark(label: "Tight fit")
+            }
         case .split:
             Image(systemName: "square.split.1x2")
         case .noCounterpart:

@@ -76,9 +76,9 @@ struct PreviewPane: View {
                     preview.closeLargeSlide()
                     return .handled
                 }
-                Divider()
-                PreviewFooter { hasFocus = true }
             }
+            Divider()
+            StatusBar { hasFocus = true }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Look.ground)
@@ -106,9 +106,10 @@ struct PreviewPane: View {
     }
 }
 
-/// The groups in one lazy scrolling column: each group's header pinned over its slides, which
-/// flow in rows `thumbnailWidth` wide (never wider than the pane less its edges; the gaps take
-/// what is left of a row). A picture is drawn only when its thumbnail comes into view.
+/// The grid's items in list order in one lazy scrolling column: each group's header pinned over
+/// its slides, which flow in rows `thumbnailWidth` wide (never wider than the pane less its edges;
+/// the gaps take what is left of a row), and in the place of an entry that gives no slides its
+/// strip. A picture is drawn only when its thumbnail comes into view.
 private struct SlideGrid: View {
     let hasFocus: Bool
     /// A click on a slide gives the preview the focus.
@@ -121,28 +122,22 @@ private struct SlideGrid: View {
             let width = preview.thumbnailWidth(inPane: pane.size.width)
             ScrollViewReader { scroller in
                 ScrollView {
-                    // 12 between a header and its slides (the selection ring fits in it); 12 under a
-                    // group's last row and the next header's own 12: 24 between groups.
-                    LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
-                        ForEach(Array(preview.groups.enumerated()), id: \.element.id) { place, group in
-                            Section {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: PreviewModel.thumbnailGap, alignment: .top)],
-                                          alignment: .leading, spacing: 20) {
-                                    ForEach(group.slides) { slide in
-                                        SlideThumbnail(slide: slide, width: width, color: group.color,
-                                                       pinCount: model.pins(for: slide.id).count,
-                                                       isSelected: preview.selectedSlide == slide.id, previewHasFocus: hasFocus,
-                                                       select: { takeFocus(); preview.select(slide.id) },
-                                                       showLarge: { takeFocus(); preview.showLarge(slide.id) })
-                                            .id(PreviewModel.ScrollTarget.slide(slide.id))
-                                    }
+                    // 8 between a header and its slides (the selection ring, 4 out, fits in it); 8
+                    // under a group's last row and the next item's own 8: 16 between groups.
+                    LazyVStack(alignment: .leading, spacing: 8, pinnedViews: [.sectionHeaders]) {
+                        ForEach(Self.numbered(model.gridItems), id: \.item.id) { item, place in
+                            if let group = item.group {
+                                Section {
+                                    slides(of: group, width: width)
+                                        .screenRegion("preview.group.\(place)")
+                                } header: {
+                                    GroupHeader(item: item, group: group)
+                                        .id(PreviewModel.ScrollTarget.group(group.id))
+                                        .screenRegion("preview.header.\(place)")
                                 }
-                                .padding(.horizontal, 20)
-                                .screenRegion("preview.group.\(place + 1)")
-                            } header: {
-                                GroupHeader(group: group)
-                                    .id(PreviewModel.ScrollTarget.group(group.id))
-                                    .screenRegion("preview.header.\(place + 1)")
+                            } else {
+                                NoSlidesStrip(item: item, isSelected: model.selection == item.id) { model.selection = item.id }
+                                    .screenRegion("preview.strip.\(place)")
                             }
                         }
                     }
@@ -153,6 +148,36 @@ private struct SlideGrid: View {
             }
         }
         .screenRegion("preview.grid")
+    }
+
+    private func slides(of group: PreviewGroup, width: Double) -> some View {
+        let preview = model.preview
+        let columns = [GridItem(.adaptive(minimum: width, maximum: width), spacing: PreviewModel.thumbnailGap, alignment: .top)]
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+            ForEach(group.slides) { slide in
+                SlideThumbnail(slide: slide, width: width, color: group.color,
+                               pinCount: model.pins(for: slide.id).count,
+                               isSelected: preview.selectedSlide == slide.id, previewHasFocus: hasFocus,
+                               select: { takeFocus(); preview.select(slide.id) },
+                               showLarge: { takeFocus(); preview.showLarge(slide.id) })
+                    .id(PreviewModel.ScrollTarget.slide(slide.id))
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    /// Each item with its place among the items of its kind (groups, strips), from 1: the number
+    /// in its screenshot region's name.
+    private static func numbered(_ items: [SlideGridItem]) -> [(item: SlideGridItem, place: Int)] {
+        var (groups, strips) = (0, 0)
+        return items.map { item in
+            if item.group != nil {
+                groups += 1
+                return (item, groups)
+            }
+            strips += 1
+            return (item, strips)
+        }
     }
 
     /// Scrolls to the model's target, at once: a group's header to the top; a slide by way of its
@@ -168,40 +193,5 @@ private struct SlideGrid: View {
             DispatchQueue.main.async { scroller.scrollTo(target) }
         }
         model.preview.scrolled()
-    }
-}
-
-/// Under the slides: the thumbnails' size (also ⌘+ and ⌘− in the View menu), or, while a slide is
-/// shown large, the way back to the grid.
-private struct PreviewFooter: View {
-    /// Back in the grid, the preview keeps the focus.
-    let takeFocus: () -> Void
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let preview = model.preview
-        HStack(spacing: 8) {
-            Spacer()
-            if preview.largeSlide != nil {
-                Button("Show All Slides") {
-                    preview.closeLargeSlide()
-                    takeFocus()
-                }
-            } else {
-                Text("Slide size")
-                    .foregroundStyle(.secondary)
-                    // The slider says its name itself.
-                    .accessibilityHidden(true)
-                Slider(value: Binding(get: { preview.thumbnailWidth }, set: { preview.setThumbnailWidth($0) }),
-                       in: PreviewModel.thumbnailWidths) {
-                    Text("Slide size")
-                }
-                .labelsHidden()
-                .frame(width: 160)
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .screenRegion("preview.footer")
     }
 }

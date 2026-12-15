@@ -11,7 +11,9 @@ enum SlidePaint {
     static let overflowOutlineWidth: CGFloat = 2
     /// How strongly the lines that won't show are drawn, as an opacity: dimmed, never left out.
     static let hiddenTextOpacity: CGFloat = 0.4
-    /// The selection ring's width and its distance from the slide, in points.
-    static let selectionRingWidth: CGFloat = 3
-    static let selectionRingGap: CGFloat = 3
+    /// The selection ring's width and its distance from the thumbnail, in points.
+    static let selectionRingWidth: CGFloat = 2
+    static let selectionRingGap: CGFloat = 2
+    /// A thumbnail's corners (its picture over its label bar), in points.
+    static let thumbnailCorner: CGFloat = 4
 }

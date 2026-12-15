@@ -33,6 +33,8 @@ struct SlideGridTests {
         #expect(items[0].group == model.preview.group(items[0].id))
         #expect(items[1].group == nil)
         #expect(items[2].group != nil)
+        // Words beside the strip's amber: what it means.
+        #expect(items.map(\.trailingText) == [nil, "No slides", nil])
     }
 
     /// The slides are numbered across the deck, from 1: an entry with no slides takes no number.

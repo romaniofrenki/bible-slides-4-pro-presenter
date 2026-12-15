@@ -11,6 +11,9 @@ public struct SlideGridItem: Identifiable, Equatable, Sendable {
     public var detail: String
     /// The entry's slides; nil for a strip.
     public var group: PreviewGroup?
+
+    /// At a strip's trailing edge, the words beside its amber: `No slides`; nil for a group.
+    public var trailingText: String? { group == nil ? "No slides" : nil }
 }
 
 extension AppModel {

@@ -18,8 +18,18 @@ enum Look {
     static let amber = Color(hex: 0xFFC04D)
     /// An issue row's and the issue capsule's tint.
     static let amberFill = amber.opacity(0.10)
-    /// The edge around `amberFill`.
+    /// The edge around `amberFill`; the no-slides strip's dashed edge.
     static let amberEdge = amber.opacity(0.40)
+    /// Words and icons on a group's color (a label bar, a group header), and the selected
+    /// slide's ring: white reads on every group color and on `ground`.
+    static let onColor = Color.white
+    /// Words that support the line on a group's color: the label bar's number, a header's reading.
+    static let onColorSecondary = Color.white.opacity(0.82)
+
+    /// A group header's fill: the group's color at 30 % (over `ground`, which the header stands on).
+    static func groupFill(_ color: Color) -> Color { color.opacity(0.30) }
+    /// A group header's edge: the group's color at 70 %.
+    static func groupEdge(_ color: Color) -> Color { color.opacity(0.70) }
 }
 
 private extension Color {
