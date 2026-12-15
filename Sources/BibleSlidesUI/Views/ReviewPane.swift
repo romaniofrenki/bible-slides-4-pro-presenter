@@ -153,7 +153,6 @@ private struct AddField: View {
         .padding(.leading, 12)
         .padding(.trailing, 8)
         .frame(height: 30)
-        // Ground and edge in one shape under the field: nothing is drawn over the system's view.
         .background(
             Capsule()
                 .fill(Look.ground)

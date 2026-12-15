@@ -158,7 +158,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **Form labels: sentence case.** `Verses per slide`, `Typed in`, `Verse numbers`, `Translation name`, `Reference follows the text`.
 - **Buttons, menu items, picker choices: title case.** `Read the List`, `As Many as Fit`, `This Slide's Verses`, `Open List…`.
 - **An item that opens a panel or sheet ends with `…`** (the one character, not three dots): `Export…`, `Choose Theme File…`.
-- **Headings and placeholders: sentence case.** `Paste the list of references`, `Add a reference…`.
+- **Headings and placeholders: sentence case.** `Paste the list of references`, `Add a reference`.
 - **A sentence that reports a problem** names the thing, has no full stop, and uses straight quotes: `Can't find the theme file "Theme"`, `The file "Notes.rtf" isn't plain text: paste the list instead`, `No book called "Нечто"`.
 - **Empty texts and dialog messages** are full sentences with a full stop: `Nothing planned yet.`, `The list is empty. Add a reference below.`, `The current list will be cleared.`
 - **Tooltips** say the action and its shortcut: `Start a new list (⌘N)`.

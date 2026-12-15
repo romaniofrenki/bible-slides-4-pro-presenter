@@ -174,7 +174,7 @@ private struct StatusMark: View {
         case .read:
             RoundedRectangle(cornerRadius: 3)
                 .fill(color.map { Color(rgba: $0) } ?? .clear)
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.25)))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.separator))
                 .frame(width: 12, height: 12)
                 // Centred on the first line's capitals: its baseline 1 pt above its foot.
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }

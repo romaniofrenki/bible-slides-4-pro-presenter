@@ -34,5 +34,10 @@ Covers: IN-6 (its look).
   - the text starts 4 pt further right than the mockup's: the mark column stays 18 pt so the warning mark and the square line up the text alike;
   - the mockup's `От Иоанна` and `Псалтирь` are book names the bundled Synodal writes as `Иоанна` and `Псалом`; the reading is the translation's;
   - the selected row is the system's selection; in the walk the app is never active, so it draws grey, not the accent.
-- **Doubtful:** in the walk's pictures the capsule's leading end shows a 1 pt straight edge just outside its curve (grey, or accent while focused). It stayed with a rounded rectangle in place of `Capsule` and with the edge drawn under the field instead of over it; it may be how the walk's bitmap draws the field's layer. Not checked on a live window.
+- **The straight edge at the capsule's leading end in the walk's pictures is the walk's bitmap, not the view.** In `16c` and `80` the capsule's leftmost 12 to 16 pt are drawn as a straight 1 pt bar (2 pt and accent while focused) instead of the curve. The cause, from a probe of the same capsule in an off-screen window:
+  - SwiftUI draws the capsule's fill and edge as two `CALayer`s with `cornerRadius` 15, the edge as the layer's `borderWidth`.
+  - The walk reads the window with `cacheDisplay`, which, like `CALayer.render(in:)`, draws that border with a flat leading end. Both showed the bar, with plain text in the capsule as well as with the field, so the field isn't the cause.
+  - SwiftUI's own `ImageRenderer` draws the same view with the true curve.
+  - On screen the layers are composited by Core Animation, which draws rounded borders as curves.
+  - Not confirmed by a picture of a live window: this Mac gives the run no screen recording or automation permission (`screencapture -l` cannot make the image, and System Events times out). The view is left as it is.
 - **Untested here:** the look on a live, active window (the selection's accent, the focus edge while typing), and VoiceOver itself reading a row.
