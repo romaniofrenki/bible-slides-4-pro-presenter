@@ -206,8 +206,9 @@ struct ScreenshotTests {
             "60b-preview-fill-two-languages": fill,
             // E13-T01: the mockup's list at the mockup's window, 1400 × 860, to compare side by side:
             // five rows, `Нечто 1:1` giving no slides, the first two groups and their first slides,
-            // and the inspector beside them.
-            "80-new-look": ["toolbar", "review", "preview", "inspector"] + (1...5).map { "review.row.\($0)" } + preview,
+            // and the inspector beside them. E13-T02: the amber issue capsule in the toolbar's middle.
+            "80-new-look": ["toolbar", "toolbar.issues", "review", "preview", "inspector"]
+                + (1...5).map { "review.row.\($0)" } + preview,
             "61-breaks-fill-large": ["toolbar", "review", "preview", "review.row.1", "preview.large", "preview.footer",
                                      "preview.large.note", "preview.large.cursor", "preview.large.keys"],
         ]) { first, _ in first }
