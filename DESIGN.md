@@ -29,22 +29,25 @@ components:
   warning-mark:
     width: "18px"
   group-header:
-    padding: "12px 20px 0px 20px"
+    padding: "8px 20px 0px 20px"
+    height: "28px at least"
+    to-slides: "8px"
   slide-grid:
     padding: "0px 20px"
     column-gap: "20px"
-    row-gap: "20px"
+    row-gap: "12px"
+    item-gap: "16px"
   slide-thumbnail:
     width: "120px to 480px, 200px at first"
-    label-gap: "8px"
-    color-bar: "3px"
-  selection-ring:
-    width: "3px"
-    gap: "3px"
+    label-bar: "20px"
     rounded: "4px"
-  preview-footer:
-    padding: "8px 20px"
-    slider-width: "160px"
+  selection-ring:
+    width: "2px"
+    gap: "2px"
+  status-bar:
+    height: "32px"
+    padding: "0 20px"
+    slider-width: "120px"
   sheet:
     width: "560px"
     padding: "20px"
@@ -121,7 +124,7 @@ System semantic colors only. Every color below adapts to light and dark mode and
 - **`Color.orange` with `.white`**: the warning mark only (see Components).
 - **`Color.yellow` at 14% opacity**: the problem bar's fill. At 55% opacity: the inset bar's 1 pt border.
 - **`NSColor.keyboardFocusIndicatorColor`**: the paste area's 3 pt border while a file is dragged over the screen.
-- **The accent color**: only where the system puts it (the prominent button, the selection, switches), the selected slide's ring while the preview has the focus (`.secondary` otherwise), and a mapped box's outline and its name plate's edge in the layout picture (the name itself is `.primary`), and the builder's selected number cells, their number in `NSColor.alternateSelectedControlTextColor`.
+- **The accent color**: only where the system puts it (the prominent button, the selection, switches), and a mapped box's outline and its name plate's edge in the layout picture (the name itself is `.primary`), and the builder's selected number cells, their number in `NSColor.alternateSelectedControlTextColor`.
 - **`NSColor.selectedContentBackgroundColor`** with **`alternateSelectedControlTextColor`**: the builder's highlighted book row, the item the keys act on, as a list's selection looks.
 - **`NSColor.keyboardFocusIndicatorColor`**: also the 2 pt ring of the builder's highlighted number cell.
 - **`.quaternary`**: the fill of a number cell that isn't selected.
@@ -194,9 +197,9 @@ Flat. No shadow, material or blur is set by the app. Depth is the system's: the 
 ## Shapes
 
 - The system's control shapes, unchanged.
-- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the slide's 1 pt `.separator` edge, the selection ring, the 3 pt bar of a group's color, and on the slide shown large a mark between verses (a 2 pt line) and the cursor's outline (2 pt, 3 radius, one shape round the verse's lines: a step where the lines' widths change, one shape a box it is in).
+- Drawn shapes, only these: the paste area (6 radius, 1 pt `.separator` border), the inset problem bar (8 radius, 1 pt border), and in the preview the thumbnail's 1 pt `.separator` edge, the selection ring, a group header's tinted capsule, the no-slides strip's dashed edge, and on the slide shown large a mark between verses (a 2 pt line) and the cursor's outline (2 pt, 3 radius, one shape round the verse's lines: a step where the lines' widths change, one shape a box it is in).
 - The color well's swatch: a 14 pt circle with a 1 pt `.separator` edge.
-- The selection ring: a 4 radius rounded rectangle, 3 pt, 3 pt outside the slide.
+- The selection ring: a rounded rectangle 2 pt wide, 2 pt outside the thumbnail (its picture and label bar), white while the preview has the focus.
 - Icons are SF Symbols by name. No custom drawing.
 
 ## Components
@@ -305,26 +308,30 @@ The reference builder along the window's bottom while an entry is fixed or added
 
 ### Group header (Preview)
 
-- A bar across the pane, pinned at the top while its slides scroll under it: `textBackgroundColor`, opaque, 20 at the sides, 12 above.
-- First line: the color well, the group's name (`.headline`, one line, truncated in the middle, a header for VoiceOver), the slide count (`.secondary`, never truncated).
-- Second line, only when its slides have marks: each kind's icon and its count in words (`.callout`, `FlowLayout`, 20 across, 4 between rows).
+- Pinned at the top while its slides scroll under it, on `ground` (opaque), 20 at the sides, 8 above (16 between groups), 8 to its slides.
+- A capsule at least 28 high, filled with the group's color at 30 % (`Look.groupFill`) and edged with it at 70 % (`Look.groupEdge`), 6 in at the leading edge and 12 at the trailing: the color well (a 10 pt square), the reference as typed (semibold, white, a header for VoiceOver), its reading and slide count (`Иоанна 3:16-17 · 2 slides`, `.callout`, white at 82 %, truncated in the middle).
+- Under the capsule, only when its slides have marks: each kind's icon and its count in words (`.callout`, `FlowLayout`, 20 across, 4 between rows), 12 in.
+
+### No-slides strip (Preview)
+
+- In the grid, in the place of an entry that gives no slides: 36 high, 8 radius, a 1 pt dashed `amberEdge`, 12 in: the `WarningMark`, the reference as typed (amber, semibold), its sentence (amber, truncated at its end), `No slides` (`.secondary`) at the trailing edge, all `.callout`. A plain button: a click selects the entry in the list; `amberFill` while it is selected.
 
 ### Color well (Preview)
 
-- A `Menu` whose label is the group's color as a swatch. Its items: the palette's eight by name with their swatches, a divider, `Automatic`, `Other…` (the system's color panel; the color applies when a pick ends). A check mark on the group's own choice.
+- A `Menu` whose label is the group's color as a swatch (in a group header a 10 pt square with 2 pt corners, a borderless button; in the inspector the system's pop-up with a round swatch). Its items: the palette's eight by name with their swatches, a divider, `Automatic`, `Other…` (the system's color panel; the color applies when a pick ends). A check mark on the group's own choice.
 - Named `Group color` for VoiceOver, its value the color's name (`Blue`, `Automatic`, `Custom`); its tooltip `Change the group's color`.
 
 ### Slide thumbnail (Preview)
 
 - The slide's picture at its proportions, nothing drawn on it but an overflow. Until it is drawn, the black slide shape; no spinner.
-- 8 under it, the label line: the label (`.callout`, leading, one line, truncated in the middle) and the slide's marks (trailing, fixed size: each kind's icon once, a part as `2/3` in `.secondary` digits), then its pins counted (`PinCount`). 4 under that, a 3 pt bar of the group's color.
+- Under it, the label bar (`LabelBar`), 20 high, in the group's color, 8 in: the label (`.callout` semibold, white, 12 pt at the least, one line, truncated in the middle) at the leading edge; at the trailing edge the slide's marks (each kind's icon once, a part as `2/3`) and its pins counted (`PinCount`), all white, then the slide's running number (`.monospacedDigit()`, white at 82 %). The picture and the bar share 4 pt corners and a 1 pt `.separator` edge.
 - **Join handle:** before a slide whose first verse can join the slide before (none before a group's first slide or between the parts of a cut verse), an 18 pt `link.circle.fill` button (the link in `textBackgroundColor`, on `systemGray`) centred in the 20 pt gap before it, at the picture's middle (at a wrapped row's start it is in the pane's margin): `Join with the slide before`, its help naming the verse.
 - Selected: the selection ring. A click selects; a double click shows it large. ← → move the selection from slide to slide, ↑ ↓ by a row in the same column, while the preview has the focus.
 - One element for VoiceOver: `Slide 5, <label>`, its marks in words as the value, the actions `Show Large` and select.
 
 ### Mark icons
 
-- One per kind, the same under a slide, in a header and on a row: overflow `rectangle.badge.xmark` in the system red; a tight fit the `WarningMark`; a part `square.split.1x2`; a verse without a counterpart `text.badge.xmark`. Each stands next to its words or has a label.
+- One per kind, the same in a label bar, in a header and on a row: overflow `rectangle.badge.xmark` in the system red; a tight fit the `WarningMark`; a part `square.split.1x2`; a verse without a counterpart `text.badge.xmark`. In a label bar, on the group's color, every one is white (a tight fit the plain triangle). Each stands next to its words or has a label.
 
 ### Large slide (Preview)
 
@@ -333,9 +340,9 @@ The reference builder along the window's bottom while an entry is fixed or added
 - **Breaks by hand**, over the picture at the model's places (fractions of the slide): a **mark** at each place where one verse ends and the next begins, a 2 pt `systemGray` line as high as the line, in a plain button at least 24 high and 16 wide (`Start a new slide at verse 3`); the **cursor**, the verse's lines outlined as one shape; a **pin**, an 18 pt `pin.circle.fill` (the pin white, on the accent color, or on `systemGray` when the decision changes nothing, which its help says), in the slide's margin beside the lines of the verse's box, on the verse's line, never on any text. A verse's lines take a click (the cursor) and a secondary click (the system context menu with the four choices). Nothing animates, nothing shows on hover.
 - 12 above the slide when it holds a part of a cut verse, the note (`.callout`, with the split mark). Under the marks in words, the plain keys' line `B new slide · J join · A alone · ⌫ automatic` (`.callout`, `.secondary`).
 
-### Preview footer
+### Status bar (Preview)
 
-- Under the slides, after a `Divider()`, 8 above and below, 20 at the sides, trailing: `Slide size` (`.secondary`, hidden from VoiceOver) and a 160 pt `Slider` named `Slide size`; while a slide is shown large, `Show All Slides` instead.
+- Under the grid, after a `Divider()`, always: 32 high on `pane`, 20 at the sides (in line with the grid), `.subheadline` `.secondary`. Leading: the theme, the preset in use and the counts, a 3 pt `.tertiary` dot between them, never cut: where they don't fit, the preset goes, then the theme. Trailing, while there are slides: a small 120 pt `Slider` named `Slide size` between a small and a large `rectangle` icon (`.tertiary`, hidden from VoiceOver); while a slide is shown large, a small `Show All Slides` instead.
 
 ### Empty text
 

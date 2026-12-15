@@ -114,6 +114,7 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "60-preview-fill preview.slide.2"
          "60b-preview-fill-two-languages preview.slide.2"
          "80-new-look review.row.5"
+         "80-new-look preview.strip.1"
          "80-new-look inspector"
          "80-new-look toolbar.issues")
 LIMIT=180   # seconds a run may take (the walk writes 81 pictures, about 1.5 s each)
