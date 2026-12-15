@@ -14,7 +14,8 @@
 # and 59b (a chosen Bible that can't be loaded) must name the problem bar and the Export sheet's
 # first item; 12f (the copyright sentence) must name `export.copyright`; 16b and 17 must name the Add button;
 # 15-review-states-smallest must name `toolbar.issues` (the count still fits in the toolbar);
-# 80-new-look (the mockup's list at the mockup's window) its fifth row and the inspector. The
+# 80-new-look (the mockup's list at the mockup's window) its fifth row, the inspector and the issue
+# capsule (`toolbar.issues`). The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -113,7 +114,8 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "60-preview-fill preview.slide.2"
          "60b-preview-fill-two-languages preview.slide.2"
          "80-new-look review.row.5"
-         "80-new-look inspector")
+         "80-new-look inspector"
+         "80-new-look toolbar.issues")
 LIMIT=180   # seconds a run may take (the walk writes 81 pictures, about 1.5 s each)
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"

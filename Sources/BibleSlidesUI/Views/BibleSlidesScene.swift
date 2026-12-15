@@ -45,7 +45,9 @@ public struct BibleSlidesApp: App {
                 .task { await walk?.run() }
         }
         // The window keeps its name (the Window menu, Mission Control), but the toolbar doesn't
-        // show it: the toolbar holds the actions only.
+        // show it: the system puts a shown title after the `.navigation` groups, not at the
+        // leading edge as the new look's mockup does, and at 1000 wide its width sends `Export…`
+        // into the toolbar's overflow menu.
         .windowToolbarStyle(.unified(showsTitle: false))
         .defaultSize(ScreenshotWalk.windowSize)
         .windowResizability(.contentMinSize)
