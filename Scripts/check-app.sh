@@ -15,7 +15,8 @@
 # first item; 12f (the copyright sentence) must name `export.copyright`; 16b and 17 must name the Add button;
 # 15-review-states-smallest must name `toolbar.issues` (the count still fits in the toolbar);
 # 80-new-look (the mockup's list at the mockup's window) its fifth row, the inspector and the issue
-# capsule (`toolbar.issues`). The
+# capsule (`toolbar.issues`); 01 and 02 a settings row (`paste.settings`) at least 600 pt wide, its
+# pop-ups not cut to a letter (E13-T06: the bundle's walk opens at the window frame macOS saved). The
 # church's theme at its default path under the home folder is used when it exists, and only read:
 # the app reads a copy in a temporary cache folder. Without it the pictures show the
 # missing-theme states. Not run by `swift test`: a build inside a test run would wait on the
@@ -117,6 +118,9 @@ REGIONS=("50-translations-readable translations.row.propresenter:readable"
          "80-new-look preview.strip.1"
          "80-new-look inspector"
          "80-new-look toolbar.issues")
+# Regions that must be at least so wide, in points: Paste's settings row at its first showing.
+WIDTHS=("01-paste-empty paste.settings 600"
+        "02-paste-text paste.settings 600")
 LIMIT=180   # seconds a run may take (the walk writes 81 pictures, about 1.5 s each)
 
 THEME="$HOME/Documents/ProPresenter/Themes/Basic theme/Theme"
@@ -161,6 +165,16 @@ check_pictures() {
     region="${pair#* }"
     if ! grep -qF "\"$region\"" "$folder/$name.regions.json"; then
       echo "error: $what's $name.regions.json names no region $region: the picture shows another state" >&2
+      exit 1
+    fi
+  done
+  local triple least width
+  for triple in "${WIDTHS[@]}"; do
+    read -r name region least <<< "$triple"
+    width="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["regions"].get(sys.argv[2], [0, 0, 0])[2])' \
+      "$folder/$name.regions.json" "$region")"
+    if ! python3 -I -c 'import sys; sys.exit(float(sys.argv[1]) < float(sys.argv[2]))' "$width" "$least"; then
+      echo "error: $what's $name: $region is $width points wide, under $least" >&2
       exit 1
     fi
   done

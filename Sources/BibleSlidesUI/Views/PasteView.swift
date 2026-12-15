@@ -8,6 +8,10 @@ struct PasteView: View {
     /// A file is over the text area, or over the rest of the screen.
     @State private var fileOverText = false
     @State private var fileOverScreen = false
+    /// The settings row is built again once the screen has appeared. Built with a window that
+    /// opens at the frame macOS saved (every launch after the first), its pop-ups took a narrow
+    /// size, their choice cut to a letter, and kept it until their choice changed (E13-T06).
+    @State private var appeared = false
 
     var body: some View {
         @Bindable var model = model
@@ -53,6 +57,8 @@ struct PasteView: View {
                 FlowLayout {
                     ListSettingsControls(rows: [.translations, .typedIn, .mode])
                 }
+                .id(appeared)
+                .onAppear { appeared = true }
                 .screenRegion("paste.settings")
                 Spacer(minLength: 0)
                 // macOS may be asking whether the app may read the Documents folder meanwhile.

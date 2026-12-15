@@ -334,8 +334,20 @@ struct ScreenshotTests {
                 let flat = picture.isFlat(in: rect)
                 #expect(flat == false, "\(name): \(region) is one flat color")
             }
+            for (region, least) in Self.minimumWidths[name] ?? [:] {
+                let frame = try #require(regions.points(of: region), "\(name): no region \(region)")
+                #expect(frame.width >= least, "\(name): \(region) is \(frame.width) points wide, under \(least)")
+            }
         }
     }
+
+    /// Regions that must be at least so wide (points): Paste's settings row at its first showing,
+    /// where its pop-ups once took a narrow size, their choice cut to a letter (E13-T06). Full
+    /// width, `Language 1`, `Language 2` and `Verses per slide` take about 770 at 1280.
+    static let minimumWidths: [String: [String: Double]] = [
+        "01-paste-empty": ["paste.settings": 600],
+        "02-paste-text": ["paste.settings": 600],
+    ]
 
     /// The made-up ProPresenter Bibles the Translations sheet's pictures show (`ScreenshotWalk.madeUpBibles`):
     /// one that can be read, one in the newer format, one whose chapter 0 and missing chapters are

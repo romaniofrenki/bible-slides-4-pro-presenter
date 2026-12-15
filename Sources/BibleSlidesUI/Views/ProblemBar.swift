@@ -5,8 +5,7 @@ import UniformTypeIdentifiers
 /// and `Choose Theme File…` when another theme file would help. Not a dialog: the rest of the
 /// window stays usable. In `Look.amberFill` with the amber mark: inset with rounded corners and an
 /// `amberEdge` edge on Paste; edge to edge across the top of the preview, with that edge under it.
-/// It is announced to VoiceOver when it appears and when its
-/// sentence changes.
+/// It is announced to VoiceOver when it appears and when its sentence changes.
 struct ProblemBar: View {
     let notice: ProblemNotice
     var edgeToEdge = false

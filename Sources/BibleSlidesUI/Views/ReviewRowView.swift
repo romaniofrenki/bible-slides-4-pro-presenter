@@ -130,7 +130,7 @@ struct ReviewRowView: View {
 /// insets as the system's selection is.
 struct IssueRowBackground: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 8)
+        RoundedRectangle(cornerRadius: Look.corner)
             .fill(Look.amberFill)
             .strokeBorder(Look.amberEdge)
             .padding(.horizontal, 8)

@@ -14,7 +14,8 @@ enum Look {
     static let control = Color(hex: 0x34343A)
     /// A line between parts of a pane; between panes the system's divider.
     static let rule = Color.white.opacity(0.08)
-    /// The issue color: the warning mark, the issue capsule, an issue row's words.
+    /// The issue color: the warning mark, the issue capsule, an issue row's words, a notice
+    /// line's sentence, the Export sheet's items and its version warning.
     static let amber = Color(hex: 0xFFC04D)
     /// An issue row's and the issue capsule's tint.
     static let amberFill = amber.opacity(0.10)
